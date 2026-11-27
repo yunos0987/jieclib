@@ -537,6 +537,55 @@ TEST_S(test_stats_chi_square_ppf)
 		EXPECT_NEAR(0.0, arg2, 0.0);
 		arg2 := Stats_chi_square_ppf(p:=1.0, df:=arg, eno=>ok);
 		EXPECT_TRUE(ok);
+
+	// Fact: The quantile keeps its relative precision at p = 1 - 1e-15 (df from 1e-14 to 1000).
+		// Arrange
+		// The LREAL nearest to 1 - 1e-15 is 1 - 9.992007221626409e-16; the references are
+		// for that value of p, not for the decimal 1 - 1e-15.
+		arg := 0.999999999999999;
+		// Act
+		arg2 := Stats_chi_square_ppf(p:=arg, df:=1.0, eno=>ok);
+		// Assert
+		// Reference: 170-digit solution of Q(df/2, x/2) = 1 - p, with Q = 1 - P from the series
+		// (Python decimal). The error measured on jier is below 4e-15 of the value; each
+		// tolerance is the floor 1e-10 of the value.
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(64.4320389693635462, arg2, 6.5e-9);
+		// df = 2: x = -2 * ln(1 - p).
+		EXPECT_NEAR(69.0791519846817579, Stats_chi_square_ppf(p:=arg, df:=2.0), 7.0e-9);
+		EXPECT_NEAR(1397.57703667952137, Stats_chi_square_ppf(p:=arg, df:=1000.0), 1.4e-7);
+		EXPECT_NEAR(2.11227132064029277, Stats_chi_square_ppf(p:=arg, df:=1.0e-14), 2.2e-10);
+
+	// Fact: The quantile keeps its relative precision at p = 1 - 1.1e-16, the LREAL just below 1.
+		// Arrange
+		arg := 0.9999999999999999;
+		// Act
+		arg2 := Stats_chi_square_ppf(p:=arg, df:=1.0, eno=>ok);
+		// Assert
+		// Reference: 170-digit solution of Q(df/2, x/2) = 1 - p = 2^-53 (Python decimal).
+		// The error measured on jier is below 2e-15 of the value; each tolerance is the floor 1e-10.
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(68.7632522116684157, arg2, 6.9e-9);
+		// df = 2: x = -2 * ln(2^-53) = 106 * ln(2).
+		EXPECT_NEAR(73.4736011393542015, Stats_chi_square_ppf(p:=arg, df:=2.0), 7.4e-9);
+		EXPECT_NEAR(1412.57054581079728, Stats_chi_square_ppf(p:=arg, df:=1000.0), 1.5e-7);
+		EXPECT_NEAR(5.17540983695670143, Stats_chi_square_ppf(p:=arg, df:=1.0e-14), 5.2e-10);
+		// At the smallest df that is not an error.
+		EXPECT_NEAR(1.47359203381402915, Stats_chi_square_ppf(p:=arg, df:=6.366197723675814e-16), 1.5e-10);
+
+	// Fact: A tiny df with p close to 1 gives a tiny quantile with its relative precision.
+		// Arrange
+		// The LREAL nearest to 1 - 1e-12 is 1 - 9.999778782798785e-13.
+		arg := 0.999999999999;
+		// Act
+		arg2 := Stats_chi_square_ppf(p:=arg, df:=1.0e-14, eno=>ok);
+		// Assert
+		// Reference: 170-digit solution of Q(df/2, x/2) = 1 - p (Python decimal). The error
+		// measured on jier is 1.6e-13 of the value (here Q is about (df / 2) * E1(x / 2),
+		// so the quantile is sensitive to Q); the tolerance is the floor 1e-10.
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(1.56089433719379256e-87, arg2, 1.6e-97);
+		EXPECT_NEAR(0.164751974109054622, Stats_chi_square_ppf(p:=arg, df:=1.0e-12), 1.7e-11);
 END_TEST_S
 
 TEST_S(test_stats_chi_square_mean)

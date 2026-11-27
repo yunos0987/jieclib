@@ -595,6 +595,65 @@ TEST_S(test_stats_gamma)
 		// Assert
 		EXPECT_FALSE(ok);
 		EXPECT_NEAR(0.0, result, 0.0);
+
+	// Fact: Gamma(x) is 1 / x - 0.5772 for a tiny x (x = 1e-10, 1e-16 and 1e-300).
+		// Arrange
+		arg := 1.0e-10;
+		// Act
+		result := Stats_gamma(x:=arg, eno=>ok);
+		// Assert
+		// Reference: 170-digit evaluation of the Stirling series after the recurrence (Python decimal).
+		// The error measured on jier is below 1e-16 of the value; the tolerance is the floor 1e-10.
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(9.99999999942278481e9, result, 1.0);
+		result := Stats_gamma(x:=1.0e-16, eno=>ok);
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(1.0e16, result, 1.0e6);
+		result := Stats_gamma(x:=1.0e-300, eno=>ok);
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(1.00000000000000005e300, result, 1.0e290);
+
+	// Fact: Gamma(x) of a subnormal x is found while 1 / x fits an LREAL.
+		// Arrange
+		arg := 1.0e-308;
+		// Act
+		result := Stats_gamma(x:=arg, eno=>ok);
+		// Assert
+		// Reference: 170-digit evaluation (Python decimal). Checked on jier only (subnormal LREAL).
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(1.00000000000000001e308, result, 1.0e298);
+		result := Stats_gamma(x:=6.0e-309, eno=>ok);
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(1.66666666666666675e308, result, 1.7e298);
+		// The LREAL just above 2^-1024: Gamma is just below the largest LREAL.
+		result := Stats_gamma(x:=5.562684646268008e-309, eno=>ok);
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(1.79769313486231451e308, result, 1.8e298);
+
+	// Fact: Gamma(x) does not fit an LREAL for x <= 2^-1024: eno is false and the result is 0.
+		// Arrange
+		arg := 5.562684646268003e-309;
+		// Act
+		result := Stats_gamma(x:=arg, eno=>ok);
+		// Assert
+		EXPECT_FALSE(ok);
+		EXPECT_NEAR(0.0, result, 0.0);
+		result := Stats_gamma(x:=4.9406564584124654e-324, eno=>ok);
+		EXPECT_FALSE(ok);
+		EXPECT_NEAR(0.0, result, 0.0);
+
+	// Fact: Gamma(x) is continuous at x = 1e-8, where the series for a tiny x takes over.
+		// Arrange
+		arg := 9.999999999999999e-9;
+		// Act
+		result := Stats_gamma(x:=arg, eno=>ok);
+		// Assert
+		// Reference: 170-digit evaluation (Python decimal); the three arguments are adjacent LREAL values.
+		// The error measured on jier is below 1.5e-16 of the value on both sides.
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(9.99999994227843583e7, result, 1.0e-2);
+		EXPECT_NEAR(9.99999994227843434e7, Stats_gamma(x:=1.0e-8), 1.0e-2);
+		EXPECT_NEAR(9.99999994227843285e7, Stats_gamma(x:=1.0000000000000002e-8), 1.0e-2);
 END_TEST_S
 
 TEST_S(test_stats_lgamma)

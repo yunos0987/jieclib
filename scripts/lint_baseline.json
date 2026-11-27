@@ -459,7 +459,6 @@
     "src/stats/distributions/core/special_functions.iec: 収束判定",
     "src/stats/distributions/core/special_functions.iec: 奇数ステップ",
     "src/stats/distributions/core/special_functions.iec: 対称性: Gamma(x) = pi / (sin(pi*x) * Gamma(1-x)) を非再帰で計算",
-    "src/stats/distributions/core/special_functions.iec: 対称性公式を適用",
     "src/stats/distributions/core/special_functions.iec: 特殊ケース",
     "src/stats/distributions/core/special_functions.iec: 直接計算",
     "src/stats/distributions/core/special_functions.iec: 補完を使用",

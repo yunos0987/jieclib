@@ -135,16 +135,29 @@ function Stats_erfc: lreal
 end
 
 (*{doc Gamma function Gamma(x) for x > 0, by the Lanczos approximation
-(g = 7, 9 coefficients). The relative error is below 1e-12.
-Gamma(x) does not fit an LREAL for x > 171.624; this is an error.
-@input x Input value (0 < x <= 171.624).
+(g = 7, 9 coefficients), with the reflection formula
+Gamma(x) = pi / (sin(pi * x) * Gamma(1 - x)) for x < 0.5. The relative error
+is below 1e-12.
+For x < 1e-8 it uses Gamma(x) = Gamma(1 + x) / x with the series
+Gamma(1 + x) = 1 - 0.5772156649015329 * x + 0.9890559953279725 * x^2, that is
+Gamma(x) = 1 / x - 0.5772156649015329 + 0.9890559953279725 * x (the omitted
+terms are below 1e-24 of the result). Measured on jier against 170-digit
+reference values: the relative error is below 2e-16 for x from 5.6e-309 to
+1e-8, and below 7e-16 for x from 1e-8 to 1e-5 (1.3e-16 at x = 1e-8, so
+that the result is continuous there to the rounding of LREAL). Results for a subnormal x (below 2.2e-308) were checked
+on jier only; they depend on the support of subnormal LREAL values on the
+target.
+Gamma(x) does not fit an LREAL for x > 171.624 or x <= 2^-1024 (about
+5.562684646268003e-309, a subnormal LREAL, where 1 / x exceeds the largest
+LREAL); these are errors.
+@input x Input value (5.562684646268003e-309 < x <= 171.624).
 @return Gamma(x). 0 on an error.
-@error x <= 0, x > 171.624 (the result does not fit an LREAL), or x is so
-close to 0 that sin(pi * x) is below 1e-15.}*)
+@error x <= 0, x > 171.624, or x <= 5.562684646268003e-309 (2^-1024); in the
+last two cases the result does not fit an LREAL.}*)
 function Stats_gamma: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
-		(*{doc Input value (0 < x <= 171.624).}*)
+		(*{doc Input value (5.562684646268003e-309 < x <= 171.624).}*)
 		x: lreal;
 	end
 	var_temp
@@ -163,6 +176,20 @@ function Stats_gamma: lreal
 		if x > 171.624 then
 			eno := false;
 			Stats_gamma := 0.0;
+			return;
+		end_if;
+
+		if x < 1.0e-8 then
+			// Gamma(x) = Gamma(1 + x) / x with Gamma(1 + x) = 1 - gamma_E*x + c*x^2 + O(x^3),
+			// gamma_E = 0.5772156649015329 (the Euler constant), c = gamma_E^2/2 + pi^2/12.
+			// The omitted terms are below 1e-24 of the result. 1 / x exceeds the largest
+			// LREAL for x <= 2^-1024 = 5.562684646268003e-309 (a subnormal LREAL).
+			if x <= 5.562684646268003e-309 then
+				eno := false;
+				Stats_gamma := 0.0;
+				return;
+			end_if;
+			Stats_gamma := 1.0 / x - 0.5772156649015329 + 0.9890559953279725 * x;
 			return;
 		end_if;
 
@@ -191,14 +218,8 @@ function Stats_gamma: lreal
 			base := z + g + 0.5;
 			gamma_complement := sqrt(2.0 * pi) * (base ** (z + 0.5)) * exp(-base) * sum_val;
 
-			// 対称性公式を適用
+			// Reflection formula; sin(pi * x) >= 3.1e-8 here (x >= 1e-8).
 			sin_val := sin(pi * x);
-			if abs(sin_val) < 1.0e-15 then
-				eno := false;
-				Stats_gamma := 0.0;
-				return;
-			end_if;
-
 			Stats_gamma := pi / (sin_val * gamma_complement);
 			return;
 		end_if;
