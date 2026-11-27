@@ -11,7 +11,7 @@ v4.0.0 の時点で立てた改善計画（PR-1〜PR-15）は、5.0.0 と 6.0.0 
 
 番号は、元の計画の番号のままである。D-2〜D-9、D-11〜D-13 は決まり、実施した（D-9 は 7.0.0 に向けて `hex_nibble` を `private_hex_nibble` に変えた）。
 
-件数は、2026-11-26 に `develop`（6.0.0 の後）の `scripts/lint_baseline.json` で数えた。
+件数は、2026-11-27 に `develop`（7.0.0 に向けた変更の途中）の `scripts/lint_baseline.json` で数えた。
 
 ## D-1: キーエンスの名前の制約と keyence の宣言
 

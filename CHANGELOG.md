@@ -49,7 +49,7 @@
   - `HashMap_equals` は、個数が同じでキーが違うとき、`eno = true` で偽を返します。これまでは `eno = false` でした。
 - `String_indexOf`・`String_lastIndexOf`（`src/string_lib/string_lib.iec`）は、検索する文字列が空のとき、位置を 0 から文字列の長さの範囲に丸めます（JavaScript と同じ）。これまでは、範囲外の位置や負の位置をそのまま返していました。
 - `Array_copy_x`（`src/array/copy_template.iec`）は、`n` が -1 未満のとき、添字が末尾の 1 つ先を超えるときに、`eno = false` で 0 を返します。これまでは -1 を `eno = true` で返すことがありました。
-- `src/encoding/hex.iec` の内部の補助関数 `hex_nibble` を `private_hex_nibble` に改名しました（16 進の 1 文字を 0〜15 に変える関数です。名前が `private_` で始まらないので、公開の関数に見えていました）。`hex_nibble` を直接呼んでいるコードは、`hexdecode` を使うか、同じ処理を自分で持ってください。
+- `src/encoding/hex.iec` の内部の補助関数 `hex_nibble` を `private_hex_nibble` に改名しました（16 進の 1 文字を 0〜15 に変える関数です。名前が `private_` で始まらないので、公開の関数に見えていました）。`hex_nibble` を直接呼んでいるコードは、同じ処理（`0`〜`9`・`A`〜`F`・`a`〜`f` を 0〜15 に、それ以外を -1 にする）を自分で持ってください。16 進の文字列をバイトの並びに変えるだけなら、`hexdecode` を使えます（2 文字ずつ変えます）。
 - 重複していた公開の POU と、使われていない型を削除しました。
   - `Stats_variance_two_pass`（`src/stats/descriptive/variance.iec`）: `Stats_variance_ddof` と同じ処理でした。`Stats_variance_ddof` に変えてください（引数は同じです）。
   - `Vector_utils_normalize`（`src/vector/utils.iec`）: `Vector_normalize_l2`（`src/vector/norms.iec`）と同じ処理でした。`Vector_normalize_l2(vector, result)` に変えてください。`tolerance` の入力はありません（しきい値は 1e-15 です）。
@@ -85,6 +85,7 @@
 - 分布と特殊関数のテスト（`test/stats/distributions/`）の期待値を、130 桁の参照計算で計算し直し、許容幅を、期待値に対して相対 1e-10 程度にしました（396 件。これまでは 1e-3 程度のものがありました）。PLC の数学関数が jier と末尾の桁で違っても通るように、jier で測った誤差（相対 3e-13 以内）より緩くしてあります。これまでの期待値のうち 22 件は近似値か誤った値でした（自由度 1000 の t 分布に正規分布の値を使っていた、など）。
 - `Stats_normal_variance` の `mu`、`Stats_normal_mean` の `sigma`、`Stats_student_t_mean` の `df` が結果に影響しないこと（分布のほかの関数と引数を揃えるために受け取ること）を、説明に書きました。
 - `src/encoding/` の 16 進の数字の表を、`hex.iec` のマクロ 1 か所にまとめました（`hexencode`・`json_escape`・`percentencode` が同じ表を別々に持っていました）。コンパイルした結果は変わりません。
+- `src/hash/` の 16 進の数字の表（小文字）を、新しいファイル `src/hash/hash_private.iec` のマクロ 1 か所にまとめました（CRC-16・CRC32・MD5・SHA-1・SHA-256・SHA-512 が同じ表を別々に持っていました）。このファイルは POU を持たず、単独ではコンパイルしません。各ファイルのコンパイル結果は変わりません。
 - `scripts/lint.py` を速くしました（約 4.8 秒 → 約 1.0 秒、`--xml-dir` を付けて約 13.8 秒 → 約 4.4 秒）。1 回の実行で各ファイルを 1 回だけ読み、検査の結果は変わりません。
 - テストの先頭から、JiecUnit 4.2 より古い版を止める条件（142 ファイル）と、`docs/roadmap.md` の済んだ節への参照（11 ファイル）を消しました。
 - `src/sys_conv.iec` に、JiecUnit の `sys/sys_conv.iec` にある注記 2 つを戻しました（動作は変わりません）。
