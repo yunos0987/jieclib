@@ -615,30 +615,33 @@ TEST_S(test_stats_gamma)
 
 	// Fact: Gamma(x) of a subnormal x is found while 1 / x fits an LREAL.
 		// Arrange
-		arg := 1.0e-308;
+		// Subnormal arguments are computed at run time (some environments reject a
+		// subnormal LREAL literal); dividing 2^-1022 by a power of 2 is exact.
+		arg := 2.2250738585072014e-308 / 2.0;
 		// Act
 		result := Stats_gamma(x:=arg, eno=>ok);
 		// Assert
-		// Reference: 170-digit evaluation (Python decimal). Checked on jier only (subnormal LREAL).
+		// Reference: 170-digit evaluation (Python decimal) of Gamma(2^-1023).
+		// Checked on jier only (subnormal LREAL).
 		EXPECT_TRUE(ok);
-		EXPECT_NEAR(1.00000000000000001e308, result, 1.0e298);
-		result := Stats_gamma(x:=6.0e-309, eno=>ok);
+		EXPECT_NEAR(8.98846567431157954e307, result, 9.0e297);
+		// The LREAL just above 2^-1024 (2^-1024 + 2^-1074): Gamma is just below the largest LREAL.
+		arg := 2.2250738585072014e-308 / 4.0 + 2.2250738585072014e-308 / 4503599627370496.0;
+		result := Stats_gamma(x:=arg, eno=>ok);
 		EXPECT_TRUE(ok);
-		EXPECT_NEAR(1.66666666666666675e308, result, 1.7e298);
-		// The LREAL just above 2^-1024: Gamma is just below the largest LREAL.
-		result := Stats_gamma(x:=5.562684646268008e-309, eno=>ok);
-		EXPECT_TRUE(ok);
-		EXPECT_NEAR(1.79769313486231451e308, result, 1.8e298);
+		EXPECT_NEAR(1.79769313486231431e308, result, 1.8e298);
 
 	// Fact: Gamma(x) does not fit an LREAL for x <= 2^-1024: eno is false and the result is 0.
 		// Arrange
-		arg := 5.562684646268003e-309;
+		// 2^-1024 and the smallest positive LREAL 2^-1074, computed at run time.
+		arg := 2.2250738585072014e-308 / 4.0;
 		// Act
 		result := Stats_gamma(x:=arg, eno=>ok);
 		// Assert
 		EXPECT_FALSE(ok);
 		EXPECT_NEAR(0.0, result, 0.0);
-		result := Stats_gamma(x:=4.9406564584124654e-324, eno=>ok);
+		arg := 2.2250738585072014e-308 / 4503599627370496.0;
+		result := Stats_gamma(x:=arg, eno=>ok);
 		EXPECT_FALSE(ok);
 		EXPECT_NEAR(0.0, result, 0.0);
 

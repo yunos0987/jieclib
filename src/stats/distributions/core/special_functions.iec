@@ -164,7 +164,7 @@ function Stats_gamma: lreal
 		work_x, sin_val, gamma_complement: lreal;
 		z, sum_val, base, pi: lreal;
 		g, c0, c1, c2, c3, c4, c5, c6: lreal;
-		coef7, coef8, half_pow: lreal;
+		coef7, coef8, half_pow, overflow_x: lreal;
 	end
 		if x <= 0.0 then
 			eno := false;
@@ -184,7 +184,10 @@ function Stats_gamma: lreal
 			// gamma_E = 0.5772156649015329 (the Euler constant), c = gamma_E^2/2 + pi^2/12.
 			// The omitted terms are below 1e-24 of the result. 1 / x exceeds the largest
 			// LREAL for x <= 2^-1024 = 5.562684646268003e-309 (a subnormal LREAL).
-			if x <= 5.562684646268003e-309 then
+			// 2^-1024 = 2^-1022 / 4, computed at run time: some environments reject a
+			// subnormal LREAL literal.
+			overflow_x := 2.2250738585072014e-308 / 4.0;
+			if x <= overflow_x then
 				eno := false;
 				Stats_gamma := 0.0;
 				return;
