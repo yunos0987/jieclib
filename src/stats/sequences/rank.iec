@@ -111,7 +111,11 @@ function Stats_rankdata
 			tmpd := work1[i];
 			tmpi := work2[i];
 			j := i - 1;
-			while (j >= 0) and (work1[j] > tmpd) do
+			// The element is read only after the range check: ST does not guarantee short-circuit evaluation.
+			while j >= 0 do
+				if not (work1[j] > tmpd) then
+					exit;
+				end_if;
 				work1[j + 1] := work1[j];
 				work2[j + 1] := work2[j];
 				j := j - 1;
@@ -124,7 +128,10 @@ function Stats_rankdata
 		i := 0;
 		while i < actual_n do
 			start := i;
-			while (i + 1 < actual_n) and (work1[i + 1] = work1[i]) do
+			while i + 1 < actual_n do
+				if not (work1[i + 1] = work1[i]) then
+					exit;
+				end_if;
 				i := i + 1;
 			end_while;
 			endp := i; // inclusive

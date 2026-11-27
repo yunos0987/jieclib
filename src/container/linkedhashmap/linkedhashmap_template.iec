@@ -291,7 +291,12 @@ function LinkedHashMap_upsert: bool
 	end
 	LinkedHashMap_backing_lookup(self:=self.index_map, key:=key, value:=idx, eno=>eno);
 	if eno then
-		if (idx < 0) or (idx >= LinkedHashMapCapacity) or (not self.nodes[idx].used) then
+		// The node is read only after the range check: ST does not guarantee short-circuit evaluation.
+		if (idx < 0) or (idx >= LinkedHashMapCapacity) then
+			eno := false;
+			return;
+		end_if;
+		if not self.nodes[idx].used then
 			eno := false;
 			return;
 		end_if;
@@ -407,7 +412,12 @@ function LinkedHashMap_copy: bool
 
 	cur := self.head_idx;
 	while cur >= 0 do
-		if (cur >= LinkedHashMapCapacity) or (not self.nodes[cur].used) then
+		// The node is read only after the range check: ST does not guarantee short-circuit evaluation.
+		if cur >= LinkedHashMapCapacity then
+			eno := false;
+			return;
+		end_if;
+		if not self.nodes[cur].used then
 			eno := false;
 			return;
 		end_if;
@@ -450,7 +460,12 @@ function LinkedHashMap_lookup
 	if not eno then
 		return;
 	end_if;
-	if (idx < 0) or (idx >= LinkedHashMapCapacity) or (not self.nodes[idx].used) then
+	// The node is read only after the range check: ST does not guarantee short-circuit evaluation.
+	if (idx < 0) or (idx >= LinkedHashMapCapacity) then
+		eno := false;
+		return;
+	end_if;
+	if not self.nodes[idx].used then
 		eno := false;
 		return;
 	end_if;
@@ -509,7 +524,12 @@ function LinkedHashMap_delete: bool
 		LinkedHashMap_delete := false;
 		return;
 	end_if;
-	if (idx < 0) or (idx >= LinkedHashMapCapacity) or (not self.nodes[idx].used) then
+	// The node is read only after the range check: ST does not guarantee short-circuit evaluation.
+	if (idx < 0) or (idx >= LinkedHashMapCapacity) then
+		eno := false;
+		return;
+	end_if;
+	if not self.nodes[idx].used then
 		eno := false;
 		return;
 	end_if;
@@ -608,7 +628,12 @@ function LinkedHashMap_keys: bool
 	cur := self.head_idx;
 
 	while cur >= 0 do
-		if (cur >= LinkedHashMapCapacity) or (not self.nodes[cur].used) then
+		// The node is read only after the range check: ST does not guarantee short-circuit evaluation.
+		if cur >= LinkedHashMapCapacity then
+			eno := false;
+			return;
+		end_if;
+		if not self.nodes[cur].used then
 			eno := false;
 			return;
 		end_if;
@@ -654,7 +679,12 @@ function LinkedHashMap_values: bool
 	cur := self.head_idx;
 
 	while cur >= 0 do
-		if (cur >= LinkedHashMapCapacity) or (not self.nodes[cur].used) then
+		// The node is read only after the range check: ST does not guarantee short-circuit evaluation.
+		if cur >= LinkedHashMapCapacity then
+			eno := false;
+			return;
+		end_if;
+		if not self.nodes[cur].used then
 			eno := false;
 			return;
 		end_if;
@@ -700,7 +730,12 @@ function LinkedHashMap_items: bool
 	cur := self.head_idx;
 
 	while cur >= 0 do
-		if (cur >= LinkedHashMapCapacity) or (not self.nodes[cur].used) then
+		// The node is read only after the range check: ST does not guarantee short-circuit evaluation.
+		if cur >= LinkedHashMapCapacity then
+			eno := false;
+			return;
+		end_if;
+		if not self.nodes[cur].used then
 			eno := false;
 			return;
 		end_if;
@@ -742,11 +777,16 @@ function LinkedHashMap_equals: bool
 	cur_a := self.head_idx;
 	cur_b := other.head_idx;
 	while (cur_a >= 0) and (cur_b >= 0) do
-		if (cur_a >= LinkedHashMapCapacity) or (not self.nodes[cur_a].used) then
+		// The nodes are read only after the range check: ST does not guarantee short-circuit evaluation.
+		if (cur_a >= LinkedHashMapCapacity) or (cur_b >= LinkedHashMapCapacity) then
 			eno := false;
 			return;
 		end_if;
-		if (cur_b >= LinkedHashMapCapacity) or (not other.nodes[cur_b].used) then
+		if not self.nodes[cur_a].used then
+			eno := false;
+			return;
+		end_if;
+		if not other.nodes[cur_b].used then
 			eno := false;
 			return;
 		end_if;
@@ -793,7 +833,12 @@ function LinkedHashMap_hash: udint
 	sequence_idx := 0;
 
 	while cur >= 0 do
-		if (cur >= LinkedHashMapCapacity) or (not self.nodes[cur].used) then
+		// The node is read only after the range check: ST does not guarantee short-circuit evaluation.
+		if cur >= LinkedHashMapCapacity then
+			eno := false;
+			return;
+		end_if;
+		if not self.nodes[cur].used then
 			eno := false;
 			return;
 		end_if;

@@ -665,7 +665,12 @@ function LinkedList_values: bool
 	cur := self.head_idx;
 
 	while cur >= 0 do
-		if (cur >= LinkedListCapacity) or (not self.nodes[cur].used) then
+		// The node is read only after the range check: ST does not guarantee short-circuit evaluation.
+		if cur >= LinkedListCapacity then
+			eno := false;
+			return;
+		end_if;
+		if not self.nodes[cur].used then
 			eno := false;
 			return;
 		end_if;

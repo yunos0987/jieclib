@@ -427,11 +427,16 @@ function LinkedHashSet_equals: bool
 	cur_self := self.backing.head_idx;
 	cur_other := other.backing.head_idx;
 	while (cur_self >= 0) and (cur_other >= 0) do
-		if (cur_self >= LinkedHashSetCapacity) or (not self.backing.nodes[cur_self].used) then
+		// The nodes are read only after the range check: ST does not guarantee short-circuit evaluation.
+		if (cur_self >= LinkedHashSetCapacity) or (cur_other >= LinkedHashSetCapacity) then
 			eno := false;
 			return;
 		end_if;
-		if (cur_other >= LinkedHashSetCapacity) or (not other.backing.nodes[cur_other].used) then
+		if not self.backing.nodes[cur_self].used then
+			eno := false;
+			return;
+		end_if;
+		if not other.backing.nodes[cur_other].used then
 			eno := false;
 			return;
 		end_if;
@@ -473,7 +478,12 @@ function LinkedHashSet_hash: udint
 	sequence_idx := 0;
 
 	while cur >= 0 do
-		if (cur >= LinkedHashSetCapacity) or (not self.backing.nodes[cur].used) then
+		// The node is read only after the range check: ST does not guarantee short-circuit evaluation.
+		if cur >= LinkedHashSetCapacity then
+			eno := false;
+			return;
+		end_if;
+		if not self.backing.nodes[cur].used then
 			eno := false;
 			return;
 		end_if;
