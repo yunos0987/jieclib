@@ -9,7 +9,6 @@
 {#include <math/floor.iec>}
 {#include <array/array.iec>}
 {#include <stats/sequences/accumulate.iec>}
-{#include <stats/sequences/sort_select.iec>}
 
 (*{doc 平均計算 (sum / n)
 @inout data サンプルデータを含む配列。
@@ -74,7 +73,6 @@ function Stats_weighted_mean: lreal
 	var_temp
 		ndata, nw: dint;
 		actual_n: dint;
-		len_x, len_w: dint;
 		i: dint;
 		sum_xw: lreal;
 		sum_w: lreal;

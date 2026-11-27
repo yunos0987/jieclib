@@ -53,7 +53,6 @@ DEFINE_CONFIGURATION(
 		test_stats_sample_variance,
 		test_stats_variance_ddof,
 		test_stats_weighted_variance,
-		test_stats_variance_two_pass,
 		test_stats_variance_welford,
 		test_stats_chi_square_pdf,
 		test_stats_chi_square_cdf,

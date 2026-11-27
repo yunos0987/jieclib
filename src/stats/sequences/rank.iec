@@ -7,8 +7,6 @@
 
 {#include <sys.iec>}
 {#include <array/array.iec>}
-{#include <array/copy.iec>}
-{#include <array/sort.iec>}
 
 (*{doc Rank the sample data.
 The rank of data[k] (1 for the smallest value) is stored in rank[k].

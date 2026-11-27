@@ -7,8 +7,6 @@
 
 {#include <sys.iec>}
 {#include <array/array.iec>}
-{#include <array/copy.iec>}
-{#include <stats/sequences/sort_select.iec>}
 
 {#include "mean.iec"}
 {#include "median.iec"}

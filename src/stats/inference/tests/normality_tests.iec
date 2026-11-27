@@ -33,7 +33,8 @@ function Stats_jarque_bera
 		jb_stat: lreal;
 		pvalue: lreal;
 	end
-		n := Array_size(data);
+		// A non-regular array gives 0 and is rejected here
+		n := Array_isRegular_lreal(data);
 		if n < 4 then
 			eno := false;
 			return;

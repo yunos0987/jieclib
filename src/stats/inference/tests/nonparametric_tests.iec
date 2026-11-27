@@ -48,8 +48,6 @@ function Stats_mann_whitney_u
 	end
 	var_temp
 		n_x, n_y, n_total, i: dint;
-		combined_capacity, ranks_capacity, rank_sort_capacity, rank_idx_capacity: dint;
-		x_lb, y_lb, combined_lb, ranks_lb, rank_sort_lb, rank_idx_lb: dint;
 		u_x, u_y, u_stat, mean_u, std_u, z_stat, pvalue: lreal;
 	end
 		n_x := Array_isRegular_lreal(x);

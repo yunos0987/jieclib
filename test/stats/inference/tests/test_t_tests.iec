@@ -47,6 +47,8 @@ TEST_S(test_stats_t_test_1samp)
 		result_eno: bool;
 		ci_x: array[0..4] of lreal := [1.0, 2.0, 3.0, 4.0, 5.0];
 		result_ci: Stats_TestResult;
+		result_level: Stats_TestResult;
+		nonreg_x: array[1..5] of lreal := [1.0, 2.0, 3.0, 4.0, 5.0];
 	end
 		// Case 1: Standard dataset with mean around 100
 		Stats_t_test_1samp(data:=case1_x, mu0:=100.0, result:=result_standard);
@@ -110,6 +112,52 @@ TEST_S(test_stats_t_test_1samp)
 			// Assert: 3 -/+ t(0.975, 4) * sqrt(2.5 / 5), t(0.975, 4) = 2.7764451052
 		EXPECT_NEAR(result_ci.ci_lower, 1.0367568385, EPS);
 		EXPECT_NEAR(result_ci.ci_upper, 4.9632431615, EPS);
+
+		// Fact: conf_level = 0.95 gives the same interval as a call that omits conf_level.
+			// Act
+		Stats_t_test_1samp(data:=ci_x, mu0:=0.0, conf_level:=0.95, result:=result_level);
+			// Assert
+		EXPECT_NEAR(result_level.ci_lower, result_ci.ci_lower, 0.0);
+		EXPECT_NEAR(result_level.ci_upper, result_ci.ci_upper, 0.0);
+
+		// Fact: conf_level = 0.90 gives the 90 % interval and leaves the statistic and the p-value unchanged.
+			// Act
+		Stats_t_test_1samp(data:=ci_x, mu0:=0.0, conf_level:=0.90, result:=result_level);
+			// Assert: 3 -/+ t(0.95, 4) * sqrt(2.5 / 5), t(0.95, 4) = 2.1318467863
+		EXPECT_NEAR(result_level.ci_lower, 1.4925566809, EPS);
+		EXPECT_NEAR(result_level.ci_upper, 4.5074433191, EPS);
+		EXPECT_NEAR(result_level.statistic, result_ci.statistic, 0.0);
+		EXPECT_NEAR(result_level.pvalue, result_ci.pvalue, 0.0);
+
+		// Fact: conf_level = 0.99 gives the 99 % interval.
+			// Act
+		Stats_t_test_1samp(data:=ci_x, mu0:=0.0, conf_level:=0.99, result:=result_level);
+			// Assert: 3 -/+ t(0.995, 4) * sqrt(2.5 / 5), t(0.995, 4) = 4.6040948713
+		EXPECT_NEAR(result_level.ci_lower, -0.2555867048, EPS);
+		EXPECT_NEAR(result_level.ci_upper, 6.2555867048, EPS);
+
+		// Fact: A conf_level that is not strictly between 0 and 1 is an error.
+			// Act/Assert
+		Stats_t_test_1samp(data:=ci_x, mu0:=0.0, conf_level:=0.0, result:=result_level, eno=>result_eno);
+		EXPECT_FALSE(result_eno);
+		Stats_t_test_1samp(data:=ci_x, mu0:=0.0, conf_level:=1.0, result:=result_level, eno=>result_eno);
+		EXPECT_FALSE(result_eno);
+		Stats_t_test_1samp(data:=ci_x, mu0:=0.0, conf_level:=-0.5, result:=result_level, eno=>result_eno);
+		EXPECT_FALSE(result_eno);
+		Stats_t_test_1samp(data:=ci_x, mu0:=0.0, conf_level:=1.5, result:=result_level, eno=>result_eno);
+		EXPECT_FALSE(result_eno);
+		// A level whose upper probability rounds to 1 has no finite quantile.
+		Stats_t_test_1samp(data:=ci_x, mu0:=0.0, conf_level:=0.9999999999999999, result:=result_level, eno=>result_eno);
+		EXPECT_FALSE(result_eno);
+
+		// Fact: An array whose lower bound is not 0 is an error and leaves the result unchanged.
+			// Arrange
+		result_level.statistic := -99.0;
+			// Act
+		Stats_t_test_1samp(data:=nonreg_x, mu0:=0.0, result:=result_level, eno=>result_eno);
+			// Assert
+		EXPECT_FALSE(result_eno);
+		EXPECT_NEAR(result_level.statistic, -99.0, 0.0);
 END_TEST_S
 
 TEST_S(test_stats_t_test_ind)
@@ -149,6 +197,9 @@ TEST_S(test_stats_t_test_ind)
 		ci_x: array[0..3] of lreal := [1.0, 2.0, 3.0, 4.0];
 		ci_y: array[0..4] of lreal := [5.0, 7.0, 9.0, 11.0, 13.0];
 		result_ci: Stats_TestResult;
+		result_level: Stats_TestResult;
+		nonreg_x: array[1..5] of lreal := [1.0, 2.0, 3.0, 4.0, 5.0];
+		nonreg_y: array[1..5] of lreal := [2.0, 3.0, 4.0, 5.0, 7.0];
 	end
 		// Case 1: Equal variance - shifted by 1
 		Stats_t_test_ind(x:=case1_x, y:=case1_y, equal_var:=true, result:=result_shifted);
@@ -222,6 +273,62 @@ TEST_S(test_stats_t_test_ind)
 		EXPECT_NEAR(result_ci.df, 5.5207877462, EPS);
 		EXPECT_NEAR(result_ci.ci_lower, -10.3853680805, EPS);
 		EXPECT_NEAR(result_ci.ci_upper, -2.6146319195, EPS);
+
+		// Fact: conf_level = 0.95 gives the same interval as a call that omits conf_level.
+			// Act
+		Stats_t_test_ind(x:=ci_x, y:=ci_y, equal_var:=false, conf_level:=0.95, result:=result_level);
+			// Assert
+		EXPECT_NEAR(result_level.ci_lower, result_ci.ci_lower, 0.0);
+		EXPECT_NEAR(result_level.ci_upper, result_ci.ci_upper, 0.0);
+
+		// Fact: The Welch test follows conf_level = 0.90 and 0.99 with its fractional degrees of freedom.
+			// Act
+		Stats_t_test_ind(x:=ci_x, y:=ci_y, equal_var:=false, conf_level:=0.90, result:=result_level);
+			// Assert: -6.5 -/+ t(0.95, 5.5207877462) * 1.5545631755, t = 1.9738091556
+		EXPECT_NEAR(result_level.ci_lower, -9.5684110287, EPS);
+		EXPECT_NEAR(result_level.ci_upper, -3.4315889713, EPS);
+			// Act
+		Stats_t_test_ind(x:=ci_x, y:=ci_y, equal_var:=false, conf_level:=0.99, result:=result_level);
+			// Assert: t(0.995, 5.5207877462) = 3.8432942031
+		EXPECT_NEAR(result_level.ci_lower, -12.4746436408, EPS);
+		EXPECT_NEAR(result_level.ci_upper, -0.5253563592, EPS);
+
+		// Fact: With equal variances, conf_level = 0.90 and 0.99 use n_x + n_y - 2 degrees of freedom.
+			// Act
+		Stats_t_test_ind(x:=case1_x, y:=case1_y, equal_var:=true, conf_level:=0.90, result:=result_level);
+			// Assert: -1 -/+ t(0.95, 8) * 1, t(0.95, 8) = 1.8595480375
+		EXPECT_NEAR(result_level.ci_lower, -2.8595480375, EPS);
+		EXPECT_NEAR(result_level.ci_upper, 0.8595480375, EPS);
+			// Act
+		Stats_t_test_ind(x:=case1_x, y:=case1_y, equal_var:=true, conf_level:=0.99, result:=result_level);
+			// Assert: t(0.995, 8) = 3.3553873313
+		EXPECT_NEAR(result_level.ci_lower, -4.3553873313, EPS);
+		EXPECT_NEAR(result_level.ci_upper, 2.3553873313, EPS);
+
+		// Fact: A conf_level that is not strictly between 0 and 1 is an error.
+			// Act/Assert
+		Stats_t_test_ind(x:=case1_x, y:=case1_y, equal_var:=true, conf_level:=0.0, result:=result_level, eno=>result_eno);
+		EXPECT_FALSE(result_eno);
+		Stats_t_test_ind(x:=case1_x, y:=case1_y, equal_var:=true, conf_level:=1.0, result:=result_level, eno=>result_eno);
+		EXPECT_FALSE(result_eno);
+		Stats_t_test_ind(x:=case1_x, y:=case1_y, equal_var:=false, conf_level:=-0.5, result:=result_level, eno=>result_eno);
+		EXPECT_FALSE(result_eno);
+		Stats_t_test_ind(x:=case1_x, y:=case1_y, equal_var:=false, conf_level:=1.5, result:=result_level, eno=>result_eno);
+		EXPECT_FALSE(result_eno);
+
+		// Fact: An array whose lower bound is not 0 is an error and leaves the result unchanged.
+			// Arrange
+		result_level.statistic := -99.0;
+			// Act/Assert
+		Stats_t_test_ind(x:=nonreg_x, y:=case1_y, equal_var:=true, result:=result_level, eno=>result_eno);
+		EXPECT_FALSE(result_eno);
+		Stats_t_test_ind(x:=case1_x, y:=nonreg_y, equal_var:=true, result:=result_level, eno=>result_eno);
+		EXPECT_FALSE(result_eno);
+		Stats_t_test_ind(x:=nonreg_x, y:=case1_y, equal_var:=false, result:=result_level, eno=>result_eno);
+		EXPECT_FALSE(result_eno);
+		Stats_t_test_ind(x:=case1_x, y:=nonreg_y, equal_var:=false, result:=result_level, eno=>result_eno);
+		EXPECT_FALSE(result_eno);
+		EXPECT_NEAR(result_level.statistic, -99.0, 0.0);
 END_TEST_S
 
 TEST_S(test_stats_t_test_paired)
@@ -270,6 +377,7 @@ TEST_S(test_stats_t_test_paired)
 		nonreg_x: array[1..5] of lreal := [1.0, 2.0, 3.0, 4.0, 5.0];
 		nonreg_y: array[1..5] of lreal := [1.1, 2.1, 2.9, 4.1, 4.9];
 		result_ci: Stats_TestResult;
+		result_level: Stats_TestResult;
 	end
 		// Case 1: Small varying differences
 		Stats_t_test_paired(x:=case1_x, y:=case1_y, result:=result1);
@@ -351,6 +459,36 @@ TEST_S(test_stats_t_test_paired)
 			// Assert: -0.02 -/+ t(0.975, 4) * 0.0489897949
 		EXPECT_NEAR(result_ci.ci_lower, -0.1560174761, EPS);
 		EXPECT_NEAR(result_ci.ci_upper, 0.1160174761, EPS);
+
+		// Fact: conf_level = 0.95 gives the same interval as a call that omits conf_level.
+			// Act
+		Stats_t_test_paired(x:=case1_x, y:=case1_y, conf_level:=0.95, result:=result_level);
+			// Assert
+		EXPECT_NEAR(result_level.ci_lower, result_ci.ci_lower, 0.0);
+		EXPECT_NEAR(result_level.ci_upper, result_ci.ci_upper, 0.0);
+
+		// Fact: conf_level = 0.90 and 0.99 give the 90 % and the 99 % interval of the mean difference.
+			// Act
+		Stats_t_test_paired(x:=case1_x, y:=case1_y, conf_level:=0.90, result:=result_level);
+			// Assert: -0.02 -/+ t(0.95, 4) * 0.0489897949, t(0.95, 4) = 2.1318467863
+		EXPECT_NEAR(result_level.ci_lower, -0.1244387367, EPS);
+		EXPECT_NEAR(result_level.ci_upper, 0.0844387367, EPS);
+			// Act
+		Stats_t_test_paired(x:=case1_x, y:=case1_y, conf_level:=0.99, result:=result_level);
+			// Assert: t(0.995, 4) = 4.6040948713
+		EXPECT_NEAR(result_level.ci_lower, -0.2455536632, EPS);
+		EXPECT_NEAR(result_level.ci_upper, 0.2055536632, EPS);
+
+		// Fact: A conf_level that is not strictly between 0 and 1 is an error.
+			// Act/Assert
+		Stats_t_test_paired(x:=case1_x, y:=case1_y, conf_level:=0.0, result:=result_level, eno=>result_eno);
+		EXPECT_FALSE(result_eno);
+		Stats_t_test_paired(x:=case1_x, y:=case1_y, conf_level:=1.0, result:=result_level, eno=>result_eno);
+		EXPECT_FALSE(result_eno);
+		Stats_t_test_paired(x:=case1_x, y:=case1_y, conf_level:=-0.5, result:=result_level, eno=>result_eno);
+		EXPECT_FALSE(result_eno);
+		Stats_t_test_paired(x:=case1_x, y:=case1_y, conf_level:=1.5, result:=result_level, eno=>result_eno);
+		EXPECT_FALSE(result_eno);
 
 		// Fact: An array whose lower bound is not 0 is an error.
 			// Act/Assert

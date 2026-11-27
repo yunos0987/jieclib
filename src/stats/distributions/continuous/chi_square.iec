@@ -159,7 +159,7 @@ function Stats_chi_square_ppf: lreal
 		df: lreal;
 	end
 	var_temp
-		x_low, x_high, x_mid, cdf_low, cdf_high, cdf_mid, cdf_val, delta: lreal;
+		x_low, x_high, x_mid, cdf_high, cdf_val, delta: lreal;
 		x_next, x_tail, shape, work, log_tail, gln, slope, log_step: lreal;
 		i, j: dint;
 		ok, found, has_step: bool;

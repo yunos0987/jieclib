@@ -102,6 +102,8 @@ TEST_S(test_stats_spearman)
 		rank_x_work, rank_y_work: array[0..9] of lreal;
 	end
 	var result: lreal; end
+	var x_s_const: array[0..4] of lreal := [3.0, 3.0, 3.0, 3.0, 3.0]; end
+	var result_eno: bool; end
 		// Spearman basic/monotonic
 		result := Stats_spearman(x:=x_pos, y:=y_spearman_basic, idx_x:=idx_x, idx_y:=idx_y, x_work:=x_work, y_work:=x_work, rank_x_work:=rank_x_work, rank_y_work:=rank_y_work);
 		EXPECT_NEAR(1.0, result, EPS);
@@ -119,6 +121,21 @@ TEST_S(test_stats_spearman)
 		EXPECT_NEAR(1.0, result, EPS);
 		result := Stats_spearman(x:=x_s_nonmono, y:=y_s_nonmono, idx_x:=idx_x, idx_y:=idx_y, x_work:=x_work, y_work:=y_work, rank_x_work:=rank_x_work, rank_y_work:=rank_y_work);
 		EXPECT_NEAR(-0.9, result, EPS);
+
+		// Fact: A constant sample (all ranks equal, undefined correlation) is an error, as in Stats_pearson.
+			// Act/Assert
+		result := Stats_spearman(x:=x_s_const, y:=x_pos, idx_x:=idx_x, idx_y:=idx_y, x_work:=x_work, y_work:=y_work, rank_x_work:=rank_x_work, rank_y_work:=rank_y_work, eno=>result_eno);
+		EXPECT_FALSE(result_eno);
+		result := Stats_spearman(x:=x_pos, y:=x_s_const, idx_x:=idx_x, idx_y:=idx_y, x_work:=x_work, y_work:=y_work, rank_x_work:=rank_x_work, rank_y_work:=rank_y_work, eno=>result_eno);
+		EXPECT_FALSE(result_eno);
+		result := Stats_pearson(x:=x_s_const, y:=x_pos, eno=>result_eno);
+		EXPECT_FALSE(result_eno);
+
+		// Fact: The same call with a sample that is not constant succeeds.
+			// Act
+		result := Stats_spearman(x:=x_pos, y:=y_spearman_basic, idx_x:=idx_x, idx_y:=idx_y, x_work:=x_work, y_work:=y_work, rank_x_work:=rank_x_work, rank_y_work:=rank_y_work, eno=>result_eno);
+			// Assert
+		EXPECT_TRUE(result_eno);
 END_TEST_S
 
 {#undef EPS}

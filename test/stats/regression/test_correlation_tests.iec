@@ -63,26 +63,26 @@ TEST_S(test_stats_pearson_correlation_normal)
 
 		// Strong positive correlation
 		Stats_test_pearson_correlation(x:=x_strong_pos, y:=y_strong_pos, result:=result);
-		EXPECT_NEAR(0.999190732505, result.statistic, 0.001);
-		EXPECT_NEAR(0.000000982106, result.pvalue, 1.0e-6);
+		EXPECT_NEAR(0.999190732505, result.statistic, EPS);
+		EXPECT_NEAR(9.821058181703123e-07, result.pvalue, 1.0e-12);
 		EXPECT_NEAR(4.0, result.df, EPS);
 
 		// Weak positive correlation
 		Stats_test_pearson_correlation(x:=x_weak, y:=y_weak, result:=result);
-		EXPECT_NEAR(0.774596669241, result.statistic, 0.001);
-		EXPECT_NEAR(0.124027062658, result.pvalue, 0.001);
+		EXPECT_NEAR(0.774596669241, result.statistic, EPS);
+		EXPECT_NEAR(0.124027062658, result.pvalue, EPS);
 		EXPECT_NEAR(3.0, result.df, EPS);
 
 		// No correlation
 		Stats_test_pearson_correlation(x:=x_none, y:=y_none, result:=result);
-		EXPECT_NEAR(-0.300000000000, result.statistic, 0.001);
-		EXPECT_NEAR(0.623837664781, result.pvalue, 0.001);
+		EXPECT_NEAR(-0.300000000000, result.statistic, EPS);
+		EXPECT_NEAR(0.623837664781, result.pvalue, EPS);
 		EXPECT_NEAR(3.0, result.df, EPS);
 
 		// Negative correlation
 		Stats_test_pearson_correlation(x:=x_neg, y:=y_neg, result:=result);
-		EXPECT_NEAR(-0.802955068547, result.statistic, 0.001);
-		EXPECT_NEAR(0.029676501378, result.pvalue, 0.001);
+		EXPECT_NEAR(-0.802955068547, result.statistic, EPS);
+		EXPECT_NEAR(0.029676501378, result.pvalue, EPS);
 		EXPECT_NEAR(5.0, result.df, EPS);
 
 		// Large array perfect positive

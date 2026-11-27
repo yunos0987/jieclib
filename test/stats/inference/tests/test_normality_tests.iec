@@ -46,6 +46,11 @@ TEST_S(test_stats_jarque_bera)
 
 		result: Stats_TestResult;
 		result_eno: bool;
+		// The expected values have 10 decimals. The p-value of a chi-square
+		// distribution with 2 degrees of freedom is exp(-JB / 2).
+		JB_EPS: lreal constant := 1.0e-9;
+		x_from_1: array[1..5] of lreal := [-2.0, -1.0, 0.0, 1.0, 2.5];
+		x_from_0: array[0..4] of lreal := [-2.0, -1.0, 0.0, 1.0, 2.5];
 	end
 		// Edge case: n < 4 should return default values
 		Stats_jarque_bera(data:=x_min_n3, result:=result, eno=>result_eno);
@@ -53,58 +58,73 @@ TEST_S(test_stats_jarque_bera)
 
 		// Edge case: n = 4 (minimum valid)
 		Stats_jarque_bera(data:=x_min_n4, result:=result);
-		EXPECT_NEAR(0.3082666667, result.statistic, 0.001);
-		EXPECT_NEAR(0.8571577257, result.pvalue, 0.001);
+		EXPECT_NEAR(0.3082666667, result.statistic, JB_EPS);
+		EXPECT_NEAR(0.8571577257, result.pvalue, JB_EPS);
 		EXPECT_NEAR(2.0, result.df, EPS);
 
 		// Uniform distribution (moderate skewness and kurtosis)
 		Stats_jarque_bera(data:=x_uniform, result:=result);
-		EXPECT_NEAR(0.6244872972, result.statistic, 0.001);
-		EXPECT_NEAR(0.7318032037, result.pvalue, 0.001);
+		EXPECT_NEAR(0.6244872972, result.statistic, JB_EPS);
+		EXPECT_NEAR(0.7318032037, result.pvalue, JB_EPS);
 
 		// Nearly normal distribution
 		Stats_jarque_bera(data:=x_nearly_normal, result:=result);
-		EXPECT_NEAR(0.6889119951, result.statistic, 0.001);
-		EXPECT_NEAR(0.7086057319, result.pvalue, 0.001);
+		EXPECT_NEAR(0.6889119951, result.statistic, JB_EPS);
+		EXPECT_NEAR(0.7086057319, result.pvalue, JB_EPS);
 
 		// Symmetric distribution
 		Stats_jarque_bera(data:=x_symmetric, result:=result);
-		EXPECT_NEAR(0.3520833333, result.statistic, 0.001);
-		EXPECT_NEAR(0.8385830416, result.pvalue, 0.001);
+		EXPECT_NEAR(0.3520833333, result.statistic, JB_EPS);
+		EXPECT_NEAR(0.8385830416, result.pvalue, JB_EPS);
 
 		// Right-skewed distribution
 		Stats_jarque_bera(data:=x_right_skewed, result:=result);
-		EXPECT_NEAR(2.3245085165, result.statistic, 0.001);
-		EXPECT_NEAR(0.3127802980, result.pvalue, 0.001);
+		EXPECT_NEAR(2.3245085165, result.statistic, JB_EPS);
+		EXPECT_NEAR(0.3127802980, result.pvalue, JB_EPS);
 
 		// Left-skewed distribution
 		Stats_jarque_bera(data:=x_left_skewed, result:=result);
-		EXPECT_NEAR(1.7820584745, result.statistic, 0.001);
-		EXPECT_NEAR(0.4102333080, result.pvalue, 0.001);
+		EXPECT_NEAR(1.7820584745, result.statistic, JB_EPS);
+		EXPECT_NEAR(0.4102333080, result.pvalue, JB_EPS);
 
 		// Highly skewed distribution
 		Stats_jarque_bera(data:=x_highly_skewed, result:=result);
-		EXPECT_NEAR(4.7418090170, result.statistic, 0.001);
-		EXPECT_NEAR(0.0933962104, result.pvalue, 0.001);
+		EXPECT_NEAR(4.7418090170, result.statistic, JB_EPS);
+		EXPECT_NEAR(0.0933962104, result.pvalue, JB_EPS);
 
 		// Platykurtic (flat) distribution
 		Stats_jarque_bera(data:=x_platykurtic, result:=result);
-		EXPECT_NEAR(0.1666666667, result.statistic, 0.001);
-		EXPECT_NEAR(0.9200444146, result.pvalue, 0.001);
+		EXPECT_NEAR(0.1666666667, result.statistic, JB_EPS);
+		EXPECT_NEAR(0.9200444146, result.pvalue, JB_EPS);
 
 		// Leptokurtic (peaked) distribution
 		Stats_jarque_bera(data:=x_leptokurtic, result:=result);
-		EXPECT_NEAR(0.2757751851, result.statistic, 0.001);
-		EXPECT_NEAR(0.8711966152, result.pvalue, 0.001);
+		EXPECT_NEAR(0.2757751851, result.statistic, JB_EPS);
+		EXPECT_NEAR(0.8711966152, result.pvalue, JB_EPS);
 
 		// Bimodal distribution
 		Stats_jarque_bera(data:=x_bimodal, result:=result);
-		EXPECT_NEAR(1.0000000000, result.statistic, 0.001);
-		EXPECT_NEAR(0.6065306597, result.pvalue, 0.001);
+		EXPECT_NEAR(1.0000000000, result.statistic, JB_EPS);
+		EXPECT_NEAR(0.6065306597, result.pvalue, JB_EPS);
 
 		// Constant values (zero variance) - NaN case
 		Stats_jarque_bera(data:=x_constant_low, result:=result, eno=>result_eno);
 		EXPECT_FALSE(result_eno);
+
+		// Fact: An array whose lower bound is not 0 is an error and leaves the result unchanged.
+			// Arrange
+		result.statistic := -99.0;
+			// Act
+		Stats_jarque_bera(data:=x_from_1, result:=result, eno=>result_eno);
+			// Assert
+		EXPECT_FALSE(result_eno);
+		EXPECT_NEAR(-99.0, result.statistic, 0.0);
+
+		// Fact: The same data in a regular array is accepted.
+			// Act
+		Stats_jarque_bera(data:=x_from_0, result:=result, eno=>result_eno);
+			// Assert
+		EXPECT_TRUE(result_eno);
 END_TEST_S
 
 TEST_S(test_stats_shapiro_wilk)

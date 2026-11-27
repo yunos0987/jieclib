@@ -20,7 +20,9 @@ d = (mean_x - mean_y) / pooled_std
 @input n_y 先頭 n_y 個を使用する。
   デフォルト値: -1
 @return 計算結果。
-@error 入力値が不正な場合。}*)
+@error 入力値が不正な場合。
+  It is also an error when the pooled standard deviation is 0 (both groups
+  are constant), because the effect size is undefined.}*)
 function Stats_cohens_d: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -72,7 +74,8 @@ function Stats_cohens_d: lreal
 
 	pooled_std := sqrt(((dint_to_lreal(actual_nx) - 1.0) * var_x + (dint_to_lreal(actual_ny) - 1.0) * var_y) / (dint_to_lreal(actual_nx) + dint_to_lreal(actual_ny) - 2.0));
 	if pooled_std < 1e-15 then
-		Stats_cohens_d := 0.0;
+		// Both groups are constant: the effect size is undefined
+		eno := false;
 		return;
 	end_if;
 
@@ -90,7 +93,9 @@ g = d * (1 - 3/(4*(n_x+n_y-2)-1))
 @input n_y 先頭 n_y 個を使用する。
   デフォルト値: -1
 @return 計算結果。
-@error 入力値が不正な場合。}*)
+@error 入力値が不正な場合。
+  It is also an error when the pooled standard deviation is 0 (both groups
+  are constant), because the effect size is undefined.}*)
 function Stats_hedges_g: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out

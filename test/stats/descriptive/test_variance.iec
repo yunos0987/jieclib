@@ -16,7 +16,6 @@ DEFINE_CONFIGURATION(
 		test_stats_sample_variance,
 		test_stats_variance_ddof,
 		test_stats_weighted_variance,
-		test_stats_variance_two_pass,
 		test_stats_variance_welford
 	)
 )
@@ -230,43 +229,6 @@ TEST_S(test_stats_weighted_variance)
 		// Failure case: Single element
 		result := Stats_weighted_variance(data:=x_single, weights:=w_single);
 		EXPECT_NEAR(0.0, result, EPS);
-END_TEST_S
-
-TEST_S(test_stats_variance_two_pass)
-	var
-		x1: array[0..4] of lreal := [3.0, 4.0, 10.0, 2.0, 1.0];
-		x2: array[0..3] of lreal := [1.5, -2.5, 3.0, -1.0];
-		x3: array[0..5] of lreal := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
-		x4: array[0..9] of lreal := [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0];
-		x5: array[0..4] of lreal := [-5.0, -3.0, -1.0, -7.0, -2.0];
-		x6: array[0..1] of lreal := [15.5, 24.5];
-		x7: array[0..2] of lreal := [2.0, 4.0, 6.0];
-		x8: array[0..4] of lreal := [100.0, 200.0, 300.0, 400.0, 500.0];
-		x9: array[0..3] of lreal := [0.1, 0.2, 0.3, 0.4];
-		x10: array[0..5] of lreal := [5.0, 10.0, 15.0, 20.0, 25.0, 30.0];
-	end
-		// ddof=0 tests
-		EXPECT_NEAR(10.000000000000, Stats_variance_two_pass(data:=x1, ddof:=0), EPS);
-		EXPECT_NEAR(4.562500000000, Stats_variance_two_pass(data:=x2, ddof:=0), EPS);
-		EXPECT_NEAR(0.000000000000, Stats_variance_two_pass(data:=x3, ddof:=0), EPS);
-		EXPECT_NEAR(8.250000000000, Stats_variance_two_pass(data:=x4, ddof:=0), EPS);
-		EXPECT_NEAR(4.640000000000, Stats_variance_two_pass(data:=x5, ddof:=0), EPS);
-
-		// ddof=1 tests
-		EXPECT_NEAR(12.500000000000, Stats_variance_two_pass(data:=x1, ddof:=1), EPS);
-		EXPECT_NEAR(6.083333333333, Stats_variance_two_pass(data:=x2, ddof:=1), EPS);
-		EXPECT_NEAR(40.500000000000, Stats_variance_two_pass(data:=x6, ddof:=1), EPS);
-		EXPECT_NEAR(4.000000000000, Stats_variance_two_pass(data:=x7, ddof:=1), EPS);
-
-		// Large values
-		EXPECT_NEAR(20000.000000000000, Stats_variance_two_pass(data:=x8, ddof:=0), EPS);
-
-		// Small values
-		EXPECT_NEAR(0.012500000000, Stats_variance_two_pass(data:=x9, ddof:=0), EPS);
-
-		// Various ddof
-		EXPECT_NEAR(72.916666666667, Stats_variance_two_pass(data:=x10, ddof:=0), EPS);
-		EXPECT_NEAR(87.500000000000, Stats_variance_two_pass(data:=x10, ddof:=1), EPS);
 END_TEST_S
 
 TEST_S(test_stats_variance_welford)

@@ -37,7 +37,7 @@ TEST_S(test_stats_mean_absolute_deviation)
 		EXPECT_NEAR(2.4, Stats_mean_absolute_deviation(data:=x_1), EPS);
 		EXPECT_NEAR(1.5, Stats_mean_absolute_deviation(data:=x_2), EPS);
 		EXPECT_NEAR(3.36, Stats_mean_absolute_deviation(data:=x_3), EPS);
-		EXPECT_NEAR(0.666666666666667, Stats_mean_absolute_deviation(data:=x_4), 1.0e-6);
+		EXPECT_NEAR(0.666666666666667, Stats_mean_absolute_deviation(data:=x_4), EPS);
 		EXPECT_NEAR(0.0, Stats_mean_absolute_deviation(data:=x_5), EPS);
 		EXPECT_NEAR(5.0, Stats_mean_absolute_deviation(data:=x_6), EPS);
 		EXPECT_NEAR(120.0, Stats_mean_absolute_deviation(data:=x_7), EPS);
@@ -88,22 +88,24 @@ TEST_S(test_stats_median_absolute_deviation)
 		zero_n_eno: bool;
 	end
 		result := Stats_median_absolute_deviation(data:=x_mad1, work1:=work1_mad1, work2:=work2_mad1, work3:=work3_mad1);
-		EXPECT_NEAR(1.0, result, 0.5);
+		// median 3, |x - 3| = [2, 1, 0, 1, 2], median 1
+		EXPECT_NEAR(1.0, result, EPS);
 
 		result := Stats_median_absolute_deviation(data:=x_mad2, work1:=work1_mad2, work2:=work2_mad2, work3:=work3_mad2);
-		EXPECT_GT_LREAL(result, 0.0);
-		EXPECT_LT_LREAL(result, 3.0);
+		// median 2, |x - 2| = [1, 1, 0, 0, 2, 4, 7], median 1
+		EXPECT_NEAR(1.0, result, EPS);
 
 		result := Stats_median_absolute_deviation(data:=x_add1, work1:=work1_add1, work2:=work2_add1, work3:=work3_add1);
-		EXPECT_GT_LREAL(result, 5.0);
-		EXPECT_LT_LREAL(result, 15.0);
+		// median 22.5, |x - 22.5| = [12.5, 7.5, 2.5, 2.5, 7.5, 12.5], median 7.5
+		EXPECT_NEAR(7.5, result, EPS);
 
 		result := Stats_median_absolute_deviation(data:=x_add2, work1:=work1_add2, work2:=work2_add2, work3:=work3_add2);
-		EXPECT_GT_LREAL(result, 30.0);
-		EXPECT_LT_LREAL(result, 80.0);
+		// median 175, |x - 175| = [75, 25, 25, 75], median 50
+		EXPECT_NEAR(50.0, result, EPS);
 
 		result := Stats_median_absolute_deviation(data:=x_add3, work1:=work1_add3, work2:=work2_add3, work3:=work3_add3);
-		EXPECT_NEAR(2.0, result, 0.01);
+		// median 14, |x - 14| = [4, 2, 0, 2, 4], median 2
+		EXPECT_NEAR(2.0, result, EPS);
 
 		result := Stats_median_absolute_deviation(data:=x_identical, work1:=work1_identical, work2:=work2_identical, work3:=work3_identical);
 		EXPECT_NEAR(0.0, result, EPS);
@@ -112,14 +114,16 @@ TEST_S(test_stats_median_absolute_deviation)
 		EXPECT_NEAR(0.0, result, EPS);
 
 		result := Stats_median_absolute_deviation(data:=x_large, work1:=work1_large, work2:=work2_large, work3:=work3_large);
-		EXPECT_NEAR(1000.0, result, 10.0);
+		// median 3000, |x - 3000| = [2000, 1000, 0, 1000, 2000], median 1000
+		EXPECT_NEAR(1000.0, result, EPS);
 
 		result := Stats_median_absolute_deviation(data:=x_negative, work1:=work1_negative, work2:=work2_negative, work3:=work3_negative);
-		EXPECT_NEAR(3.0, result, 0.1);
+		// median 0, |x| = [5, 3, 0, 3, 5], median 3
+		EXPECT_NEAR(3.0, result, EPS);
 
 		result := Stats_median_absolute_deviation(data:=x_symmetric, work1:=work1_symmetric, work2:=work2_symmetric, work3:=work3_symmetric);
-		EXPECT_GT_LREAL(result, 0.0);
-		EXPECT_LT_LREAL(result, 3.5);
+		// median 3.5, |x - 3.5| = [2.5, 1.5, 0.5, 0.5, 1.5, 2.5], median 1.5
+		EXPECT_NEAR(1.5, result, EPS);
 
 		// Fact: n = 0 (no element to use) is an error.
 			// Act

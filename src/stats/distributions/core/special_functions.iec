@@ -148,7 +148,7 @@ function Stats_gamma: lreal
 		x: lreal;
 	end
 	var_temp
-		result, work_x, sin_val, gamma_complement: lreal;
+		work_x, sin_val, gamma_complement: lreal;
 		z, sum_val, base, pi: lreal;
 		g, c0, c1, c2, c3, c4, c5, c6: lreal;
 		coef7, coef8, half_pow: lreal;
@@ -226,7 +226,7 @@ function Stats_lgamma: lreal
 		x: lreal;
 	end
 	var_temp
-		result, work_x, sin_val, lgamma_complement: lreal;
+		work_x, sin_val, lgamma_complement: lreal;
 		z, sum_val, base, pi: lreal;
 		g, c0, c1, c2, c3, c4, c5, c6: lreal;
 		coef7, coef8: lreal;
@@ -617,10 +617,7 @@ function Stats_beta_incomplete: lreal
 	end
 	var_temp
 		bt, result: lreal;
-		qab, qap, qam, c, d, h, m2: lreal;
-		aa: lreal;
 		lg_a, lg_b, lg_ab, comp, log_comp, cf_val: lreal;
-		m: dint;
 		ok_a, ok_b, ok_ab, ok_cf: bool;
 	end
 		if x < 0.0 or x > 1.0 or a <= 0.0 or b <= 0.0 then

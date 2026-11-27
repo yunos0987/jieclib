@@ -7,7 +7,6 @@
 
 {#include <sys.iec>}
 {#include <array/array.iec>}
-{#include <array/copy.iec>}
 
 (*{doc 最頻値（単一値。複数出現数が同じなら最小のもの）
 @inout data サンプルデータを含む配列。
