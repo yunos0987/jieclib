@@ -24,6 +24,7 @@ DEFINE_CONFIGURATION(
 
 // Stats_poisson_pmf: Probability mass function
 TEST_S(test_stats_poisson_pmf)
+	var ok: bool; end
 	var result: lreal; end
 	var pmf1, pmf2: lreal; end
 		// ========== Basic cases (lambda=3) ==========
@@ -79,10 +80,34 @@ TEST_S(test_stats_poisson_pmf)
 		pmf2 := Stats_poisson_pmf(k:=5, lambda:=5.0);
 		EXPECT_TRUE(pmf1 > 0.0);
 		EXPECT_TRUE(pmf2 > 0.0);
+
+	// Fact: The PMF does not overflow for a large k (k = 150, where 150! is above 1e262).
+		// Act
+		result := Stats_poisson_pmf(k:=150, lambda:=140.0, eno=>ok);
+		// Assert
+		// Reference: exact rational arithmetic and a 50-digit exp (Python decimal).
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(0.0229659531402237124, result, 1.0e-13);
+
+	// Fact: The PMF does not overflow for k = lambda = 1000.
+		// Act
+		result := Stats_poisson_pmf(k:=1000, lambda:=1000.0, eno=>ok);
+		// Assert
+		// Reference: exact rational arithmetic and a 50-digit exp (Python decimal).
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(0.0126146113487214997, result, 1.0e-12);
+
+	// Fact: P(X = 0) is exactly exp(-lambda), and it does not exceed 1 for a tiny lambda.
+		// Act
+		result := Stats_poisson_pmf(k:=0, lambda:=3.0);
+		// Assert
+		EXPECT_NEAR(exp(-3.0), result, 0.0);
+		EXPECT_NEAR(1.0, Stats_poisson_pmf(k:=0, lambda:=1.0e-20), 0.0);
 END_TEST_S
 
 // Stats_poisson_cdf: Cumulative distribution function
 TEST_S(test_stats_poisson_cdf)
+	var ok: bool; end
 	var result: lreal; end
 	var cdf1, cdf2, cdf3: lreal; end
 		// ========== Basic cases (lambda=3) ==========
@@ -136,6 +161,37 @@ TEST_S(test_stats_poisson_cdf)
 		// CDF at k=0 equals PMF at k=0
 		result := Stats_poisson_cdf(k:=0, lambda:=2.0);
 		EXPECT_NEAR(Stats_poisson_pmf(k:=0, lambda:=2.0), result, 1.0e-6);
+
+	// Fact: The CDF does not underflow for a large lambda (exp(-800) is 0 in LREAL).
+		// Act
+		result := Stats_poisson_cdf(k:=800, lambda:=800.0, eno=>ok);
+		// Assert
+		// Reference: exact rational arithmetic and a 50-digit exp (Python decimal).
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(0.509401657999942393, result, 1.0e-11);
+
+	// Fact: The CDF keeps its relative precision in the lower tail.
+		// Act
+		result := Stats_poisson_cdf(k:=2, lambda:=50.0, eno=>ok);
+		// Assert
+		// Reference: exact rational arithmetic and a 50-digit exp (Python decimal).
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(2.50930355220105704e-19, result, 2.6e-30);
+
+	// Fact: The CDF is accurate to 1e-14 near 1.
+		// Act
+		result := Stats_poisson_cdf(k:=10, lambda:=3.0, eno=>ok);
+		// Assert
+		// Reference: exact rational arithmetic and a 50-digit exp (Python decimal).
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(0.999707663049352663, result, 1.0e-14);
+
+	// Fact: The CDF for lambda = 0 is 1.
+		// Act
+		result := Stats_poisson_cdf(k:=0, lambda:=0.0, eno=>ok);
+		// Assert
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(1.0, result, 0.0);
 END_TEST_S
 
 // Stats_poisson_mean: Mean of Poisson distribution

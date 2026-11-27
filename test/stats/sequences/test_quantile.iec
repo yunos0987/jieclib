@@ -116,46 +116,104 @@ TEST_S(test_stats_quantile_types)
 	var
 		x: array[0..5] of lreal := [1.0, 2.0, 3.0, 4.0, 5.0, 6.0];
 		work: array[0..5] of lreal;
+		x_three: array[0..2] of lreal := [1.0, 2.0, 3.0];
+		work_three: array[0..2] of lreal;
+		x_four: array[0..3] of lreal := [1.0, 2.0, 3.0, 4.0];
+		work_four: array[0..3] of lreal;
+		x_ten: array[0..9] of lreal := [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0];
+		work_ten: array[0..9] of lreal;
+		x_one: array[0..0] of lreal := [7.5];
+		work_one: array[0..0] of lreal;
+		type_result: lreal;
+		type_eno: bool;
 	end
-		// Test quantile_type=1: [0..n-1] 下側順序統計量 切り下げ
+		// Fact: Type 1 is the inverse of the empirical distribution function: x(ceil(n * p)).
+		// R: quantile(1:6, c(0, .25, .5, .75, .9, 1), type=1) = 1 2 3 5 6 6
 		EXPECT_NEAR(1.0, Stats_quantile(data:=x, work:=work, p:=0.0, quantile_type:=1), EPS);
 		EXPECT_NEAR(2.0, Stats_quantile(data:=x, work:=work, p:=0.25, quantile_type:=1), EPS);
 		EXPECT_NEAR(3.0, Stats_quantile(data:=x, work:=work, p:=0.5, quantile_type:=1), EPS);
-		EXPECT_NEAR(4.0, Stats_quantile(data:=x, work:=work, p:=0.75, quantile_type:=1), EPS);
-		EXPECT_NEAR(5.0, Stats_quantile(data:=x, work:=work, p:=0.9, quantile_type:=1), EPS);
+		EXPECT_NEAR(5.0, Stats_quantile(data:=x, work:=work, p:=0.75, quantile_type:=1), EPS);
+		EXPECT_NEAR(6.0, Stats_quantile(data:=x, work:=work, p:=0.9, quantile_type:=1), EPS);
 		EXPECT_NEAR(6.0, Stats_quantile(data:=x, work:=work, p:=1.0, quantile_type:=1), EPS);
 
-		// Test quantile_type=2: [0..n-1] 上側順序統計量 切り上げ
+		// Fact: Type 2 is type 1 with the mean of x(j) and x(j+1) where n * p is an integer j.
+		// R: quantile(1:6, c(0, .25, .5, .75, .9, 1), type=2) = 1 2 3.5 5 6 6
 		EXPECT_NEAR(1.0, Stats_quantile(data:=x, work:=work, p:=0.0, quantile_type:=2), EPS);
-		EXPECT_NEAR(3.0, Stats_quantile(data:=x, work:=work, p:=0.25, quantile_type:=2), EPS);
-		EXPECT_NEAR(4.0, Stats_quantile(data:=x, work:=work, p:=0.5, quantile_type:=2), EPS);
+		EXPECT_NEAR(2.0, Stats_quantile(data:=x, work:=work, p:=0.25, quantile_type:=2), EPS);
+		EXPECT_NEAR(3.5, Stats_quantile(data:=x, work:=work, p:=0.5, quantile_type:=2), EPS);
 		EXPECT_NEAR(5.0, Stats_quantile(data:=x, work:=work, p:=0.75, quantile_type:=2), EPS);
 		EXPECT_NEAR(6.0, Stats_quantile(data:=x, work:=work, p:=0.9, quantile_type:=2), EPS);
 		EXPECT_NEAR(6.0, Stats_quantile(data:=x, work:=work, p:=1.0, quantile_type:=2), EPS);
 
-		// Test quantile_type=3: [0..n-1] 下上の平均 中央値
-		EXPECT_NEAR(1.5, Stats_quantile(data:=x, work:=work, p:=0.0, quantile_type:=3), EPS);
-		EXPECT_NEAR(2.5, Stats_quantile(data:=x, work:=work, p:=0.25, quantile_type:=3), EPS);
-		EXPECT_NEAR(3.5, Stats_quantile(data:=x, work:=work, p:=0.5, quantile_type:=3), EPS);
-		EXPECT_NEAR(4.5, Stats_quantile(data:=x, work:=work, p:=0.75, quantile_type:=3), EPS);
-		EXPECT_NEAR(5.5, Stats_quantile(data:=x, work:=work, p:=0.9, quantile_type:=3), EPS);
+		// Fact: Type 3 is the order statistic nearest to n * p, the even one on a tie.
+		// R: quantile(1:6, c(0, .25, .5, .75, .9, 1), type=3) = 1 2 3 4 5 6
+		EXPECT_NEAR(1.0, Stats_quantile(data:=x, work:=work, p:=0.0, quantile_type:=3), EPS);
+		EXPECT_NEAR(2.0, Stats_quantile(data:=x, work:=work, p:=0.25, quantile_type:=3), EPS);
+		EXPECT_NEAR(3.0, Stats_quantile(data:=x, work:=work, p:=0.5, quantile_type:=3), EPS);
+		EXPECT_NEAR(4.0, Stats_quantile(data:=x, work:=work, p:=0.75, quantile_type:=3), EPS);
+		EXPECT_NEAR(5.0, Stats_quantile(data:=x, work:=work, p:=0.9, quantile_type:=3), EPS);
 		EXPECT_NEAR(6.0, Stats_quantile(data:=x, work:=work, p:=1.0, quantile_type:=3), EPS);
 
-		// Test quantile_type=4: [0..n-1] 最近傍値
+		// Fact: Type 4 interpolates the empirical distribution function linearly (position n * p).
+		// R: quantile(1:6, c(0, .25, .5, .75, .9, 1), type=4) = 1 1.5 3 4.5 5.4 6
 		EXPECT_NEAR(1.0, Stats_quantile(data:=x, work:=work, p:=0.0, quantile_type:=4), EPS);
-		EXPECT_NEAR(2.0, Stats_quantile(data:=x, work:=work, p:=0.25, quantile_type:=4), EPS);
-		EXPECT_NEAR(4.0, Stats_quantile(data:=x, work:=work, p:=0.5, quantile_type:=4), EPS);
-		EXPECT_NEAR(5.0, Stats_quantile(data:=x, work:=work, p:=0.75, quantile_type:=4), EPS);
-		EXPECT_NEAR(6.0, Stats_quantile(data:=x, work:=work, p:=0.9, quantile_type:=4), EPS);
+		EXPECT_NEAR(1.5, Stats_quantile(data:=x, work:=work, p:=0.25, quantile_type:=4), EPS);
+		EXPECT_NEAR(3.0, Stats_quantile(data:=x, work:=work, p:=0.5, quantile_type:=4), EPS);
+		EXPECT_NEAR(4.5, Stats_quantile(data:=x, work:=work, p:=0.75, quantile_type:=4), EPS);
+		EXPECT_NEAR(5.4, Stats_quantile(data:=x, work:=work, p:=0.9, quantile_type:=4), EPS);
 		EXPECT_NEAR(6.0, Stats_quantile(data:=x, work:=work, p:=1.0, quantile_type:=4), EPS);
 
-		// Test quantile_type=7: [0..n-1] 線形補間
+		// Fact: Type 7 interpolates linearly at position (n - 1) * p + 1.
 		EXPECT_NEAR(1.0, Stats_quantile(data:=x, work:=work, p:=0.0, quantile_type:=7), EPS);
 		EXPECT_NEAR(2.25, Stats_quantile(data:=x, work:=work, p:=0.25, quantile_type:=7), EPS);
 		EXPECT_NEAR(3.5, Stats_quantile(data:=x, work:=work, p:=0.5, quantile_type:=7), EPS);
 		EXPECT_NEAR(4.75, Stats_quantile(data:=x, work:=work, p:=0.75, quantile_type:=7), EPS);
 		EXPECT_NEAR(5.5, Stats_quantile(data:=x, work:=work, p:=0.9, quantile_type:=7), EPS);
 		EXPECT_NEAR(6.0, Stats_quantile(data:=x, work:=work, p:=1.0, quantile_type:=7), EPS);
+
+		// Fact: The median of [1, 2, 3] is 2 for types 1, 2, 3 and 7 and 1.5 for type 4, and p = 0 gives the minimum.
+			// Act/Assert
+		EXPECT_NEAR(2.0, Stats_quantile(data:=x_three, work:=work_three, p:=0.5, quantile_type:=1), EPS);
+		EXPECT_NEAR(2.0, Stats_quantile(data:=x_three, work:=work_three, p:=0.5, quantile_type:=2), EPS);
+		EXPECT_NEAR(2.0, Stats_quantile(data:=x_three, work:=work_three, p:=0.5, quantile_type:=3), EPS);
+		EXPECT_NEAR(1.5, Stats_quantile(data:=x_three, work:=work_three, p:=0.5, quantile_type:=4), EPS);
+		EXPECT_NEAR(2.0, Stats_quantile(data:=x_three, work:=work_three, p:=0.5, quantile_type:=7), EPS);
+		EXPECT_NEAR(1.0, Stats_quantile(data:=x_three, work:=work_three, p:=0.0, quantile_type:=1), EPS);
+		EXPECT_NEAR(1.0, Stats_quantile(data:=x_three, work:=work_three, p:=0.0, quantile_type:=2), EPS);
+		EXPECT_NEAR(1.0, Stats_quantile(data:=x_three, work:=work_three, p:=0.0, quantile_type:=3), EPS);
+		EXPECT_NEAR(1.0, Stats_quantile(data:=x_three, work:=work_three, p:=0.0, quantile_type:=4), EPS);
+		EXPECT_NEAR(1.0, Stats_quantile(data:=x_three, work:=work_three, p:=0.0, quantile_type:=7), EPS);
+
+		// Fact: Type 3 picks the even order statistic when n * p - 0.5 is an integer.
+			// Act/Assert: n * p - 0.5 = 1 (odd) -> x(2); = 2 (even) -> x(2)
+		EXPECT_NEAR(2.0, Stats_quantile(data:=x_four, work:=work_four, p:=0.375, quantile_type:=3), EPS);
+		EXPECT_NEAR(2.0, Stats_quantile(data:=x_four, work:=work_four, p:=0.625, quantile_type:=3), EPS);
+		EXPECT_NEAR(4.0, Stats_quantile(data:=x_four, work:=work_four, p:=0.875, quantile_type:=3), EPS);
+
+		// Fact: A product n * p that is an integer up to the rounding error is treated as that integer (10 * 0.3).
+			// Act/Assert: R gives 3, 3.5, 3, 3 for types 1 to 4
+		EXPECT_NEAR(3.0, Stats_quantile(data:=x_ten, work:=work_ten, p:=0.3, quantile_type:=1), EPS);
+		EXPECT_NEAR(3.5, Stats_quantile(data:=x_ten, work:=work_ten, p:=0.3, quantile_type:=2), EPS);
+		EXPECT_NEAR(3.0, Stats_quantile(data:=x_ten, work:=work_ten, p:=0.3, quantile_type:=3), EPS);
+		EXPECT_NEAR(3.0, Stats_quantile(data:=x_ten, work:=work_ten, p:=0.3, quantile_type:=4), EPS);
+
+		// Fact: Types 5 and 6 and unknown types are an error, also for a single element.
+			// Act/Assert
+		type_result := Stats_quantile(data:=x, work:=work, p:=0.5, quantile_type:=5, eno=>type_eno);
+		EXPECT_FALSE(type_eno);
+		type_result := Stats_quantile(data:=x, work:=work, p:=0.5, quantile_type:=6, eno=>type_eno);
+		EXPECT_FALSE(type_eno);
+		type_result := Stats_quantile(data:=x_one, work:=work_one, p:=0.5, quantile_type:=0, eno=>type_eno);
+		EXPECT_FALSE(type_eno);
+		type_result := Stats_quantile(data:=x_one, work:=work_one, p:=0.5, quantile_type:=7, eno=>type_eno);
+		EXPECT_TRUE(type_eno);
+		EXPECT_NEAR(7.5, type_result, EPS);
+
+		// Fact: n = 0 (no element to use) is an error.
+			// Act
+		type_result := Stats_quantile(data:=x, n:=0, work:=work, p:=0.5, eno=>type_eno);
+			// Assert
+		EXPECT_FALSE(type_eno);
 END_TEST_S
 
 TEST_S(test_stats_quantiles)

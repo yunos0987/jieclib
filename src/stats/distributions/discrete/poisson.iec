@@ -8,12 +8,18 @@
 {#include <sys.iec>}
 {#include <stats/distributions/core/special_functions.iec>}
 
-(*{doc ポアソン分布の確率質量関数
+(*{doc Probability mass function of the Poisson distribution.
 P(X = k) = (lambda^k * exp(-lambda)) / k!
-@input k 事象数。
-@input lambda レート。
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+For k <= 170 and lambda <= 700 it is the product
+exp(-lambda) * (lambda/1) * (lambda/2) * ... * (lambda/k), whose factors
+neither overflow nor underflow there (so P(X = 0) is exactly exp(-lambda)).
+Beyond, it is exp(k * ln(lambda) - lambda - lgamma(k + 1)), so that a large
+k or lambda does not overflow. The result is 0 when the probability is below
+the smallest LREAL, and it never exceeds 1.
+@input k Number of events (k >= 0).
+@input lambda Rate (lambda >= 0).
+@return P(X = k). 0 on an error.
+@error k < 0 or lambda < 0.}*)
 function Stats_poisson_pmf: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
@@ -22,7 +28,10 @@ function Stats_poisson_pmf: lreal
 		(*{doc レート。}*)
 		lambda: lreal;
 	end
-	var_temp k_factorial: lreal; end
+	var_temp
+		k_factorial, log_pmf, term: lreal;
+		idx: dint;
+	end
 		if k < 0 or lambda < 0.0 then
 			eno := false;
 			Stats_poisson_pmf := 0.0;
@@ -38,22 +47,39 @@ function Stats_poisson_pmf: lreal
 			return;
 		end_if;
 
-		k_factorial := Stats_gamma(x:=dint_to_lreal(k + 1));
-		if k_factorial <= 0.0 then
-			eno := false;
-			Stats_poisson_pmf := 0.0;
-			return;
+		if (k <= 170) and (lambda <= 700.0) then
+			// Direct product: exp(-lambda) >= 1e-304, and every partial product is
+			// a probability P(X = idx), so nothing overflows.
+			term := exp(-lambda);
+			for idx := 1 to k do
+				term := term * lambda / dint_to_lreal(idx);
+			end_for;
+		else
+			// k_factorial holds ln(k!) = lgamma(k + 1).
+			k_factorial := Stats_lgamma(x:=dint_to_lreal(k) + 1.0);
+			log_pmf := dint_to_lreal(k) * ln(lambda) - lambda - k_factorial;
+			if log_pmf < -745.0 then
+				// exp underflows.
+				term := 0.0;
+			else
+				term := exp(log_pmf);
+			end_if;
 		end_if;
 
-		Stats_poisson_pmf := (lambda ** dint_to_lreal(k)) * exp(-lambda) / k_factorial;
+		if term > 1.0 then term := 1.0; end_if;
+		Stats_poisson_pmf := term;
 end
 
-(*{doc ポアソン分布の累積分布関数
-P(X <= k) = sum (i=0..k) pmf(i)
-@input k 事象数。
-@input lambda レート。
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+(*{doc Cumulative distribution function of the Poisson distribution.
+P(X <= k) = sum (i=0..k) pmf(i) = Q(k + 1, lambda)
+It is computed by the regularized incomplete gamma function, so that a large
+lambda does not underflow (exp(-lambda) is 0 for lambda > 745) and the run
+time grows with sqrt(k) instead of k.
+@input k Number of events (k >= 0).
+@input lambda Rate (lambda >= 0).
+@return P(X <= k). 0 on an error.
+@error k < 0, lambda < 0, or the incomplete gamma function does not converge
+(see Stats_gammainc and Stats_gammaincc).}*)
 function Stats_poisson_cdf: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
@@ -63,8 +89,8 @@ function Stats_poisson_cdf: lreal
 		lambda: lreal;
 	end
 	var_temp
-		i: dint;
-		sum_val, term: lreal;
+		sum_val, shape, gln: lreal;
+		ok: bool;
 	end
 		if k < 0 or lambda < 0.0 then
 			eno := false;
@@ -72,14 +98,26 @@ function Stats_poisson_cdf: lreal
 			return;
 		end_if;
 
-		sum_val := 0.0;
-		term := exp(-lambda);
-		sum_val := term;
+		if lambda = 0.0 then
+			Stats_poisson_cdf := 1.0;
+			return;
+		end_if;
 
-		for i := 1 to k do
-			term := term * lambda / dint_to_lreal(i);
-			sum_val := sum_val + term;
-		end_for;
+		shape := dint_to_lreal(k) + 1.0;
+		gln := Stats_lgamma(x:=shape);
+		if lambda < shape + 1.0 then
+			// Q = 1 - P; P(a,z) by series
+			sum_val := Stats_gammainc(a:=shape, z:=lambda, gln:=gln, eno=>ok);
+			sum_val := 1.0 - sum_val;
+		else
+			// Q(a,z) by continued fraction
+			sum_val := Stats_gammaincc(a:=shape, z:=lambda, gln:=gln, eno=>ok);
+		end_if;
+		if not ok then
+			eno := false;
+			Stats_poisson_cdf := 0.0;
+			return;
+		end_if;
 
 		Stats_poisson_cdf := sum_val;
 end

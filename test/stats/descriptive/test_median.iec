@@ -45,6 +45,10 @@ TEST_S(test_stats_median)
 		work1_a2, work2_a2: array[0..7] of lreal;
 		work1_a3, work2_a3: array[0..5] of lreal;
 		work1_a4, work2_a4: array[0..4] of lreal;
+		x_zero_n: array[0..2] of lreal := [1.0, 2.0, 3.0];
+		work1_zero_n, work2_zero_n: array[0..2] of lreal;
+		zero_n_result: lreal;
+		zero_n_eno: bool;
 	end
 	// odd-length datasets
 	EXPECT_NEAR(3.0, Stats_median(data:=x_1, work1:=work1_1, work2:=work2_1), EPS);
@@ -61,6 +65,12 @@ TEST_S(test_stats_median)
 	EXPECT_NEAR(2.5, Stats_median(data:=x_4, work1:=work1_4, work2:=work2_4), EPS);
 	EXPECT_NEAR(15.0, Stats_median(data:=x_6, work1:=work1_6, work2:=work2_6), EPS);
 	EXPECT_NEAR(9.0, Stats_median(data:=x_a2, work1:=work1_a2, work2:=work2_a2), EPS);
+
+	// Fact: n = 0 (no element to use) is an error.
+		// Act
+	zero_n_result := Stats_median(data:=x_zero_n, n:=0, work1:=work1_zero_n, work2:=work2_zero_n, eno=>zero_n_eno);
+		// Assert
+	EXPECT_FALSE(zero_n_eno);
 END_TEST_S
 
 {#undef EPS}

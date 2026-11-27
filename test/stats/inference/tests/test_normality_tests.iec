@@ -176,6 +176,12 @@ TEST_S(test_stats_shapiro_wilk)
 		result_eno: bool;
 		W_EPS: lreal constant := 1.0e-5;
 		PVALUE_EPS: lreal constant := 1.0e-5;
+		x_from_0: array[0..4] of lreal := [1.0, 2.0, 3.0, 4.0, 5.5];
+		x_from_1: array[1..5] of lreal := [1.0, 2.0, 3.0, 4.0, 5.5];
+		work1_from_0, work2_from_0, work3_from_0: array[0..4] of lreal;
+		work_from_1: array[1..5] of lreal;
+		result_nonreg: Stats_TestResult;
+		nonreg_eno: bool;
 	end
 		// n < 3 -> eno=false
 		Stats_shapiro_wilk(data:=x_min_n2, result:=result, work1:=work1, work2:=work2, work3:=work3, eno=>result_eno);
@@ -265,6 +271,23 @@ TEST_S(test_stats_shapiro_wilk)
 		Stats_shapiro_wilk(data:=x_mixed_n30, result:=result, work1:=work1, work2:=work2, work3:=work3);
 		EXPECT_NEAR(0.8357086182, result.statistic, W_EPS);
 		EXPECT_NEAR(0.0003157910, result.pvalue, PVALUE_EPS);
+
+		// Fact: A data array or a work array whose lower bound is not 0 is an error.
+			// Act/Assert
+		Stats_shapiro_wilk(data:=x_from_1, result:=result_nonreg, work1:=work1_from_0, work2:=work2_from_0, work3:=work3_from_0, eno=>nonreg_eno);
+		EXPECT_FALSE(nonreg_eno);
+		Stats_shapiro_wilk(data:=x_from_0, result:=result_nonreg, work1:=work_from_1, work2:=work2_from_0, work3:=work3_from_0, eno=>nonreg_eno);
+		EXPECT_FALSE(nonreg_eno);
+		Stats_shapiro_wilk(data:=x_from_0, result:=result_nonreg, work1:=work1_from_0, work2:=work_from_1, work3:=work3_from_0, eno=>nonreg_eno);
+		EXPECT_FALSE(nonreg_eno);
+		Stats_shapiro_wilk(data:=x_from_0, result:=result_nonreg, work1:=work1_from_0, work2:=work2_from_0, work3:=work_from_1, eno=>nonreg_eno);
+		EXPECT_FALSE(nonreg_eno);
+
+		// Fact: The same data in regular arrays is accepted.
+			// Act
+		Stats_shapiro_wilk(data:=x_from_0, result:=result_nonreg, work1:=work1_from_0, work2:=work2_from_0, work3:=work3_from_0, eno=>nonreg_eno);
+			// Assert
+		EXPECT_TRUE(nonreg_eno);
 END_TEST_S
 
 {#undef EPS}

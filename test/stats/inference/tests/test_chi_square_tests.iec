@@ -153,6 +153,12 @@ TEST_S(test_stats_chi_square_independence)
 		pvalue_tol: lreal := 1.0e-4; // CONTRIBUTING: 統計p値の検証はabs_error=1.0e-4
 		row_totals_work: array[0..15] of lreal;
 		col_totals_work: array[0..15] of lreal;
+		table_from_0: array[0..1, 0..1] of lreal := [10.0, 20.0, 30.0, 40.0];
+		table_row_from_1: array[1..2, 0..1] of lreal := [10.0, 20.0, 30.0, 40.0];
+		table_col_from_1: array[0..1, 1..2] of lreal := [10.0, 20.0, 30.0, 40.0];
+		totals_from_1: array[1..16] of lreal;
+		result_nonreg: Stats_TestResult;
+		nonreg_eno: bool;
 	end
 		// Case 1: Basic 2x2 test
 		Stats_chi_square_independence(table:=table_case1_2x2, result:=result1, row_totals_work:=row_totals_work, col_totals_work:=col_totals_work);
@@ -225,6 +231,23 @@ TEST_S(test_stats_chi_square_independence)
 		EXPECT_NEAR(46.707070707071, result12.statistic, stat_tol);
 		EXPECT_NEAR(8.24310500836e-12, result12.pvalue, pvalue_tol);
 		EXPECT_NEAR(1.0, result12.df, EPS);
+
+		// Fact: A table or a work array with a lower bound that is not 0 is an error.
+			// Act/Assert
+		Stats_chi_square_independence(table:=table_row_from_1, result:=result_nonreg, row_totals_work:=row_totals_work, col_totals_work:=col_totals_work, eno=>nonreg_eno);
+		EXPECT_FALSE(nonreg_eno);
+		Stats_chi_square_independence(table:=table_col_from_1, result:=result_nonreg, row_totals_work:=row_totals_work, col_totals_work:=col_totals_work, eno=>nonreg_eno);
+		EXPECT_FALSE(nonreg_eno);
+		Stats_chi_square_independence(table:=table_from_0, result:=result_nonreg, row_totals_work:=totals_from_1, col_totals_work:=col_totals_work, eno=>nonreg_eno);
+		EXPECT_FALSE(nonreg_eno);
+		Stats_chi_square_independence(table:=table_from_0, result:=result_nonreg, row_totals_work:=row_totals_work, col_totals_work:=totals_from_1, eno=>nonreg_eno);
+		EXPECT_FALSE(nonreg_eno);
+
+		// Fact: The same table in a regular array is accepted.
+			// Act
+		Stats_chi_square_independence(table:=table_from_0, result:=result_nonreg, row_totals_work:=row_totals_work, col_totals_work:=col_totals_work, eno=>nonreg_eno);
+			// Assert
+		EXPECT_TRUE(nonreg_eno);
 END_TEST_S
 
 {#undef EPS}

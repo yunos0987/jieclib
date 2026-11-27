@@ -16,6 +16,7 @@
 @inout data サンプルデータを含む配列。
   正規配列（次元の始点が0で要素数1以上）でなければいけない。
 @inout result 結果を格納する。
+  ci_lower and ci_upper are the two-sided 95 % confidence interval of the mean.
 @input mu0 平均。
 @error 入力値が不正な場合。}*)
 function Stats_t_test_1samp
@@ -31,7 +32,7 @@ function Stats_t_test_1samp
 		mu0: lreal;
 	end
 	var_temp
-		n, mean_val, std_val, se, t_stat, pvalue: lreal;
+		n, mean_val, std_val, se, t_stat, pvalue, t_crit: lreal;
 	end
 		n := dint_to_lreal(Array_size(data));
 		if n <= 1.0 then
@@ -50,13 +51,21 @@ function Stats_t_test_1samp
 		end_if;
 
 		t_stat := (mean_val - mu0) / se;
-		pvalue := Stats_p_value_t_two_tailed(t:=t_stat, df:=n - 1.0);
+		pvalue := Stats_p_value_t_two_tailed(t:=t_stat, df:=n - 1.0, eno=>eno);
+		if not eno then
+			return;
+		end_if;
+		// Critical value of the two-sided 95 % confidence interval
+		t_crit := Stats_student_t_ppf(p:=0.975, df:=n - 1.0, eno=>eno);
+		if not eno then
+			return;
+		end_if;
 
 		result.statistic := t_stat;
 		result.pvalue := pvalue;
 		result.df := n - 1.0;
-		result.ci_lower := mean_val - 2.0 * se;
-		result.ci_upper := mean_val + 2.0 * se;
+		result.ci_lower := mean_val - t_crit * se;
+		result.ci_upper := mean_val + t_crit * se;
 		result.effect_size := t_stat / sqrt(n);
 end
 
@@ -67,6 +76,8 @@ equal_var=true の場合は Student t、false の場合は Welch t。
 @inout y サンプルデータを含む配列。
   正規配列（次元の始点が0で要素数1以上）でなければいけない。
 @inout result 結果を格納する。
+  ci_lower and ci_upper are the two-sided 95 % confidence interval of
+  the difference of the means (x - y).
 @input equal_var 等分散を仮定するか。
 @error 入力値が不正な場合。}*)
 function Stats_t_test_ind
@@ -84,7 +95,7 @@ function Stats_t_test_ind
 		equal_var: bool;
 	end
 	var_temp
-		n_x, n_y, mean_x, mean_y, var_x, var_y, t_stat, pvalue, se, df, s_p: lreal;
+		n_x, n_y, mean_x, mean_y, var_x, var_y, t_stat, pvalue, se, df, s_p, t_crit: lreal;
 	end
 		n_x := dint_to_lreal(Array_size(x));
 		n_y := dint_to_lreal(Array_size(y));
@@ -117,13 +128,21 @@ function Stats_t_test_ind
 		end_if;
 
 		t_stat := (mean_x - mean_y) / se;
-		pvalue := Stats_p_value_t_two_tailed(t:=t_stat, df:=df);
+		pvalue := Stats_p_value_t_two_tailed(t:=t_stat, df:=df, eno=>eno);
+		if not eno then
+			return;
+		end_if;
+		// Critical value of the two-sided 95 % confidence interval
+		t_crit := Stats_student_t_ppf(p:=0.975, df:=df, eno=>eno);
+		if not eno then
+			return;
+		end_if;
 
 		result.statistic := t_stat;
 		result.pvalue := pvalue;
 		result.df := df;
-		result.ci_lower := (mean_x - mean_y) - 2.0 * se;
-		result.ci_upper := (mean_x - mean_y) + 2.0 * se;
+		result.ci_lower := (mean_x - mean_y) - t_crit * se;
+		result.ci_upper := (mean_x - mean_y) + t_crit * se;
 		result.effect_size := (mean_x - mean_y) / sqrt((var_x + var_y) / 2.0);
 end
 
@@ -133,6 +152,8 @@ end
 @inout y サンプルデータを含む配列。
   正規配列（次元の始点が0で要素数1以上）でなければいけない。
 @inout result 結果を格納する。
+  ci_lower and ci_upper are the two-sided 95 % confidence interval of
+  the mean of the differences (x - y).
 @error 入力値が不正な場合。}*)
 function Stats_t_test_paired
 	_PROLOGUE_OF_FUNCTION_()
@@ -147,10 +168,10 @@ function Stats_t_test_paired
 	var_temp
 		n, i: dint;
 		n_lreal, mean_diff, std_diff, se, t_stat, pvalue: lreal;
-		sum_diff, sum_sq_diff, variance_diff: lreal;
+		sum_diff, sum_sq_diff, variance_diff, t_crit: lreal;
 	end
-	n := Array_size(x);
-	if n < 2 or Array_size(y) <> n then
+	n := Array_isRegular_lreal(x);
+	if (n < 2) or (Array_isRegular_lreal(y) <> n) then
 		eno := false;
 		return;
 	end_if;
@@ -179,13 +200,21 @@ function Stats_t_test_paired
 	end_if;
 
 	t_stat := mean_diff / se;
-	pvalue := Stats_p_value_t_two_tailed(t:=t_stat, df:=n_lreal - 1.0);
+	pvalue := Stats_p_value_t_two_tailed(t:=t_stat, df:=n_lreal - 1.0, eno=>eno);
+	if not eno then
+		return;
+	end_if;
+	// Critical value of the two-sided 95 % confidence interval
+	t_crit := Stats_student_t_ppf(p:=0.975, df:=n_lreal - 1.0, eno=>eno);
+	if not eno then
+		return;
+	end_if;
 
 	result.statistic := t_stat;
 	result.pvalue := pvalue;
 	result.df := n_lreal - 1.0;
-	result.ci_lower := mean_diff - 2.0 * se;
-	result.ci_upper := mean_diff + 2.0 * se;
+	result.ci_lower := mean_diff - t_crit * se;
+	result.ci_upper := mean_diff + t_crit * se;
 	result.effect_size := t_stat / sqrt(n_lreal);
 end
 

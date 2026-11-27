@@ -11,24 +11,34 @@
 {#include <array/copy.iec>}
 {#include <array/sort.iec>}
 
-(*{doc p分位点を返す。
-@inout data サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@input n 先頭n個を使用する。
-  デフォルト値: -1
-@input p 分位点(0..1)。例: 0.25=第1四分位点, 0.5=中央値, 0.75=第3四分位点。
-@input quantile_type 分位点の計算方式。
-	1: [0..n-1] 下側順序統計量 切り下げ
-	2: [0..n-1] 上側順序統計量 切り上げ
-	3: [0..n-1] 下上の平均（中央値）
-	4: [0..n-1] 最近傍値
-	5, 6: 未対応
-	7: [0..n-1] 線形補間
-  デフォルト値: 7
-@inout work 作業配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+(*{doc Return the quantile of the data at probability p.
+The types are the sample quantile definitions of Hyndman and Fan (1996),
+with the same numbers as quantile(type=...) of R.
+Below, x(1) <= ... <= x(n) are the sorted data, x(0) is read as x(1)
+and x(n+1) as x(n).
+@inout data Array of the sample data.
+  It must be a regular array (lower bound 0, 1 or more elements).
+@input n Number of leading elements to use. -1 uses all the elements.
+  0 is an error.
+  Default: -1
+@input p Probability (0..1). Example: 0.25 = first quartile, 0.5 = median,
+  0.75 = third quartile.
+@input quantile_type Definition of the quantile.
+	1: Inverse of the empirical distribution function.
+	   With j = floor(n * p): x(j) if n * p = j, x(j+1) otherwise.
+	2: As type 1, but the mean of x(j) and x(j+1) if n * p = j.
+	3: The order statistic nearest to n * p (the even one on a tie).
+	   With j = floor(n * p - 0.5): x(j) if n * p - 0.5 = j and j is even,
+	   x(j+1) otherwise.
+	4: Linear interpolation of the empirical distribution function
+	   (position n * p).
+	5, 6: Not supported (error).
+	7: Linear interpolation at position (n - 1) * p + 1.
+  Default: 7
+@inout work Work array (the sorted copy of the data).
+  It must be a regular array with at least as many elements as are used.
+@return The quantile.
+@error The input is invalid (array, n, p or quantile_type).}*)
 function Stats_quantile: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -51,13 +61,16 @@ function Stats_quantile: lreal
 		nwork: dint;
 		actual_n: dint;
 		i: dint;
-		h: lreal;
+		pos: lreal;
+		tol: lreal;
 		lf: dint;
 		gamma: lreal;
+		weight: lreal;
+		idx_lo, idx_hi: dint;
 		wbase: dint;
 	end
 	actual_n := Array_isRegular_lreal(data);
-	if (actual_n = 0) or (n > actual_n) then
+	if (actual_n = 0) or (n > actual_n) or (n = 0) then
 		eno := false;
 		return;
 	end_if;
@@ -83,55 +96,77 @@ function Stats_quantile: lreal
 		return;
 	end_if;
 
-	if actual_n = 1 then
-		Stats_quantile := work[0];
-		return;
-	end_if;
-
-	h := (dint_to_lreal(actual_n) - 1.0) * p;
-	lf := lreal_to_dint(Math_floor(x:=h));
-	gamma := h - dint_to_lreal(lf);
+	// Position in the sorted data, counted from 1.
 	case quantile_type of
-	1:
-		if lf >= actual_n then lf := actual_n - 1; end_if;
-		Stats_quantile := work[lf];
-	2:
-		// upper order statistic (ceil) but ensure p=0 returns the minimum
-		if p = 0.0 then
-			Stats_quantile := work[0];
-		elsif lf + 1 >= actual_n then
-			Stats_quantile := work[actual_n - 1];
-		else
-			Stats_quantile := work[lf + 1];
-		end_if;
+	1, 2, 4:
+		pos := dint_to_lreal(actual_n) * p;
 	3:
-		if lf + 1 >= actual_n then
-			Stats_quantile := work[actual_n - 1];
-		else
-			Stats_quantile := (work[lf] + work[lf + 1]) / 2.0;
-		end_if;
-	4:
-		if gamma < 0.5 then
-			Stats_quantile := work[lf];
-		else
-			if lf + 1 >= actual_n then
-				Stats_quantile := work[actual_n - 1];
-			else
-				Stats_quantile := work[lf + 1];
-			end_if;
-		end_if;
-	5, 6:
-		// quantile_type 5 and 6 are currently unsupported
-		Stats_quantile := 0.0; eno := false; return;
+		pos := dint_to_lreal(actual_n) * p - 0.5;
 	7:
-		if lf >= actual_n - 1 then
-			Stats_quantile := work[actual_n - 1];
-		else
-			Stats_quantile := (1.0 - gamma) * work[lf] + gamma * work[lf + 1];
-		end_if;
+		pos := (dint_to_lreal(actual_n) - 1.0) * p + 1.0;
 	else
+		// quantile_type 5 and 6 are not supported.
 		Stats_quantile := 0.0; eno := false; return;
 	end_case;
+
+	// Split the position into the integer part lf and the fraction gamma.
+	// A fraction within the rounding error of the product counts as 0
+	// (10 * 0.3 is slightly more than 3).
+	tol := 8.881784197001252e-16;
+	if abs(pos) > 1.0 then
+		tol := tol * abs(pos);
+	end_if;
+	lf := lreal_to_dint(Math_floor(x:=pos + tol));
+	gamma := pos - dint_to_lreal(lf);
+	if abs(gamma) < tol then
+		gamma := 0.0;
+	end_if;
+
+	// Weight of x(lf+1); x(lf) has the weight 1 - weight.
+	case quantile_type of
+	1:
+		if gamma > 0.0 then
+			weight := 1.0;
+		else
+			weight := 0.0;
+		end_if;
+	2:
+		if gamma > 0.0 then
+			weight := 1.0;
+		else
+			weight := 0.5;
+		end_if;
+	3:
+		if (gamma = 0.0) and ((lf mod 2) = 0) then
+			weight := 0.0;
+		else
+			weight := 1.0;
+		end_if;
+	else
+		weight := gamma;
+	end_case;
+
+	// Indexes of x(lf) and x(lf+1) in work, limited to the data.
+	idx_lo := lf - 1;
+	if idx_lo < 0 then
+		idx_lo := 0;
+	elsif idx_lo > actual_n - 1 then
+		idx_lo := actual_n - 1;
+	end_if;
+	idx_hi := lf;
+	if idx_hi < 0 then
+		idx_hi := 0;
+	elsif idx_hi > actual_n - 1 then
+		idx_hi := actual_n - 1;
+	end_if;
+
+	if (weight = 0.0) or (work[idx_lo] = work[idx_hi]) then
+		Stats_quantile := work[idx_lo];
+	elsif weight = 1.0 then
+		Stats_quantile := work[idx_hi];
+	else
+		Stats_quantile := (1.0 - weight) * work[idx_lo] + weight * work[idx_hi];
+	end_if;
 end
 
 (*{doc 四分位点(Q1, Q2, Q3)を result に返す

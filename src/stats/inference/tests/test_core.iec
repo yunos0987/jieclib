@@ -34,6 +34,9 @@ function Stats_p_value_normal_two_tailed: lreal
 	end
 	var_temp cdf_val: lreal; end
 	cdf_val := Stats_normal_cdf(x:=abs(z), mu:=0.0, sigma:=1.0, eno=>eno);
+	if not eno then
+		return;
+	end_if;
 	Stats_p_value_normal_two_tailed := 2.0 * (1.0 - cdf_val);
 end
 
@@ -56,6 +59,9 @@ function Stats_p_value_t_two_tailed: lreal
 		return;
 	end_if;
 	cdf_val := Stats_student_t_cdf(t:=abs(t), df:=df, eno=>eno);
+	if not eno then
+		return;
+	end_if;
 	Stats_p_value_t_two_tailed := 2.0 * (1.0 - cdf_val);
 end
 
@@ -78,6 +84,9 @@ function Stats_p_value_chi_square_right: lreal
 		return;
 	end_if;
 	cdf_val := Stats_chi_square_cdf(x:=chi_sq, df:=df, eno=>eno);
+	if not eno then
+		return;
+	end_if;
 	Stats_p_value_chi_square_right := 1.0 - cdf_val;
 end
 

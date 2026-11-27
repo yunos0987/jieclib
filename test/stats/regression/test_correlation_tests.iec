@@ -47,6 +47,7 @@ TEST_S(test_stats_pearson_correlation_normal)
 		y_size_mismatch: array[0..4] of lreal := [2.0, 4.0, 6.0, 8.0, 10.0];
 		result: Stats_TestResult;
 		result_eno: bool;
+		x_constant: array[0..4] of lreal := [3.0, 3.0, 3.0, 3.0, 3.0];
 	end
 		// Perfect positive correlation
 		Stats_test_pearson_correlation(x:=x_perfect_pos, y:=y_perfect_pos, result:=result);
@@ -112,6 +113,12 @@ TEST_S(test_stats_pearson_correlation_normal)
 
 		// Failure case: Size mismatch
 		Stats_test_pearson_correlation(x:=x_size_mismatch, y:=y_size_mismatch, result:=result, eno=>result_eno);
+		EXPECT_FALSE(result_eno);
+
+		// Fact: A constant sample (undefined correlation) is an error.
+			// Act
+		Stats_test_pearson_correlation(x:=x_constant, y:=y_weak, result:=result, eno=>result_eno);
+			// Assert
 		EXPECT_FALSE(result_eno);
 END_TEST_S
 

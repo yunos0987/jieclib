@@ -8,11 +8,12 @@
 {#include <sys.iec>}
 {#include <stats/distributions/core/special_functions.iec>}
 
-(*{doc 二項係数 C(n, k) = n! / (k! * (n-k)!)
-@input n 試行回数。
-@input k 成功回数。
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+(*{doc Binomial coefficient C(n, k) = n! / (k! * (n-k)!).
+@input n Number of trials (n >= 0).
+@input k Number of successes (0 <= k <= n).
+@return C(n, k). 0 on an error.
+@error k < 0, k > n, n < 0, or the result does not fit an LREAL
+(for example C(1100, 550)).}*)
 function Stats_binomial_coefficient: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
@@ -45,19 +46,37 @@ function Stats_binomial_coefficient: lreal
 
 		// 積を計算
 		for i := 0 to k_work - 1 do
-			result := result * dint_to_lreal(n - i) / dint_to_lreal(i + 1);
+			if result > 1.79e308 / dint_to_lreal(n - i) then
+				// The product would exceed the largest LREAL (1.79e308): divide first.
+				result := result / dint_to_lreal(i + 1);
+				if result > 1.79e308 / dint_to_lreal(n - i) then
+					eno := false;
+					Stats_binomial_coefficient := 0.0;
+					return;
+				end_if;
+				result := result * dint_to_lreal(n - i);
+			else
+				result := result * dint_to_lreal(n - i) / dint_to_lreal(i + 1);
+			end_if;
 		end_for;
 
 		Stats_binomial_coefficient := result;
 end
 
-(*{doc 二項分布の確率質量関数
+(*{doc Probability mass function of the binomial distribution.
 P(X = k) = C(n, k) * p^k * (1-p)^(n-k)
-@input k 成功回数。
-@input n 試行回数。
-@input p 成功確率。
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+For n <= 1000, when neither power is below 1e-300, it is this product
+(C(n, k) <= C(1000, 500) = 2.7e299 cannot overflow), which is exact for
+small cases such as P(X = 5) with n = 10 and p = 0.5.
+Otherwise it is exp(lgamma(n+1) - lgamma(k+1) - lgamma(n-k+1)
++ k * ln(p) + (n-k) * ln(1-p)), so that a large n does not overflow the
+coefficient or underflow the powers. The result is 0 when the probability is
+below the smallest LREAL, and it never exceeds 1.
+@input k Number of successes (0 <= k <= n).
+@input n Number of trials (n >= 0).
+@input p Probability of a success (0..1).
+@return P(X = k). 0 on an error.
+@error n < 0, k < 0, k > n, p < 0 or p > 1.}*)
 function Stats_binomial_pmf: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
@@ -68,15 +87,56 @@ function Stats_binomial_pmf: lreal
 		(*{doc 成功確率。}*)
 		p: lreal;
 	end
-	var_temp coeff: lreal; end
+	var_temp coeff, log_pmf, k_val, n_val, log_pk, log_qk, pmf_val: lreal; end
 		if (n < 0) or (k < 0) or (k > n) or (p < 0.0) or (p > 1.0) then
 			eno := false;
 			Stats_binomial_pmf := 0.0;
 			return;
 		end_if;
 
-		coeff := Stats_binomial_coefficient(n:=n, k:=k);
-		Stats_binomial_pmf := coeff * (p ** dint_to_lreal(k)) * ((1.0 - p) ** dint_to_lreal(n - k));
+		// p = 0 and p = 1: all the probability is at k = 0 or k = n.
+		if p = 0.0 then
+			if k = 0 then
+				Stats_binomial_pmf := 1.0;
+			else
+				Stats_binomial_pmf := 0.0;
+			end_if;
+			return;
+		end_if;
+		if p = 1.0 then
+			if k = n then
+				Stats_binomial_pmf := 1.0;
+			else
+				Stats_binomial_pmf := 0.0;
+			end_if;
+			return;
+		end_if;
+
+		k_val := dint_to_lreal(k);
+		n_val := dint_to_lreal(n);
+		// Logarithms of p^k and (1-p)^(n-k).
+		log_pk := k_val * ln(p);
+		log_qk := (n_val - k_val) * ln(1.0 - p);
+
+		if (n <= 1000) and (log_pk > -690.0) and (log_qk > -690.0) then
+			// Direct product: the coefficient is at most 2.7e299 and both powers
+			// are above 1e-300, so nothing overflows or underflows.
+			coeff := Stats_binomial_coefficient(n:=n, k:=k);
+			pmf_val := coeff * (p ** k_val) * ((1.0 - p) ** (n_val - k_val));
+		else
+			// coeff holds ln(C(n, k)).
+			coeff := Stats_lgamma(x:=n_val + 1.0) - Stats_lgamma(x:=k_val + 1.0) - Stats_lgamma(x:=n_val - k_val + 1.0);
+			log_pmf := coeff + log_pk + log_qk;
+			if log_pmf < -745.0 then
+				// exp underflows.
+				pmf_val := 0.0;
+			else
+				pmf_val := exp(log_pmf);
+			end_if;
+		end_if;
+
+		if pmf_val > 1.0 then pmf_val := 1.0; end_if;
+		Stats_binomial_pmf := pmf_val;
 end
 
 (*{doc 二項分布の累積分布関数
@@ -116,6 +176,8 @@ function Stats_binomial_cdf: lreal
 			sum_val := sum_val + Stats_binomial_pmf(k:=i, n:=n, p:=p);
 		end_for;
 
+		// The rounding of the sum must not push it above 1.
+		if sum_val > 1.0 then sum_val := 1.0; end_if;
 		Stats_binomial_cdf := sum_val;
 end
 

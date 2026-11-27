@@ -84,6 +84,7 @@ TEST_S(test_stats_chi_square_pdf)
 END_TEST_S
 
 TEST_S(test_stats_chi_square_cdf)
+	var arg, arg2: lreal; ok: bool; end
 	var
 		result: lreal;
 		cdf1: lreal;
@@ -164,9 +165,31 @@ TEST_S(test_stats_chi_square_cdf)
 		// Test that CDF is strictly increasing
 		cdf_ratio := Stats_chi_square_cdf(x:=5.0, df:=3.0) - Stats_chi_square_cdf(x:=3.0, df:=3.0);
 		EXPECT_TRUE(cdf_ratio > 0.0);
+
+	// Fact: The CDF at x = df = 10000 needs about 600 terms of the series.
+		// Arrange
+		arg := 10000.0;
+		// Act
+		arg2 := Stats_chi_square_cdf(x:=arg, df:=arg, eno=>ok);
+		// Assert
+		// Reference: 50-digit evaluation of the defining series (Python decimal).
+		EXPECT_TRUE(ok);
+		// The documented relative precision at x = df = 10000 is 3e-12.
+		EXPECT_NEAR(0.501880634033817355, arg2, 5.0e-12);
+
+	// Fact: The CDF is accurate for df = 1000 on both sides of the mean.
+		// Arrange
+		arg := 1000.0;
+		// Act
+		arg2 := Stats_chi_square_cdf(x:=1100.0, df:=arg);
+		// Assert
+		// Reference: 50-digit evaluation of the defining series (Python decimal).
+		EXPECT_NEAR(0.985385591873704806, arg2, 1.0e-11);
+		EXPECT_NEAR(0.0107172380912897416, Stats_chi_square_cdf(x:=900.0, df:=arg), 1.0e-12);
 END_TEST_S
 
 TEST_S(test_stats_chi_square_ppf)
+	var arg, arg2: lreal; ok: bool; end
 	var
 		p90: lreal;
 		p95: lreal;
@@ -231,6 +254,144 @@ TEST_S(test_stats_chi_square_ppf)
 		EXPECT_TRUE(ppf_0_1 < ppf_0_25);
 		EXPECT_TRUE(ppf_0_25 < ppf_0_75);
 		EXPECT_TRUE(ppf_0_75 < ppf_0_99);
+
+	// Fact: The quantile is accurate in the upper tail (p = 0.99999, df = 1).
+		// Arrange
+		arg := 0.99999;
+		// Act
+		arg2 := Stats_chi_square_ppf(p:=arg, df:=1.0, eno=>ok);
+		// Assert
+		// Reference: 50-digit evaluation of the defining series (Python decimal).
+		// The tolerance covers the rounding of 0.99999 to an LREAL (1e-11 in the quantile).
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(19.5114209646575725, arg2, 1.0e-9);
+
+	// Fact: The quantile is accurate in the upper tail (p = 0.99999, df = 5).
+		// Arrange
+		arg := 0.99999;
+		// Act
+		arg2 := Stats_chi_square_ppf(p:=arg, df:=5.0, eno=>ok);
+		// Assert
+		// Reference: 50-digit evaluation of the defining series (Python decimal).
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(30.8561899404359038, arg2, 1.0e-9);
+
+	// Fact: The quantile is accurate to a relative precision of 1e-11 near the centre.
+		// Arrange
+		arg := 0.95;
+		// Act
+		arg2 := Stats_chi_square_ppf(p:=arg, df:=10.0, eno=>ok);
+		// Assert
+		// Reference: 50-digit evaluation of the defining series (Python decimal).
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(18.3070380532751469, arg2, 1.0e-10);
+
+	// Fact: The quantile keeps its relative precision in the lower tail (p = 1e-8, df = 3).
+		// Arrange
+		arg := 1.0e-8;
+		// Act
+		arg2 := Stats_chi_square_ppf(p:=arg, df:=3.0, eno=>ok);
+		// Assert
+		// Reference: 50-digit evaluation of the defining series (Python decimal).
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(1.12233309730500076e-5, arg2, 1.2e-16);
+
+	// Fact: The quantile for df = 2 equals -2 * ln(1 - p) for a tiny p.
+		// Arrange
+		arg := 1.0e-10;
+		// Act
+		arg2 := Stats_chi_square_ppf(p:=arg, df:=2.0, eno=>ok);
+		// Assert
+		// Reference: -2 * ln(1 - 1e-10) = 2.0000000001e-10.
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(2.00000000010000000e-10, arg2, 2.0e-21);
+
+	// Fact: The quantile is accurate for a large df (df = 10000).
+		// Arrange
+		arg := 0.5;
+		// Act
+		arg2 := Stats_chi_square_ppf(p:=arg, df:=10000.0, eno=>ok);
+		// Assert
+		// Reference: 50-digit evaluation of the defining series (Python decimal).
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(9999.33334123514483, arg2, 1.0e-7);
+
+	// Fact: eno is false when the quantile is below the smallest LREAL.
+		// Arrange
+		arg := 0.5;
+		// Act
+		arg2 := Stats_chi_square_ppf(p:=arg, df:=0.001, eno=>ok);
+		// Assert
+		// The median for df = 0.001 is about 1e-602.
+		EXPECT_FALSE(ok);
+		EXPECT_NEAR(0.0, arg2, 0.0);
+
+	// Fact: The quantile is found for a tiny p when it fits an LREAL (p = 1e-300 and 1e-100, df = 1000).
+		// Arrange
+		arg := 1.0e-300;
+		// Act
+		arg2 := Stats_chi_square_ppf(p:=arg, df:=1000.0, eno=>ok);
+		// Assert
+		// Reference: 45-digit evaluation of the defining series (Python decimal).
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(103.265698175843204, arg2, 1.0e-10);
+		EXPECT_NEAR(322.933970287434930, Stats_chi_square_ppf(p:=1.0e-100, df:=1000.0), 1.0e-10);
+
+	// Fact: The quantile keeps its relative precision for p = 1e-300 and df = 3.
+		// Arrange
+		arg := 1.0e-300;
+		// Act
+		arg2 := Stats_chi_square_ppf(p:=arg, df:=3.0, eno=>ok);
+		// Assert
+		// Reference: 45-digit evaluation of the defining series (Python decimal).
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(2.41798793102470446e-200, arg2, 2.5e-211);
+
+	// Fact: eno is false when the quantile is below the smallest positive LREAL.
+		// Arrange
+		arg := 1.0e-300;
+		// Act
+		arg2 := Stats_chi_square_ppf(p:=arg, df:=1.0, eno=>ok);
+		// Assert
+		// The quantile is about 1.6e-600.
+		EXPECT_FALSE(ok);
+		EXPECT_NEAR(0.0, arg2, 0.0);
+
+	// Fact: A quantile that is a subnormal LREAL is found, with the few digits a subnormal has.
+		// Arrange
+		arg := 1.0e-8;
+		// Act
+		arg2 := Stats_chi_square_ppf(p:=arg, df:=0.05, eno=>ok);
+		// Assert
+		// Reference: 45-digit evaluation of the defining series (Python decimal).
+		// The spacing of LREAL at 1e-320 is 4.9e-324.
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(1.14596481045188458e-320, arg2, 2.0e-323);
+
+	// Fact: The quantile keeps its relative precision for a small p with df below 1.
+		// Arrange
+		arg := 1.0e-8;
+		// Act
+		arg2 := Stats_chi_square_ppf(p:=arg, df:=0.3, eno=>ok);
+		// Assert
+		// Reference: 45-digit evaluation of the defining series (Python decimal).
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(5.84836724040301729e-54, arg2, 5.9e-66);
+		EXPECT_NEAR(1.25999252627702691e-80, Stats_chi_square_ppf(p:=1.0e-12, df:=0.3), 1.3e-92);
+		EXPECT_NEAR(1.21460967248159204e-100, Stats_chi_square_ppf(p:=1.0e-10, df:=0.2), 1.3e-112);
+		EXPECT_NEAR(1.23733726966291162e-40, Stats_chi_square_ppf(p:=1.0e-5, df:=0.25), 1.3e-52);
+		EXPECT_NEAR(1.14596481045187286e-240, Stats_chi_square_ppf(p:=1.0e-6, df:=0.05), 1.2e-252);
+
+	// Fact: The quantile is found for a tiny p with a small even df.
+		// Arrange
+		arg := 1.0e-50;
+		// Act
+		arg2 := Stats_chi_square_ppf(p:=arg, df:=2.0, eno=>ok);
+		// Assert
+		// Reference: -2 * ln(1 - p) = 2e-50 for df = 2; 45-digit evaluation of the series for df = 4.
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(2.0e-50, arg2, 2.0e-62);
+		EXPECT_NEAR(2.82842712474619010e-50, Stats_chi_square_ppf(p:=1.0e-100, df:=4.0), 2.9e-62);
 END_TEST_S
 
 TEST_S(test_stats_chi_square_mean)

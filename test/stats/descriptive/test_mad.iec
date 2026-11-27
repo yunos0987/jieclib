@@ -31,6 +31,8 @@ TEST_S(test_stats_mean_absolute_deviation)
 		x_7: array[0..4] of lreal := [100.0, 200.0, 300.0, 400.0, 500.0];
 		x_8: array[0..4] of lreal := [0.1, 0.3, 0.5, 0.7, 0.9];
 		result: lreal;
+		x_zero_n: array[0..2] of lreal := [1.0, 2.0, 3.0];
+		zero_n_eno: bool;
 	end
 		EXPECT_NEAR(2.4, Stats_mean_absolute_deviation(data:=x_1), EPS);
 		EXPECT_NEAR(1.5, Stats_mean_absolute_deviation(data:=x_2), EPS);
@@ -40,6 +42,12 @@ TEST_S(test_stats_mean_absolute_deviation)
 		EXPECT_NEAR(5.0, Stats_mean_absolute_deviation(data:=x_6), EPS);
 		EXPECT_NEAR(120.0, Stats_mean_absolute_deviation(data:=x_7), EPS);
 		EXPECT_NEAR(0.24, Stats_mean_absolute_deviation(data:=x_8), EPS);
+
+		// Fact: n = 0 (no element to use) is an error.
+			// Act
+		result := Stats_mean_absolute_deviation(data:=x_zero_n, n:=0, eno=>zero_n_eno);
+			// Assert
+		EXPECT_FALSE(zero_n_eno);
 END_TEST_S
 
 TEST_S(test_stats_median_absolute_deviation)
@@ -75,6 +83,9 @@ TEST_S(test_stats_median_absolute_deviation)
 		work1_symmetric, work2_symmetric, work3_symmetric: array[0..5] of lreal;
 
 		result: lreal;
+		x_zero_n: array[0..2] of lreal := [1.0, 2.0, 3.0];
+		work1_zero_n, work2_zero_n, work3_zero_n: array[0..2] of lreal;
+		zero_n_eno: bool;
 	end
 		result := Stats_median_absolute_deviation(data:=x_mad1, work1:=work1_mad1, work2:=work2_mad1, work3:=work3_mad1);
 		EXPECT_NEAR(1.0, result, 0.5);
@@ -109,6 +120,12 @@ TEST_S(test_stats_median_absolute_deviation)
 		result := Stats_median_absolute_deviation(data:=x_symmetric, work1:=work1_symmetric, work2:=work2_symmetric, work3:=work3_symmetric);
 		EXPECT_GT_LREAL(result, 0.0);
 		EXPECT_LT_LREAL(result, 3.5);
+
+		// Fact: n = 0 (no element to use) is an error.
+			// Act
+		result := Stats_median_absolute_deviation(data:=x_zero_n, n:=0, work1:=work1_zero_n, work2:=work2_zero_n, work3:=work3_zero_n, eno=>zero_n_eno);
+			// Assert
+		EXPECT_FALSE(zero_n_eno);
 END_TEST_S
 
 {#undef EPS}

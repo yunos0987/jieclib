@@ -70,6 +70,7 @@ TEST_S(test_stats_normal_pdf)
 END_TEST_S
 
 TEST_S(test_stats_normal_cdf)
+	var arg: lreal; end
 	var result: lreal; end
 		// Standard normal CDF tests
 		result := Stats_normal_cdf(x:=0.0, mu:=0.0, sigma:=1.0);
@@ -124,9 +125,37 @@ TEST_S(test_stats_normal_cdf)
 
 		result := Stats_normal_cdf(x:=-5.0, mu:=0.0, sigma:=1.0);
 		EXPECT_NEAR(1.0 - Stats_normal_cdf(x:=5.0, mu:=0.0, sigma:=1.0), result, 1e-6);
+
+	// Fact: The CDF is accurate to 1e-14 near the centre.
+		// Arrange
+		arg := -1.0;
+		// Act
+		result := Stats_normal_cdf(x:=arg, mu:=0.0, sigma:=1.0);
+		// Assert
+		// Reference: 50-digit evaluation of the defining series (Python decimal).
+		EXPECT_NEAR(0.158655253931457051, result, 1.0e-14);
+
+	// Fact: The CDF keeps a relative precision of 1e-11 in the lower tail.
+		// Arrange
+		arg := -6.0;
+		// Act
+		result := Stats_normal_cdf(x:=arg, mu:=0.0, sigma:=1.0);
+		// Assert
+		// Reference: 50-digit evaluation of the defining series (Python decimal).
+		EXPECT_NEAR(9.86587645037698141e-10, result, 1.0e-20);
+
+	// Fact: The CDF at -8.5 is not lost in rounding.
+		// Arrange
+		arg := -8.5;
+		// Act
+		result := Stats_normal_cdf(x:=arg, mu:=0.0, sigma:=1.0);
+		// Assert
+		// Reference: 50-digit evaluation of the defining series (Python decimal).
+		EXPECT_NEAR(9.47953482220331835e-18, result, 1.0e-28);
 END_TEST_S
 
 TEST_S(test_stats_normal_ppf)
+	var arg: lreal; end
 	var result: lreal; end
 	var lower: lreal; end
 	var upper: lreal; end
@@ -172,6 +201,70 @@ TEST_S(test_stats_normal_ppf)
 		lower := Stats_normal_ppf(p:=0.05, mu:=0.0, sigma:=1.0);
 		upper := Stats_normal_ppf(p:=0.95, mu:=0.0, sigma:=1.0);
 		EXPECT_NEAR(-upper, lower, 0.0001);
+
+	// Fact: The quantile is accurate in the lower tail (p = 1e-6).
+		// Arrange
+		arg := 1.0e-6;
+		// Act
+		result := Stats_normal_ppf(p:=arg, mu:=0.0, sigma:=1.0);
+		// Assert
+		// Reference: 50-digit evaluation of the defining series (Python decimal).
+		EXPECT_NEAR(-4.75342430882289895, result, 1.0e-12);
+
+	// Fact: The quantile is accurate in the lower tail (p = 1e-7).
+		// Arrange
+		arg := 1.0e-7;
+		// Act
+		result := Stats_normal_ppf(p:=arg, mu:=0.0, sigma:=1.0);
+		// Assert
+		// Reference: 50-digit evaluation of the defining series (Python decimal).
+		EXPECT_NEAR(-5.19933758219281693, result, 1.0e-12);
+
+	// Fact: The quantile is accurate in the lower tail (p = 1e-12).
+		// Arrange
+		arg := 1.0e-12;
+		// Act
+		result := Stats_normal_ppf(p:=arg, mu:=0.0, sigma:=1.0);
+		// Assert
+		// Reference: 50-digit evaluation of the defining series (Python decimal).
+		EXPECT_NEAR(-7.03448382530113193, result, 1.0e-11);
+
+	// Fact: The quantile is accurate in the upper tail (p = 1 - 1e-6).
+		// Arrange
+		arg := 0.999999;
+		// Act
+		result := Stats_normal_ppf(p:=arg, mu:=0.0, sigma:=1.0);
+		// Assert
+		// Reference: 50-digit evaluation of the defining series (Python decimal).
+		// The tolerance covers the rounding of 0.999999 to an LREAL (6e-12 in the quantile).
+		EXPECT_NEAR(4.75342430882289895, result, 1.0e-9);
+
+	// Fact: The quantile is accurate to 1e-13 near the centre.
+		// Arrange
+		arg := 0.025;
+		// Act
+		result := Stats_normal_ppf(p:=arg, mu:=0.0, sigma:=1.0);
+		// Assert
+		// Reference: 50-digit evaluation of the defining series (Python decimal).
+		EXPECT_NEAR(-1.95996398454005424, result, 1.0e-13);
+
+	// Fact: The quantile is scaled by sigma and shifted by mu.
+		// Arrange
+		arg := 0.3;
+		// Act
+		result := Stats_normal_ppf(p:=arg, mu:=2.0, sigma:=3.0);
+		// Assert
+		// Reference: 50-digit evaluation of the defining series (Python decimal).
+		// 2 + 3 * (-0.524400512708040784)
+		EXPECT_NEAR(0.426798461875877648, result, 1.0e-13);
+
+	// Fact: The quantile and the CDF are inverse to each other in the tail.
+		// Arrange
+		arg := 1.0e-9;
+		// Act
+		result := Stats_normal_cdf(x:=Stats_normal_ppf(p:=arg, mu:=0.0, sigma:=1.0), mu:=0.0, sigma:=1.0);
+		// Assert
+		EXPECT_NEAR(1.0e-9, result, 1.0e-20);
 END_TEST_S
 
 TEST_S(test_stats_normal_mean)

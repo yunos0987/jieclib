@@ -10,12 +10,15 @@
 
 {#include "normal.iec"}
 
-(*{doc Student t 分布の確率密度関数。f = 自由度。
+(*{doc Probability density function of the Student t distribution.
 f(t) = Gamma((df+1)/2) / (sqrt(pi*df)*Gamma(df/2)) * (1 + t^2/df)^(-(df+1)/2)
-@input t 入力値。
-@input df 自由度。
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+It is computed from logarithms. For df > 100 the difference
+ln(Gamma((df+1)/2)) - ln(Gamma(df/2)) comes from its asymptotic series, so
+that a large df does not lose precision.
+@input t Input value.
+@input df Degrees of freedom (df > 0).
+@return Density at t. 0 on an error.
+@error df <= 0, or df below 6e-16 (Stats_lgamma fails).}*)
 function Stats_student_t_pdf: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
@@ -24,24 +27,85 @@ function Stats_student_t_pdf: lreal
 		(*{doc 自由度。}*)
 		df: lreal;
 	end
-	var_temp logC, logK: lreal; end
+	var_temp
+		logC, logK: lreal;
+		shape, lg_diff, recip, recip2, ratio, work, lg_upper, lg_lower: lreal;
+		ok_upper, ok_lower: bool;
+	end
 		if df <= 0.0 then
 			eno := false;
 			Stats_student_t_pdf := 0.0;
 			return;
 		end_if;
 
-		logC := Stats_lgamma((df + 1.0) / 2.0) - (0.5 * (ln(df) + ln(3.14159265358979323846)) + Stats_lgamma(df / 2.0));
-		logK := -((df + 1.0) / 2.0) * ln(1.0 + (t * t) / df);
+		// lg_diff = ln(Gamma(shape + 1/2)) - ln(Gamma(shape)), shape = df / 2
+		shape := df / 2.0;
+		if shape > 50.0 then
+			recip := 1.0 / shape;
+			recip2 := recip * recip;
+			lg_diff := 0.5 * ln(shape) + recip * (-1.0 / 8.0 + recip2 * (1.0 / 192.0 + recip2 * (-1.0 / 640.0 + recip2 * (17.0 / 14336.0))));
+		else
+			lg_upper := Stats_lgamma(x:=shape + 0.5, eno=>ok_upper);
+			lg_lower := Stats_lgamma(x:=shape, eno=>ok_lower);
+			if (not ok_upper) or (not ok_lower) then
+				// df is too close to 0 for Stats_lgamma (df below 6e-16).
+				eno := false;
+				Stats_student_t_pdf := 0.0;
+				return;
+			end_if;
+			lg_diff := lg_upper - lg_lower;
+		end_if;
+
+		if abs(t) > 1.0e300 then
+			// The density is below 1e-300 here for every df.
+			Stats_student_t_pdf := 0.0;
+			return;
+		end_if;
+
+		logC := lg_diff - 0.5 * (ln(df) + ln(3.14159265358979323846));
+		// ratio = |t| / sqrt(df); df >= 6e-16 and |t| <= 1e300, so it does not overflow.
+		ratio := abs(t) / sqrt(df);
+		if ratio > 1.0e150 then
+			// ratio^2 would overflow: ln(1 + t^2/df) = 2*ln(ratio) here.
+			logK := -((df + 1.0) / 2.0) * (2.0 * ln(ratio));
+		else
+			// ln(1 + ratio) without the rounding of 1 + ratio for a small ratio.
+			ratio := ratio * ratio;
+			work := 1.0 + ratio;
+			if work = 1.0 then
+				logK := -((df + 1.0) / 2.0) * ratio;
+			else
+				logK := -((df + 1.0) / 2.0) * (ln(work) * ratio / (work - 1.0));
+			end_if;
+		end_if;
+		if logC + logK < -745.0 then
+			// exp underflows.
+			Stats_student_t_pdf := 0.0;
+			return;
+		end_if;
 		Stats_student_t_pdf := exp(logC + logK);
 end
 
-(*{doc Student t 分布の累積分布関数。正規化不完全ベータ関数による近似。
-df > 0 かつ t は任意
-@input t 入力値。
-@input df 自由度。
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+(*{doc Cumulative distribution function of the Student t distribution,
+for df > 0 and any t.
+For df <= 20000 it uses the incomplete beta function, with
+x = df / (df + t^2) and y = t^2 / (df + t^2) both computed directly:
+in the tails it is 0.5 * I_x(df/2, 1/2), and near t = 0 it is
+0.5 +/- 0.5 * I_y(1/2, df/2), so that both a small tail probability and a
+small distance from 0.5 keep their relative precision.
+For df > 20000 it uses the normal approximation of G. W. Hill (Algorithm
+395, 1970) with Stats_normal_cdf.
+Precision: the relative error of the lower tail probability is below 5e-12
+(measured: 4e-13 for df up to 300, 1.6e-12 at df = 19000, 5e-13 for df from
+21000 to 1e10; t from 0.04 to 37, checked against 45-digit reference
+values). For |t| so small that t^2 / (df + t^2) is 0 in LREAL the result is
+0.5.
+@input t Input value.
+@input df Degrees of freedom (df > 0).
+@return Probability that a value is at most t. 0 on an error.
+@error df <= 0, df below 6e-16 (Stats_lgamma fails), or the continued
+fraction of the incomplete beta function does not converge
+(Stats_beta_continued_fraction).}*)
 function Stats_student_t_cdf: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
@@ -50,7 +114,12 @@ function Stats_student_t_cdf: lreal
 		(*{doc 自由度。}*)
 		df: lreal;
 	end
-	var_temp x, a, b, I_x_a_b: lreal; end
+	var_temp
+		x, a, b, abs_t: lreal;
+		comp, sq_t, log_x, log_comp, log_pre, lg_diff, recip, recip2: lreal;
+		work, tail, cf_val, hill_a, hill_b, hill_y, lg_upper, lg_lower: lreal;
+		ok, ok_upper, ok_lower: bool;
+	end
 		if df <= 0.0 then
 			eno := false;
 			Stats_student_t_cdf := 0.0;
@@ -62,24 +131,167 @@ function Stats_student_t_cdf: lreal
 			return;
 		end_if;
 
-		x := df / (df + t * t);
+		abs_t := abs(t);
+
+		if df > 2.0e4 then
+			// Normal approximation of Hill: tail = Phi(-hill_y).
+			tail := 0.0;
+			if abs_t < 1.0e150 then
+				// hill_y = (df - 0.5) * ln(1 + t^2/df), without the rounding of 1 + t^2/df.
+				hill_a := df - 0.5;
+				hill_b := 0.0;
+				if hill_a < 1.0e100 then
+					hill_b := 48.0 * hill_a * hill_a;
+				end_if;
+				comp := (abs_t * abs_t) / df;
+				work := 1.0 + comp;
+				if work = 1.0 then
+					hill_y := hill_a * comp;
+				else
+					hill_y := hill_a * (ln(work) * comp / (work - 1.0));
+				end_if;
+				if hill_y < 1.0e6 then
+					if hill_a < 1.0e100 then
+						hill_y := (((((-0.4 * hill_y - 3.3) * hill_y - 24.0) * hill_y - 85.5) / (0.8 * hill_y * hill_y + 100.0 + hill_b)
+							+ hill_y + 3.0) / hill_b + 1.0) * sqrt(hill_y);
+					else
+						// The correction is below 1e-200, and hill_b would overflow.
+						hill_y := sqrt(hill_y);
+					end_if;
+					tail := Stats_normal_cdf(x:=-hill_y, mu:=0.0, sigma:=1.0);
+				end_if;
+			end_if;
+			if t > 0.0 then
+				Stats_student_t_cdf := 1.0 - tail;
+			else
+				Stats_student_t_cdf := tail;
+			end_if;
+			return;
+		end_if;
+
 		a := df / 2.0;
 		b := 0.5;
-		I_x_a_b := Stats_beta_incomplete(x:=x, a:=a, b:=b);
 
-		// 対称性: t>0 なら上側を使用
-		if t > 0.0 then
-			Stats_student_t_cdf := 1.0 - 0.5 * I_x_a_b;
+		// lg_diff = ln(Gamma(a + 1/2)) - ln(Gamma(a))
+		if a > 50.0 then
+			recip := 1.0 / a;
+			recip2 := recip * recip;
+			lg_diff := 0.5 * ln(a) + recip * (-1.0 / 8.0 + recip2 * (1.0 / 192.0 + recip2 * (-1.0 / 640.0 + recip2 * (17.0 / 14336.0))));
 		else
-			Stats_student_t_cdf := 0.5 * I_x_a_b;
+			lg_upper := Stats_lgamma(x:=a + 0.5, eno=>ok_upper);
+			lg_lower := Stats_lgamma(x:=a, eno=>ok_lower);
+			if (not ok_upper) or (not ok_lower) then
+				// df is too close to 0 for Stats_lgamma (df below 6e-16).
+				eno := false;
+				Stats_student_t_cdf := 0.0;
+				return;
+			end_if;
+			lg_diff := lg_upper - lg_lower;
+		end_if;
+
+		// x = df / (df + t^2), comp = 1 - x = t^2 / (df + t^2), and their logarithms.
+		sq_t := 0.0;
+		x := 0.0;
+		comp := 0.0;
+		if abs_t <= 1.0e150 then
+			sq_t := abs_t * abs_t;
+			x := df / (df + sq_t);
+			comp := sq_t / (df + sq_t);
+			if comp = 0.0 then
+				// t^2 underflows or is lost against df: the CDF is 0.5 to the last digit.
+				Stats_student_t_cdf := 0.5;
+				return;
+			end_if;
+		end_if;
+		if x = 0.0 then
+			// t * t would overflow, or x underflows; df + t^2 = t^2 here.
+			// x may be 0, but its logarithm is finite.
+			if abs_t > 1.0e150 then
+				x := (df / abs_t) / abs_t;
+			end_if;
+			comp := 1.0;
+			log_x := ln(df) - 2.0 * ln(abs_t);
+			log_comp := 0.0;
+		else
+			// ln(1 - u) for the smaller u of the two, without the rounding of 1 - u:
+			// ln(w) * (-u) / (w - 1) with w = 1 - u.
+			if comp < 0.5 then
+				log_comp := ln(comp);
+				work := 1.0 - comp;
+				if work = 1.0 then
+					log_x := -comp;
+				else
+					log_x := ln(work) * (-comp) / (work - 1.0);
+				end_if;
+			else
+				log_x := ln(x);
+				work := 1.0 - x;
+				if work = 1.0 then
+					log_comp := -x;
+				else
+					log_comp := ln(work) * (-x) / (work - 1.0);
+				end_if;
+			end_if;
+		end_if;
+
+		// work = x^a * (1-x)^(1/2) / Beta(a, 1/2); ln(Gamma(1/2)) = 0.5723649429247001
+		log_pre := lg_diff - 0.5723649429247001 + a * log_x + b * log_comp;
+		if log_pre < -745.0 then
+			work := 0.0;
+		else
+			work := exp(log_pre);
+		end_if;
+
+		if x < (a + 1.0) / (a + b + 2.0) then
+			// Tail: 0.5 * I_x(a, 1/2), evaluated without a subtraction from 1.
+			cf_val := Stats_beta_continued_fraction(x:=x, a:=a, b:=b, eno=>ok);
+			tail := 0.5 * work * cf_val / a;
+			if tail > 0.5 then tail := 0.5; end_if;
+			if t > 0.0 then
+				Stats_student_t_cdf := 1.0 - tail;
+			else
+				Stats_student_t_cdf := tail;
+			end_if;
+		else
+			// Centre: tail = 0.5 * I_y(1/2, a) = work * cf_val, the distance from 0.5.
+			cf_val := Stats_beta_continued_fraction(x:=comp, a:=b, b:=a, eno=>ok);
+			tail := work * cf_val;
+			if tail > 0.5 then tail := 0.5; end_if;
+			if t > 0.0 then
+				Stats_student_t_cdf := 0.5 + tail;
+			else
+				Stats_student_t_cdf := 0.5 - tail;
+			end_if;
+		end_if;
+
+		if not ok then
+			eno := false;
+			Stats_student_t_cdf := 0.0;
 		end_if;
 end
 
-(*{doc Student t 分布の分位関数。Newton-Raphson 法
-@input p 確率(0..1)。
-@input df 自由度。
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+(*{doc Quantile function (inverse of the cumulative distribution function)
+of the Student t distribution.
+It works in the lower tail (for p > 0.5 it uses the symmetry with 1 - p).
+The initial value is the normal quantile with a Cornish-Fisher correction,
+or the leading term of the tail, I_x(df/2, 1/2) = x^(df/2) / ((df/2) *
+Beta(df/2, 1/2)), when that is farther from 0. Newton steps follow; a step
+that leaves the bracket, or that does not halve the step before the last, is
+replaced by a bisection (or by doubling t while there is no lower end yet).
+The iteration ends when the step is below 1e-13 * |t|, the bracket is
+narrower than 1e-14 * |t|, or the CDF equals the probability to 4e-16 of it.
+After 200 steps the middle of the bracket is returned.
+Precision: for a tail probability q = min(p, 1 - p) from 1e-12 to 0.49 the
+relative error is below 1e-12 (measured: 3e-14 for df from 0.1 to 100,
+2e-13 for df from 1e4 to 1e10; checked against 40-digit reference values).
+Nearer to 0.5 the spacing of p limits the relative precision; there the
+absolute error of t is below 1e-15 (measured for q up to 0.5 - 1e-9).
+p = 0 returns -1e10, p = 1 returns 1e10 and p = 0.5 returns 0.
+@input p Probability (0..1).
+@input df Degrees of freedom (df > 0).
+@return t such that Stats_student_t_cdf(t, df) = p. 0 on an error.
+@error df <= 0, df below 6e-16, p < 0, p > 1, Stats_student_t_cdf fails, or
+|t| would exceed 1e300 (a very small tail probability with a small df).}*)
 function Stats_student_t_ppf: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
@@ -91,7 +303,10 @@ function Stats_student_t_ppf: lreal
 	var_temp
 		t, delta, cdf_val, pdf_val: lreal;
 		z, sign, tail_p, t2, correction: lreal;
+		t_low, t_high, t_next, t_tail, shape, log_tail, work: lreal;
+		step_old, step_last, lg_shape, lg_upper: lreal;
 		i: dint;
+		ok, found, has_low, ok_upper: bool;
 	end
 		if df <= 0.0 or p < 0.0 or p > 1.0 then
 			eno := false;
@@ -112,45 +327,126 @@ function Stats_student_t_ppf: lreal
 			return;
 		end_if;
 
-		// 片側確率に変換して初期推定を安定化
+		// Work in the lower tail (t < 0): 1 - p is exact for p > 0.5.
 		if p < 0.5 then
 			tail_p := p;
-			sign := -1.0;
+			sign := 1.0;
 		else
 			tail_p := 1.0 - p;
-			sign := 1.0;
+			sign := -1.0;
 		end_if;
 
-		// 正規分布近似で初期値を求める
-		z := Stats_normal_ppf(p:=1.0 - tail_p, mu:=0.0, sigma:=1.0);
+		// Initial value: normal quantile with a Cornish-Fisher correction ...
+		z := Stats_normal_ppf(p:=tail_p, mu:=0.0, sigma:=1.0);
 		t := z;
 		if df > 2.0 then
 			t2 := t * t;
 			correction := (t * (t2 + 1.0)) / (4.0 * df) + (t * (5.0 * t2 * t2 + 16.0 * t2 + 3.0)) / (96.0 * df * df);
 			t := t + correction;
 		end_if;
-		t := sign * t;
+		// ... or the leading term of the tail, x^a / (a * Beta(a, 1/2)) = 2 * tail_p
+		// with x = df / (df + t^2), which is exact in the limit of a small tail_p.
+		shape := df / 2.0;
+		work := 2.0 * tail_p * shape;
+		lg_shape := Stats_lgamma(x:=shape, eno=>ok);
+		lg_upper := Stats_lgamma(x:=shape + 0.5, eno=>ok_upper);
+		if (not ok) or (not ok_upper) or (work <= 0.0) then
+			// df is too close to 0 for Stats_lgamma, or tail_p * df underflows:
+			// |t| would exceed the range of LREAL.
+			eno := false;
+			Stats_student_t_ppf := 0.0;
+			return;
+		end_if;
+		// ln(Gamma(1/2)) = 0.5723649429247001
+		log_tail := (ln(work) + lg_shape + 0.5723649429247001 - lg_upper) / shape;
+		if log_tail < -1400.0 then
+			// |t| would exceed the range of LREAL.
+			eno := false;
+			Stats_student_t_ppf := 0.0;
+			return;
+		end_if;
+		if log_tail < 0.0 then
+			// t = -sqrt(df * (1 - x) / x), x = exp(log_tail)
+			t_tail := -sqrt(df) * exp(-0.5 * log_tail) * sqrt(1.0 - exp(log_tail));
+			if t_tail < t then
+				t := t_tail;
+			end_if;
+		end_if;
+		if not (t < 0.0) then
+			t := -1.0e-3;
+		end_if;
 
-		// Newton-Raphson 反復
-		for i := 0 to 49 do
-			cdf_val := Stats_student_t_cdf(t:=t, df:=df);
+		// Newton steps, kept inside the bracket [t_low, t_high] by bisection.
+		t_high := 0.0;
+		t_low := 0.0;
+		has_low := false;
+		found := false;
+		ok := true;
+		step_old := 1.0e308;
+		step_last := 1.0e308;
+		for i := 0 to 199 do
+			if abs(t) > 1.0e300 then
+				ok := false;
+				exit;
+			end_if;
+			cdf_val := Stats_student_t_cdf(t:=t, df:=df, eno=>ok);
+			if not ok then
+				exit;
+			end_if;
+			delta := cdf_val - tail_p;
+			if delta < 0.0 then
+				t_low := t;
+				has_low := true;
+			else
+				t_high := t;
+			end_if;
+			if abs(delta) <= 4.0e-16 * tail_p then
+				found := true;
+				exit;
+			end_if;
+			if has_low and ((t_high - t_low) <= 1.0e-14 * abs(t_low)) then
+				// The bracket cannot be resolved further.
+				t := 0.5 * (t_low + t_high);
+				found := true;
+				exit;
+			end_if;
+
+			if has_low then
+				t_next := 0.5 * (t_low + t_high);
+			else
+				t_next := 2.0 * t;
+			end_if;
 			pdf_val := Stats_student_t_pdf(t:=t, df:=df);
-			if pdf_val <= 0.0 then
+			if pdf_val > 0.0 then
+				work := t - delta / pdf_val;
+				// Inside the bracket, a Newton step must also halve the step before
+				// the last; otherwise the rounding of the CDF could keep it oscillating.
+				if (work < t_high) and ((not has_low) or ((work > t_low) and (abs(2.0 * (work - t)) <= step_old))) then
+					t_next := work;
+				end_if;
+			end_if;
+
+			step_old := step_last;
+			step_last := abs(t_next - t);
+			if step_last <= 1.0e-13 * abs(t) then
+				t := t_next;
+				found := true;
 				exit;
 			end_if;
-			delta := (cdf_val - p) / pdf_val;
-			if delta > 5.0 then
-				delta := 5.0;
-			elsif delta < -5.0 then
-				delta := -5.0;
-			end_if;
-			t := t - delta;
-			if abs(delta) < 1e-10 then
-				exit;
-			end_if;
+			t := t_next;
 		end_for;
 
-		Stats_student_t_ppf := t;
+		if (not found) and ok and has_low then
+			// 200 steps without meeting a criterion: the root is bracketed.
+			t := 0.5 * (t_low + t_high);
+			found := true;
+		end_if;
+		if not found then
+			eno := false;
+			Stats_student_t_ppf := 0.0;
+			return;
+		end_if;
+		Stats_student_t_ppf := sign * t;
 end
 
 (*{doc Student t 分布の平均（期待値）。

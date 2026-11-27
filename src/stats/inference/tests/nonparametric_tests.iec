@@ -50,7 +50,7 @@ function Stats_mann_whitney_u
 		n_x, n_y, n_total, i: dint;
 		combined_capacity, ranks_capacity, rank_sort_capacity, rank_idx_capacity: dint;
 		x_lb, y_lb, combined_lb, ranks_lb, rank_sort_lb, rank_idx_lb: dint;
-		u_x, u_y, u_stat, mean_u, std_u, z_stat: lreal;
+		u_x, u_y, u_stat, mean_u, std_u, z_stat, pvalue: lreal;
 	end
 		n_x := Array_isRegular_lreal(x);
 		n_y := Array_isRegular_lreal(y);
@@ -125,7 +125,11 @@ function Stats_mann_whitney_u
 			z_stat := 0.0;
 		end_if;
 
-		result.pvalue := Stats_p_value_normal_two_tailed(z:=z_stat);
+		pvalue := Stats_p_value_normal_two_tailed(z:=z_stat, eno=>eno);
+		if not eno then
+			return;
+		end_if;
+		result.pvalue := pvalue;
 
 		result.statistic := u_stat;
 		result.df := 0.0;
@@ -176,10 +180,10 @@ function Stats_wilcoxon_signed_rank
 		n, n_valid, i: dint;
 		diff_capacity, abs_diff_capacity, ranks_capacity, rank_sort_capacity, rank_idx_capacity: dint;
 		x_lb, y_lb, diff_lb, abs_diff_lb, ranks_lb, rank_sort_lb, rank_idx_lb: dint;
-		diff_val, w_plus, w_minus, w_stat, mean_w, std_w, z_stat: lreal;
+		diff_val, w_plus, w_minus, w_stat, mean_w, std_w, z_stat, pvalue: lreal;
 	end
-		n := Array_size(x);
-		if (n < 2) or (Array_size(y) <> n) then
+		n := Array_isRegular_lreal(x);
+		if (n < 2) or (Array_isRegular_lreal(y) <> n) then
 			eno := false;
 			return;
 		end_if;
@@ -272,8 +276,12 @@ function Stats_wilcoxon_signed_rank
 			z_stat := 0.0;
 		end_if;
 
+		pvalue := Stats_p_value_normal_two_tailed(z:=z_stat, eno=>eno);
+		if not eno then
+			return;
+		end_if;
 		result.statistic := w_stat;
-		result.pvalue := Stats_p_value_normal_two_tailed(z:=z_stat);
+		result.pvalue := pvalue;
 		result.df := 0.0;
 		result.ci_lower := 0.0;
 		result.ci_upper := 0.0;

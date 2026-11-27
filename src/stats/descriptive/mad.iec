@@ -35,7 +35,7 @@ function Stats_mean_absolute_deviation: lreal
 		mu, acc: lreal;
 	end
 	actual_n := Array_isRegular_lreal(data);
-	if (actual_n = 0) or (n > actual_n) then
+	if (actual_n = 0) or (n > actual_n) or (n = 0) then
 		eno := false;
 		return;
 	end_if;
@@ -96,7 +96,7 @@ function Stats_median_absolute_deviation: lreal
 		m: lreal;
 	end
 	actual_n := Array_isRegular_lreal(data);
-	if (actual_n = 0) or (n > actual_n) then
+	if (actual_n = 0) or (n > actual_n) or (n = 0) then
 		eno := false;
 		return;
 	end_if;

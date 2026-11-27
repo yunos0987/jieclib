@@ -36,7 +36,7 @@ function Stats_coefficient_of_variation: lreal
 		mean_val, std_val, var_val: lreal;
 	end
 	actual_n := Array_isRegular_lreal(data);
-	if (actual_n = 0) or (n > actual_n) then
+	if (actual_n = 0) or (n > actual_n) or (n = 0) then
 		eno := false;
 		return;
 	end_if;

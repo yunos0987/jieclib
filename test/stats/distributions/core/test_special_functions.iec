@@ -26,6 +26,7 @@ DEFINE_CONFIGURATION(
 {#endif}
 
 TEST_S(test_stats_erf)
+	var arg: lreal; end
 	var result: lreal; end
 		// erf(0) = 0
 		result := Stats_erf(x:=0.0);
@@ -82,11 +83,48 @@ TEST_S(test_stats_erf)
 		// erf(-3.0) = -erf(3.0) ≈ -0.999977909503001
 		result := Stats_erf(x:=-3.0);
 		EXPECT_NEAR(-0.999977909503001, result, 1e-6);
+
+	// Fact: erf is accurate to 1e-14 where it sums the series (|x| < 1.5).
+		// Arrange
+		arg := 0.5;
+		// Act
+		result := Stats_erf(x:=arg);
+		// Assert
+		// Reference: 50-digit evaluation of the defining series (Python decimal).
+		EXPECT_NEAR(0.520499877813046538, result, 1.0e-14);
+
+	// Fact: erf is accurate to 1e-14 where it uses the continued fraction of erfc (|x| >= 1.5).
+		// Arrange
+		arg := 2.0;
+		// Act
+		result := Stats_erf(x:=arg);
+		// Assert
+		// Reference: 50-digit evaluation of the defining series (Python decimal).
+		EXPECT_NEAR(0.995322265018952734, result, 1.0e-14);
+
+	// Fact: erf keeps its relative precision for a tiny argument.
+		// Arrange
+		arg := 1.0e-10;
+		// Act
+		result := Stats_erf(x:=arg);
+		// Assert
+		// Reference: 50-digit evaluation of the defining series (Python decimal).
+		EXPECT_NEAR(1.12837916709551257e-10, result, 1.0e-24);
+
+	// Fact: erf is an odd function.
+		// Arrange
+		arg := -1.25;
+		// Act
+		result := Stats_erf(x:=arg);
+		// Assert
+		// Reference: 50-digit evaluation of the defining series (Python decimal).
+		EXPECT_NEAR(-0.922900128256458230, result, 1.0e-14);
 END_TEST_S
 
 
 
 TEST_S(test_stats_gammainc)
+	var arg, arg2: lreal; ok: bool; end
 	var result, p, q, s, p1, p2: lreal; end
 		// P(0.5, z) = erf(sqrt(z))
 		result := Stats_gammainc(a:=0.5, z:=0.25, gln:=Stats_lgamma(x:=0.5));
@@ -145,9 +183,50 @@ TEST_S(test_stats_gammainc)
 		p1 := Stats_gammainc(a:=2.0, z:=0.5, gln:=Stats_lgamma(x:=2.0));
 		p2 := Stats_gammainc(a:=2.0, z:=1.0, gln:=Stats_lgamma(x:=2.0));
 		EXPECT_TRUE(p2 > p1);
+
+	// Fact: P(5000, 5000) needs about 600 terms of the series.
+		// Arrange
+		arg := 5000.0;
+		// Act
+		result := Stats_gammainc(a:=arg, z:=arg, gln:=Stats_lgamma(x:=arg), eno=>ok);
+		// Assert
+		// Reference: 50-digit evaluation of the defining series (Python decimal).
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(0.501880634033817355, result, 5.0e-12);
+
+	// Fact: P(1, 1e6) is 1 (z far above a + 1).
+		// Arrange
+		arg := 1.0;
+		arg2 := 1.0e6;
+		// Act
+		result := Stats_gammainc(a:=arg, z:=arg2, gln:=0.0, eno=>ok);
+		// Assert
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(1.0, result, 0.0);
+
+	// Fact: eno is false for a <= 0.
+		// Arrange
+		arg := 0.0;
+		arg2 := 1.0;
+		// Act
+		result := Stats_gammainc(a:=arg, z:=arg2, gln:=0.0, eno=>ok);
+		// Assert
+		EXPECT_FALSE(ok);
+
+	// Fact: For z >= a + 1, P is 1 - Q from the continued fraction.
+		// Arrange
+		arg := 2.0;
+		arg2 := 30.0;
+		// Act
+		result := Stats_gammainc(a:=arg, z:=arg2, gln:=Stats_lgamma(x:=arg), eno=>ok);
+		// Assert
+		// Reference: P(2, z) = 1 - exp(-z) * (1 + z).
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(0.999999999997099137, result, 1.0e-15);
 END_TEST_S
 
 TEST_S(test_stats_gammaincc)
+	var arg, arg2: lreal; ok: bool; end
 	var result, q, p, s, p1, p2, q1, q2: lreal; end
 		// Q = 1 - P when z < a+1, use P=gammainc then Q=1-P
 		// a=0.5: all z < 1.5, so use gammainc
@@ -216,9 +295,85 @@ TEST_S(test_stats_gammaincc)
 		p2 := Stats_gammainc(a:=2.0, z:=1.0, gln:=Stats_lgamma(x:=2.0));
 		q2 := 1.0 - p2;
 		EXPECT_TRUE(q2 < q1);
+
+	// Fact: Q(5000, 5001) needs about 600 steps of the continued fraction.
+		// Arrange
+		arg := 5000.0;
+		arg2 := 5001.0;
+		// Act
+		result := Stats_gammaincc(a:=arg, z:=arg2, gln:=Stats_lgamma(x:=arg), eno=>ok);
+		// Assert
+		// Reference: 50-digit evaluation of the defining series (Python decimal).
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(0.492478316273901790, result, 5.0e-12);
+
+	// Fact: Q(a, a - 1), where the first denominator of the continued fraction is 0, is computed without a fault.
+		// Arrange
+		arg := 3.0;
+		arg2 := 2.0;
+		// Act
+		result := Stats_gammaincc(a:=arg, z:=arg2, gln:=Stats_lgamma(x:=arg), eno=>ok);
+		// Assert
+		// Reference: Q(3, 2) = exp(-2) * (1 + 2 + 2) = 0.676676416183063...
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(0.676676416183063, result, 1.0e-12);
+
+	// Fact: eno is false for z < 0.
+		// Arrange
+		arg := 2.0;
+		arg2 := -1.0;
+		// Act
+		result := Stats_gammaincc(a:=arg, z:=arg2, gln:=0.0, eno=>ok);
+		// Assert
+		EXPECT_FALSE(ok);
+
+	// Fact: For z < a + 1, Q is 1 - P from the series (Q(5, 0.01)).
+		// Arrange
+		arg := 5.0;
+		arg2 := 0.01;
+		// Act
+		result := Stats_gammaincc(a:=arg, z:=arg2, gln:=Stats_lgamma(x:=arg), eno=>ok);
+		// Assert
+		// Reference: 50-digit evaluation of the defining series (Python decimal).
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(0.999999999999173581, result, 1.0e-15);
+
+	// Fact: Q(200, 10) and Q(50, 1) are 1 (z far below a).
+		// Arrange
+		arg := 200.0;
+		arg2 := 10.0;
+		// Act
+		result := Stats_gammaincc(a:=arg, z:=arg2, gln:=Stats_lgamma(x:=arg), eno=>ok);
+		// Assert
+		// P(200, 10) = 6.1e-180 and P(50, 1) = 1.2e-65.
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(1.0, result, 1.0e-15);
+		EXPECT_NEAR(1.0, Stats_gammaincc(a:=50.0, z:=1.0, gln:=Stats_lgamma(x:=50.0)), 1.0e-15);
+
+	// Fact: Q(5, 1e-300) is 1 (a tiny z).
+		// Arrange
+		arg := 5.0;
+		arg2 := 1.0e-300;
+		// Act
+		result := Stats_gammaincc(a:=arg, z:=arg2, gln:=Stats_lgamma(x:=arg), eno=>ok);
+		// Assert
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(1.0, result, 1.0e-15);
+
+	// Fact: Q(1e-10, 1e-10) is computed in a few steps.
+		// Arrange
+		arg := 1.0e-10;
+		// Act
+		result := Stats_gammaincc(a:=arg, z:=arg, gln:=Stats_lgamma(x:=arg), eno=>ok);
+		// Assert
+		// Reference: 50-digit evaluation of the defining series (Python decimal).
+		// Q is 1 - P here, so its absolute precision is that of P (about 1e-15).
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(2.24486352400241094e-9, result, 1.0e-14);
 END_TEST_S
 
 TEST_S(test_stats_erfc)
+	var arg: lreal; end
 	var result: lreal; end
 		// erfc(0) = 1.0
 		result := Stats_erfc(x:=0.0);
@@ -271,9 +426,54 @@ TEST_S(test_stats_erfc)
 		// erfc(-2.0) = 1 + erf(2.0) ≈ 1.995322265018953
 		result := Stats_erfc(x:=-2.0);
 		EXPECT_NEAR(1.995322265018953, result, 1e-6);
+
+	// Fact: erfc keeps a relative precision of 1e-12 in the upper tail.
+		// Arrange
+		arg := 3.0;
+		// Act
+		result := Stats_erfc(x:=arg);
+		// Assert
+		// Reference: 50-digit evaluation of the defining series (Python decimal).
+		EXPECT_NEAR(2.20904969985854414e-5, result, 2.3e-17);
+
+	// Fact: erfc(6) is not lost in 1 - erf(6).
+		// Arrange
+		arg := 6.0;
+		// Act
+		result := Stats_erfc(x:=arg);
+		// Assert
+		// Reference: 50-digit evaluation of the defining series (Python decimal).
+		EXPECT_NEAR(2.15197367124989131e-17, result, 2.2e-29);
+
+	// Fact: erfc(10) keeps a relative precision of 1e-12.
+		// Arrange
+		arg := 10.0;
+		// Act
+		result := Stats_erfc(x:=arg);
+		// Assert
+		// Reference: 50-digit evaluation of the defining series (Python decimal).
+		EXPECT_NEAR(2.08848758376254476e-45, result, 2.1e-57);
+
+	// Fact: erfc is 0 where exp(-x^2) underflows.
+		// Arrange
+		arg := 30.0;
+		// Act
+		result := Stats_erfc(x:=arg);
+		// Assert
+		EXPECT_NEAR(0.0, result, 1.0e-300);
+
+	// Fact: erfc(-x) = 1 + erf(x).
+		// Arrange
+		arg := -2.0;
+		// Act
+		result := Stats_erfc(x:=arg);
+		// Assert
+		// Reference: 50-digit evaluation of the defining series (Python decimal).
+		EXPECT_NEAR(1.995322265018952734, result, 1.0e-14);
 END_TEST_S
 
 TEST_S(test_stats_gamma)
+	var arg: lreal; ok: bool; end
 	var result: lreal; end
 		// Gamma(0.1) ≈ 9.513507698668732
 		result := Stats_gamma(x:=0.1);
@@ -330,9 +530,47 @@ TEST_S(test_stats_gamma)
 		// Gamma(10.0) = 9! = 362880
 		result := Stats_gamma(x:=10.0);
 		EXPECT_NEAR(362880.0, result, 1000.0);
+
+	// Fact: Gamma(10) = 9! to a relative precision of 1e-12.
+		// Arrange
+		arg := 10.0;
+		// Act
+		result := Stats_gamma(x:=arg);
+		// Assert
+		EXPECT_NEAR(362880.0, result, 3.7e-7);
+
+	// Fact: Gamma(150) = 149! does not overflow.
+		// Arrange
+		arg := 150.0;
+		// Act
+		result := Stats_gamma(x:=arg, eno=>ok);
+		// Assert
+		// Reference: 149! computed exactly.
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(3.80892263763056973e260, result, 3.9e249);
+
+	// Fact: Gamma(171) = 170!, close to the largest LREAL, does not overflow.
+		// Arrange
+		arg := 171.0;
+		// Act
+		result := Stats_gamma(x:=arg, eno=>ok);
+		// Assert
+		// Reference: 170! computed exactly.
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(7.25741561530799897e306, result, 7.3e295);
+
+	// Fact: Gamma(172) does not fit an LREAL: eno is false and the result is 0.
+		// Arrange
+		arg := 172.0;
+		// Act
+		result := Stats_gamma(x:=arg, eno=>ok);
+		// Assert
+		EXPECT_FALSE(ok);
+		EXPECT_NEAR(0.0, result, 0.0);
 END_TEST_S
 
 TEST_S(test_stats_lgamma)
+	var arg: lreal; end
 	var result: lreal; end
 		// lgamma(0.1) ≈ 2.252712651734206
 		result := Stats_lgamma(x:=0.1);
@@ -381,9 +619,37 @@ TEST_S(test_stats_lgamma)
 		// lgamma(50.0) ≈ 144.565743946344867
 		result := Stats_lgamma(x:=50.0);
 		EXPECT_NEAR(144.565743946344867, result, 1e-5);
+
+	// Fact: lgamma(0.5) = ln(sqrt(pi)) to 1e-14.
+		// Arrange
+		arg := 0.5;
+		// Act
+		result := Stats_lgamma(x:=arg);
+		// Assert
+		// Reference: 50-digit evaluation of the Stirling series (Python decimal).
+		EXPECT_NEAR(0.572364942924700087, result, 1.0e-14);
+
+	// Fact: lgamma(100) = ln(99!) to a relative precision of 1e-13.
+		// Arrange
+		arg := 100.0;
+		// Act
+		result := Stats_lgamma(x:=arg);
+		// Assert
+		// Reference: 50-digit evaluation of the Stirling series (Python decimal).
+		EXPECT_NEAR(359.134205369575399, result, 3.6e-11);
+
+	// Fact: lgamma(1) and lgamma(2) are exactly 0.
+		// Arrange
+		arg := 1.0;
+		// Act
+		result := Stats_lgamma(x:=arg);
+		// Assert
+		EXPECT_NEAR(0.0, result, 0.0);
+		EXPECT_NEAR(0.0, Stats_lgamma(x:=2.0), 0.0);
 END_TEST_S
 
 TEST_S(test_stats_beta)
+	var arg, arg2: lreal; ok: bool; end
 	var result: lreal; end
 		// Beta(1, 1) = 1
 		result := Stats_beta(a:=1.0, b:=1.0);
@@ -440,9 +706,40 @@ TEST_S(test_stats_beta)
 		// Beta(0.5, 2) ≈ 1.333333333333333
 		result := Stats_beta(a:=0.5, b:=2.0);
 		EXPECT_NEAR(1.333333333333333, result, 1e-6);
+
+	// Fact: Beta(100, 100) = 99! * 99! / 199! does not overflow.
+		// Arrange
+		arg := 100.0;
+		// Act
+		result := Stats_beta(a:=arg, b:=arg, eno=>ok);
+		// Assert
+		// Reference: 99! * 99! / 199! computed exactly.
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(2.20876069319950255e-61, result, 2.3e-72);
+
+	// Fact: Beta(0.5, 250) does not overflow although Gamma(250.5) does.
+		// Arrange
+		arg := 0.5;
+		arg2 := 250.0;
+		// Act
+		result := Stats_beta(a:=arg, b:=arg2, eno=>ok);
+		// Assert
+		// Reference: 50-digit evaluation of the Stirling series (Python decimal).
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(0.112155888217551183, result, 1.2e-12);
+
+	// Fact: Beta(1000, 1000) is below the smallest LREAL: the result is 0 without an error.
+		// Arrange
+		arg := 1000.0;
+		// Act
+		result := Stats_beta(a:=arg, b:=arg, eno=>ok);
+		// Assert
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(0.0, result, 0.0);
 END_TEST_S
 
 TEST_S(test_stats_beta_incomplete)
+	var arg, arg2: lreal; ok: bool; end
 	var result: lreal; end
 		// Regularized incomplete Beta values (SciPy compatible)
 		result := Stats_beta_incomplete(a:=0.5, b:=2.0, x:=0.5);
@@ -480,6 +777,28 @@ TEST_S(test_stats_beta_incomplete)
 
 		result := Stats_beta_incomplete(a:=0.7, b:=3.3, x:=0.9);
 		EXPECT_NEAR(0.999732028236898, result, 1e-6);
+
+	// Fact: I_0.5(a, a) = 0.5 for a large a, which needs more than 100 steps of the continued fraction.
+		// Arrange
+		arg := 0.5;
+		arg2 := 5000.0;
+		// Act
+		result := Stats_beta_incomplete(x:=arg, a:=arg2, b:=arg2, eno=>ok);
+		// Assert
+		// Reference: the symmetry I_x(a, b) = 1 - I_(1-x)(b, a).
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(0.5, result, 1.0e-10);
+
+	// Fact: I_x(a, b) is accurate to 2e-15 * (a + b) for a small x with a large b.
+		// Arrange
+		arg := 1.0e-5;
+		arg2 := 50000.0;
+		// Act
+		result := Stats_beta_incomplete(x:=arg, a:=0.5, b:=arg2, eno=>ok);
+		// Assert
+		// Reference: 50-digit evaluation of the defining series (Python decimal).
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(0.682689492143135226, result, 1.0e-10);
 END_TEST_S
 
 TEST_S(test_stats_beta_continued_fraction)

@@ -70,7 +70,10 @@ function Stats_chi_square_gof
 	end_for;
 
 	// 自由度 = クラス数 - 1
-	pvalue := Stats_p_value_chi_square_right(chi_sq:=chi_sq_stat, df:=dint_to_lreal(actual_n - 1));
+	pvalue := Stats_p_value_chi_square_right(chi_sq:=chi_sq_stat, df:=dint_to_lreal(actual_n - 1), eno=>eno);
+	if not eno then
+		return;
+	end_if;
 
 	result.statistic := chi_sq_stat;
 	result.pvalue := pvalue;
@@ -105,21 +108,22 @@ function Stats_chi_square_independence
 	end
 	var_temp
 		rows, cols, i, j, row_capacity, col_capacity, row_lb, col_lb, table_row_lb, table_col_lb: dint;
-		row_total, col_total, grand_total, chi_sq_stat, expected, diff, adj_diff: lreal;
+		row_total, col_total, grand_total, chi_sq_stat, expected, diff, adj_diff, pvalue: lreal;
 		apply_yates: bool;
 	end
-		table_row_lb := lower_bound(table, 1);
-		table_col_lb := lower_bound(table, 2);
-		rows := upper_bound(table, 1) - table_row_lb + 1;
-		cols := upper_bound(table, 2) - table_col_lb + 1;
+		// 0 for a dimension that is not regular (lower bound 0, 1 or more elements)
+		table_row_lb := 0;
+		table_col_lb := 0;
+		rows := Array_isRegular2d_x_lreal(self:=table, dim:=1);
+		cols := Array_isRegular2d_x_lreal(self:=table, dim:=2);
 
 		if (rows < 2) or (cols < 2) then
 			eno := false;
 			return;
 		end_if;
 
-		row_capacity := Array_size(row_totals_work);
-		col_capacity := Array_size(col_totals_work);
+		row_capacity := Array_isRegular_lreal(row_totals_work);
+		col_capacity := Array_isRegular_lreal(col_totals_work);
 		if (row_capacity < rows) or (col_capacity < cols) then
 			eno := false;
 			return;
@@ -175,8 +179,12 @@ function Stats_chi_square_independence
 		end_for;
 
 		// 自由度 = (行数 - 1) * (列数 - 1)
+		pvalue := Stats_p_value_chi_square_right(chi_sq:=chi_sq_stat, df:=dint_to_lreal((rows - 1) * (cols - 1)), eno=>eno);
+		if not eno then
+			return;
+		end_if;
 		result.statistic := chi_sq_stat;
-		result.pvalue := Stats_p_value_chi_square_right(chi_sq:=chi_sq_stat, df:=dint_to_lreal((rows - 1) * (cols - 1)));
+		result.pvalue := pvalue;
 		result.df := dint_to_lreal((rows - 1) * (cols - 1));
 		result.ci_lower := 0.0;
 		result.ci_upper := 0.0;

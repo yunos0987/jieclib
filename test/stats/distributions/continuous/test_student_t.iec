@@ -74,6 +74,7 @@ TEST_S(test_stats_student_t_pdf)
 END_TEST_S
 
 TEST_S(test_stats_student_t_cdf)
+	var arg: lreal; ok: bool; end
 	var result: lreal; end
 		// CDF at origin should be 0.5 for any df
 		result := Stats_student_t_cdf(t:=0.0, df:=1.0);
@@ -121,9 +122,112 @@ TEST_S(test_stats_student_t_cdf)
 
 		result := Stats_student_t_cdf(t:=0.5, df:=30.0);
 		EXPECT_NEAR(0.689638497557436, result, 1e-6);
+
+	// Fact: The CDF keeps the distance from 0.5 for a tiny t.
+		// Arrange
+		arg := 1.0e-8;
+		// Act
+		result := Stats_student_t_cdf(t:=arg, df:=3.0) - 0.5;
+		// Assert
+		// Reference: 50-digit evaluation of the defining series (Python decimal).
+		// The subtraction from 0.5 limits the precision to the spacing of LREAL at 0.5.
+		EXPECT_NEAR(3.67552596947861358e-9, result, 3.0e-16);
+
+	// Fact: The CDF is accurate for a large df, which needs more than 100 steps of the continued fraction.
+		// Arrange
+		arg := 0.01;
+		// Act
+		result := Stats_student_t_cdf(t:=arg, df:=20000.0, eno=>ok);
+		// Assert
+		// Reference: 50-digit evaluation of the defining series (Python decimal).
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(0.503989306444665081, result, 1.0e-12);
+
+	// Fact: The CDF keeps a relative precision of 1e-10 in the lower tail.
+		// Arrange
+		arg := -8.0;
+		// Act
+		result := Stats_student_t_cdf(t:=arg, df:=100.0);
+		// Assert
+		// Reference: 50-digit evaluation of the defining series (Python decimal).
+		EXPECT_NEAR(1.13643240386404032e-12, result, 1.0e-22);
+
+	// Fact: The CDF is accurate in the heavy tail of a small df.
+		// Arrange
+		arg := -40.0;
+		// Act
+		result := Stats_student_t_cdf(t:=arg, df:=2.0);
+		// Assert
+		// Reference: 50-digit evaluation of the defining series (Python decimal).
+		EXPECT_NEAR(3.12207336092370319e-4, result, 1.0e-15);
+
+	// Fact: The CDF is accurate just below the change to the normal approximation (df = 19000).
+		// Arrange
+		arg := -1.0;
+		// Act
+		result := Stats_student_t_cdf(t:=arg, df:=19000.0, eno=>ok);
+		// Assert
+		// Reference: 45-digit evaluation of the incomplete beta series (Python decimal).
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(0.158661621498316680, result, 1.0e-12);
+
+	// Fact: The CDF is accurate for a large df (df = 1e5).
+		// Arrange
+		arg := -2.0;
+		// Act
+		result := Stats_student_t_cdf(t:=arg, df:=1.0e5, eno=>ok);
+		// Assert
+		// Reference: 45-digit evaluation of the incomplete beta series (Python decimal).
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(0.0227514817287532316, result, 1.0e-13);
+
+	// Fact: The CDF is accurate for a huge df (df = 1e10 and 1e12).
+		// Arrange
+		arg := -1.0;
+		// Act
+		result := Stats_student_t_cdf(t:=arg, df:=1.0e10, eno=>ok);
+		// Assert
+		// Reference: 45-digit evaluation of the incomplete beta series (Python decimal).
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(0.158655253943555588, result, 1.0e-13);
+		EXPECT_NEAR(0.158655253931578037, Stats_student_t_cdf(t:=arg, df:=1.0e12), 1.0e-13);
+
+	// Fact: The CDF keeps its relative precision in the tail of a large df.
+		// Arrange
+		arg := -8.0;
+		// Act
+		result := Stats_student_t_cdf(t:=arg, df:=1.0e6, eno=>ok);
+		// Assert
+		// Reference: 45-digit evaluation of the incomplete beta series (Python decimal).
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(6.22753171660125980e-16, result, 1.0e-26);
+
+	// Fact: The CDF does not underflow for a huge |t| with a small df.
+		// Arrange
+		arg := -1.0e200;
+		// Act
+		result := Stats_student_t_cdf(t:=arg, df:=0.1, eno=>ok);
+		// Assert
+		// Reference: 45-digit evaluation of the incomplete beta series (Python decimal).
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(4.17380313717321775e-21, result, 1.0e-32);
+		EXPECT_NEAR(4.17380313717321775e-17, Stats_student_t_cdf(t:=-1.0e160, df:=0.1), 1.0e-28);
+
+	// Fact: The CDF is 0.5 for a t so small that t^2 underflows, on both sides of 0.
+		// Arrange
+		arg := 1.0e-170;
+		// Act
+		result := Stats_student_t_cdf(t:=arg, df:=3.0, eno=>ok);
+		// Assert
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(0.5, result, 0.0);
+		EXPECT_NEAR(0.5, Stats_student_t_cdf(t:=-arg, df:=3.0), 0.0);
+		EXPECT_NEAR(0.5, Stats_student_t_cdf(t:=-arg, df:=150.0), 0.0);
+		EXPECT_NEAR(0.5, Stats_student_t_cdf(t:=arg, df:=1.0e5), 0.0);
 END_TEST_S
 
 TEST_S(test_stats_student_t_ppf)
+	var arg: lreal; ok: bool; end
 	var result: lreal; end
 	var t_df10000: lreal; end
 	var normal: lreal; end
@@ -178,6 +282,144 @@ TEST_S(test_stats_student_t_ppf)
 		t_df10000 := Stats_student_t_ppf(p:=0.95, df:=10000.0);
 		normal := Stats_normal_ppf(p:=0.95, mu:=0.0, sigma:=1.0);
 		EXPECT_NEAR(t_df10000, normal, 1e-2);
+
+	// Fact: The quantile for df = 1 (Cauchy) is accurate in the far tail.
+		// Arrange
+		arg := 1.0e-6;
+		// Act
+		result := Stats_student_t_ppf(p:=arg, df:=1.0, eno=>ok);
+		// Assert
+		// Reference: tan(pi * (p - 0.5)) = -318309.886182743474 for p = 1e-6.
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(-318309.886182743474, result, 1.0e-6);
+
+	// Fact: The quantile is accurate in the far tail (p = 1e-8, df = 3).
+		// Arrange
+		arg := 1.0e-8;
+		// Act
+		result := Stats_student_t_ppf(p:=arg, df:=3.0, eno=>ok);
+		// Assert
+		// Reference: 50-digit evaluation of the defining series (Python decimal).
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(-479.525069579738284, result, 1.0e-9);
+
+	// Fact: The quantile is accurate in the tail of a df below 1.
+		// Arrange
+		arg := 1.0e-3;
+		// Act
+		result := Stats_student_t_ppf(p:=arg, df:=0.5, eno=>ok);
+		// Assert
+		// Reference: 50-digit evaluation of the defining series (Python decimal).
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(-102849.115630175554, result, 1.0e-6);
+
+	// Fact: The quantile is accurate in the far tail of a large df (p = 1e-12, df = 100).
+		// Arrange
+		arg := 1.0e-12;
+		// Act
+		result := Stats_student_t_ppf(p:=arg, df:=100.0, eno=>ok);
+		// Assert
+		// Reference: 50-digit evaluation of the defining series (Python decimal).
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(-8.02582559449325306, result, 1.0e-9);
+
+	// Fact: The quantile is accurate to 1e-12 near the centre.
+		// Arrange
+		arg := 0.975;
+		// Act
+		result := Stats_student_t_ppf(p:=arg, df:=10.0, eno=>ok);
+		// Assert
+		// Reference: 50-digit evaluation of the defining series (Python decimal).
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(2.22813885198627475, result, 1.0e-12);
+
+	// Fact: eno is false when the quantile does not fit an LREAL.
+		// Arrange
+		arg := 1.0e-300;
+		// Act
+		result := Stats_student_t_ppf(p:=arg, df:=0.1, eno=>ok);
+		// Assert
+		// The quantile is about -1e3000.
+		EXPECT_FALSE(ok);
+		EXPECT_NEAR(0.0, result, 0.0);
+
+	// Fact: The quantile is found for a large df (df = 1e4).
+		// Arrange
+		arg := 1.0e4;
+		// Act
+		result := Stats_student_t_ppf(p:=0.191, df:=arg, eno=>ok);
+		// Assert
+		// Reference: 45-digit evaluation of the incomplete beta series (Python decimal).
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(-0.874255725083530113, result, 1.0e-12);
+		EXPECT_NEAR(0.874255725083530113, Stats_student_t_ppf(p:=0.809, df:=arg), 1.0e-12);
+		EXPECT_NEAR(1.96020123989062626, Stats_student_t_ppf(p:=0.975, df:=arg), 1.0e-12);
+
+	// Fact: The quantile is found for a large df (df = 1e5).
+		// Arrange
+		arg := 1.0e5;
+		// Act
+		result := Stats_student_t_ppf(p:=0.191, df:=arg, eno=>ok);
+		// Assert
+		// Reference: 45-digit evaluation of the incomplete beta series (Python decimal).
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(-0.874221020739444350, result, 1.0e-12);
+		EXPECT_NEAR(0.874221020739444350, Stats_student_t_ppf(p:=0.809, df:=arg), 1.0e-12);
+		EXPECT_NEAR(1.95998770753460964, Stats_student_t_ppf(p:=0.975, df:=arg), 1.0e-12);
+		EXPECT_NEAR(-4.75370471639128825, Stats_student_t_ppf(p:=1.0e-6, df:=arg), 1.0e-11);
+
+	// Fact: The quantile is found for a large df (df = 1e6).
+		// Arrange
+		arg := 1.0e6;
+		// Act
+		result := Stats_student_t_ppf(p:=0.191, df:=arg, eno=>ok);
+		// Assert
+		// Reference: 45-digit evaluation of the incomplete beta series (Python decimal).
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(-0.874217550452292124, result, 1.0e-12);
+		EXPECT_NEAR(0.874217550452292124, Stats_student_t_ppf(p:=0.809, df:=arg), 1.0e-12);
+		EXPECT_NEAR(1.95996635681410704, Stats_student_t_ppf(p:=0.975, df:=arg), 1.0e-12);
+
+	// Fact: The quantile is found for df = 2909879 and p = 0.975.
+		// Arrange
+		arg := 2909879.0;
+		// Act
+		result := Stats_student_t_ppf(p:=0.975, df:=arg, eno=>ok);
+		// Assert
+		// Reference: 45-digit evaluation of the incomplete beta series (Python decimal).
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(1.95996479978776738, result, 1.0e-12);
+
+	// Fact: The quantile is found in the far tail of a small df (p = 1e-100, df = 0.5).
+		// Arrange
+		arg := 1.0e-100;
+		// Act
+		result := Stats_student_t_ppf(p:=arg, df:=0.5, eno=>ok);
+		// Assert
+		// Reference: 45-digit evaluation of the incomplete beta series (Python decimal).
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(-1.02849115631634001e199, result, 1.1e188);
+
+	// Fact: Near p = 0.5 the quantile keeps an absolute precision of 1e-15.
+		// Arrange
+		arg := 0.500001;
+		// Act
+		result := Stats_student_t_ppf(p:=arg, df:=1.0, eno=>ok);
+		// Assert
+		// Reference: tan(pi * 1e-6) = 3.141592653600128e-6 (the rounding of 0.500001 moves it by 2e-16).
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(3.141592653600128e-6, result, 1.0e-15);
+
+	// Fact: eno is false when the tail probability times df underflows to 0.
+		// Arrange
+		// 1e-310 is a subnormal LREAL; 2 * 1e-310 * (df / 2) is 0 for df = 1e-14.
+		arg := 1.0e-300;
+		arg := arg * 1.0e-10;
+		// Act
+		result := Stats_student_t_ppf(p:=arg, df:=1.0e-14, eno=>ok);
+		// Assert
+		EXPECT_FALSE(ok);
+		EXPECT_NEAR(0.0, result, 0.0);
 END_TEST_S
 
 TEST_S(test_stats_student_t_mean)

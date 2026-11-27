@@ -25,6 +25,7 @@ DEFINE_CONFIGURATION(
 
 // Stats_binomial_pmf: Probability mass function
 TEST_S(test_stats_binomial_pmf)
+	var ok: bool; end
 	var result: lreal; end
 		// ========== Fair coin (p=0.5) ==========
 
@@ -78,6 +79,47 @@ TEST_S(test_stats_binomial_pmf)
 		// P(k|n,p) = P(n-k|n,1-p)
 		result := Stats_binomial_pmf(k:=2, n:=10, p:=0.3);
 		EXPECT_NEAR(Stats_binomial_pmf(k:=8, n:=10, p:=0.7), result, 1.0e-6);
+
+	// Fact: The PMF is not 0 when p^k alone underflows (0.2^500 is below the smallest LREAL).
+		// Act
+		result := Stats_binomial_pmf(k:=500, n:=1000, p:=0.2, eno=>ok);
+		// Assert
+		// Reference: exact rational arithmetic (Python integers and decimal).
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(3.10326226001139319e-99, result, 3.2e-109);
+
+	// Fact: The PMF does not overflow when C(n, k) alone does (C(2000, 1000) is above 1e600).
+		// Act
+		result := Stats_binomial_pmf(k:=1000, n:=2000, p:=0.5, eno=>ok);
+		// Assert
+		// Reference: exact rational arithmetic (Python integers and decimal).
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(0.0178390111458543207, result, 1.0e-12);
+
+	// Fact: The PMF is accurate to 1e-13 for a small n.
+		// Act
+		result := Stats_binomial_pmf(k:=3, n:=10, p:=0.3, eno=>ok);
+		// Assert
+		// Reference: C(10, 3) * 0.3^3 * 0.7^7 = 0.266827932 exactly.
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(0.266827932, result, 1.0e-13);
+
+	// Fact: For p = 0 all the probability is at k = 0, and for p = 1 at k = n.
+		// Act
+		result := Stats_binomial_pmf(k:=0, n:=5, p:=0.0, eno=>ok);
+		// Assert
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(1.0, result, 0.0);
+		EXPECT_NEAR(0.0, Stats_binomial_pmf(k:=1, n:=5, p:=0.0), 0.0);
+		EXPECT_NEAR(1.0, Stats_binomial_pmf(k:=5, n:=5, p:=1.0), 0.0);
+		EXPECT_NEAR(0.0, Stats_binomial_pmf(k:=4, n:=5, p:=1.0), 0.0);
+
+	// Fact: Small cases are exact: P(X = 0) for n = 0 is 1, and P(X = 5) for n = 10, p = 0.5 is 252 / 1024.
+		// Act
+		result := Stats_binomial_pmf(k:=5, n:=10, p:=0.5);
+		// Assert
+		EXPECT_NEAR(0.24609375, result, 0.0);
+		EXPECT_NEAR(1.0, Stats_binomial_pmf(k:=0, n:=0, p:=0.5), 0.0);
 END_TEST_S
 
 // Stats_binomial_cdf: Cumulative distribution function
@@ -128,6 +170,19 @@ TEST_S(test_stats_binomial_cdf)
 		// CDF for larger n
 		result := Stats_binomial_cdf(k:=15, n:=20, p:=0.7);
 		EXPECT_NEAR(0.7622086447, result, 1.0e-3);
+
+	// Fact: Small cases are exact: P(X <= 9) for n = 10, p = 0.5 is 1023 / 1024.
+		// Act
+		result := Stats_binomial_cdf(k:=9, n:=10, p:=0.5);
+		// Assert
+		EXPECT_NEAR(0.9990234375, result, 0.0);
+
+	// Fact: The CDF does not exceed 1 where the PMF is computed from logarithms (n > 1000).
+		// Act
+		result := Stats_binomial_cdf(k:=1099, n:=1100, p:=0.3);
+		// Assert
+		EXPECT_TRUE(result <= 1.0);
+		EXPECT_NEAR(1.0, result, 1.0e-9);
 END_TEST_S
 
 // Stats_binomial_mean: Mean of binomial distribution
@@ -213,6 +268,7 @@ END_TEST_S
 
 // Stats_binomial_coefficient: Binomial coefficient C(n,k)
 TEST_S(test_stats_binomial_coefficient)
+	var ok: bool; end
 	var result, result1, result2: lreal; end
 		// ========== Basic values ==========
 
@@ -286,6 +342,22 @@ TEST_S(test_stats_binomial_coefficient)
 		result2 := Stats_binomial_coefficient(n:=10, k:=6);
 		result := Stats_binomial_coefficient(n:=11, k:=6);
 		EXPECT_NEAR(result, result1 + result2, EPS);
+
+	// Fact: C(1029, 514), close to the largest LREAL, is computed without an overflow.
+		// Act
+		result := Stats_binomial_coefficient(n:=1029, k:=514, eno=>ok);
+		// Assert
+		// Reference: exact rational arithmetic (Python integers and decimal).
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(1.42982068649890408e308, result, 1.5e296);
+
+	// Fact: C(1100, 550) does not fit an LREAL: eno is false and the result is 0.
+		// Act
+		result := Stats_binomial_coefficient(n:=1100, k:=550, eno=>ok);
+		// Assert
+		// C(1100, 550) is about 3.3e329.
+		EXPECT_FALSE(ok);
+		EXPECT_NEAR(0.0, result, 0.0);
 END_TEST_S
 
 {#undef EPS}

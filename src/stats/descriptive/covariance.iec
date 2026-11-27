@@ -96,10 +96,11 @@ function Stats_covariance_matrix
 		mean_i, mean_j, sum_prod: lreal;
 		result_rows, result_cols: dint;
 	end
-	rows := upper_bound(data, 1) - lower_bound(data, 1) + 1;
-	cols := upper_bound(data, 2) - lower_bound(data, 2) + 1;
-	result_rows := upper_bound(result, 1) - lower_bound(result, 1) + 1;
-	result_cols := upper_bound(result, 2) - lower_bound(result, 2) + 1;
+	// 0 for a dimension that is not regular (lower bound 0, 1 or more elements)
+	rows := Array_isRegular2d_x_lreal(self:=data, dim:=1);
+	cols := Array_isRegular2d_x_lreal(self:=data, dim:=2);
+	result_rows := Array_isRegular2d_x_lreal(self:=result, dim:=1);
+	result_cols := Array_isRegular2d_x_lreal(self:=result, dim:=2);
 
 	if (rows < 2) or (cols < 1) then
 		eno := false;

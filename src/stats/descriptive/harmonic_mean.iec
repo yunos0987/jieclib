@@ -30,7 +30,7 @@ function Stats_harmonic_mean: lreal
 		acc: lreal;
 	end
 	actual_n := Array_isRegular_lreal(data);
-	if (actual_n = 0) or (n > actual_n) then
+	if (actual_n = 0) or (n > actual_n) or (n = 0) then
 		eno := false;
 		return;
 	end_if;
@@ -46,6 +46,11 @@ function Stats_harmonic_mean: lreal
 		end_if;
 		acc := acc + (1.0 / data[i]);
 	end_for;
+	// The reciprocals must not sum to 0 (e.g. 1 and -1).
+	if acc = 0.0 then
+		eno := false;
+		return;
+	end_if;
 	Stats_harmonic_mean := dint_to_lreal(actual_n) / acc;
 end
 
