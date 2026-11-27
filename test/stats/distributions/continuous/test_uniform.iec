@@ -17,6 +17,16 @@ DEFINE_CONFIGURATION(
 )
 {#endif}
 
+// Expected values: the closed forms of the uniform distribution, evaluated
+// with 130-digit arithmetic (Python decimal).
+// They are written with 18 significant digits and are the values for the
+// arguments as written in decimal, not for their rounding to LREAL (the two
+// differ by up to 2e-14 of the value). Each tolerance is 10 times the error
+// measured on jier, rounded up to a power of ten, and at least 1e-10 of the
+// expected value (1e-10 absolute where the expected value is 0 or an operand
+// is of order 1), so that a PLC whose math functions differ from jier by a
+// few ulp still passes.
+
 {#define EPS 1.0e-9}
 
 TEST_S(test_stats_uniform_pdf)
@@ -118,7 +128,7 @@ TEST_S(test_stats_uniform_ppf)
 		result := Stats_uniform_ppf(p:=0.6, a:=-3.0, b:=5.0);
 		EXPECT_NEAR(1.8, result, EPS);
 		result := Stats_uniform_ppf(p:=0.33, a:=10.0, b:=10.5);
-		EXPECT_NEAR(10.165, result, 1e-6);
+		EXPECT_NEAR(10.165, result, 1.0e-8);
 		result := Stats_uniform_ppf(p:=0.9, a:=-1.0, b:=1.0);
 		EXPECT_NEAR(0.8, result, EPS);
 END_TEST_S
@@ -161,29 +171,29 @@ TEST_S(test_stats_uniform_variance)
 	var variance_val: lreal; end
 		// Variance = (b-a)^2/12
 		variance_val := Stats_uniform_variance(a:=2.0, b:=6.0);
-		EXPECT_NEAR(1.3333333333, variance_val, 0.001);
+		EXPECT_NEAR(1.33333333333333333, variance_val, 1.0e-9);
 
 		variance_val := Stats_uniform_variance(a:=0.0, b:=1.0);
-		EXPECT_NEAR(0.0833333333, variance_val, 0.001);
+		EXPECT_NEAR(0.0833333333333333333, variance_val, 1.0e-11);
 
 		variance_val := Stats_uniform_variance(a:=-10.0, b:=10.0);
-		EXPECT_NEAR(33.3333333333, variance_val, 0.001);
+		EXPECT_NEAR(33.3333333333333333, variance_val, 1.0e-8);
 
 		variance_val := Stats_uniform_variance(a:=0.0, b:=0.1);
-		EXPECT_NEAR(0.000833333333, variance_val, 0.00001);
+		EXPECT_NEAR(8.33333333333333333e-4, variance_val, 1.0e-13);
 
 		variance_val := Stats_uniform_variance(a:=-5.0, b:=-2.0);
-		EXPECT_NEAR(0.75, variance_val, 0.001);
+		EXPECT_NEAR(0.75, variance_val, 1.0e-10);
 		variance_val := Stats_uniform_variance(a:=-3.0, b:=5.0);
-		EXPECT_NEAR(5.3333333333, variance_val, 0.001);
+		EXPECT_NEAR(5.33333333333333333, variance_val, 1.0e-9);
 		variance_val := Stats_uniform_variance(a:=10.0, b:=10.5);
-		EXPECT_NEAR(0.0208333333, variance_val, 0.00001);
+		EXPECT_NEAR(0.0208333333333333333, variance_val, 1.0e-11);
 		variance_val := Stats_uniform_variance(a:=2.5, b:=2.6);
-		EXPECT_NEAR(0.000833333333, variance_val, 0.00001);
+		EXPECT_NEAR(8.33333333333333333e-4, variance_val, 1.0e-13);
 		variance_val := Stats_uniform_variance(a:=-1.0, b:=1.0);
-		EXPECT_NEAR(0.3333333333, variance_val, 0.001);
+		EXPECT_NEAR(0.333333333333333333, variance_val, 1.0e-10);
 		variance_val := Stats_uniform_variance(a:=100.0, b:=200.0);
-		EXPECT_NEAR(833.3333333333, variance_val, 0.001);
+		EXPECT_NEAR(833.333333333333333, variance_val, 1.0e-7);
 END_TEST_S
 
 {#undef EPS}

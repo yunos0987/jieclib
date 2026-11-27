@@ -449,14 +449,18 @@ function Stats_student_t_ppf: lreal
 		Stats_student_t_ppf := sign * t;
 end
 
-(*{doc Student t 分布の平均（期待値）。
-@input df 自由度。
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+(*{doc Mean (expected value) of the Student t distribution.
+The mean is 0 for every df > 1. df does not affect the result: it is only
+checked (the mean does not exist for df <= 1), and it is accepted so that
+the function takes the same parameter as the other functions of the
+Student t distribution.
+@input df Degrees of freedom (df > 1). It does not affect the result.
+@return 0.
+@error df <= 1.}*)
 function Stats_student_t_mean: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
-		(*{doc 自由度。}*)
+		(*{doc Degrees of freedom (df > 1). It does not affect the result.}*)
 		df: lreal;
 	end
 		if df <= 1.0 then

@@ -21,7 +21,8 @@ r = cov(x, y) / (std(x) * std(y))
   デフォルト値: -1
 @return 計算結果。
 @error 入力値が不正な場合。
-  It is also an error when x or y is constant (the correlation is undefined).}*)
+  It is also an error when fewer than 2 elements are used, and when x or y
+  is constant (the correlation is undefined).}*)
 function Stats_pearson: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -53,10 +54,24 @@ function Stats_pearson: lreal
 	else
 		actual_n := n;
 	end_if;
+	if actual_n < 2 then
+		// The sample covariance and standard deviation need 2 elements.
+		eno := false;
+		return;
+	end_if;
 
-	cov_val := Stats_covariance(x:=x, y:=y, ddof:=1, n:=actual_n);
-	std_x := Stats_sample_stddev(data:=x, n:=actual_n);
-	std_y := Stats_sample_stddev(data:=y, n:=actual_n);
+	cov_val := Stats_covariance(x:=x, y:=y, ddof:=1, n:=actual_n, eno=>eno);
+	if not eno then
+		return;
+	end_if;
+	std_x := Stats_sample_stddev(data:=x, n:=actual_n, eno=>eno);
+	if not eno then
+		return;
+	end_if;
+	std_y := Stats_sample_stddev(data:=y, n:=actual_n, eno=>eno);
+	if not eno then
+		return;
+	end_if;
 
 	if std_x < 1e-15 or std_y < 1e-15 then
 		eno := false; // Flag undefined correlation when variance ~ 0

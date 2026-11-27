@@ -36,6 +36,9 @@ TEST_S(test_stats_pearson)
 	var x_p2: array[0..6] of lreal := [1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5]; end
 	var y_p2: array[0..6] of lreal := [3.0, 5.1, 7.2, 9.0, 11.1, 13.0, 15.2]; end
 	var result: lreal; end
+	var x_one: array[0..0] of lreal := [1.0]; end
+	var y_one: array[0..0] of lreal := [2.0]; end
+	var pearson_eno: bool; end
 		// Correlation perfect positive
 		result := Stats_pearson(x:=x_pos, y:=y_pos);
 		EXPECT_NEAR(1.0, result, EPS);
@@ -76,6 +79,23 @@ TEST_S(test_stats_pearson)
 		result := Stats_pearson(x:=x_p2, y:=y_p2);
 		EXPECT_GT_LREAL(result, 0.99);
 		EXPECT_LT_LREAL(result, 1.01);
+
+	// Fact: Fewer than 2 elements are an error (n = 1, n = 0, or arrays of one element).
+		// Act/Assert
+		result := Stats_pearson(x:=x_pos, y:=y_pos, n:=1, eno=>pearson_eno);
+		EXPECT_FALSE(pearson_eno);
+		result := Stats_pearson(x:=x_pos, y:=y_pos, n:=0, eno=>pearson_eno);
+		EXPECT_FALSE(pearson_eno);
+		result := Stats_pearson(x:=x_one, y:=y_one, eno=>pearson_eno);
+		EXPECT_FALSE(pearson_eno);
+
+	// Fact: Two elements are enough, and a constant sample is an error.
+		// Act/Assert
+		result := Stats_pearson(x:=x_pos, y:=y_neg, n:=2, eno=>pearson_eno);
+		EXPECT_TRUE(pearson_eno);
+		EXPECT_NEAR(-1.0, result, EPS);
+		result := Stats_pearson(x:=x_ident, y:=y_pos, n:=4, eno=>pearson_eno);
+		EXPECT_FALSE(pearson_eno);
 END_TEST_S
 
 TEST_S(test_stats_spearman)

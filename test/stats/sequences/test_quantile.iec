@@ -236,6 +236,9 @@ TEST_S(test_stats_quantiles)
 		work_neg: array[0..4] of lreal;
 		result_1, result_2, result_3, result_4, result_5: array[0..2] of lreal;
 		result_even, result_single, result_ident, result_large, result_neg: array[0..2] of lreal;
+		result_n: array[0..2] of lreal;
+		result_short: array[0..1] of lreal;
+		invalid_eno: bool;
 	end
 		// Sorted and unsorted inputs
 		// Basic test
@@ -296,6 +299,33 @@ TEST_S(test_stats_quantiles)
 		EXPECT_NEAR(-3.0, result_neg[0], EPS);
 		EXPECT_NEAR(0.0, result_neg[1], EPS);
 		EXPECT_NEAR(3.0, result_neg[2], EPS);
+
+		// Fact: The quartiles use the first n elements, and work holds those n elements sorted.
+			// Act
+		Stats_quantiles(data:=x_2, n:=4, work:=work_2, result:=result_n);
+			// Assert: the first four elements are 3, 4, 10, 2
+		EXPECT_NEAR(2.75, result_n[0], EPS);
+		EXPECT_NEAR(3.5, result_n[1], EPS);
+		EXPECT_NEAR(5.5, result_n[2], EPS);
+		EXPECT_NEAR(2.0, work_2[0], EPS);
+		EXPECT_NEAR(3.0, work_2[1], EPS);
+		EXPECT_NEAR(4.0, work_2[2], EPS);
+		EXPECT_NEAR(10.0, work_2[3], EPS);
+
+		// Fact: n = 0, a work array that is too small and a result array with fewer than 3 elements are errors.
+			// Act/Assert
+		Stats_quantiles(data:=x_1, n:=0, work:=work_1, result:=result_n, eno=>invalid_eno);
+		EXPECT_FALSE(invalid_eno);
+		Stats_quantiles(data:=x_1, work:=work_4, result:=result_n, eno=>invalid_eno);
+		EXPECT_FALSE(invalid_eno);
+		Stats_quantiles(data:=x_1, work:=work_1, result:=result_short, eno=>invalid_eno);
+		EXPECT_FALSE(invalid_eno);
+
+		// Fact: Valid input reports no error.
+			// Act/Assert
+		Stats_quantiles(data:=x_1, work:=work_1, result:=result_n, eno=>invalid_eno);
+		EXPECT_TRUE(invalid_eno);
+		EXPECT_NEAR(4.0, result_n[2], EPS);
 END_TEST_S
 
 {#undef EPS}

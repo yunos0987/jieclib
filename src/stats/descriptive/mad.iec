@@ -41,7 +41,10 @@ function Stats_mean_absolute_deviation: lreal
 		actual_n := n;
 	end_if;
 
-	mu := Stats_mean(data:=data, n:=actual_n);
+	mu := Stats_mean(data:=data, n:=actual_n, eno=>eno);
+	if not eno then
+		return;
+	end_if;
 
 	acc := 0.0;
 	for i := 0 to actual_n - 1 do
@@ -118,13 +121,20 @@ function Stats_median_absolute_deviation: lreal
 		return;
 	end_if;
 
-	m := Stats_median(data:=data, n:=actual_n, work1:=work1, work2:=work2);
+	m := Stats_median(data:=data, n:=actual_n, work1:=work1, work2:=work2, eno=>eno);
+	if not eno then
+		return;
+	end_if;
 
 	for i := 0 to actual_n - 1 do
 		work2[i] := abs(data[i] - m);
 	end_for;
 
-	Stats_median_absolute_deviation := scale * Stats_median(data:=work2, n:=actual_n, work1:=work1, work2:=work3);
+	m := Stats_median(data:=work2, n:=actual_n, work1:=work1, work2:=work3, eno=>eno);
+	if not eno then
+		return;
+	end_if;
+	Stats_median_absolute_deviation := scale * m;
 end
 
 {#endif}

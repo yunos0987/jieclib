@@ -20,7 +20,9 @@
 @inout work2 作業配列。
   正規配列（次元の始点が0で要素数1以上）でなければいけない。
 @return 計算結果。
-@error 入力値が不正な場合。}*)
+@error 入力値が不正な場合。
+  It is also an error when work1 or work2 is not a regular array or has
+  fewer elements than are used (n, or all the elements of data).}*)
 function Stats_median: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -51,14 +53,25 @@ function Stats_median: lreal
 		actual_n := n;
 	end_if;
 
-	Array_copy_x_lreal(src:=data, src_index:=0, dst:=work1, dst_index:=0, n:=actual_n);
+	Array_copy_x_lreal(src:=data, src_index:=0, dst:=work1, dst_index:=0, n:=actual_n, eno=>eno);
+	if not eno then
+		// work1 is not a regular array, or it is too small.
+		return;
+	end_if;
+	// Stats_select_kth sorts a copy of work1 into work2, so one call gives both
+	// middle elements of an even number of elements.
+	k := actual_n / 2;
+	v2 := Stats_select_kth(data:=work1, k:=k, n:=actual_n, work:=work2, eno=>eno);
+	if not eno then
+		// work2 is not a regular array, or it is too small. It is not read.
+		return;
+	end_if;
 	if (actual_n mod 2) = 1 then
-		k := actual_n / 2;
-		Stats_median := Stats_select_kth(data:=work1, k:=k, n:=actual_n, work:=work2);
+		Stats_median := v2;
 	else
-		k := actual_n / 2;
-		v1 := Stats_select_kth(data:=work1, k:=k - 1, n:=actual_n, work:=work2);
-		v2 := Stats_select_kth(data:=work1, k:=k, n:=actual_n, work:=work2);
+		// Stats_select_kth guarantees (see its doc) that work2 holds the first
+		// actual_n elements sorted, so the lower middle element is work2[k - 1].
+		v1 := work2[k - 1];
 		Stats_median := (v1 + v2) / 2.0;
 	end_if;
 end

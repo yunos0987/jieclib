@@ -17,7 +17,8 @@ ln(f(x)) = (df/2-1)*ln(x) - x/2 - (df/2)*ln(2) - lgamma(df/2)
 @input x 入力値。
 @input df 自由度。
 @return 計算結果。
-@error 入力値が不正な場合。}*)
+@error 入力値が不正な場合。
+  It is also an error when x > 0 and df is below 6.4e-16 (Stats_lgamma fails for df / 2).}*)
 function Stats_chi_square_pdf: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
@@ -29,6 +30,7 @@ function Stats_chi_square_pdf: lreal
 	var_temp
 		power: lreal;
 		ln_result: lreal;
+		gln: lreal;
 	end
 		Stats_chi_square_pdf := 0.0;
 		if (df <= 0.0) or (x < 0.0) then
@@ -53,7 +55,12 @@ function Stats_chi_square_pdf: lreal
 
 		(* 対数領域での計算
 		   ln(f(x)) = (df/2-1)*ln(x) - x/2 - (df/2)*ln(2) - lgamma(df/2) *)
-		ln_result := (power - 1.0) * ln(x) - x / 2.0 - power * ln(2.0) - Stats_lgamma(x:=power);
+		gln := Stats_lgamma(x:=power, eno=>eno);
+		if not eno then
+			// df / 2 is too close to 0 for Stats_lgamma.
+			return;
+		end_if;
+		ln_result := (power - 1.0) * ln(x) - x / 2.0 - power * ln(2.0) - gln;
 		Stats_chi_square_pdf := exp(ln_result);
 end
 
@@ -67,7 +74,8 @@ with df (3e-12 at x = df = 10000).
 @input x Input value (x >= 0).
 @input df Degrees of freedom (df > 0).
 @return Probability that a value is at most x. 0 on an error.
-@error df <= 0, x < 0, or the incomplete gamma function does not converge
+@error df <= 0, x < 0, df below 6.4e-16 with x > 0 (Stats_lgamma fails for
+df / 2), or the incomplete gamma function does not converge
 within 100000 steps (see Stats_gammainc and Stats_gammaincc). That happens
 for x near df when df is above about 3e8 (measured: no error at df = 1e8,
 an error at df = 1e9).}*)
@@ -100,7 +108,13 @@ function Stats_chi_square_cdf: lreal
 		a := df / 2.0;
 		z := x  / 2.0;
 
-		gln := Stats_lgamma(x:=a);  // ln Gamma(a)
+		gln := Stats_lgamma(x:=a, eno=>ok);  // ln Gamma(a)
+		if not ok then
+			// df / 2 is too close to 0 for Stats_lgamma.
+			eno := false;
+			Stats_chi_square_cdf := 0.0;
+			return;
+		end_if;
 
 		if z < (a + 1.0) then
 			// P(a,z) by series
@@ -146,7 +160,8 @@ p = 0 returns 0 and p = 1 returns df + 10 * sqrt(df).
 @input p Probability (0..1).
 @input df Degrees of freedom (df > 0).
 @return x such that Stats_chi_square_cdf(x, df) = p. 0 on an error.
-@error df <= 0, df below 6e-16 (Stats_lgamma fails), p < 0, p > 1,
+@error df <= 0, df below about 6.4e-16 (Stats_lgamma fails for df / 2, for
+every p except 0 and 1), p < 0, p > 1,
 Stats_chi_square_cdf fails, the quantile is below the smallest positive
 LREAL (a small p with a small df, for example p = 1e-300 with df = 1, where
 it is about 1e-600), or the iteration does not converge.}*)
@@ -161,6 +176,7 @@ function Stats_chi_square_ppf: lreal
 	var_temp
 		x_low, x_high, x_mid, cdf_high, cdf_val, delta: lreal;
 		x_next, x_tail, shape, work, log_tail, gln, slope, log_step: lreal;
+		callee_val: lreal;
 		i, j: dint;
 		ok, found, has_step: bool;
 	end
@@ -208,7 +224,13 @@ function Stats_chi_square_ppf: lreal
 			Stats_chi_square_ppf := 0.0;
 			return;
 		end_if;
-		log_tail := (ln(p) + Stats_lgamma(x:=shape + 1.0)) / shape;
+		callee_val := Stats_lgamma(x:=shape + 1.0, eno=>ok);
+		if not ok then
+			eno := false;
+			Stats_chi_square_ppf := 0.0;
+			return;
+		end_if;
+		log_tail := (ln(p) + callee_val) / shape;
 		x_tail := 0.0;
 		if log_tail > -746.0 then
 			x_tail := 2.0 * exp(log_tail);
@@ -230,7 +252,13 @@ function Stats_chi_square_ppf: lreal
 		x_mid := x_tail;
 		if df >= 0.1 then
 			work := 2.0 / (9.0 * df);
-			work := 1.0 - work + Stats_normal_ppf(p:=p, mu:=0.0, sigma:=1.0) * sqrt(work);
+			callee_val := Stats_normal_ppf(p:=p, mu:=0.0, sigma:=1.0, eno=>ok);
+			if not ok then
+				eno := false;
+				Stats_chi_square_ppf := 0.0;
+				return;
+			end_if;
+			work := 1.0 - work + callee_val * sqrt(work);
 			work := df * work * work * work;
 			if work > x_tail then
 				x_mid := work;

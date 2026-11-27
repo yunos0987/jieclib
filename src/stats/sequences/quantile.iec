@@ -11,6 +11,111 @@
 {#include <array/copy.iec>}
 {#include <array/sort.iec>}
 
+(*{doc Return the quantile at probability p of data that is already sorted.
+Internal function of Stats_quantile and Stats_quantiles. The caller checks
+the array, n and p.
+@inout sorted Array with the data sorted in ascending order in its first n elements.
+  It must be a regular array.
+@input n Number of leading elements to use (1 or more).
+@input p Probability (0..1).
+@input quantile_type Definition of the quantile (see Stats_quantile).
+@return The quantile.
+@error quantile_type is not supported.}*)
+function private_Stats_quantile_sorted: lreal
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc Array with the sorted data.}*)
+		sorted: array[*] of lreal;
+	end
+	var_input
+		(*{doc Number of leading elements to use.}*)
+		n: dint;
+		(*{doc Probability (0..1).}*)
+		p: lreal;
+		(*{doc Definition of the quantile.}*)
+		quantile_type: dint;
+	end
+	var_temp
+		pos: lreal;
+		tol: lreal;
+		lf: dint;
+		gamma: lreal;
+		weight: lreal;
+		idx_lo, idx_hi: dint;
+	end
+	// Position in the sorted data, counted from 1.
+	case quantile_type of
+	1, 2, 4:
+		pos := dint_to_lreal(n) * p;
+	3:
+		pos := dint_to_lreal(n) * p - 0.5;
+	7:
+		pos := (dint_to_lreal(n) - 1.0) * p + 1.0;
+	else
+		// quantile_type 5 and 6 are not supported.
+		private_Stats_quantile_sorted := 0.0; eno := false; return;
+	end_case;
+
+	// Split the position into the integer part lf and the fraction gamma.
+	// A fraction within the rounding error of the product counts as 0
+	// (10 * 0.3 is slightly more than 3).
+	tol := 8.881784197001252e-16;
+	if abs(pos) > 1.0 then
+		tol := tol * abs(pos);
+	end_if;
+	lf := lreal_to_dint(Math_floor(x:=pos + tol));
+	gamma := pos - dint_to_lreal(lf);
+	if abs(gamma) < tol then
+		gamma := 0.0;
+	end_if;
+
+	// Weight of x(lf+1); x(lf) has the weight 1 - weight.
+	case quantile_type of
+	1:
+		if gamma > 0.0 then
+			weight := 1.0;
+		else
+			weight := 0.0;
+		end_if;
+	2:
+		if gamma > 0.0 then
+			weight := 1.0;
+		else
+			weight := 0.5;
+		end_if;
+	3:
+		if (gamma = 0.0) and ((lf mod 2) = 0) then
+			weight := 0.0;
+		else
+			weight := 1.0;
+		end_if;
+	else
+		weight := gamma;
+	end_case;
+
+	// Indexes of x(lf) and x(lf+1) in sorted, limited to the data.
+	idx_lo := lf - 1;
+	if idx_lo < 0 then
+		idx_lo := 0;
+	elsif idx_lo > n - 1 then
+		idx_lo := n - 1;
+	end_if;
+	idx_hi := lf;
+	if idx_hi < 0 then
+		idx_hi := 0;
+	elsif idx_hi > n - 1 then
+		idx_hi := n - 1;
+	end_if;
+
+	if (weight = 0.0) or (sorted[idx_lo] = sorted[idx_hi]) then
+		private_Stats_quantile_sorted := sorted[idx_lo];
+	elsif weight = 1.0 then
+		private_Stats_quantile_sorted := sorted[idx_hi];
+	else
+		private_Stats_quantile_sorted := (1.0 - weight) * sorted[idx_lo] + weight * sorted[idx_hi];
+	end_if;
+end
+
 (*{doc Return the quantile of the data at probability p.
 The types are the sample quantile definitions of Hyndman and Fan (1996),
 with the same numbers as quantile(type=...) of R.
@@ -60,12 +165,6 @@ function Stats_quantile: lreal
 	var_temp
 		nwork: dint;
 		actual_n: dint;
-		pos: lreal;
-		tol: lreal;
-		lf: dint;
-		gamma: lreal;
-		weight: lreal;
-		idx_lo, idx_hi: dint;
 	end
 	actual_n := Array_isRegular_lreal(data);
 	if (actual_n = 0) or (n > actual_n) or (n = 0) then
@@ -94,76 +193,10 @@ function Stats_quantile: lreal
 		return;
 	end_if;
 
-	// Position in the sorted data, counted from 1.
-	case quantile_type of
-	1, 2, 4:
-		pos := dint_to_lreal(actual_n) * p;
-	3:
-		pos := dint_to_lreal(actual_n) * p - 0.5;
-	7:
-		pos := (dint_to_lreal(actual_n) - 1.0) * p + 1.0;
-	else
-		// quantile_type 5 and 6 are not supported.
-		Stats_quantile := 0.0; eno := false; return;
-	end_case;
-
-	// Split the position into the integer part lf and the fraction gamma.
-	// A fraction within the rounding error of the product counts as 0
-	// (10 * 0.3 is slightly more than 3).
-	tol := 8.881784197001252e-16;
-	if abs(pos) > 1.0 then
-		tol := tol * abs(pos);
-	end_if;
-	lf := lreal_to_dint(Math_floor(x:=pos + tol));
-	gamma := pos - dint_to_lreal(lf);
-	if abs(gamma) < tol then
-		gamma := 0.0;
-	end_if;
-
-	// Weight of x(lf+1); x(lf) has the weight 1 - weight.
-	case quantile_type of
-	1:
-		if gamma > 0.0 then
-			weight := 1.0;
-		else
-			weight := 0.0;
-		end_if;
-	2:
-		if gamma > 0.0 then
-			weight := 1.0;
-		else
-			weight := 0.5;
-		end_if;
-	3:
-		if (gamma = 0.0) and ((lf mod 2) = 0) then
-			weight := 0.0;
-		else
-			weight := 1.0;
-		end_if;
-	else
-		weight := gamma;
-	end_case;
-
-	// Indexes of x(lf) and x(lf+1) in work, limited to the data.
-	idx_lo := lf - 1;
-	if idx_lo < 0 then
-		idx_lo := 0;
-	elsif idx_lo > actual_n - 1 then
-		idx_lo := actual_n - 1;
-	end_if;
-	idx_hi := lf;
-	if idx_hi < 0 then
-		idx_hi := 0;
-	elsif idx_hi > actual_n - 1 then
-		idx_hi := actual_n - 1;
-	end_if;
-
-	if (weight = 0.0) or (work[idx_lo] = work[idx_hi]) then
-		Stats_quantile := work[idx_lo];
-	elsif weight = 1.0 then
-		Stats_quantile := work[idx_hi];
-	else
-		Stats_quantile := (1.0 - weight) * work[idx_lo] + weight * work[idx_hi];
+	Stats_quantile := private_Stats_quantile_sorted(sorted:=work, n:=actual_n, p:=p, quantile_type:=quantile_type, eno=>eno);
+	if not eno then
+		// quantile_type is not supported.
+		return;
 	end_if;
 end
 
@@ -197,15 +230,34 @@ function Stats_quantiles
 	end
 	var_temp
 		nresult: dint;
+		actual_n: dint;
 	end
 	nresult := Array_isRegular_lreal(result);
 	if (nresult = 0) or (nresult < 3) then
 		eno := false;
 		return;
 	end_if;
+	// The first call checks the input and leaves the sorted data in work.
 	result[0] := Stats_quantile(data:=data, work:=work, p:=0.25, n:=n, quantile_type:=7, eno=>eno);
-	result[1] := Stats_quantile(data:=data, work:=work, p:=0.50, n:=n, quantile_type:=7, eno=>eno);
-	result[2] := Stats_quantile(data:=data, work:=work, p:=0.75, n:=n, quantile_type:=7, eno=>eno);
+	if not eno then
+		// Every element gets the value of the failed call.
+		result[1] := result[0];
+		result[2] := result[0];
+		return;
+	end_if;
+	// The other two quartiles are read from the sorted data, without sorting again.
+	actual_n := n;
+	if n < 0 then
+		actual_n := Array_isRegular_lreal(data);
+	end_if;
+	result[1] := private_Stats_quantile_sorted(sorted:=work, n:=actual_n, p:=0.50, quantile_type:=7, eno=>eno);
+	if not eno then
+		return;
+	end_if;
+	result[2] := private_Stats_quantile_sorted(sorted:=work, n:=actual_n, p:=0.75, quantile_type:=7, eno=>eno);
+	if not eno then
+		return;
+	end_if;
 end
 
 {#endif}
