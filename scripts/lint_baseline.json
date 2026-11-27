@@ -16,7 +16,6 @@
     "src/bitset/bitset.iec: Zero-based index of the lowest bit of the field (0–31).",
     "src/bitset/bitset.iec: Zero-based index of the lowest bit of the field (0–31). #2",
     "src/encoding/base64.iec: バイト配列をBase64文字列へエンコードする。",
-    "src/encoding/hex.iec: 16進文字の1桁を数値へ変換する。",
     "src/encoding/hex.iec: 16進文字列をデコードし、バイト配列へ格納する。",
     "src/encoding/hex.iec: バイト配列を16進文字列へエンコードする。",
     "src/hash/crc32.iec: 1バイトを16進2桁文字列へ変換する。",

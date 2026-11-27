@@ -122,10 +122,10 @@ function json_unescape: STRING
 					eno := false;
 					return;
 				end_if;
-				h1 := hex_nibble(String_asciiCharCodeAt(txt, i + 1));
-				h2 := hex_nibble(String_asciiCharCodeAt(txt, i + 2));
-				h3 := hex_nibble(String_asciiCharCodeAt(txt, i + 3));
-				h4 := hex_nibble(String_asciiCharCodeAt(txt, i + 4));
+				h1 := private_hex_nibble(String_asciiCharCodeAt(txt, i + 1));
+				h2 := private_hex_nibble(String_asciiCharCodeAt(txt, i + 2));
+				h3 := private_hex_nibble(String_asciiCharCodeAt(txt, i + 3));
+				h4 := private_hex_nibble(String_asciiCharCodeAt(txt, i + 4));
 				if (h1 < 0) or (h2 < 0) or (h3 < 0) or (h4 < 0) then
 					eno := false;
 					return;

@@ -86,8 +86,8 @@ function percentdecode: STRING
 				eno := false;
 				return;
 			end_if;
-			h1 := hex_nibble(String_asciiCharCodeAt(txt, i + 1));
-			h2 := hex_nibble(String_asciiCharCodeAt(txt, i + 2));
+			h1 := private_hex_nibble(String_asciiCharCodeAt(txt, i + 1));
+			h2 := private_hex_nibble(String_asciiCharCodeAt(txt, i + 2));
 			if (h1 < 0) or (h2 < 0) then
 				eno := false;
 				return;

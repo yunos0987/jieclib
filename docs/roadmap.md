@@ -7,10 +7,9 @@ v4.0.0 の時点で立てた改善計画（PR-1〜PR-15）は、5.0.0 と 6.0.0 
 | No. | 決めること | 今の扱い |
 |---|---|---|
 | D-1 | キーエンスの名前の制約（CONTRIBUTING.md「命名規則」）と、keyence の宣言のどちらを直すか | lint の `keyence-names` を警告にし、既存の 35 件を基準値で許している |
-| D-9 | `hex_nibble` の名前を `private_hex_nibble` に変えるか。変えるなら、どの版で行うか | `scripts/pou_inventory_allow.txt` に「テストなしと認めた POU」として置いている |
-| D-10 | 日本語で書かれた既存のコメントと doc プラグマを、どう扱うか | lint の `doc-language` を警告にし、既存の 1,056 件を基準値で許している |
+| D-10 | 日本語で書かれた既存のコメントと doc プラグマを、どう扱うか | lint の `doc-language` を警告にし、既存の 1,055 件を基準値で許している |
 
-番号は、元の計画の番号のままである（`scripts/pou_inventory_allow.txt` が「roadmap D-9」と書いている）。D-2〜D-8、D-11〜D-13 は決まり、実施した。
+番号は、元の計画の番号のままである。D-2〜D-9、D-11〜D-13 は決まり、実施した（D-9 は 7.0.0 に向けて `hex_nibble` を `private_hex_nibble` に変えた）。
 
 件数は、2026-11-26 に `develop`（6.0.0 の後）の `scripts/lint_baseline.json` で数えた。
 
@@ -42,27 +41,6 @@ v4.0.0 の時点で立てた改善計画（PR-1〜PR-15）は、5.0.0 と 6.0.0 
 
 どの場合も、結論が出たら `keyence-names` を警告からエラーに変え、基準値の節を空にする。
 
-## D-9: `hex_nibble` の名前
-
-### 決めること
-
-`src/encoding/hex.iec` の `hex_nibble` を `private_hex_nibble` に変えるか。変えるなら、どの版で行うか。
-
-### 判断に要る事実
-
-- `hex_nibble` は、16 進の 1 文字を数値に変える内部の補助関数である。名前が `private_` で始まらないので、`scripts/pou_inventory.py` は公開の POU として数える。
-- `src/encoding/` の 3 ファイル（`hex.iec`・`json_string.iec`・`percent.iec`）が呼んでいる。直接のテストはない。
-- 元の計画の推奨は「変える。ただし次のメジャー版で行う」だった。その後、5.0.0 と 6.0.0 を出したが、名前は変えていない。
-- 名前を変えると、`hex_nibble` を直接呼んでいる利用者のプログラムが壊れる。
-
-### 選択肢
-
-| 選択肢 | 作業 | 影響 |
-|---|---|---|
-| 名前を変える | 3 ファイルの定義と呼び出しを書き換え、`scripts/pou_inventory_allow.txt` の行を消し、CHANGELOG.md の「互換性に影響する変更」に書く | 破壊的変更。メジャー版で行う |
-| 公開の関数として残す | テストを書き、`scripts/pou_inventory_allow.txt` の行を消す | 互換性は変わらない。補助関数が公開の API になる |
-| 今のまま | なし | 「テストなしと認めた POU」に残り続ける |
-
 ## D-10: 既存の日本語のコメントと doc プラグマ
 
 ### 決めること
@@ -71,8 +49,8 @@ CONTRIBUTING.md「コーディングスタイル」は、コメントと doc プ
 
 ### 判断に要る事実
 
-- `doc-language` の基準値は 1,056 件である。`src/` が 889 件（72 ファイル）、`test/` が 167 件（19 ファイル）。
-- `src/` の内訳は、stats 547、vector 94、linalg 92、hash 88、string_lib 45、bitset 15、encoding 4、math 4。`test/` の内訳は、stats 111、random 29、math 17、string_lib 10。
+- `doc-language` の基準値は 1,055 件である。`src/` が 888 件（72 ファイル）、`test/` が 167 件（19 ファイル）。
+- `src/` の内訳は、stats 547、vector 94、linalg 92、hash 88、string_lib 45、bitset 15、encoding 3、math 4。`test/` の内訳は、stats 111、random 29、math 17、string_lib 10。
 - 5.0.0 の時点では 1,138 件だった。その後の修正で減った。
 - 新しいコードは、lint が英語を求める。基準値に項目を足す Pull Request は、CI の `lint-baseline` ジョブが失敗にする。そのため、件数は増えない。
 - doc プラグマは、コンパイルした XML の `Documentation` に入り、開発環境で利用者が読む。

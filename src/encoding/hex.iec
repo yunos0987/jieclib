@@ -21,27 +21,28 @@
 {#define CODE_a 97}
 {#define CODE_f 102}
 
-(*{doc 16進文字の1桁を数値へ変換する。
-@input code ASCIIコード。
-@return 0..15の値。16進文字でない場合、-1。}*)
-function hex_nibble: dint
+(*{doc Internal helper of hex.iec, json_string.iec and percent.iec: the value
+  of one hexadecimal digit.
+@input code ASCII code of the character.
+@return 0..15 for 0-9, A-F and a-f; -1 for any other character.}*)
+function private_hex_nibble: dint
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
 		code: dint;
 	end
 	if (code >= CODE_0) and (code <= CODE_9) then
-		hex_nibble := code - CODE_0;
+		private_hex_nibble := code - CODE_0;
 		return;
 	end_if;
 	if (code >= CODE_A) and (code <= CODE_F) then
-		hex_nibble := code - CODE_A + 10;
+		private_hex_nibble := code - CODE_A + 10;
 		return;
 	end_if;
 	if (code >= CODE_a) and (code <= CODE_f) then
-		hex_nibble := code - CODE_a + 10;
+		private_hex_nibble := code - CODE_a + 10;
 		return;
 	end_if;
-	hex_nibble := -1;
+	private_hex_nibble := -1;
 end
 
 (*{doc バイト配列を16進文字列へエンコードする。
@@ -140,8 +141,8 @@ function hexdecode: dint
 	while i < l do
 		c1 := String_asciiCharCodeAt(txt, i);
 		c2 := String_asciiCharCodeAt(txt, i + 1);
-		h1 := hex_nibble(c1);
-		h2 := hex_nibble(c2);
+		h1 := private_hex_nibble(c1);
+		h2 := private_hex_nibble(c2);
 		if (h1 < 0) or (h2 < 0) then
 			eno := false;
 			return;
