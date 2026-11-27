@@ -109,6 +109,29 @@ class RuleTest(unittest.TestCase):
         self.assertEqual([' costs 5$} x'], [d.body for d in scan.docs])
         self.assertEqual([], lint.lint_text(text, 'src/a.iec'))
 
+    def test_scan_keeps_only_the_code(self):
+        # Every kind of character at which the scanner acts: comments,
+        # strings, pragmas, and the escapes and the end of a {#define} body.
+        text = ("a := b / c * (d); // x := 'y'\n"
+                "s := 'it$'s (* no'; (* note {x} *) t := \"//\";\n"
+                "{#define M(v) v + ${attr$} '}' $$ (* c } *) }\n"
+                "{attr x} e := 1 } $ f;\n")
+        scan = lint.Scan(text)
+        self.assertEqual(['a := b / c * (d);            ',
+                          's :=              ;                t :=     ;',
+                          '              v +                            ',
+                          '         e := 1 } $ f;',
+                          ''], scan.code.split('\n'))
+        self.assertEqual([('line', " x := 'y'"), ('block', ' note {x} '), ('block', ' c } ')],
+                         [(c.kind, c.text) for c in scan.comments])
+        self.assertEqual({'M'}, scan.macros)
+        self.assertEqual([], scan.errors)
+
+    def test_scan_reports_an_unterminated_define(self):
+        scan = lint.Scan('{#define M(v) v + (1')
+        self.assertEqual([(19, 'unterminated {#define}')], scan.errors)
+        self.assertEqual('              v + (1', scan.code)
+
     def test_member_names_are_not_keywords(self):
         text = '(*{doc A.}*)\nfunction F1: dint\n\tF1 := axis.Max + axis.Time;\nend\n'
         self.assertEqual([], lint.lint_text(text, 'src/a.iec'))
@@ -206,6 +229,36 @@ class MainTest(unittest.TestCase):
         self.assertEqual(0, self.run_main('--update-baseline'))
         self.assertEqual({'doc-language': [], 'test-fact': ['test/test_a.iec: test_one']},
                          self.read_baseline())
+
+    def test_each_file_is_read_once_per_run(self):
+        os.makedirs(os.path.join(self.root, 'src'))
+        os.makedirs(os.path.join(self.root, 'vendor', 'jiecunit', 'src'))
+        self.write('src/a.iec', '(*{doc A.}*)\nfunction F1: dint\n\tF1 := 1;\nend\n')
+        self.write('vendor/jiecunit/src/u.iec', 'function JiecTest_u: dint\n\tJiecTest_u := 1;\nend\n')
+        read = []
+        original = lint._read_text
+
+        def counting_read(path):
+            if path.endswith('.iec'):
+                read.append(os.path.relpath(path, self.root).replace(os.sep, '/'))
+            return original(path)
+
+        lint._read_text = counting_read
+        try:
+            # The macros, the rules and the JiecUnit names all need the scanned sources.
+            self.assertEqual(1, self.run_main())
+            sources = lint.Sources()
+            lint.collect_macros(self.root, sources=sources)
+            self.assertEqual(({'jiectest_u'}, set()), lint.jiecunit_names(self.root, sources))
+        finally:
+            lint._read_text = original
+        files = ['src/a.iec', 'test/test_a.iec', 'vendor/jiecunit/src/u.iec']
+        self.assertEqual(files + files, read)
+
+    def test_a_changed_file_is_read_again_in_the_next_run(self):
+        self.assertEqual(1, self.run_main())
+        self.write('test/test_a.iec', _GOOD_TEST)
+        self.assertEqual(0, self.run_main())
 
     def test_error_fails_even_with_a_baseline(self):
         self.run_main('--reset-baseline')

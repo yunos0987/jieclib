@@ -15,6 +15,9 @@
   - 定数の標本を渡した `Stats_spearman`、2 つの群がどちらも定数（プールした標準偏差が 0）の `Stats_cohens_d`・`Stats_hedges_g`。これまでは 0 を `eno = true` で返していました（`Stats_pearson` に合わせました）。
   - 正規でない配列を渡した `Stats_t_test_ind`。これまでは、誤った統計量を `eno = true` で返していました。`Stats_t_test_1samp`・`Stats_jarque_bera` は、内側の関数の失敗に頼らず、最初に検査します（結果は変わりません）。
   - 分布の関数が失敗したとき: 信頼区間（`Stats_ci_*`）、p 値（`Stats_p_value_*`）、t 検定、カイ二乗検定、Mann-Whitney、Wilcoxon、Jarque-Bera、Shapiro-Wilk、相関の検定。これまでは、失敗した値のまま結果を作っていました。
+  - `src/stats/stats.iec` の関数（`sum`・`mean`・`variance`・`standardDeviation`・`sampleVariance`・`standardError`・`skewness`・`kurtosis`・`geometricMean`・`harmonicMean`・`coefficientOfVariation`・`median`）: 内側の `Stats_*` の関数が失敗したとき。これまでは、失敗を見ていなかったので、どの入力でも `eno = true` でした（正規でない配列、要素が足りない標本、0 以下の要素の幾何平均、平均が 0 の変動係数などで、0.0 を返していました）。
+  - `Stats_median`: 作業用の配列（`work1`・`work2`）が正規でない、または使う要素数より短いとき。これまでは 0.0 を `eno = true` で返していました。
+  - `Stats_chi_square_pdf`・`Stats_chi_square_cdf`・`Stats_chi_square_ppf`: 自由度が約 6.4e-16 より小さいとき（`Stats_lgamma` が計算できない範囲）。これまでは、誤った値を `eno = true` で返していました（`Stats_p_value_chi_square_right` も同じです）。
 - `Stats_quantile`（`src/stats/sequences/quantile.iec`）の type 1〜4 を、Hyndman and Fan (1996) の定義（R の `quantile(type=)` と同じ番号）に合わせました。これまでは定義と違う値を返していました（[1, 2, 3] の p = 0.5 で、type 2 が 3、type 3 が 2.5。正しくはどちらも 2）。type 7 は変わりません。type 5・6 は、これまでどおり対応していません。要素が 1 つのときも、対応していない type はエラーにします。
 - `Stats_rankdata`（`src/stats/sequences/rank.iec`）の `rank_type` 3（first）を、同じ値に出現順で別々の順位を付ける動作にしました（これまでは min と同じでした）。0〜3 以外の `rank_type` はエラーにします。
 - t 検定（`Stats_t_test_1samp`・`Stats_t_test_ind`・`Stats_t_test_paired`）の `ci_lower`・`ci_upper` を、両側 95 % の信頼区間（t 分布の 97.5 % 点 × 標準誤差）にしました。これまでは、自由度によらず ±2.0 × 標準誤差でした。信頼水準は、新しい入力 `conf_level`（省略時 0.95）で変えられます。0 より大きく 1 より小さい値でなければ `eno = false` にします。引数を位置で渡している呼び出しは、`conf_level` を足さないとコンパイルできません（名前で渡している呼び出しは、そのままで 95 % です）。
@@ -62,6 +65,7 @@
 - `MersenneTwister` などの `nextIntInRange` が、DINT の全範囲（-2147483648 〜 2147483647）でゼロ除算になる不具合を直しました。幅を 2^32 を法として計算します。これまで使えていた範囲の結果は変わりません。
 - `Matrix_eigenvalue_compute`・`Matrix_svd_decompose`・`Matrix_norm_spectral`・`Vector_angle_from_cross_product` が、要素が極端に大きい（小さい）ときに、2 乗の桁あふれ（下位桁あふれ）で誤った値を返さないようにしました。最大の要素で割ってから計算します。
 - `Stats_student_t_cdf` が、自由度や |t| が極端に大きいときにも精度を保つようにしました。
+- 処理を速くしました（結果は変わりません）。jier での計測で、`Stats_covariance_matrix` は 1000 行 × 8 列で約 5 倍（列ごとの平均を 1 回だけ計算し、対称な半分だけを計算します）、`Stats_median` は要素数が偶数のとき約 2 倍（`Stats_select_kth` が作業用の配列に残す整列済みの並びを使います。この並びを `Stats_select_kth` の説明に明記しました）、`Stats_quantiles`・`Stats_iqr`・`Stats_quartiles_desc` は約 3 倍（並べ替えを 1 回にしました）です。
 - `scripts/run_tests.py --output-dir` が、コンパイルの前に古い XML を消すようにしました。jiecc が XML を書かなかったときに、前回の XML が残っていて成功に見えることがありました。
 
 ### その他 / Other
@@ -77,6 +81,12 @@
 - `docs/roadmap.md` を、未決の事項（D-1・D-9・D-10）だけにしました。済んだ計画は、この変更履歴と Git の履歴にあります。
 - 5.0.0 の節の件数の誤りを直しました（日本語のコメント・doc プラグマ 1,139 → 1,138、キーエンスの名前の制約 54 → 35）。4.0.0 の「既知の問題」に、5.0.0 で解消したことを書きました。
 - `main` 宛ての Pull Request（リリース）では、`lint-baseline` の検査をしません（`pr-body` と同じ扱い。`.github/workflows/pr-checks.yml`）。
+- 分布と特殊関数のテスト（`test/stats/distributions/`）の期待値を、130 桁の参照計算で計算し直し、許容幅を、期待値に対して相対 1e-10 程度にしました（396 件。これまでは 1e-3 程度のものがありました）。PLC の数学関数が jier と末尾の桁で違っても通るように、jier で測った誤差（相対 3e-13 以内）より緩くしてあります。これまでの期待値のうち 22 件は近似値か誤った値でした（自由度 1000 の t 分布に正規分布の値を使っていた、など）。
+- `Stats_normal_variance` の `mu`、`Stats_normal_mean` の `sigma`、`Stats_student_t_mean` の `df` が結果に影響しないこと（分布のほかの関数と引数を揃えるために受け取ること）を、説明に書きました。
+- `src/encoding/` の 16 進の数字の表を、`hex.iec` のマクロ 1 か所にまとめました（`hexencode`・`json_escape`・`percentencode` が同じ表を別々に持っていました）。コンパイルした結果は変わりません。
+- `scripts/lint.py` を速くしました（約 4.8 秒 → 約 1.0 秒、`--xml-dir` を付けて約 13.8 秒 → 約 4.4 秒）。1 回の実行で各ファイルを 1 回だけ読み、検査の結果は変わりません。
+- テストの先頭から、JiecUnit 4.2 より古い版を止める条件（142 ファイル）と、`docs/roadmap.md` の済んだ節への参照（11 ファイル）を消しました。
+- `src/sys_conv.iec` に、JiecUnit の `sys/sys_conv.iec` にある注記 2 つを戻しました（動作は変わりません）。
 - この節の修正は、jier（Jiecc 9.6.0）で確かめました。Sysmac Studio と KV Studio では確かめていません。
 
 ## [6.0.0] - 2026-11-15

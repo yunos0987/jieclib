@@ -134,6 +134,10 @@ _RE_TEST_END = re.compile(r'\bEND_TEST_[SM]\b')
 _RE_FACT = re.compile(r'^\s*Fact:')
 _RE_NON_ASCII = re.compile(r'[^\x00-\x7f]')
 _RE_DEFINE = re.compile(r'\{#define[ \t]+([A-Za-z_]\w*)(\([^)\n]*\))?')
+# The characters at which Scan._scan can do anything: the start of a comment,
+# a string or a pragma, and in a {#define} body also its end and the escape.
+_RE_SCAN_STOP = re.compile(r'[(/\'"{]')
+_RE_SCAN_STOP_IN_DEFINE = re.compile(r'[(/\'"{}$]')
 
 
 def _repo_root():
@@ -197,6 +201,7 @@ class Scan(object):
         self._mask = list(text)
         self._scan(0, False)
         self.code = ''.join(self._mask)
+        del self._mask
 
     def _blank(self, start, end):
         for i in range(start, min(end, len(self.text))):
@@ -269,7 +274,13 @@ class Scan(object):
         """Scan from i. In a {#define} body, stop at its closing '}' and return it."""
         text = self.text
         n = len(text)
+        stop = _RE_SCAN_STOP_IN_DEFINE if in_define else _RE_SCAN_STOP
         while i < n:
+            # Every other character is plain code: skip to the next one that matters.
+            found = stop.search(text, i)
+            if found is None:
+                break
+            i = found.start()
             c = text[i]
             if text.startswith('(*', i):
                 k = i + 2
@@ -374,19 +385,37 @@ def _first_non_ascii_line(text):
     return ''
 
 
-def collect_macros(root, paths=None):
-    # type: (str, list) -> set
+class Sources(object):
+    """The files scanned in one run. Each file is read and scanned once."""
+
+    def __init__(self):
+        self._scans = {}
+
+    def scan(self, path):
+        # type: (str) -> Scan
+        key = os.path.normcase(os.path.abspath(path))
+        if key not in self._scans:
+            self._scans[key] = Scan(_read_text(path))
+        return self._scans[key]
+
+
+def collect_macros(root, paths=None, sources=None):
+    # type: (str, list, Sources) -> set
     """Return the names defined with {#define} in the given files (default: all sources)."""
+    sources = sources or Sources()
     names = set()
     for path in paths if paths is not None else _iter_files(root, _MACRO_DIRS):
-        names |= Scan(_read_text(path)).macros
+        names |= sources.scan(path).macros
     return names
 
 
-def lint_text(text, path, macros=frozenset()):
-    # type: (str, str, frozenset) -> list
-    """Lint one file. path is the repository-relative path with '/' separators."""
-    scan = Scan(text)
+def lint_text(text, path, macros=frozenset(), scan=None):
+    # type: (str, str, frozenset, Scan) -> list
+    """Lint one file. path is the repository-relative path with '/' separators.
+
+    scan is the Scan of text when the caller already has it.
+    """
+    scan = scan or Scan(text)
     known_macros = set(macros) | scan.macros
     findings = []
 
@@ -527,13 +556,15 @@ def xml_entries(root, paths):
     return [(i.name, i.targets) for i in items]
 
 
-def jiecunit_names(root):
-    # type: (str) -> tuple
+def jiecunit_names(root, sources=None):
+    # type: (str, Sources) -> tuple
     """Return (POU names, type names) that JiecUnit defines and src/ does not (lowercase)."""
+    sources = sources or Sources()
+
     def names(dirs):
         pous, types = set(), set()
         for path in _iter_files(root, dirs):
-            p, t = lint_xml.source_names(Scan(_read_text(path)).code)
+            p, t = lint_xml.source_names(sources.scan(path).code)
             pous |= p
             types |= t
         return pous, types
@@ -677,10 +708,12 @@ def main(argv=None, root=None):
         print('error: no .iec files to check.', file=sys.stderr)
         return 2
 
-    macros = frozenset(collect_macros(root))
+    sources = Sources()
+    macros = frozenset(collect_macros(root, sources=sources))
     findings = []
     for path in files:
-        findings.extend(lint_text(_read_text(path), _rel(root, path), macros))
+        scan = sources.scan(path)
+        findings.extend(lint_text(scan.text, _rel(root, path), macros, scan))
     checked = set(_rel(root, p) for p in files)
 
     if not args.paths:
@@ -699,7 +732,7 @@ def main(argv=None, root=None):
             print('error: --xml-dir {}: no such directory'.format(args.xml_dir), file=sys.stderr)
             return 2
         entries = xml_entries(root, args.paths)
-        pous, types = jiecunit_names(root)
+        pous, types = jiecunit_names(root, sources)
         xml_findings = lint_xml.check_xml_dir(xml_dir, entries, pous, types,
                                               display_root=os.getcwd())
         findings.extend(xml_findings)
