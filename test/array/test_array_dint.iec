@@ -171,6 +171,8 @@ TEST_S(test_array_quicksort_n_dint)
 		x_4_2: array[5..8] of dint := [2, 1, 3, 2];
 		x_4_reverse: array[10..13] of dint := [2, 1, 3, 2];
 		x_3: array[3..5] of dint := [2, 1, 3];
+		x_201: array[0..200] of dint;
+		index, mid_pos, unsorted_count: dint;
 	end
 	// Fact: n=-1 sorts all elements ascending.
 		// Arrange
@@ -208,6 +210,31 @@ TEST_S(test_array_quicksort_n_dint)
 	Array_quicksort_n_dint(self:=x_3, ascending:=true, n:=4, eno=>result_eno);
 		// Assert
 	EXPECT_FALSE(result_eno);
+
+	// Fact: An array whose left half always splits unevenly is still sorted completely.
+		// Arrange
+	// The middle element of every range of x_201[0..99] is its largest value, so the
+	// left part of each partition is the large one. The right half is already sorted.
+	x_201[0] := 0;
+	for index := 1 to 99 do
+		mid_pos := index / 2;
+		x_201[index] := x_201[mid_pos];
+		x_201[mid_pos] := index;
+	end_for;
+	for index := 100 to 200 do
+		x_201[index] := 900 + index;
+	end_for;
+		// Act
+	Array_quicksort_n_dint(self:=x_201, ascending:=true, n:=-1, eno=>result_eno);
+		// Assert
+	unsorted_count := 0;
+	for index := 1 to 200 do
+		if x_201[index - 1] > x_201[index] then
+			unsorted_count := unsorted_count + 1;
+		end_if;
+	end_for;
+	EXPECT_TRUE(result_eno);
+	EXPECT_EQ_DINT(0, unsorted_count);
 END_TEST_S
 
 TEST_S(test_array_copy_x_dint)

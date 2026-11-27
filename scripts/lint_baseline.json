@@ -1273,7 +1273,6 @@
     "test/stats/descriptive/test_mad.iec: test_stats_mean_absolute_deviation",
     "test/stats/descriptive/test_mad.iec: test_stats_median_absolute_deviation",
     "test/stats/descriptive/test_mean.iec: test_stats_mean",
-    "test/stats/descriptive/test_mean.iec: test_stats_mean_axis",
     "test/stats/descriptive/test_mean.iec: test_stats_mean_kahan",
     "test/stats/descriptive/test_mean.iec: test_stats_trimmed_mean",
     "test/stats/descriptive/test_mean.iec: test_stats_weighted_mean",

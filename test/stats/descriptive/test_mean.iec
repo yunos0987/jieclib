@@ -105,6 +105,9 @@ TEST_S(test_stats_mean_axis)
 		x_1x5: array[0..0, 0..4] of lreal := [2.0, 4.0, 6.0, 8.0, 10.0];
 		result_1row: array[0..0] of lreal;
 		result_5col: array[0..4] of lreal;
+		result_long: array[0..4] of lreal;
+		result_short: array[0..0] of lreal;
+		result_eno: bool;
 	end
 	Stats_mean_axis(data:=x_2x3, axis:=1, result:=result_col);
 	EXPECT_NEAR(2.5, result_col[0], EPS);
@@ -129,6 +132,21 @@ TEST_S(test_stats_mean_axis)
 	EXPECT_NEAR(10.0, result_5col[4], EPS);
 	Stats_mean_axis(data:=x_1x5, axis:=2, result:=result_1row);
 	EXPECT_NEAR(6.0, result_1row[0], EPS);
+
+	// Fact: A result array longer than the number of columns is accepted and its head is filled.
+		// Act
+	Stats_mean_axis(data:=x_2x3, axis:=1, result:=result_long, eno=>result_eno);
+		// Assert
+	EXPECT_TRUE(result_eno);
+	EXPECT_NEAR(2.5, result_long[0], EPS);
+	EXPECT_NEAR(4.5, result_long[2], EPS);
+
+	// Fact: A result array shorter than the number of columns or rows is an error.
+		// Act/Assert
+	Stats_mean_axis(data:=x_2x3, axis:=1, result:=result_short, eno=>result_eno);
+	EXPECT_FALSE(result_eno);
+	Stats_mean_axis(data:=x_2x3, axis:=2, result:=result_short, eno=>result_eno);
+	EXPECT_FALSE(result_eno);
 END_TEST_S
 
 TEST_S(test_stats_mean_kahan)

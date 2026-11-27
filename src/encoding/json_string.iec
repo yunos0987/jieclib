@@ -15,7 +15,7 @@
 (*{doc Escape a string as a JSON string value (RFC 8259).
 Control characters (0x00-0x1F) are escaped as \uXXXX.
 The following shorthand escapes are used:
-  0x08 -> \b, 0x09 -> \t, 0x0A -> \n, 0x0B -> \f, 0x0D -> \r
+  0x08 -> \b, 0x09 -> \t, 0x0A -> \n, 0x0C -> \f, 0x0D -> \r
   0x22 -> \&quot;, 0x2F -> \/, 0x5C -> \\
 @input txt Input string.
 @return Escaped string.
@@ -53,7 +53,7 @@ function json_escape: STRING
 			out := concat(out, '\t');
 		10:                       // LF -> \n
 			out := concat(out, '\n');
-		11:                       // VT -> \f
+		12:                       // FF -> \f
 			out := concat(out, '\f');
 		13:                       // CR -> \r
 			out := concat(out, '\r');
@@ -115,8 +115,8 @@ function json_unescape: STRING
 				out := concat(out, '$09');
 			110:                   // \n -> LF (0x0A)
 				out := concat(out, '$0A');
-			102:                   // \f -> VT (0x0B)
-				out := concat(out, '$0B');
+			102:                   // \f -> FF (0x0C)
+				out := concat(out, '$0C');
 			114:                   // \r -> CR (0x0D)
 				out := concat(out, '$0D');
 			117:                   // \uXXXX

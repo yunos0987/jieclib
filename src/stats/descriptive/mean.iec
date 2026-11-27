@@ -295,7 +295,7 @@ function Stats_mean_axis
 	end_if;
 
 	if axis = 1 then
-		if nresult > ncols then
+		if nresult < ncols then
 			eno := false;
 			return;
 		end_if;
@@ -308,7 +308,7 @@ function Stats_mean_axis
 			result[j] := s / dint_to_lreal(nrows);
 		end_for;
 	elsif axis = 2 then
-		if nresult > nrows then
+		if nresult < nrows then
 			eno := false;
 			return;
 		end_if;
