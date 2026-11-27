@@ -378,6 +378,20 @@ TEST_S(test_stats_gammaincc)
 		// Q is 1 - P here, so its absolute precision is that of P (about 1e-15).
 		EXPECT_TRUE(ok);
 		EXPECT_NEAR(2.24486352400241094e-9, result, 1.0e-14);
+
+	// Fact: For a tiny a, Q(a, z) (about a * E1(z)) keeps its relative precision in the continued fraction.
+		// Arrange
+		arg := 1.0e-300;
+		arg2 := 4.0;
+		// Act
+		result := Stats_gammaincc(a:=arg, z:=arg2, gln:=Stats_lgamma(x:=arg), eno=>ok);
+		// Assert
+		// Reference: 130-digit evaluation of the continued fraction (Python decimal),
+		// checked against a * E1(z) and against 1 - P for a = 1e-40.
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(3.77935240984890648e-303, result, 3.8e-313);
+		EXPECT_NEAR(4.15696892968532428e-106, Stats_gammaincc(a:=1.0e-100, z:=10.0, gln:=Stats_lgamma(x:=1.0e-100)), 4.2e-116);
+		EXPECT_NEAR(1.86011267749264748e-5, Stats_gammaincc(a:=1.0e-4, z:=1.1, gln:=Stats_lgamma(x:=1.0e-4)), 1.9e-15);
 END_TEST_S
 
 TEST_S(test_stats_erfc)
@@ -578,7 +592,7 @@ TEST_S(test_stats_gamma)
 END_TEST_S
 
 TEST_S(test_stats_lgamma)
-	var arg: lreal; end
+	var arg: lreal; ok: bool; end
 	var result: lreal; end
 		// lgamma(0.1) ≈ 2.252712651734206
 		result := Stats_lgamma(x:=0.1);
@@ -654,6 +668,33 @@ TEST_S(test_stats_lgamma)
 		// Assert
 		EXPECT_NEAR(0.0, result, 0.0);
 		EXPECT_NEAR(0.0, Stats_lgamma(x:=2.0), 0.0);
+
+	// Fact: lgamma(x) is -ln(x) - 0.5772 * x for a tiny x, down to the smallest subnormal LREAL.
+		// Arrange
+		arg := 1.0e-300;
+		// Act
+		result := Stats_lgamma(x:=arg, eno=>ok);
+		// Assert
+		// Reference: 130-digit evaluation of the Stirling series after the recurrence (Python decimal),
+		// equal to -ln(x) - gamma * x to 18 digits (gamma = 0.5772..., the Euler constant).
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(690.775527898213705, result, 7.0e-8);
+		EXPECT_NEAR(713.801378828154162, Stats_lgamma(x:=1.0e-310), 7.2e-8);
+		EXPECT_NEAR(744.440071921381262, Stats_lgamma(x:=4.9406564584124654e-324), 7.5e-8);
+		EXPECT_NEAR(36.8413614879047309, Stats_lgamma(x:=1.0e-16), 3.7e-9);
+
+	// Fact: lgamma(x) is continuous where sin(pi * x) falls below 1e-15 (x = 3.183098861837907e-16).
+		// Arrange
+		arg := 3.183098861837907e-16;
+		// Act
+		result := Stats_lgamma(x:=arg, eno=>ok);
+		// Assert
+		// Reference: 130-digit evaluation (Python decimal); the two arguments are adjacent LREAL values.
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(35.6835062807600852, result, 3.6e-9);
+		result := Stats_lgamma(x:=3.1830988618379067e-16, eno=>ok);
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(35.6835062807600853, result, 3.6e-9);
 END_TEST_S
 
 TEST_S(test_stats_beta)
@@ -744,6 +785,54 @@ TEST_S(test_stats_beta)
 		// Assert
 		EXPECT_TRUE(ok);
 		EXPECT_NEAR(0.0, result, 0.0);
+
+	// Fact: Beta(a, b) is close to 1 / a for a tiny a (Beta(a, 1) = 1 / a exactly).
+		// Arrange
+		arg := 1.0e-300;
+		// Act
+		result := Stats_beta(a:=arg, b:=1.0, eno=>ok);
+		// Assert
+		// Reference: 130-digit evaluation of the Stirling series after the recurrence (Python decimal).
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(1.0e300, result, 1.0e290);
+		EXPECT_NEAR(1.00000000000000014e16, Stats_beta(a:=1.0e-16, b:=0.5), 1.0e6);
+		EXPECT_NEAR(3.33333333333333050e15, Stats_beta(a:=3.0e-16, b:=10.0), 3.4e5);
+
+	// Fact: Beta(1e-310, 1) = 1e310 does not fit an LREAL: eno is false and the result is 0.
+		// Arrange
+		arg := 1.0e-310;
+		// Act
+		result := Stats_beta(a:=arg, b:=1.0, eno=>ok);
+		// Assert
+		EXPECT_FALSE(ok);
+		EXPECT_NEAR(0.0, result, 0.0);
+
+	// Fact: Beta(1.25e-308, 1.25e-308) = 1.6e308 fits an LREAL and is returned.
+		// Arrange
+		arg := 1.25e-308;
+		// Act
+		result := Stats_beta(a:=arg, b:=arg, eno=>ok);
+		// Assert
+		// Reference: 2 / a to 18 digits (130-digit evaluation, Python decimal).
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(1.6e308, result, 1.6e298);
+		result := Stats_beta(a:=5.0e-309, b:=1.0, eno=>ok);
+		EXPECT_FALSE(ok);
+
+	// Fact: Beta(a, b) keeps its precision for a huge b (no cancellation of large lgamma values).
+		// Arrange
+		arg := 0.5;
+		arg2 := 1.0e15;
+		// Act
+		result := Stats_beta(a:=arg, b:=arg2, eno=>ok);
+		// Assert
+		// Reference: 130-digit evaluation of the Stirling series after the recurrence (Python decimal).
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(5.60499121639792940e-8, result, 5.7e-18);
+		EXPECT_NEAR(9.99999999999996028e15, Stats_beta(a:=1.0e-16, b:=1.0e17), 1.0e6);
+		EXPECT_NEAR(1.0e300, Stats_beta(a:=1.0e-300, b:=1.0e17), 1.0e290);
+		EXPECT_NEAR(3.62879999999999837e-165, Stats_beta(a:=10.0, b:=1.0e17), 3.7e-175);
+		EXPECT_NEAR(6.00877079774958728e-188, Stats_beta(a:=50.0, b:=1.0e5), 6.1e-198);
 END_TEST_S
 
 TEST_S(test_stats_beta_incomplete)
@@ -807,6 +896,25 @@ TEST_S(test_stats_beta_incomplete)
 		// Reference: 50-digit evaluation of the defining series (Python decimal).
 		EXPECT_TRUE(ok);
 		EXPECT_NEAR(0.682689492143135226, result, 1.0e-10);
+
+	// Fact: a or b below 3.183098861837907e-16 is an error; at that limit the result is computed.
+		// Arrange
+		arg := 0.5;
+		// Act
+		result := Stats_beta_incomplete(x:=arg, a:=3.1830988618379067e-16, b:=1.0, eno=>ok);
+		// Assert
+		EXPECT_FALSE(ok);
+		EXPECT_NEAR(0.0, result, 0.0);
+		result := Stats_beta_incomplete(x:=arg, a:=1.0, b:=3.1830988618379067e-16, eno=>ok);
+		EXPECT_FALSE(ok);
+		result := Stats_beta_incomplete(x:=arg, a:=3.183098861837907e-16, b:=1.0, eno=>ok);
+		// Reference: I_x(a, 1) = x^a = 0.5^a.
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(0.999999999999999779, result, 1.0e-10);
+		result := Stats_beta_incomplete(x:=arg, a:=1.0, b:=3.183098861837907e-16, eno=>ok);
+		// Reference: I_x(1, b) = 1 - (1 - x)^b = 2.2e-16 (130-digit evaluation, Python decimal).
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(2.20635600152651589e-16, result, 2.3e-26);
 END_TEST_S
 
 TEST_S(test_stats_beta_continued_fraction)

@@ -215,14 +215,29 @@ function Stats_gamma: lreal
 		Stats_gamma := sqrt(2.0 * pi) * half_pow * exp(-base) * half_pow * sum_val;
 end
 
-(*{doc 自然対数ガンマ関数 lgamma(x) = ln(Gamma(x))。x > 0。
-@input x 入力値。
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+(*{doc Natural logarithm of the gamma function, lgamma(x) = ln(Gamma(x)), for every x > 0.
+For x >= 0.5 it uses the Lanczos approximation (g = 7, 9 coefficients) of
+ln(Gamma(x)) directly. For x < 0.5 it uses the reflection formula
+ln(Gamma(x)) = ln(pi) - ln(sin(pi * x)) - ln(Gamma(1 - x)); where
+sin(pi * x) is below 1e-15 (x below 3.2e-16), it uses
+ln(Gamma(x)) = -ln(x) - ln(Gamma(1 - x)) instead, because sin(pi * x) equals
+pi * x to the precision of LREAL there, and pi * x would lose digits when it
+is a subnormal LREAL. The result is finite for every positive LREAL, including
+the subnormal ones (lgamma(4.9e-324) = 744.44). lgamma(1) and lgamma(2) are
+exactly 0.
+Precision (measured on jier against 130-digit reference values, for x from
+4.9e-324 to 1e300): the relative error is below 1e-15 for x below 0.5 and
+above 10, and the absolute error is below 1e-14 from 0.5 to 10 (where
+lgamma(x) passes through 0). Results for a subnormal x (below 2.2e-308) were
+checked on jier only; they depend on the support of subnormal LREAL values on
+the target (with subnormal values flushed to 0, ln(x) is not finite).
+@input x Input value (x > 0).
+@return ln(Gamma(x)). 0 on an error.
+@error x <= 0.}*)
 function Stats_lgamma: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
-		(*{doc 入力値。}*)
+		(*{doc Input value (x > 0).}*)
 		x: lreal;
 	end
 	var_temp
@@ -258,28 +273,30 @@ function Stats_lgamma: lreal
 		coef8 := 1.5056327351493116e-7;
 
 		if x < 0.5 then
-			// 対称性: ln(Gamma(x)) = ln(pi) - ln(sin(pi*x)) - ln(Gamma(1-x))
-			work_x := 1.0 - x;  // work_x の初期化
-			// work_x (= 1-x) に対する ln(Gamma) をLanczos近似で直接計算
+			// Reflection: ln(Gamma(x)) = ln(pi) - ln(sin(pi*x)) - ln(Gamma(1-x)).
+			work_x := 1.0 - x;
+			// ln(Gamma(work_x)) by the Lanczos approximation.
 			z := work_x - 1.0;
 			sum_val := c0 + c1/(z+1.0) + c2/(z+2.0) + c3/(z+3.0) + c4/(z+4.0) + c5/(z+5.0) + c6/(z+6.0)
 				+ coef7/(z+7.0) + coef8/(z+8.0);
 			base := z + g + 0.5;
 			lgamma_complement := ln(sqrt(2.0 * pi)) + (z + 0.5) * ln(base) - base + ln(sum_val);
 
-			// 対称性公式を適用
+			// sin(pi*x) is positive for 0 < x < 0.5.
 			sin_val := sin(pi * x);
-			if abs(sin_val) < 1.0e-15 then
-				eno := false;
-				Stats_lgamma := 0.0;
+			if sin_val < 1.0e-15 then
+				// x < 3.2e-16: sin(pi*x) = pi*x * (1 - 1.7e-31), so
+				// ln(pi) - ln(sin(pi*x)) = -ln(x). This also avoids pi*x, which
+				// loses digits when it is a subnormal LREAL.
+				Stats_lgamma := -ln(x) - lgamma_complement;
 				return;
 			end_if;
 
-			Stats_lgamma := ln(pi) - ln(abs(sin_val)) - lgamma_complement;
+			Stats_lgamma := ln(pi) - ln(sin_val) - lgamma_complement;
 			return;
 		end_if;
 
-		// x >= 0.5 向け Lanczos近似でln(Gamma)を直接計算
+		// x >= 0.5: ln(Gamma(x)) by the Lanczos approximation.
 		z := x - 1.0;
 		sum_val := c0 + c1/(z+1.0) + c2/(z+2.0) + c3/(z+3.0) + c4/(z+4.0) + c5/(z+5.0) + c6/(z+6.0)
 			+ coef7/(z+7.0) + coef8/(z+8.0);
@@ -294,9 +311,16 @@ For z < a + 1 it sums the series, until a term is below 1e-16 of the sum.
 For z >= a + 1 it returns 1 - Q(a, z) from the continued fraction of
 Stats_gammaincc, which converges faster there. The number of steps grows
 with sqrt(a) near z = a (about 600 for a = z = 5000).
+For a < 1e-3, gln is not used: the prefactor exp(-z + a*ln(z) - ln(Gamma(a)))
+is computed as a * exp(-z + a*ln(z) - ln(Gamma(1 + a))), with ln(Gamma(1 + a))
+from Stats_lgamma, and the factor a goes into the series, which is summed
+from 1 instead of 1 / a. ln(Gamma(a))
+grows to 708 for a tiny a, and its rounding (about 1e-13 of the result) would
+otherwise dominate; for a >= 1e-3 it is at most 6.9, and the result is the
+same as before.
 @input a Shape parameter (a > 0).
 @input z Upper limit of the integral (z >= 0).
-@input gln ln(Gamma(a)), for example from Stats_lgamma.
+@input gln ln(Gamma(a)), for example from Stats_lgamma. Not used for a < 1e-3.
 @return P(a, z), in the range 0 to 1. 0 on an error.
 @error a <= 0 (with z <> 0), z < 0, or the series or the continued fraction
 has not converged after 100000 steps (z near a, with a above about 1e8).}*)
@@ -311,10 +335,10 @@ function Stats_gammainc: lreal
 		gln: lreal;
 	end
 	var_temp
-		sum_val, ap, del, log_pre: lreal;
+		sum_val, ap, del, log_pre, lg_small: lreal;
 		cf_an, cf_b, cf_c, cf_d, cf_h: lreal;
 		i: dint;
-		converged: bool;
+		converged, small_a: bool;
 	end
 		// boundary: z=0 -> P=0
 		if z = 0.0 then
@@ -327,11 +351,23 @@ function Stats_gammainc: lreal
 			return;
 		end_if;
 
+		// For a small a, use ln(Gamma(1 + a)) = ln(Gamma(a)) + ln(a), which is close to 0.
+		small_a := a < 1.0e-3;
+		lg_small := 0.0;
+		if small_a then
+			lg_small := Stats_lgamma(x:=1.0 + a);
+		end_if;
+
 		converged := false;
 		if z < a + 1.0 then
 			// Series: P(a,z) = sum * exp(-z + a*ln(z) - gln)
+			// For a small a: (a * sum) * exp(-z + a*ln(z) - ln(Gamma(1 + a))).
 			ap := a;
-			del := 1.0 / a;
+			if small_a then
+				del := 1.0;
+			else
+				del := 1.0 / a;
+			end_if;
 			sum_val := del;
 			for i := 1 to 100000 do
 				ap := ap + 1.0;
@@ -369,7 +405,11 @@ function Stats_gammainc: lreal
 			end_for;
 		end_if;
 
-		log_pre := -z + a * ln(z) - gln;
+		if small_a then
+			log_pre := -z + a * ln(z) - lg_small;
+		else
+			log_pre := -z + a * ln(z) - gln;
+		end_if;
 		if (not converged) or (log_pre > 700.0) then
 			eno := false;
 			Stats_gammainc := 0.0;
@@ -378,6 +418,9 @@ function Stats_gammainc: lreal
 
 		if z < a + 1.0 then
 			Stats_gammainc := sum_val * exp(log_pre);
+		elsif small_a then
+			// exp(-z + a*ln(z) - ln(Gamma(a))) = a * exp(log_pre)
+			Stats_gammainc := 1.0 - cf_h * (a * exp(log_pre));
 		else
 			Stats_gammainc := 1.0 - cf_h * exp(log_pre);
 		end_if;
@@ -395,9 +438,14 @@ Stats_gammainc; a small Q then keeps only the absolute precision of P (about
 1e-15), not its relative precision (Q(1e-10, 1e-10) = 2.2e-9 is off by 1e-6
 relative). The number of steps grows with sqrt(a) near z = a (about 600
 for a = 5000, z = 5001).
+For a < 1e-3, gln is not used (as in Stats_gammainc): the prefactor is
+a * exp(-z + a*ln(z) - ln(Gamma(1 + a))), so that a tiny Q, about a * E1(z),
+keeps its relative precision (measured on jier against 130-digit reference
+values: below 6e-15 for a from 2.2e-308 to 1e-3 and z from 1.1 to 30, where
+Q is a normal LREAL).
 @input a Shape parameter (a > 0).
 @input z Lower limit of the integral (z >= 0).
-@input gln ln(Gamma(a)), for example from Stats_lgamma.
+@input gln ln(Gamma(a)), for example from Stats_lgamma. Not used for a < 1e-3.
 @return Q(a, z), in the range 0 to 1. 0 on an error.
 @error a <= 0 (with z <> 0), z < 0, or the series or the continued fraction
 has not converged after 100000 steps (z near a, with a above about 1e8).}*)
@@ -465,7 +513,12 @@ function Stats_gammaincc: lreal
 			end_if;
 		end_for;
 
-		log_pre := -z + a * ln(z) - gln;
+		if a < 1.0e-3 then
+			// ln(Gamma(a)) = ln(Gamma(1 + a)) - ln(a), see Stats_gammainc.
+			log_pre := -z + a * ln(z) - Stats_lgamma(x:=1.0 + a);
+		else
+			log_pre := -z + a * ln(z) - gln;
+		end_if;
 		if (not converged) or (log_pre > 700.0) then
 			eno := false;
 			Stats_gammaincc := 0.0;
@@ -473,20 +526,117 @@ function Stats_gammaincc: lreal
 		end_if;
 
 		// Q(a,z) = h * exp(-z + a*ln(z) - gln)
-		Stats_gammaincc := h * exp(log_pre);
+		if a < 1.0e-3 then
+			Stats_gammaincc := h * (a * exp(log_pre));
+		else
+			Stats_gammaincc := h * exp(log_pre);
+		end_if;
 		if Stats_gammaincc < 0.0 then Stats_gammaincc := 0.0; end_if;
 		if Stats_gammaincc > 1.0 then Stats_gammaincc := 1.0; end_if;
 end
 
+(*{doc Stirling correction of ln(Gamma(x)) for x >= 10, a helper of Stats_private_lbeta:
+delta(x) = ln(Gamma(x)) - ((x - 0.5)*ln(x) - x + ln(sqrt(2*pi))),
+from the first 8 terms of its asymptotic series in 1 / x (the first omitted
+term is below 2e-18 for x >= 10).
+@input x Input value (x >= 10).
+@return delta(x), about 1 / (12 * x).}*)
+function Stats_private_lgamma_correction: lreal
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc Input value (x >= 10).}*)
+		x: lreal;
+	end
+	var_temp
+		recip, recip2: lreal;
+	end
+		recip := 1.0 / x;
+		recip2 := recip * recip;
+		// Coefficients B(2n) / (2n * (2n - 1)): 1/12, -1/360, 1/1260, -1/1680,
+		// 1/1188, -691/360360, 1/156, -3617/122400.
+		Stats_private_lgamma_correction := recip * (0.08333333333333333 + recip2 * (-0.002777777777777778
+			+ recip2 * (7.936507936507937e-4 + recip2 * (-5.952380952380952e-4 + recip2 * (8.417508417508418e-4
+			+ recip2 * (-1.9175269175269176e-3 + recip2 * (6.41025641025641e-3 + recip2 * (-2.955065359477124e-2))))))));
+end
+
+(*{doc Natural logarithm of the beta function, ln(Beta(a, b)), for a, b > 0,
+a helper of Stats_beta and Stats_beta_incomplete.
+With p = min(a, b) and q = max(a, b):
+for q < 10 it is lgamma(a) + lgamma(b) - lgamma(a + b);
+for p < 10 <= q it is lgamma(p) + delta(q) - delta(p + q) + p - p*ln(p + q)
++ (q - 0.5)*ln(1 - p/(p + q)), and for p >= 10 it is
+-0.5*ln(q) + ln(sqrt(2*pi)) + delta(p) + delta(q) - delta(p + q)
++ (p - 0.5)*ln(p/(p + q)) + q*ln(1 - p/(p + q)), where delta is
+Stats_private_lgamma_correction. The last two forms avoid the difference of
+two large lgamma values (lgamma(1e15) is 3.3e16, and its rounding alone
+would be 4 in the logarithm).
+@input a Parameter a (a > 0).
+@input b Parameter b (b > 0).
+@return ln(Beta(a, b)).}*)
+function Stats_private_lbeta: lreal
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc Parameter a (a > 0).}*)
+		a: lreal;
+		(*{doc Parameter b (b > 0).}*)
+		b: lreal;
+	end
+	var_temp
+		small_p, large_q, frac, work, log_comp, corr: lreal;
+	end
+		if a < b then
+			small_p := a;
+			large_q := b;
+		else
+			small_p := b;
+			large_q := a;
+		end_if;
+		if large_q < 10.0 then
+			Stats_private_lbeta := Stats_lgamma(x:=a) + Stats_lgamma(x:=b) - Stats_lgamma(x:=a + b);
+			return;
+		end_if;
+
+		// log_comp = ln(1 - frac) = ln(q / (p + q)) without the rounding of 1 - frac:
+		// ln(w) * (-frac) / (w - 1) with w = 1 - frac.
+		frac := small_p / (small_p + large_q);
+		work := 1.0 - frac;
+		if work = 1.0 then
+			log_comp := -frac;
+		else
+			log_comp := ln(work) * (-frac) / (work - 1.0);
+		end_if;
+
+		if small_p < 10.0 then
+			corr := Stats_private_lgamma_correction(x:=large_q) - Stats_private_lgamma_correction(x:=small_p + large_q);
+			Stats_private_lbeta := Stats_lgamma(x:=small_p) + corr + small_p - small_p * ln(small_p + large_q)
+				+ (large_q - 0.5) * log_comp;
+		else
+			corr := Stats_private_lgamma_correction(x:=small_p) + Stats_private_lgamma_correction(x:=large_q)
+				- Stats_private_lgamma_correction(x:=small_p + large_q);
+			// ln(sqrt(2 * pi)) = 0.9189385332046728
+			Stats_private_lbeta := -0.5 * ln(large_q) + 0.9189385332046728 + corr + (small_p - 0.5) * ln(frac)
+				+ large_q * log_comp;
+		end_if;
+end
+
 (*{doc Beta function Beta(a, b) = Gamma(a)*Gamma(b)/Gamma(a+b) for a, b > 0.
-It is computed as exp(lgamma(a) + lgamma(b) - lgamma(a+b)), so that large
-arguments do not overflow (Beta(100, 100) = 2.2e-61). The result is 0 when
-Beta(a, b) is below the smallest LREAL.
+It is computed as exp(ln(Beta(a, b))), so that large arguments do not
+overflow (Beta(100, 100) = 2.2e-61). For max(a, b) < 10 the logarithm is
+lgamma(a) + lgamma(b) - lgamma(a+b); for larger arguments it comes from the
+Stirling series of the differences, without the cancellation of large
+lgamma values (Beta(0.5, 1e15) = 5.6e-8). The result is 0 when Beta(a, b) is
+below the smallest LREAL. For a tiny a and a moderate b, Beta(a, b) is close
+to 1 / a; it fits an LREAL down to about a = 5.6e-309.
+Precision (measured on jier against 130-digit reference values): the
+relative error is below 1e-13 for a and b from 1e-300 to 1e17, where the
+result is a normal LREAL. Results for a subnormal a or b
+were checked on jier only, and they depend on the support of subnormal
+LREAL values on the target.
 @input a Parameter a (a > 0).
 @input b Parameter b (b > 0).
 @return Beta(a, b). 0 on an error.
-@error a <= 0, b <= 0, Stats_lgamma fails for a, b or a + b, or the result
-does not fit an LREAL.}*)
+@error a <= 0, b <= 0, or ln(Beta(a, b)) > 709.782712893384 (the result does
+not fit an LREAL, for example for a or b below about 5.6e-309).}*)
 function Stats_beta: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
@@ -496,20 +646,16 @@ function Stats_beta: lreal
 		b: lreal;
 	end
 	var_temp
-		ga, gb, gab, log_beta: lreal;
-		ok_a, ok_b, ok_ab: bool;
+		log_beta: lreal;
 	end
 		if a <= 0.0 or b <= 0.0 then
 			eno := false;
 			Stats_beta := 0.0;
 			return;
 		end_if;
-		// ga, gb, gab hold the logarithms of the gamma functions.
-		ga := Stats_lgamma(x:=a, eno=>ok_a);
-		gb := Stats_lgamma(x:=b, eno=>ok_b);
-		gab := Stats_lgamma(x:=a + b, eno=>ok_ab);
-		log_beta := ga + gb - gab;
-		if (not ok_a) or (not ok_b) or (not ok_ab) or (log_beta > 709.0) then
+		log_beta := Stats_private_lbeta(a:=a, b:=b);
+		// 709.782712893384 = ln of the largest LREAL.
+		if log_beta > 709.782712893384 then
 			eno := false;
 			Stats_beta := 0.0;
 			return;
@@ -596,15 +742,27 @@ end
 
 (*{doc Regularized incomplete beta function I_x(a, b),
 for 0 <= x <= 1, a > 0 and b > 0.
-Precision: the relative error is about 2e-15 * (a + b), because the
-prefactor is a difference of Stats_lgamma values (measured: 6e-11 for
-x = 1e-5, a = 0.5, b = 50000).
+For max(a, b) >= 10 the prefactor uses ln(Beta(a, b)) from the Stirling
+series of the differences (see Stats_beta), without the cancellation of
+large lgamma values.
+Precision (measured on jier against 130-digit reference values): the
+relative error is about 2e-15 near the centre and up to about 5e-14 in the
+tails for a and b up to 100 (3.2e-14 for a = 30, b = 3, x = 1e-5; 1e-15 for
+x = 1e-5, a = 0.5, b = 50000). Near the centre with large a and b it grows to about
+2e-17 * (a + b) (1.4e-13 for a = b = 5000, 3.8e-12 for a = b = 1e5).
+For x close to 1 with a small b, the result (about -b * ln(1 - x)) is
+1 minus a number close to 1 and keeps only an absolute precision of about
+3e-15: with a = 1 and x from 0.9 to 0.999999, the relative error is up to
+100 % for b = 3.2e-16, 9 % for b = 1e-14, 1e-3 for b = 1e-12, 5e-6 for
+b = 1e-10, 1e-7 for b = 1e-8 and 7e-11 for b = 1e-6.
 @input x Input value (0 <= x <= 1).
 @input a Parameter a (a > 0).
 @input b Parameter b (b > 0).
 @return I_x(a, b), in the range 0 to 1. 0 on an error.
-@error x < 0, x > 1, a <= 0, b <= 0, Stats_lgamma fails for a, b or a + b,
-or the continued fraction does not converge.}*)
+@error x < 0, x > 1, a <= 0, b <= 0, a or b below 3.183098861837907e-16
+(about 1e-15 / pi; for 0 < x < 1; the limit is the same as in earlier
+versions, where Stats_lgamma failed there; the loss of precision for x
+close to 1 continues above it), or the continued fraction does not converge.}*)
 function Stats_beta_incomplete: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
@@ -636,6 +794,16 @@ function Stats_beta_incomplete: lreal
 			return;
 		end_if;
 
+		// The limit is the same as before (it was the limit of Stats_lgamma).
+		// It does not mark where the results become inaccurate: for x close to 1
+		// with a small b, the result is 1 minus a number close to 1 on both sides
+		// of it (see the description).
+		if (a < 3.183098861837907e-16) or (b < 3.183098861837907e-16) then
+			eno := false;
+			Stats_beta_incomplete := 0.0;
+			return;
+		end_if;
+
 		// Prefactor x^a * (1-x)^b / Beta(a, b), from logarithms.
 		lg_ab := Stats_lgamma(x:=a + b, eno=>ok_ab);
 		lg_a := Stats_lgamma(x:=a, eno=>ok_a);
@@ -653,7 +821,12 @@ function Stats_beta_incomplete: lreal
 		else
 			log_comp := ln(comp) * (-x) / (comp - 1.0);
 		end_if;
-		bt := exp(lg_ab - lg_a - lg_b + a * ln(x) + b * log_comp);
+		if (a < 10.0) and (b < 10.0) then
+			bt := exp(lg_ab - lg_a - lg_b + a * ln(x) + b * log_comp);
+		else
+			// ln(Beta(a, b)) without the difference of large lgamma values.
+			bt := exp(a * ln(x) + b * log_comp - Stats_private_lbeta(a:=a, b:=b));
+		end_if;
 
 		if x < (a + 1.0) / (a + b + 2.0) then
 			// 直接計算

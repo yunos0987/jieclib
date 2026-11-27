@@ -65,13 +65,13 @@ function Stats_p_value_t_two_tailed: lreal
 	Stats_p_value_t_two_tailed := 2.0 * (1.0 - cdf_val);
 end
 
-(*{doc カイ二乗分布の p-value 計算（右側）
-@input chi_sq 入力値。
-@input df 自由度。
-@return 計算結果。
-@error 入力値が不正な場合。
-  It is also an error when Stats_chi_square_cdf reports one (df below about
-  6.4e-16 with chi_sq > 0, or the incomplete gamma function does not converge).}*)
+(*{doc Right-tailed p-value of the chi-square distribution, 1 - CDF(chi_sq).
+@input chi_sq Chi-square statistic (chi_sq >= 0).
+@input df Degrees of freedom (df > 0).
+@return p-value. 0 on an error.
+@error df <= 0, chi_sq < 0, or Stats_chi_square_cdf reports an error (df below
+4.4501477170144028e-308 with chi_sq > 0, or the incomplete gamma function
+does not converge).}*)
 function Stats_p_value_chi_square_right: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input

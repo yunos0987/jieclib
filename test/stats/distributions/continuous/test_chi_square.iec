@@ -90,13 +90,49 @@ TEST_S(test_stats_chi_square_pdf)
 		pdf_df3 := Stats_chi_square_pdf(x:=0.0, df:=3.0);
 		EXPECT_NEAR(0.0, pdf_df3, 1.0e-10);
 
-	// Fact: A df so small that Stats_lgamma fails for df / 2 (below 6.4e-16) is an error.
+	// Fact: The density for a tiny df is (df / 2) * exp(-x / 2) / x, down to df = 2^-1021.
 		// Act
 		result := Stats_chi_square_pdf(x:=1.0, df:=1.0e-16, eno=>result_eno);
 		// Assert
-		EXPECT_FALSE(result_eno);
+		// Reference: 130-digit evaluation of the definition with lgamma (Python decimal).
+		EXPECT_TRUE(result_eno);
+		EXPECT_NEAR(3.03265329856316710e-17, result, 3.1e-27);
+		EXPECT_NEAR(7.78800783071404868e-101, Stats_chi_square_pdf(x:=0.5, df:=1.0e-100), 7.8e-111);
+		EXPECT_NEAR(0.5, Stats_chi_square_pdf(x:=1.0e-300, df:=1.0e-300), 1.0e-10);
+		result := Stats_chi_square_pdf(x:=1.0e-300, df:=4.4501477170144028e-308, eno=>result_eno);
+		EXPECT_TRUE(result_eno);
+		EXPECT_NEAR(2.22507385850720140e-8, result, 2.3e-18);
 
-	// Fact: The density for df = 1e-15, just above that limit, is (df / 2) * exp(-x / 2) / x.
+	// Fact: A df below 2^-1021 = 4.4501477170144028e-308 (df / 2 is a subnormal LREAL) is an error.
+		// Act
+		result := Stats_chi_square_pdf(x:=1.0, df:=4.450147717014402e-308, eno=>result_eno);
+		// Assert
+		EXPECT_FALSE(result_eno);
+		EXPECT_NEAR(0.0, result, 0.0);
+
+	// Fact: The density for df = 2.0918e-292 at x = 0.5 is computed without ln(Gamma(df / 2)) in the exponent.
+		// Act
+		result := Stats_chi_square_pdf(x:=0.5, df:=2.0918e-292, eno=>result_eno);
+		// Assert
+		// Reference: 130-digit evaluation of the definition with lgamma (Python decimal).
+		EXPECT_TRUE(result_eno);
+		EXPECT_NEAR(1.62909547802876470e-292, result, 1.7e-302);
+
+	// Fact: A density above the largest LREAL is an error; a large one that fits is returned.
+		// Act
+		result := Stats_chi_square_pdf(x:=4.9406564584124654e-324, df:=3.0e-15, eno=>result_eno);
+		// Assert
+		// The densities are 3.0e308 here and 5e309 below.
+		EXPECT_FALSE(result_eno);
+		EXPECT_NEAR(0.0, result, 0.0);
+		result := Stats_chi_square_pdf(x:=1.0e-320, df:=1.0e-10, eno=>result_eno);
+		EXPECT_FALSE(result_eno);
+		result := Stats_chi_square_pdf(x:=1.0e-310, df:=0.5, eno=>result_eno);
+		// Reference: 130-digit evaluation of the definition with lgamma (Python decimal).
+		EXPECT_TRUE(result_eno);
+		EXPECT_NEAR(7.33434653971532301e231, result, 7.4e221);
+
+	// Fact: The density for df = 1e-15 is (df / 2) * exp(-x / 2) / x.
 		// Act
 		result := Stats_chi_square_pdf(x:=1.0, df:=1.0e-15, eno=>result_eno);
 		// Assert: 5e-16 * exp(-0.5) = 3.0326532985631671e-16
@@ -208,15 +244,53 @@ TEST_S(test_stats_chi_square_cdf)
 		EXPECT_NEAR(0.985385591873704806, arg2, 1.0e-11);
 		EXPECT_NEAR(0.0107172380912897416, Stats_chi_square_cdf(x:=900.0, df:=arg), 1.0e-12);
 
-	// Fact: A df so small that Stats_lgamma fails for df / 2 (below 6.4e-16) is an error, in the series and in the continued fraction.
-		// Act/Assert
+	// Fact: The CDF for a tiny df is 1 - (df / 2) * E1(x / 2), in the series and in the continued fraction.
+		// Act
 		arg2 := Stats_chi_square_cdf(x:=4.0, df:=1.0e-16, eno=>ok);
+		// Assert
+		// Reference: 130-digit evaluation of the series (Python decimal); 1 - CDF is
+		// 2.4e-18 for x = 4, 3.5e-16 for x = 1e-3 and 3.5e-14 for x = 1e-300.
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(1.0, arg2, 1.0e-10);
+		arg2 := Stats_chi_square_cdf(x:=1.0e-3, df:=1.0e-16, eno=>ok);
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(0.999999999999999649, arg2, 1.0e-10);
+		arg2 := Stats_chi_square_cdf(x:=1.0e-300, df:=1.0e-16, eno=>ok);
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(0.999999999999965455, arg2, 1.0e-10);
+		arg2 := Stats_chi_square_cdf(x:=1.0, df:=4.4501477170144028e-308, eno=>ok);
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(1.0, arg2, 1.0e-10);
+
+	// Fact: A df below 2^-1021 = 4.4501477170144028e-308 is an error, in the series and in the continued fraction.
+		// Act/Assert
+		arg2 := Stats_chi_square_cdf(x:=4.0, df:=4.450147717014402e-308, eno=>ok);
 		EXPECT_FALSE(ok);
 		EXPECT_EQ_LREAL(0.0, arg2);
-		arg2 := Stats_chi_square_cdf(x:=1.0e-3, df:=1.0e-16, eno=>ok);
+		arg2 := Stats_chi_square_cdf(x:=1.0e-3, df:=4.450147717014402e-308, eno=>ok);
 		EXPECT_FALSE(ok);
 
-	// Fact: The CDF for df = 1e-15, just above that limit, is 1 - (df / 2) * E1(x / 2).
+	// Fact: For a tiny df the CDF is 1 to the last digit, without the rounding of ln(Gamma(df / 2)) (about 700).
+		// Act
+		arg2 := Stats_chi_square_cdf(x:=1.0e-10, df:=2.0918e-292, eno=>ok);
+		// Assert
+		// 1 - CDF is 1e-290 here. The tolerance is below the 1e-10 of the rule above on purpose:
+		// the error before was 7.6e-14, and 1e-14 is still 45 times the spacing of LREAL at 1.
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(1.0, arg2, 1.0e-14);
+
+	// Fact: When x / 2 underflows to 0 (x = 4.9e-324), the CDF is the leading term of the series, not 0.
+		// Act
+		arg2 := Stats_chi_square_cdf(x:=4.9406564584124654e-324, df:=1.0e-17, eno=>ok);
+		// Assert
+		// Reference: 130-digit evaluation of the series (Python decimal).
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(0.999999999999996277, arg2, 1.0e-10);
+		arg2 := Stats_chi_square_cdf(x:=4.9406564584124654e-324, df:=1.0, eno=>ok);
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(1.77350488860362726e-162, arg2, 1.8e-172);
+
+	// Fact: The CDF for df = 1e-15 is 1 - (df / 2) * E1(x / 2).
 		// Act
 		arg2 := Stats_chi_square_cdf(x:=4.0, df:=1.0e-15, eno=>ok);
 		// Assert: E1(2) = 0.0489, so the CDF is 1 - 2.4e-17, which rounds to 1.
@@ -428,6 +502,22 @@ TEST_S(test_stats_chi_square_ppf)
 		EXPECT_TRUE(ok);
 		EXPECT_NEAR(2.0e-50, arg2, 2.0e-62);
 		EXPECT_NEAR(2.82842712474619010e-50, Stats_chi_square_ppf(p:=1.0e-100, df:=4.0), 2.9e-62);
+
+	// Fact: A df below 6.366197723675814e-16 is an error for every p except 0 and 1.
+		// Arrange
+		arg := 6.366197723675813e-16;
+		// Act
+		arg2 := Stats_chi_square_ppf(p:=0.9999999999999999, df:=arg, eno=>ok);
+		// Assert
+		EXPECT_FALSE(ok);
+		EXPECT_NEAR(0.0, arg2, 0.0);
+		arg2 := Stats_chi_square_ppf(p:=0.5, df:=arg, eno=>ok);
+		EXPECT_FALSE(ok);
+		arg2 := Stats_chi_square_ppf(p:=0.0, df:=arg, eno=>ok);
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(0.0, arg2, 0.0);
+		arg2 := Stats_chi_square_ppf(p:=1.0, df:=arg, eno=>ok);
+		EXPECT_TRUE(ok);
 END_TEST_S
 
 TEST_S(test_stats_chi_square_mean)

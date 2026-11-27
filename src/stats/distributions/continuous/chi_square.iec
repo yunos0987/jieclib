@@ -10,15 +10,30 @@
 
 {#include "normal.iec"}
 
-(*{doc カイ二乗分布の確率密度関数。f = 自由度。
+(*{doc Probability density function of the chi-square distribution.
 f(x) = (x^(df/2-1) * exp(-x/2)) / (2^(df/2) * Gamma(df/2))
-対数領域での計算でオーバーフロー回避
+It is computed from logarithms, so that it does not overflow:
 ln(f(x)) = (df/2-1)*ln(x) - x/2 - (df/2)*ln(2) - lgamma(df/2)
-@input x 入力値。
-@input df 自由度。
-@return 計算結果。
-@error 入力値が不正な場合。
-  It is also an error when x > 0 and df is below 6.4e-16 (Stats_lgamma fails for df / 2).}*)
+For df < 2e-3 (a = df / 2 < 1e-3) it uses Gamma(a) = Gamma(1 + a) / a:
+f(x) = (a / x) * exp(a*ln(x) - x/2 - a*ln(2) - lgamma(1 + a)), so that the
+large ln(Gamma(a)) and ln(x) of a tiny a and a tiny x do not enter the
+exponent; for a tiny df the density is close to (df / 2) * exp(-x / 2) / x.
+Precision (measured on jier against 130-digit reference values, for x from
+1e-300 to 1000, where the density is a normal LREAL): the relative error is
+below 3e-14 for df from 4.5e-308 to 2e-3, and below 2e-13 for df from 2e-3
+to 5 (the larger figure for a tiny x, where ln(x) is about -690).
+A density below 2.2e-308 is a subnormal LREAL with fewer significant digits,
+or 0. Results for df below about 1e-307 or a subnormal x were checked on
+jier only; they use subnormal intermediate values, and they depend on the
+support of subnormal LREAL values on the target.
+At x = 0 the result is 0.5 for df = 2, and 0 otherwise.
+@input x Input value (x >= 0).
+@input df Degrees of freedom (df > 0).
+@return Density at x. 0 on an error.
+@error df <= 0, x < 0, x > 0 with df below 4.4501477170144028e-308 (2^-1021,
+so that df / 2 is a normal LREAL), or the density exceeds the largest LREAL
+(ln(f(x)) > 709.782712893384; a tiny x with df < 2, for example x = 1e-320
+with df = 1e-10).}*)
 function Stats_chi_square_pdf: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
@@ -31,6 +46,7 @@ function Stats_chi_square_pdf: lreal
 		power: lreal;
 		ln_result: lreal;
 		gln: lreal;
+		work: lreal;
 	end
 		Stats_chi_square_pdf := 0.0;
 		if (df <= 0.0) or (x < 0.0) then
@@ -50,17 +66,46 @@ function Stats_chi_square_pdf: lreal
 			return;
 		end_if;
 
+		// Below 2^-1021, df / 2 is a subnormal LREAL and loses digits.
+		if df < 4.4501477170144028e-308 then
+			eno := false;
+			return;
+		end_if;
+
 		// power = df/2
 		power := df / 2.0;
+
+		if power < 1.0e-3 then
+			// f(x) = (a / x) * exp(a*ln(x) - x/2 - a*ln(2) - ln(Gamma(1 + a))), a = df/2
+			work := power * ln(x) - x / 2.0 - power * ln(2.0) - Stats_lgamma(x:=1.0 + power);
+			ln_result := ln(power) - ln(x) + work;
+			// 709.782712893384 = ln of the largest LREAL.
+			if ln_result > 709.782712893384 then
+				eno := false;
+				return;
+			end_if;
+			if ln(power) - ln(x) < 709.0 then
+				Stats_chi_square_pdf := (power / x) * exp(work);
+			else
+				// power / x alone would overflow.
+				Stats_chi_square_pdf := exp(ln_result);
+			end_if;
+			return;
+		end_if;
 
 		(* 対数領域での計算
 		   ln(f(x)) = (df/2-1)*ln(x) - x/2 - (df/2)*ln(2) - lgamma(df/2) *)
 		gln := Stats_lgamma(x:=power, eno=>eno);
 		if not eno then
-			// df / 2 is too close to 0 for Stats_lgamma.
+			// Stats_lgamma fails only for a non-positive argument.
 			return;
 		end_if;
 		ln_result := (power - 1.0) * ln(x) - x / 2.0 - power * ln(2.0) - gln;
+		// 709.782712893384 = ln of the largest LREAL: the density does not fit.
+		if ln_result > 709.782712893384 then
+			eno := false;
+			return;
+		end_if;
 		Stats_chi_square_pdf := exp(ln_result);
 end
 
@@ -70,13 +115,21 @@ P(a,z) = (1/Gamma(a)) * integral_0^z t^(a-1) * exp(-t) dt
 The series (z < a + 1) or the continued fraction (z >= a + 1) is evaluated
 until it converges; the number of steps grows with sqrt(df) (about 600 for
 x = df = 10000). The relative error is about 1e-15 for df up to 10 and grows
-with df (3e-12 at x = df = 10000).
+with df (3e-12 at x = df = 10000). For a tiny df the CDF is close to
+1 - (df / 2) * E1(x / 2) (E1 is the exponential integral), which is 1 in
+LREAL unless x is tiny as well; for df < 2e-3 the incomplete gamma functions
+use ln(Gamma(1 + df/2)) instead of ln(Gamma(df/2)) (see Stats_gammainc).
+When x / 2 underflows to 0 (x = 4.9e-324), the CDF is the leading term of
+the series, (x/2)^a / Gamma(1 + a) with a = df / 2, from ln(x) - ln(2).
+Results for df below about 1e-307 or a subnormal x were checked on jier
+only; they use subnormal intermediate values, and they depend on the
+support of subnormal LREAL values on the target.
 @input x Input value (x >= 0).
 @input df Degrees of freedom (df > 0).
 @return Probability that a value is at most x. 0 on an error.
-@error df <= 0, x < 0, df below 6.4e-16 with x > 0 (Stats_lgamma fails for
-df / 2), or the incomplete gamma function does not converge
-within 100000 steps (see Stats_gammainc and Stats_gammaincc). That happens
+@error df <= 0, x < 0, df below 4.4501477170144028e-308 (2^-1021) with x > 0
+(there df / 2 is a subnormal LREAL), or the incomplete gamma function does
+not converge within 100000 steps (see Stats_gammainc and Stats_gammaincc). That happens
 for x near df when df is above about 3e8 (measured: no error at df = 1e8,
 an error at df = 1e9).}*)
 function Stats_chi_square_cdf: lreal
@@ -105,12 +158,26 @@ function Stats_chi_square_cdf: lreal
 			return;
 		end_if;
 
+		// Below 2^-1021, df / 2 is a subnormal LREAL and loses digits.
+		if df < 4.4501477170144028e-308 then
+			eno := false;
+			Stats_chi_square_cdf := 0.0;
+			return;
+		end_if;
+
 		a := df / 2.0;
 		z := x  / 2.0;
 
+		if z = 0.0 then
+			// x / 2 underflows (x = 4.9e-324): the leading term of the series,
+			// (x/2)^a / Gamma(1 + a); ln(2) = 0.6931471805599453
+			Stats_chi_square_cdf := exp(a * (ln(x) - 0.6931471805599453) - Stats_lgamma(x:=1.0 + a));
+			return;
+		end_if;
+
 		gln := Stats_lgamma(x:=a, eno=>ok);  // ln Gamma(a)
 		if not ok then
-			// df / 2 is too close to 0 for Stats_lgamma.
+			// Stats_lgamma fails only for a non-positive argument.
 			eno := false;
 			Stats_chi_square_cdf := 0.0;
 			return;
@@ -155,13 +222,20 @@ Precision: the relative error is below 1e-12 for df from 0.05 to 10000 and
 p from 1e-300 to 0.99, when the quantile is above 1e-300 (checked against
 45-digit reference values). A quantile below 2.2e-308 is a subnormal LREAL
 with fewer significant digits. For p close to 1 the result is limited by
-the spacing of p itself.
+the resolution of the CDF near 1 (it is computed as 1 - Q, so 1 - p is
+resolved only to about 1e-16), for every df: measured on jier, the relative
+error is 2 % to about 90 % at p = 1 - 1.1e-16 (df from 6.4e-16 to 1), 0.25 %
+to about 75 % at p = 1 - 1e-15, and at p = 1 - 1e-12 below 5e-5 for df from 1e-12
+to 1, but 12 % for df = 1e-14. With a small df, every quantile that fits an
+LREAL lies in this range of p.
 p = 0 returns 0 and p = 1 returns df + 10 * sqrt(df).
 @input p Probability (0..1).
 @input df Degrees of freedom (df > 0).
 @return x such that Stats_chi_square_cdf(x, df) = p. 0 on an error.
-@error df <= 0, df below about 6.4e-16 (Stats_lgamma fails for df / 2, for
-every p except 0 and 1), p < 0, p > 1,
+@error df <= 0, df below 6.366197723675814e-16 (about 2e-15 / pi; for every p
+except 0 and 1; the limit is the same as in earlier versions, where
+Stats_lgamma failed there; the loss of precision above continues on both
+sides of it), p < 0, p > 1,
 Stats_chi_square_cdf fails, the quantile is below the smallest positive
 LREAL (a small p with a small df, for example p = 1e-300 with df = 1, where
 it is about 1e-600), or the iteration does not converge.}*)
@@ -193,6 +267,16 @@ function Stats_chi_square_ppf: lreal
 			Stats_chi_square_ppf := df + 10.0 * sqrt(df);
 			return;
 		end_if;
+		// The limit is the same as before (it was the limit of Stats_lgamma).
+		// It does not mark where the results become inaccurate:
+		// for a tiny df the quantile is about 2 * p^(2 / df), which fits an LREAL
+		// only for p very close to 1, where the CDF (1 - Q) loses precision on
+		// both sides of this limit (see the description).
+		if df < 6.366197723675814e-16 then
+			eno := false;
+			Stats_chi_square_ppf := 0.0;
+			return;
+		end_if;
 
 		// Bracket [x_low, x_high]: widen the upper end until it contains the root.
 		x_high := df + 10.0 * sqrt(df);
@@ -219,7 +303,8 @@ function Stats_chi_square_ppf: lreal
 		shape := df / 2.0;
 		gln := Stats_lgamma(x:=shape, eno=>ok);
 		if (shape <= 0.0) or (not ok) then
-			// df / 2 underflows, or it is too close to 0 for Stats_lgamma.
+			// Not reached: df >= 6.4e-16 here, and Stats_lgamma fails only for a
+			// non-positive argument.
 			eno := false;
 			Stats_chi_square_ppf := 0.0;
 			return;

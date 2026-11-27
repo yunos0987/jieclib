@@ -18,7 +18,8 @@ that a large df does not lose precision.
 @input t Input value.
 @input df Degrees of freedom (df > 0).
 @return Density at t. 0 on an error.
-@error df <= 0, or df below 6e-16 (Stats_lgamma fails).}*)
+@error df <= 0, or df below 6.366197723675814e-16 (about 2e-15 / pi; this limit
+was set by Stats_lgamma in earlier versions, and it is kept).}*)
 function Stats_student_t_pdf: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
@@ -37,6 +38,12 @@ function Stats_student_t_pdf: lreal
 			Stats_student_t_pdf := 0.0;
 			return;
 		end_if;
+		// The former limit of Stats_lgamma for df / 2 (sin(pi * df / 2) < 1e-15).
+		if df < 6.366197723675814e-16 then
+			eno := false;
+			Stats_student_t_pdf := 0.0;
+			return;
+		end_if;
 
 		// lg_diff = ln(Gamma(shape + 1/2)) - ln(Gamma(shape)), shape = df / 2
 		shape := df / 2.0;
@@ -48,7 +55,7 @@ function Stats_student_t_pdf: lreal
 			lg_upper := Stats_lgamma(x:=shape + 0.5, eno=>ok_upper);
 			lg_lower := Stats_lgamma(x:=shape, eno=>ok_lower);
 			if (not ok_upper) or (not ok_lower) then
-				// df is too close to 0 for Stats_lgamma (df below 6e-16).
+				// Not reached: Stats_lgamma fails only for a non-positive argument.
 				eno := false;
 				Stats_student_t_pdf := 0.0;
 				return;
@@ -63,7 +70,8 @@ function Stats_student_t_pdf: lreal
 		end_if;
 
 		logC := lg_diff - 0.5 * (ln(df) + ln(3.14159265358979323846));
-		// ratio = |t| / sqrt(df); df >= 6e-16 and |t| <= 1e300, so it does not overflow.
+		// ratio = |t| / sqrt(df); df >= 6.4e-16 (checked above) and |t| <= 1e300,
+		// so it does not overflow.
 		ratio := abs(t) / sqrt(df);
 		if ratio > 1.0e150 then
 			// ratio^2 would overflow: ln(1 + t^2/df) = 2*ln(ratio) here.
@@ -103,8 +111,9 @@ values). For |t| so small that t^2 / (df + t^2) is 0 in LREAL the result is
 @input t Input value.
 @input df Degrees of freedom (df > 0).
 @return Probability that a value is at most t. 0 on an error.
-@error df <= 0, df below 6e-16 (Stats_lgamma fails), or the continued
-fraction of the incomplete beta function does not converge
+@error df <= 0, df below 6.366197723675814e-16 with t <> 0 (about 2e-15 / pi;
+this limit was set by Stats_lgamma in earlier versions, and it is kept), or
+the continued fraction of the incomplete beta function does not converge
 (Stats_beta_continued_fraction).}*)
 function Stats_student_t_cdf: lreal
 	_PROLOGUE_OF_FUNCTION_()
@@ -169,6 +178,13 @@ function Stats_student_t_cdf: lreal
 			return;
 		end_if;
 
+		// The former limit of Stats_lgamma for df / 2 (sin(pi * df / 2) < 1e-15).
+		if df < 6.366197723675814e-16 then
+			eno := false;
+			Stats_student_t_cdf := 0.0;
+			return;
+		end_if;
+
 		a := df / 2.0;
 		b := 0.5;
 
@@ -181,7 +197,7 @@ function Stats_student_t_cdf: lreal
 			lg_upper := Stats_lgamma(x:=a + 0.5, eno=>ok_upper);
 			lg_lower := Stats_lgamma(x:=a, eno=>ok_lower);
 			if (not ok_upper) or (not ok_lower) then
-				// df is too close to 0 for Stats_lgamma (df below 6e-16).
+				// Not reached: Stats_lgamma fails only for a non-positive argument.
 				eno := false;
 				Stats_student_t_cdf := 0.0;
 				return;
@@ -290,7 +306,9 @@ p = 0 returns -1e10, p = 1 returns 1e10 and p = 0.5 returns 0.
 @input p Probability (0..1).
 @input df Degrees of freedom (df > 0).
 @return t such that Stats_student_t_cdf(t, df) = p. 0 on an error.
-@error df <= 0, df below 6e-16, p < 0, p > 1, Stats_student_t_cdf fails, or
+@error df <= 0, df below 6.366197723675814e-16 with p other than 0, 0.5 and 1
+(about 2e-15 / pi; this limit was set by Stats_lgamma in earlier versions,
+and it is kept), p < 0, p > 1, Stats_student_t_cdf fails, or
 |t| would exceed 1e300 (a very small tail probability with a small df).}*)
 function Stats_student_t_ppf: lreal
 	_PROLOGUE_OF_FUNCTION_()
@@ -346,13 +364,19 @@ function Stats_student_t_ppf: lreal
 		end_if;
 		// ... or the leading term of the tail, x^a / (a * Beta(a, 1/2)) = 2 * tail_p
 		// with x = df / (df + t^2), which is exact in the limit of a small tail_p.
+		// The former limit of Stats_lgamma for df / 2 (sin(pi * df / 2) < 1e-15).
+		if df < 6.366197723675814e-16 then
+			eno := false;
+			Stats_student_t_ppf := 0.0;
+			return;
+		end_if;
 		shape := df / 2.0;
 		work := 2.0 * tail_p * shape;
 		lg_shape := Stats_lgamma(x:=shape, eno=>ok);
 		lg_upper := Stats_lgamma(x:=shape + 0.5, eno=>ok_upper);
 		if (not ok) or (not ok_upper) or (work <= 0.0) then
-			// df is too close to 0 for Stats_lgamma, or tail_p * df underflows:
-			// |t| would exceed the range of LREAL.
+			// tail_p * df underflows: |t| would exceed the range of LREAL.
+			// (Stats_lgamma fails only for a non-positive argument.)
 			eno := false;
 			Stats_student_t_ppf := 0.0;
 			return;

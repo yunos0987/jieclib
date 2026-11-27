@@ -7,7 +7,7 @@ v4.0.0 の時点で立てた改善計画（PR-1〜PR-15）は、5.0.0 と 6.0.0 
 | No. | 決めること | 今の扱い |
 |---|---|---|
 | D-1 | キーエンスの名前の制約（CONTRIBUTING.md「命名規則」）と、keyence の宣言のどちらを直すか | lint の `keyence-names` を警告にし、既存の 35 件を基準値で許している |
-| D-10 | 日本語で書かれた既存のコメントと doc プラグマを、どう扱うか | lint の `doc-language` を警告にし、既存の 1,055 件を基準値で許している |
+| D-10 | 日本語で書かれた既存のコメントと doc プラグマを、どう扱うか | lint の `doc-language` を警告にし、既存の 1,046 件を基準値で許している |
 
 番号は、元の計画の番号のままである。D-2〜D-9、D-11〜D-13 は決まり、実施した（D-9 は 7.0.0 に向けて `hex_nibble` を `private_hex_nibble` に変えた）。
 
@@ -49,12 +49,12 @@ CONTRIBUTING.md「コーディングスタイル」は、コメントと doc プ
 
 ### 判断に要る事実
 
-- `doc-language` の基準値は 1,055 件である。`src/` が 888 件（72 ファイル）、`test/` が 167 件（19 ファイル）。
-- `src/` の内訳は、stats 547、vector 94、linalg 92、hash 88、string_lib 45、bitset 15、encoding 3、math 4。`test/` の内訳は、stats 111、random 29、math 17、string_lib 10。
+- `doc-language` の基準値は 1,046 件である。`src/` が 879 件（72 ファイル）、`test/` が 167 件（19 ファイル）。
+- `src/` の内訳は、stats 538、vector 94、linalg 92、hash 88、string_lib 45、bitset 15、encoding 3、math 4。`test/` の内訳は、stats 111、random 29、math 17、string_lib 10。
 - 5.0.0 の時点では 1,138 件だった。その後の修正で減った。
 - 新しいコードは、lint が英語を求める。基準値に項目を足す Pull Request は、CI の `lint-baseline` ジョブが失敗にする。そのため、件数は増えない。
 - doc プラグマは、コンパイルした XML の `Documentation` に入り、開発環境で利用者が読む。
-- 同じ仕組みで管理している `test-fact`（`// Fact:` のないテスト）の基準値は、206 件（61 ファイル）である。5.0.0 の時点では 273 件だった。
+- 同じ仕組みで管理している `test-fact`（`// Fact:` のないテスト）の基準値は、205 件（61 ファイル）である。5.0.0 の時点では 273 件だった。
 
 ### 選択肢
 

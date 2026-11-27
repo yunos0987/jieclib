@@ -17,14 +17,14 @@
   - 分布の関数が失敗したとき: 信頼区間（`Stats_ci_*`）、p 値（`Stats_p_value_*`）、t 検定、カイ二乗検定、Mann-Whitney、Wilcoxon、Jarque-Bera、Shapiro-Wilk、相関の検定。これまでは、失敗した値のまま結果を作っていました。
   - `src/stats/stats.iec` の関数（`sum`・`mean`・`variance`・`standardDeviation`・`sampleVariance`・`standardError`・`skewness`・`kurtosis`・`geometricMean`・`harmonicMean`・`coefficientOfVariation`・`median`）: 内側の `Stats_*` の関数が失敗したとき。これまでは、失敗を見ていなかったので、どの入力でも `eno = true` でした（正規でない配列、要素が足りない標本、0 以下の要素の幾何平均、平均が 0 の変動係数などで、0.0 を返していました）。
   - `Stats_median`: 作業用の配列（`work1`・`work2`）が正規でない、または使う要素数より短いとき。これまでは 0.0 を `eno = true` で返していました。
-  - `Stats_chi_square_pdf`・`Stats_chi_square_cdf`・`Stats_chi_square_ppf`: 自由度が約 6.4e-16 より小さいとき（`Stats_lgamma` が計算できない範囲）。これまでは、誤った値を `eno = true` で返していました（`Stats_p_value_chi_square_right` も同じです）。
+  - `Stats_chi_square_pdf`・`Stats_chi_square_cdf`: x > 0 で、自由度が 2^-1021（約 4.45e-308。自由度 / 2 が LREAL の正規化数でなくなる値）より小さいとき。`Stats_chi_square_pdf` は、密度が LREAL に収まらないときも（x が 0 にごく近く、自由度が 2 より小さいとき。これまでは jier で 0 を `eno = true` で返していました）。`Stats_chi_square_ppf`: p が 0・1 以外で、自由度が約 6.37e-16 より小さいとき。`Stats_student_t_pdf`・`Stats_student_t_cdf`・`Stats_student_t_ppf`: 自由度が約 6.37e-16 より小さいとき。`Stats_beta_incomplete`: a か b が約 3.18e-16 より小さいとき。これまでは、どれも `Stats_lgamma` の失敗を見ずに、誤った値を `eno = true` で返していました（`Stats_p_value_chi_square_right` も同じです）。
 - `Stats_quantile`（`src/stats/sequences/quantile.iec`）の type 1〜4 を、Hyndman and Fan (1996) の定義（R の `quantile(type=)` と同じ番号）に合わせました。これまでは定義と違う値を返していました（[1, 2, 3] の p = 0.5 で、type 2 が 3、type 3 が 2.5。正しくはどちらも 2）。type 7 は変わりません。type 5・6 は、これまでどおり対応していません。要素が 1 つのときも、対応していない type はエラーにします。
 - `Stats_rankdata`（`src/stats/sequences/rank.iec`）の `rank_type` 3（first）を、同じ値に出現順で別々の順位を付ける動作にしました（これまでは min と同じでした）。0〜3 以外の `rank_type` はエラーにします。
 - t 検定（`Stats_t_test_1samp`・`Stats_t_test_ind`・`Stats_t_test_paired`）の `ci_lower`・`ci_upper` を、両側 95 % の信頼区間（t 分布の 97.5 % 点 × 標準誤差）にしました。これまでは、自由度によらず ±2.0 × 標準誤差でした。信頼水準は、新しい入力 `conf_level`（省略時 0.95）で変えられます。0 より大きく 1 より小さい値でなければ `eno = false` にします。引数を位置で渡している呼び出しは、`conf_level` を足さないとコンパイルできません（名前で渡している呼び出しは、そのままで 95 % です）。
 - 分布と特殊関数（`src/stats/distributions/`）の精度を上げました。結果は 7 桁目以降が変わります（これまでの `Stats_erf` は誤差が約 1e-7、`Stats_gamma`・`Stats_lgamma` は係数が 2 つ欠けていました）。これに伴い、p 値なども同じ桁で変わります。
   - `Stats_erf`・`Stats_erfc` は、級数と連分数で計算します（`Stats_erfc` は 1 - erf ではなく直接計算します）。`Stats_normal_cdf` は `Stats_erfc` を使います。
   - `Stats_normal_ppf`・`Stats_chi_square_ppf`・`Stats_student_t_ppf` は、収束を確かめる反復に変えました。これまでは、裾で大きく外れていました（`Stats_normal_ppf(1e-6)` が -4.50。正しくは -4.753424）。
-  - `Stats_gammainc`・`Stats_gammaincc`・不完全ベータ関数は、収束するまで反復し、上限（100000 回）で収束しなければ `eno = false` にします。これまでは、200 回（100 回）で黙って打ち切っていました（`Stats_chi_square_cdf(10000, 10000)` が 0.49947。正しくは 0.501881）。
+  - `Stats_gammainc`・`Stats_gammaincc`・不完全ベータ関数は、収束するまで反復し、上限（100000 回）で収束しなければ `eno = false` にします。これまでは、200 回（100 回）で黙って打ち切っていました（`Stats_chi_square_cdf(10000, 10000)` が 0.49947。正しくは 0.501881）。a が 1e-3 より小さいときは、入力の `gln` を使わずに計算します（ln Γ(a) の丸めが結果の誤差の大半を占めるため）。ln Γ(a) と違う値を `gln` に渡していた呼び出しは、結果が変わります。
   - `Stats_gamma` は、x が 171.624 を超えると `eno = false` にします（LREAL に収まりません）。これまでは、x が約 144 以上で jier が止まっていました。`Stats_binomial_coefficient` は、結果が LREAL に収まらないとき `eno = false` にします。
   - `Stats_poisson_pmf`・`Stats_poisson_cdf`・`Stats_binomial_pmf`・`Stats_beta` は、大きな引数で対数ガンマ関数（不完全ガンマ関数）を使います。これまでは、桁あふれで止まるか、0 や無限大を返していました。
 - 線形代数（`src/linalg/`）。
@@ -66,6 +66,11 @@
 - `MersenneTwister` などの `nextIntInRange` が、DINT の全範囲（-2147483648 〜 2147483647）でゼロ除算になる不具合を直しました。幅を 2^32 を法として計算します。これまで使えていた範囲の結果は変わりません。
 - `Matrix_eigenvalue_compute`・`Matrix_svd_decompose`・`Matrix_norm_spectral`・`Vector_angle_from_cross_product` が、要素が極端に大きい（小さい）ときに、2 乗の桁あふれ（下位桁あふれ）で誤った値を返さないようにしました。最大の要素で割ってから計算します。
 - `Stats_student_t_cdf` が、自由度や |t| が極端に大きいときにも精度を保つようにしました。
+- 特殊関数とカイ二乗分布の、引数が極端なときの精度を上げました（確かめたのは jier だけです。非正規化数を使う計算は、ターゲットが非正規化数を扱えることを前提にしています）。
+  - `Stats_lgamma` は、正のすべての引数（非正規化数を含む）で値を返します。これまでは、x が約 3.2e-16 より小さいと `eno = false` にしていました。そこでは ln Γ(x) = -ln(x) - ln Γ(1 - x) で計算します。
+  - `Stats_beta` は、大きな引数でも桁落ちしないように計算します（R の `lbeta` と同じ方法。`Stats_beta(0.5, 1e15)` は 5.60e-8）。6.0.0 では、上の「互換性に影響する変更」のとおり、大きな引数で桁あふれしていました。小さな a・b でも値を返し、結果が LREAL に収まらないときだけ `eno = false` にします。`Stats_beta_incomplete` も、a・b のどちらかが 10 以上のとき同じ方法を使い、精度が上がります。
+  - `Stats_chi_square_pdf`・`Stats_chi_square_cdf` は、自由度が 2^-1021 以上なら正しい値を返します（6.0.0 では、約 6.4e-16 より小さい自由度で誤った値を返していました）。自由度が 2e-3 より小さいときは、専用の式で計算します。`Stats_chi_square_ppf` は、その CDF を使って計算します。x が LREAL の最小の値（約 4.9e-324）のとき、`Stats_chi_square_cdf` が 0 を返していたのを直しました。
+  - `Stats_chi_square_ppf`（p が 1 にごく近いとき）と `Stats_beta_incomplete`（x が 1 に近く、b が小さいとき）は、精度が大きく落ちます（相対誤差が数 % から 100 % 近くになることがあります）。受け付ける範囲は変えず、説明に測った値を書きました。
 - 処理を速くしました（結果は変わりません）。jier での計測で、`Stats_covariance_matrix` は 1000 行 × 8 列で約 5 倍（列ごとの平均を 1 回だけ計算し、対称な半分だけを計算します）、`Stats_median` は要素数が偶数のとき約 2 倍（`Stats_select_kth` が作業用の配列に残す整列済みの並びを使います。この並びを `Stats_select_kth` の説明に明記しました）、`Stats_quantiles`・`Stats_iqr`・`Stats_quartiles_desc` は約 3 倍（並べ替えを 1 回にしました）です。
 - `scripts/run_tests.py --output-dir` が、コンパイルの前に古い XML を消すようにしました。jiecc が XML を書かなかったときに、前回の XML が残っていて成功に見えることがありました。
 

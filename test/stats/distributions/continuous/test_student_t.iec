@@ -33,6 +33,7 @@ TEST_S(test_stats_student_t_pdf)
 	var result: lreal; end
 	var result1: lreal; end
 	var result2: lreal; end
+	var ok: bool; end
 		// Various degrees of freedom at origin
 		result := Stats_student_t_pdf(t:=0.0, df:=1.0);
 		EXPECT_NEAR(0.318309886183790672, result, 1.0e-10);
@@ -79,6 +80,17 @@ TEST_S(test_stats_student_t_pdf)
 		result1 := Stats_student_t_pdf(t:=2.0, df:=5.0);
 		result2 := Stats_student_t_pdf(t:=-2.0, df:=5.0);
 		EXPECT_NEAR(result1, result2, 1.0e-11);
+
+	// Fact: df = 6.366197723675814e-16 is accepted, and the next smaller LREAL is an error.
+		// Act
+		result := Stats_student_t_pdf(t:=1.0, df:=6.366197723675814e-16, eno=>ok);
+		// Assert
+		// Reference: 130-digit evaluation of the definition with lgamma (Python decimal).
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(3.18309886183786913e-16, result, 3.2e-26);
+		result := Stats_student_t_pdf(t:=1.0, df:=6.366197723675813e-16, eno=>ok);
+		EXPECT_FALSE(ok);
+		EXPECT_NEAR(0.0, result, 0.0);
 END_TEST_S
 
 TEST_S(test_stats_student_t_cdf)
@@ -232,6 +244,22 @@ TEST_S(test_stats_student_t_cdf)
 		EXPECT_NEAR(0.5, Stats_student_t_cdf(t:=-arg, df:=3.0), 0.0);
 		EXPECT_NEAR(0.5, Stats_student_t_cdf(t:=-arg, df:=150.0), 0.0);
 		EXPECT_NEAR(0.5, Stats_student_t_cdf(t:=arg, df:=1.0e5), 0.0);
+
+	// Fact: df = 6.366197723675814e-16 is accepted, and the next smaller LREAL is an error unless t = 0.
+		// Arrange
+		arg := 6.366197723675814e-16;
+		// Act
+		result := Stats_student_t_cdf(t:=-1.0, df:=arg, eno=>ok);
+		// Assert
+		// Reference: 130-digit evaluation of the incomplete beta series (Python decimal).
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(0.499999999999994210, result, 1.0e-10);
+		result := Stats_student_t_cdf(t:=-1.0, df:=6.366197723675813e-16, eno=>ok);
+		EXPECT_FALSE(ok);
+		EXPECT_NEAR(0.0, result, 0.0);
+		result := Stats_student_t_cdf(t:=0.0, df:=6.366197723675813e-16, eno=>ok);
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(0.5, result, 0.0);
 END_TEST_S
 
 TEST_S(test_stats_student_t_ppf)
@@ -429,6 +457,18 @@ TEST_S(test_stats_student_t_ppf)
 		result := Stats_student_t_ppf(p:=arg, df:=1.0e-14, eno=>ok);
 		// Assert
 		EXPECT_FALSE(ok);
+		EXPECT_NEAR(0.0, result, 0.0);
+
+	// Fact: A df below 6.366197723675814e-16 is an error for every p except 0, 0.5 and 1.
+		// Arrange
+		arg := 6.366197723675813e-16;
+		// Act
+		result := Stats_student_t_ppf(p:=0.25, df:=arg, eno=>ok);
+		// Assert
+		EXPECT_FALSE(ok);
+		EXPECT_NEAR(0.0, result, 0.0);
+		result := Stats_student_t_ppf(p:=0.5, df:=arg, eno=>ok);
+		EXPECT_TRUE(ok);
 		EXPECT_NEAR(0.0, result, 0.0);
 END_TEST_S
 
