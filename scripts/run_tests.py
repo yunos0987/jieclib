@@ -318,8 +318,8 @@ def _select(root, items, filters):
     return selected, errors
 
 
-def _common_args(root, item):
-    # type: (str, Item) -> list
+def _common_args(item):
+    # type: (Item) -> list
     args = ['-I.', '-I./src', '-I./vendor/jiecunit']
     if item.kind == 'test':
         args.append('-D_TEST_')
@@ -479,7 +479,9 @@ def compile_item(jiecc, root, item, target, outdir, timeout, keep=False):
     if keep:
         # Several threads may create the same directory at the same time.
         os.makedirs(os.path.dirname(out_path), exist_ok=True)
-    cmd = [jiecc, item.path] + _common_args(root, item) + ['-o', _native_path(out_path),
+        # An XML left by an earlier run must not pass for the output of this one.
+        _remove(out_path)
+    cmd = [jiecc, item.path] + _common_args(item) + ['-o', _native_path(out_path),
                                                           '-t', target]
     code, output = _execute(cmd, root, timeout)
     if code is None:
@@ -573,7 +575,7 @@ def run_item(jiecc, root, item, max_cycles, timeout, run_options=()):
     # type: (str, str, Item, int, int, tuple) -> tuple
     """Return (ok, detail lines) of judge_run(), or a failure on a timeout.
     *run_options* (probe_run_options()) are jiecc options added to every run."""
-    cmd = ([jiecc, '--run', item.path] + _common_args(root, item)
+    cmd = ([jiecc, '--run', item.path] + _common_args(item)
            + ['--max-cycles', str(max_cycles)] + list(run_options))
     code, output = _execute(cmd, root, timeout)
     if code is None:

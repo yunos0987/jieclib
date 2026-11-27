@@ -11,7 +11,6 @@ Usage:
 import io
 import os
 import shutil
-import subprocess
 import sys
 import tempfile
 import textwrap
@@ -363,7 +362,6 @@ class CompileItemTest(unittest.TestCase):
         self.assertTrue(os.path.isfile(xml))
 
     def test_failure_removes_the_xml(self):
-        xml = os.path.join(self.outdir, 'omron', 'x', 'sample.xml')
         _write(self.tmp, 'out/omron/x/sample.xml', 'stale')
         ok, detail, xml = self.compile('function Broken: dint\n\tBroken := ;\nend_function\n')
         self.assertFalse(ok)

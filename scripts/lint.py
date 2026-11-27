@@ -335,7 +335,6 @@ class Scan(object):
             i += 1
         if in_define:
             self.errors.append((n - 1, 'unterminated {#define}'))
-            return n
         return n
 
 
