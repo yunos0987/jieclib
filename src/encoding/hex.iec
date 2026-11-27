@@ -9,6 +9,11 @@
 {#include <string_lib/string_lib.iec>}
 
 {#define STRING string[STRING_MAX_SIZE]}
+// Type and initial value of the table of upper-case hexadecimal digits
+// (value 0..15 -> character). Declare it in var_temp as
+// `HEX: PRIVATE_ENCODING_HEX_DIGITS;`. Shared with json_string.iec and
+// percent.iec, so it is not undefined at the end of this file.
+{#define PRIVATE_ENCODING_HEX_DIGITS array[0..15] of string[1 + 1] constant := ['0','1','2','3','4','5','6','7','8','9','A','B','C','D','E','F']}
 {#define CODE_0 48}
 {#define CODE_9 57}
 {#define CODE_A 65}
@@ -58,9 +63,7 @@ function hexencode: STRING
 		length: dint := -1;
 	end
 	var_temp
-		HEX: array[0..15] of string[1 + 1] constant := [
-			'0','1','2','3','4','5','6','7','8','9','A','B','C','D','E','F'
-		];
+		HEX: PRIVATE_ENCODING_HEX_DIGITS;
 		i0, i1, i: dint;
 		startindex, endindex: dint;
 		b: byte;

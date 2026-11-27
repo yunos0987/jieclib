@@ -133,5 +133,5 @@ TEST_S(test_jiec_time_quotient)
 	// Fact: jiec_time_remainder returns the value as it is for a unit that is not positive.
 		// Arrange/Act/Assert
 	EXPECT_TRUE(time#5s = jiec_time_remainder(time#5s, time#0s));
-	EXPECT_TRUE(time#5s = jiec_time_remainder(time#5s, time#-1s));
+	EXPECT_TRUE(time#5s = jiec_time_remainder(time#5s, jiec_sub_time(time#0s, time#1s)));
 END_TEST_S
