@@ -9,9 +9,9 @@
 - [JiecLibに含まれるライブラリ](#jieclibに含まれるライブラリ)
   - [array](#array)
   - [bitset](#bitset)
-  - [control](#control)
   - [compress](#compress)
   - [container](#container)
+  - [control](#control)
   - [encoding](#encoding)
   - [fft](#fft)
   - [hash](#hash)
@@ -102,7 +102,7 @@ $ cd jieclib
 $ git submodule update --init --recursive
 ```
 
-> 一部のライブラリは [JiecUnit](https://github.com/yunos0987/jiecunit) に依存しているため、サブモジュールの初期化が必要です。
+> サブモジュール（[JiecUnit](https://github.com/yunos0987/jiecunit)）は、`test/` のテストが使います。ライブラリ（`src/`）の XML を作るだけなら、初期化を省けます。
 
 2. 次のコマンドを実行します。事前に [jiecc.exe](https://www.graviness.com/iec_61131-3/jiecc.html#Header.Jiecc%E3%81%AE%E3%83%80%E3%82%A6%E3%83%B3%E3%83%AD%E3%83%BC%E3%83%89%E3%81%A8%E5%AE%9F%E8%A1%8C%E6%96%B9%E6%B3%95) を jieclib ディレクトリ直下におくか、jiecc があるディレクトリへパスを通しておいてください。
 
@@ -120,7 +120,7 @@ $ jiecc ./src/string_lib/string_lib.iec -I./src -o ./src/string_lib/string_lib.x
 
 [string_lib](./src/string_lib/string_lib.iec) に含まれるPOU群（`String_charAt`、`String_lower` など）がインポートされます。
 
-Jiecc を用意しない場合は、GitHub の [Releases](https://github.com/yunos0987/jieclib/releases) から、ターゲットごとの zip（`jieclib-X.Y.Z-omron.zip` など。4.1.0 以降）をダウンロードし、中の XML（例: `string_lib/string_lib.xml`）を取り込みます。各 XML は、そのライブラリが include するファイルの POU（`sys.iec` の `Console_*` など）も含むので、複数の XML を 1 つのプロジェクトに取り込むと、同じ POU が重なります。すでにある POU は、取り込みを省くか上書きしてください。テンプレートは zip に入っていません（マクロを選んで、Jiecc で具体化します）。
+Jiecc を用意しない場合は、GitHub の [Releases](https://github.com/yunos0987/jieclib/releases) から、ターゲットごとの zip（`jieclib-X.Y.Z-omron.zip` など。5.0.0 以降）をダウンロードし、中の XML（例: `string_lib/string_lib.xml`）を取り込みます。各 XML は、そのライブラリが include するファイルの POU（`sys.iec` の `Console_*` など）も含むので、複数の XML を 1 つのプロジェクトに取り込むと、同じ POU が重なります。すでにある POU は、取り込みを省くか上書きしてください。テンプレートは zip に入っていません（マクロを選んで、Jiecc で具体化します）。
 
 テンプレート（container など）の具体化の仕方と、プログラムからの使い方は、[利用例（samples）](#利用例samples) を参照してください。
 
@@ -872,7 +872,7 @@ IEC 61131-10 XML生成コマンド: `jiecc ./src/vector/vector.iec -I./src -o ./
 
 ## JiecLib開発者向け
 
-JiecLibの一部のライブラリは [JiecUnit](https://github.com/yunos0987/jiecunit) に依存しています。外部依存の管理に Git submodule を使用します。
+JiecLibのテスト（`test/`）は [JiecUnit](https://github.com/yunos0987/jiecunit) に依存しています（ライブラリ `src/` は依存しません）。外部依存の管理に Git submodule を使用します。
 
 ### サブモジュール含むリポジトリのクローン方法
 

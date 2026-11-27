@@ -4,6 +4,22 @@
 
 ## [Unreleased]
 
+### 互換性に影響する変更 / Breaking changes
+
+- `src/encoding/json_string.iec` の `json_escape`・`json_unescape` で、`\f` を改ページ（0x0C）に対応させました（RFC 8259）。これまでは垂直タブ（0x0B）に対応させていました。`json_escape` は、0x0C を `\f`、0x0B を `\u000B` にします。`json_unescape` は、`\f` を 0x0C にします。
+
+### 修正 / Fixed
+
+- `src/array/sort_template.iec` の `Array_quicksort_n`（`Array_quicksort` もこれを呼ぶ）が、並びによっては配列の一部を整列しないまま `eno = true` で終わる不具合を直しました。分割した 2 つの範囲の大きさを、範囲の右端ではなく配列全体の右端と比べていたため、内部のスタック（64 段）があふれ、あふれた範囲を捨てていました。
+- `src/stats/descriptive/mean.iec` の `Stats_mean_axis` で、結果の配列の大きさの判定が逆になっていた不具合を直しました。結果の配列が列（行）の数より大きいとエラーになり、小さいと配列の範囲外に書いていました。列（行）の数より小さいときにエラーにします。
+- `src/stats/inference/effect_size/effect_size.iec` で、DINT の要素数に `lreal_to_dint` を掛けていた箇所を直しました（`dint_to_lreal` にするか、変換をやめました）。結果は変わりません。
+- `scripts/run_tests.py --output-dir` が、コンパイルの前に古い XML を消すようにしました。jiecc が XML を書かなかったときに、前回の XML が残っていて成功に見えることがありました。
+
+### その他 / Other
+
+- README.md の誤りを直しました。Release の zip は 5.0.0 以降です（4.1.0 以降と書いていました）。JiecUnit のサブモジュールが要るのはテストだけです（一部のライブラリが依存すると書いていました）。目次の compress・container・control の順を本文に合わせました。
+- Pull Request の L4 の欄が、keyence を宣言したファイルが include するファイル（`sys.iec` など）を変更したときにも要ることを、CONTRIBUTING.md とテンプレートに書きました（`scripts/check_pr_body.py` の動作は変わりません）。
+
 ## [6.0.0] - 2026-11-15
 
 ### 互換性に影響する変更 / Breaking changes
