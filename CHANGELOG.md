@@ -74,6 +74,7 @@
 - `src/stats/inference/tests/test_core.iec` の `Stats_p_value_chi_square_right` が、小さな p 値でも相対精度を保つようにしました。6.0.0 では `1 - Stats_chi_square_cdf` で計算していたので、CDF が 1 に丸まる裾では p 値が 0 になり、小さな p 値は絶対精度（約 1e-16）しか持ちませんでした（chi_sq = 100、df = 1 で 0。正しくは 1.5239706048321052e-23）。chi_sq >= df + 2 では、上側の正則化不完全ガンマ関数 Q(df/2, chi_sq/2) を `Stats_gammaincc` の連分数で直接計算します（chi_sq = 100、df = 1 で 1.5239706048320995e-23。jier で測った相対誤差は、df が 100 以下で 5e-14 未満）。chi_sq < df + 2 では、これまでどおり `1 - Stats_chi_square_cdf` です。受け付ける引数とエラーは `Stats_chi_square_cdf` と同じです。これを呼ぶ `Stats_chi_square_gof`・`Stats_chi_square_independence`・`Stats_jarque_bera` の p 値も、裾で同じように変わります。それ以外の値は丸め誤差の範囲でしか変わりません。
 - 処理を速くしました（結果は変わりません）。jier での計測で、`Stats_covariance_matrix` は 1000 行 × 8 列で約 5 倍（列ごとの平均を 1 回だけ計算し、対称な半分だけを計算します）、`Stats_median` は要素数が偶数のとき約 2 倍（`Stats_select_kth` が作業用の配列に残す整列済みの並びを使います。この並びを `Stats_select_kth` の説明に明記しました）、`Stats_quantiles`・`Stats_iqr`・`Stats_quartiles_desc` は約 3 倍（並べ替えを 1 回にしました）です。
 - `scripts/run_tests.py --output-dir` が、コンパイルの前に古い XML を消すようにしました。jiecc が XML を書かなかったときに、前回の XML が残っていて成功に見えることがありました。
+- 添字の範囲の検査と配列の要素の参照を、1 つの `and` / `or` の式に書いていた箇所を、検査の後で参照する形に直しました。ST は `and` / `or` の右側を評価しないことを保証しないので、両側を評価する PLC では範囲の外の要素を読んでいました。対象は `rle_encode`（`src/compress/rle.iec`）、`Stats_mode`（`src/stats/descriptive/mode.iec`）、`Stats_rankdata`（`src/stats/sequences/rank.iec`）、コンテナのテンプレート `linkedlist`・`linkedhashmap`・`linkedhashset` です。結果は変わりません。
 
 ### その他 / Other
 
@@ -95,6 +96,8 @@
 - `scripts/lint.py` を速くしました（約 4.8 秒 → 約 1.0 秒、`--xml-dir` を付けて約 13.8 秒 → 約 4.4 秒）。1 回の実行で各ファイルを 1 回だけ読み、検査の結果は変わりません。
 - テストの先頭から、JiecUnit 4.2 より古い版を止める条件（142 ファイル）と、`docs/roadmap.md` の済んだ節への参照（11 ファイル）を消しました。
 - `src/sys_conv.iec` に、JiecUnit の `sys/sys_conv.iec` にある注記 2 つを戻しました（動作は変わりません）。
+- `scripts/run_tests.py` は、jiecc が終了コード 0 で終わっても XML を書いていなければ、コンパイルの失敗とみなします（これまでは `--output-dir` を付けたときだけでした）。
+- CONTRIBUTING.md に、CI が動く条件（`develop` への直接の push では動かない）を書きました。
 - この節の修正は、jier（Jiecc 9.6.0）で確かめました。Sysmac Studio と KV Studio では確かめていません。
 
 ## [6.0.0] - 2026-11-15
