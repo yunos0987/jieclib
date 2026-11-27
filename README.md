@@ -468,6 +468,8 @@ FIFO形式のリングバッファです。`overwrite=true` で初期化する�
 | `enqueue` | 要素追加 |
 | `dequeue` | 要素取り出し |
 
+`init` の容量（`buf_size`）は、1 以上、要素の配列の大きさ以下にします。容量が範囲外のとき、`init`・`enqueue`・`dequeue` は `eno` を偽にします。
+
 テスト用XML生成コマンド: `jiecc ./test/container/ringbuffer/test_ringbuffer.iec -I./src -I./vendor/jiecunit -D_TEST_ -o ./test/container/ringbuffer/test_ringbuffer.xml -t omron`
 
 ### [control](./src/control)
@@ -659,14 +661,14 @@ IEC 61131-10 XML生成コマンド: `jiecc ./src/linalg/linalg.iec -I./src -o ./
   * [Matrix_vector_multiply](./src/linalg/matrix/arithmetic.iec): 行列とベクトルの乗算
   * [Matrix_inverse](./src/linalg/matrix/inverse.iec): 逆行列
   * [Matrix_determinant](./src/linalg/matrix/properties.iec) / [Matrix_trace](./src/linalg/matrix/properties.iec) / [Matrix_rank](./src/linalg/matrix/properties.iec): 行列式・トレース・ランク
-  * [Matrix_norm_frobenius](./src/linalg/matrix/properties.iec) / [Matrix_norm_spectral](./src/linalg/matrix/properties.iec) / [Matrix_norm_l1](./src/linalg/matrix/properties.iec) / [Matrix_norm_linf](./src/linalg/matrix/properties.iec): 行列ノルム
+  * [Matrix_norm_frobenius](./src/linalg/matrix/properties.iec) / [Matrix_norm_spectral](./src/linalg/matrix/properties.iec) / [Matrix_norm_l1](./src/linalg/matrix/properties.iec) / [Matrix_norm_linf](./src/linalg/matrix/properties.iec): 行列ノルム（`Matrix_norm_spectral` は、行数と列数の小さい方が 32 以下の行列）
 * **分解**
   * [Matrix_lu_decompose](./src/linalg/decomposition/lu.iec): LU分解
   * [Matrix_qr_decompose](./src/linalg/decomposition/qr.iec): QR分解
   * [Matrix_cholesky_decompose](./src/linalg/decomposition/cholesky.iec): コレスキー分解
   * [Matrix_svd_decompose](./src/linalg/decomposition/svd.iec): 特異値分解（SVD）
 * **固有値問題**
-  * [Matrix_eigenvalue_compute](./src/linalg/eigenvalue/eigenvalue.iec): 固有値計算
+  * [Matrix_eigenvalue_compute](./src/linalg/eigenvalue/eigenvalue.iec): 固有値計算（対称行列。対称でない行列はエラー）
   * [Matrix_eigenvector_compute](./src/linalg/eigenvalue/eigenvector.iec): 固有ベクトル計算
 * **連立方程式**
   * [Matrix_solve_gaussian](./src/linalg/solve/gaussian.iec): ガウス消去法

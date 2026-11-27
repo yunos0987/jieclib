@@ -7,18 +7,61 @@
 ### 互換性に影響する変更 / Breaking changes
 
 - `src/encoding/json_string.iec` の `json_escape`・`json_unescape` で、`\f` を改ページ（0x0C）に対応させました（RFC 8259）。これまでは垂直タブ（0x0B）に対応させていました。`json_escape` は、0x0C を `\f`、0x0B を `\u000B` にします。`json_unescape` は、`\f` を 0x0C にします。
+- 統計ライブラリ（`src/stats/`）で、これまで値を返していた入力をエラー（`eno = false`）にしました。
+  - 使う要素数 `n` が 0 のとき: `Stats_mean`・`Stats_mean_kahan`・`Stats_winsorized_mean`・`Stats_geometric_mean`・`Stats_harmonic_mean`・`Stats_mean_absolute_deviation`・`Stats_median_absolute_deviation`・`Stats_median`・`Stats_mode`・`Stats_coefficient_of_variation`・`Stats_moment`・`Stats_central_moment`・`Stats_quantile`。これまでは、ゼロ除算や配列の範囲外の参照になるか、意味のない値を `eno = true` で返していました。
+  - 重みの和が 0 の `Stats_weighted_mean`、逆数の和が 0 の `Stats_harmonic_mean`、`n` が配列より大きい `Stats_rankdata`。
+  - 正規でない配列（下限が 0 でない配列）: `Stats_wilcoxon_signed_rank`・`Stats_chi_square_independence`・`Stats_covariance_matrix`。これまでは受け付けていました。`Stats_t_test_paired`・`Stats_shapiro_wilk`・`Stats_sums_cumsum`・`Stats_mean_axis` は、範囲外の参照になっていたのをエラーにしました。
+  - 定数の標本を渡した `Stats_test_pearson_correlation`（`Stats_pearson` のエラーを見ていませんでした）。
+  - 分布の関数が失敗したとき: 信頼区間（`Stats_ci_*`）、p 値（`Stats_p_value_*`）、t 検定、カイ二乗検定、Mann-Whitney、Wilcoxon、Jarque-Bera、Shapiro-Wilk、相関の検定。これまでは、失敗した値のまま結果を作っていました。
+- `Stats_quantile`（`src/stats/sequences/quantile.iec`）の type 1〜4 を、Hyndman and Fan (1996) の定義（R の `quantile(type=)` と同じ番号）に合わせました。これまでは定義と違う値を返していました（[1, 2, 3] の p = 0.5 で、type 2 が 3、type 3 が 2.5。正しくはどちらも 2）。type 7 は変わりません。type 5・6 は、これまでどおり対応していません。要素が 1 つのときも、対応していない type はエラーにします。
+- `Stats_rankdata`（`src/stats/sequences/rank.iec`）の `rank_type` 3（first）を、同じ値に出現順で別々の順位を付ける動作にしました（これまでは min と同じでした）。0〜3 以外の `rank_type` はエラーにします。
+- t 検定（`Stats_t_test_1samp`・`Stats_t_test_ind`・`Stats_t_test_paired`）の `ci_lower`・`ci_upper` を、両側 95 % の信頼区間（t 分布の 97.5 % 点 × 標準誤差）にしました。これまでは、自由度によらず ±2.0 × 標準誤差でした。
+- 分布と特殊関数（`src/stats/distributions/`）の精度を上げました。結果は 7 桁目以降が変わります（これまでの `Stats_erf` は誤差が約 1e-7、`Stats_gamma`・`Stats_lgamma` は係数が 2 つ欠けていました）。これに伴い、p 値なども同じ桁で変わります。
+  - `Stats_erf`・`Stats_erfc` は、級数と連分数で計算します（`Stats_erfc` は 1 - erf ではなく直接計算します）。`Stats_normal_cdf` は `Stats_erfc` を使います。
+  - `Stats_normal_ppf`・`Stats_chi_square_ppf`・`Stats_student_t_ppf` は、収束を確かめる反復に変えました。これまでは、裾で大きく外れていました（`Stats_normal_ppf(1e-6)` が -4.50。正しくは -4.753424）。
+  - `Stats_gammainc`・`Stats_gammaincc`・不完全ベータ関数は、収束するまで反復し、上限（100000 回）で収束しなければ `eno = false` にします。これまでは、200 回（100 回）で黙って打ち切っていました（`Stats_chi_square_cdf(10000, 10000)` が 0.49947。正しくは 0.501881）。
+  - `Stats_gamma` は、x が 171.624 を超えると `eno = false` にします（LREAL に収まりません）。これまでは、x が約 144 以上で jier が止まっていました。`Stats_binomial_coefficient` は、結果が LREAL に収まらないとき `eno = false` にします。
+  - `Stats_poisson_pmf`・`Stats_poisson_cdf`・`Stats_binomial_pmf`・`Stats_beta` は、大きな引数で対数ガンマ関数（不完全ガンマ関数）を使います。これまでは、桁あふれで止まるか、0 や無限大を返していました。
+- 線形代数（`src/linalg/`）。
+  - `Matrix_eigenvalue_compute` は、対称行列だけを受け付けます。対称でない行列は `eno = false` にします（これまでは、誤った値を `eno = true` で返していました）。収束するまで巡回ヤコビ法を繰り返し、収束しなければ `eno = false` にします。これまでは、収束を確かめずに 50 回の回転で終わっていました（8×8 で非対角に 1.4e-3 が残りました）。
+  - `Matrix_svd_decompose` は、片側ヤコビ法に変えました。ゼロの特異値は 0.0 で返し、その U の列は正規直交になるように補います。U・V の列の符号は、これまでと違うことがあります（特異値の降順は変わりません）。
+  - `Matrix_norm_spectral` は、最大の特異値を返します。これまでは、3×3 以外でエラーになり、3×3 でも誤った値を返すことがありました（[1,-1,0; -1,1,0; 0,0,0.1] で 0.1。正しくは 2.0）。正方でない行列も受け付けます。行数と列数の小さい方が 32 を超えるとエラーです。
+- `Vector_angle_from_cross_product`（`src/vector/dot.iec`）は、0 から π の角度を返します（`atan2(|a × b|, a・b)`）。これまでは `asin` を使っていて、鈍角が鋭角になっていました（3π/4 が π/4）。ノルムが 1e-15 未満のベクトルはエラーにしていましたが、成分がすべて 0 のときだけエラーにします。
+- 乱数（`src/random/`）。
+  - `Xorshift32_init` は、種 0 を `eno = false` にします（出力がすべて 0 になるため）。
+  - `MersenneTwister_initByArray` は、`seeds_length` が 1 から配列の要素数の範囲にないとき `eno = false` にします。種は配列の下限から読みます。
+  - 初期化していない `MersenneTwister_t` は、参照実装（mt19937ar.c）と同じく、種 5489 で初期化してから乱数を返します。これまでは 0 を返し続けていました。
+- エンコーディングと圧縮（`src/encoding/`・`src/compress/`）。
+  - `base64decode`・`base64url_decode` の `offset` は、`dat` の下限からの位置です（`base64encode` と同じ）。これまでは絶対の添字として使っていたので、下限が 0 でない配列では、書く位置が変わります。出力が `dat` に収まらないとき、`offset` が負のときは `eno = false` にします。`base64decode` は、パディングのない入力（`'QQ'` など）を復号し、4 文字の組の 1 文字目で終わる入力（`'QUJDQ='` など）を `eno = false` にします。
+  - `huffman_decode` は、ヘッダーを検査し、符号長が 32 を超える、`length` が 260 未満、元の長さが `dst` に収まらない、符号長が接頭符号にならないとき `eno = false` にします。`huffman_encode` は、`length` が -1 未満のときと、空の入力（`length = -1` で `offset` が末尾）を `eno = false` にします。
+  - `bcd_encode` は、値が `digits` 桁に収まらないとき `eno = false` にし、`dat` に書きません。これまでは、桁数が奇数のときに余分な桁を書いていました（1234 を 3 桁で 12 34）。`bcd_decode` は、結果が DINT を超えるとき `eno = false` にします。
+- コンテナ（`src/container/`）。
+  - `RingBuffer` の `init` は、`buf_size` が 0 以下のとき `eno = false` にします。`enqueue`・`dequeue` は、`buf_size` が要素の配列より大きいとき、添字が範囲外のときに `eno = false` にします。要素は、配列の下限から数えた位置に置きます。
+  - `RingBuffer_t` の `r_idx` は 0 から `buf_size - 1`、`w_idx` は `r_idx` から `r_idx + buf_size` に収まります（これまでは増え続け、約 2^31 回で桁あふれしました）。個数は `w_idx - r_idx`、要素の位置は `(r_idx + k) mod buf_size` のままです。以前の版が作った状態（保持変数など）は、初期化し直してください。
+  - `ringbuffer_template.iec` は、取り込みの最後に、名前を作るマクロ（`RingBuffer_init` など）を `#undef` します（ほかのテンプレートと同じ）。include の後でこれらのマクロを使っているコードは、具体化した名前（`RingBuffer_lreal_init` など）に変えてください。
+  - `HashMap_equals` は、個数が同じでキーが違うとき、`eno = true` で偽を返します。これまでは `eno = false` でした。
+- `String_indexOf`・`String_lastIndexOf`（`src/string_lib/string_lib.iec`）は、検索する文字列が空のとき、位置を 0 から文字列の長さの範囲に丸めます（JavaScript と同じ）。これまでは、範囲外の位置や負の位置をそのまま返していました。
+- `Array_copy_x`（`src/array/copy_template.iec`）は、`n` が -1 未満のとき、添字が末尾の 1 つ先を超えるときに、`eno = false` で 0 を返します。これまでは -1 を `eno = true` で返すことがありました。
 
 ### 修正 / Fixed
 
 - `src/array/sort_template.iec` の `Array_quicksort_n`（`Array_quicksort` もこれを呼ぶ）が、並びによっては配列の一部を整列しないまま `eno = true` で終わる不具合を直しました。分割した 2 つの範囲の大きさを、範囲の右端ではなく配列全体の右端と比べていたため、内部のスタック（64 段）があふれ、あふれた範囲を捨てていました。
 - `src/stats/descriptive/mean.iec` の `Stats_mean_axis` で、結果の配列の大きさの判定が逆になっていた不具合を直しました。結果の配列が列（行）の数より大きいとエラーになり、小さいと配列の範囲外に書いていました。列（行）の数より小さいときにエラーにします。
 - `src/stats/inference/effect_size/effect_size.iec` で、DINT の要素数に `lreal_to_dint` を掛けていた箇所を直しました（`dint_to_lreal` にするか、変換をやめました）。結果は変わりません。
+- `src/sys.iec` の `Console_initialize`・`Console_print` が、説明どおり真を返すようにしました（戻り値を代入していなかったので、偽を返していました）。
+- `src/sys_conv.iec` の `jiec_time_remainder` が、`unit` が 0 以下のときに終わらない不具合を直しました。`value` をそのまま返します。
+- `MersenneTwister` などの `nextIntInRange` が、DINT の全範囲（-2147483648 〜 2147483647）でゼロ除算になる不具合を直しました。幅を 2^32 を法として計算します。これまで使えていた範囲の結果は変わりません。
+- `Matrix_eigenvalue_compute`・`Matrix_svd_decompose`・`Matrix_norm_spectral`・`Vector_angle_from_cross_product` が、要素が極端に大きい（小さい）ときに、2 乗の桁あふれ（下位桁あふれ）で誤った値を返さないようにしました。最大の要素で割ってから計算します。
+- `Stats_student_t_cdf` が、自由度や |t| が極端に大きいときにも精度を保つようにしました。
 - `scripts/run_tests.py --output-dir` が、コンパイルの前に古い XML を消すようにしました。jiecc が XML を書かなかったときに、前回の XML が残っていて成功に見えることがありました。
 
 ### その他 / Other
 
 - README.md の誤りを直しました。Release の zip は 5.0.0 以降です（4.1.0 以降と書いていました）。JiecUnit のサブモジュールが要るのはテストだけです（一部のライブラリが依存すると書いていました）。目次の compress・container・control の順を本文に合わせました。
 - Pull Request の L4 の欄が、keyence を宣言したファイルが include するファイル（`sys.iec` など）を変更したときにも要ることを、CONTRIBUTING.md とテンプレートに書きました（`scripts/check_pr_body.py` の動作は変わりません）。
+- 上の修正ごとにテストを足しました。README.md に、`Matrix_eigenvalue_compute` が対称行列を前提にすること、`Matrix_norm_spectral` の大きさの上限、ringbuffer の `buf_size` の条件を書きました。`samples/ringbuffer_recent_values/README.md` から、添字が桁あふれする注意を消しました。
+- `test/encoding/test_base64.iec` の、ASCII でない文字列リテラルを使う確認は、jier のときだけ行います（PLC の開発環境では確かめていません）。
+- この節の修正は、jier（Jiecc 9.6.0）で確かめました。Sysmac Studio と KV Studio では確かめていません。
 
 ## [6.0.0] - 2026-11-15
 
