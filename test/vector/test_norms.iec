@@ -192,7 +192,11 @@ TEST_S(test_vector_normalize_l2)
 		v9: array[0..1] of lreal := [6.0, 8.0];
 		r9: array[0..1] of lreal;
 		v10: array[0..2] of lreal := [-1.0, -2.0, -3.0];
-		r10: array[0..2] of lreal;	end
+		r10: array[0..2] of lreal;
+		v_zero: array[0..2] of lreal := [0.0, 0.0, 0.0];
+		r_short: array[0..1] of lreal := [7.0, 7.0];
+		ok: bool;
+	end
 	Vector_normalize_l2(vector:=v1, result:=r1);
 	EXPECT_NEAR(0.6, r1[0], EPS);
 	EXPECT_NEAR(0.8, r1[1], EPS);
@@ -228,6 +232,22 @@ TEST_S(test_vector_normalize_l2)
 	EXPECT_NEAR(-0.2672612419124244, r10[0], 1.0e-12);
 	EXPECT_NEAR(-0.5345224838248488, r10[1], 1.0e-12);
 	EXPECT_NEAR(-0.8017837257372732, r10[2], 1.0e-12);
+
+	// Fact: A zero vector cannot be normalized: it is an error and result is unchanged.
+		// Arrange
+	r10[0] := 7.0;
+		// Act
+	Vector_normalize_l2(vector:=v_zero, result:=r10, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+	EXPECT_NEAR(7.0, r10[0], EPS);
+
+	// Fact: A result with another number of elements than vector is an error and result is unchanged.
+		// Act
+	Vector_normalize_l2(vector:=v1, result:=r_short, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+	EXPECT_NEAR(7.0, r_short[0], EPS);
 END_TEST_S
 
 TEST_S(test_vector_distance_l1)

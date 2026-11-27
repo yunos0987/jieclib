@@ -109,7 +109,9 @@ No padding character '=' is expected. Uses '-' and '_' instead of '+' and '/'.
   Default value: 0
 @return Number of bytes written to dat.
 @error If an invalid character is encountered, the text ends after the first character of a group of four,
-  offset is negative, or the decoded bytes do not fit in dat from offset.}*)
+  offset is negative, or the decoded bytes do not fit in dat from offset.
+  The bytes decoded before the error was found stay in dat (dat is not restored), and the return value is not valid.
+  Check eno before using dat.}*)
 function base64url_decode: dint
 	_PROLOGUE_OF_FUNCTION_()
 	var_input

@@ -7,7 +7,6 @@
 
 {#include <sys.iec>}
 {#include <array/array.iec>}
-{#include <math/floor.iec>}
 
 (*{doc 行列の逆行列を計算する。
 result = a^(-1)

@@ -7,7 +7,6 @@
 
 {#include <sys.iec>}
 {#include <array/array.iec>}
-{#include <math/floor.iec>}
 
 (*{doc Cholesky分解。
 対称正定値行列をCholesky分解し、下三角行列Lを得る。

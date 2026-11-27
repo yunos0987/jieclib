@@ -7,7 +7,6 @@
 
 {#include <sys.iec>}
 {#include <array/array.iec>}
-{#include <math/floor.iec>}
 
 (*{doc 2次元回軨行列の生成。
 角度 theta を接受し、回軨行列を獲推。

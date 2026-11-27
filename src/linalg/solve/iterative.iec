@@ -7,7 +7,6 @@
 
 {#include <sys.iec>}
 {#include <array/array.iec>}
-{#include <math/floor.iec>}
 
 (*{doc 反複接触法。
 線形連立方程式 Ax = b を反複接触法(Gauss-Seidel法など)で設き、逆速を求める。

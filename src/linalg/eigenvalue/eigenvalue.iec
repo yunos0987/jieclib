@@ -7,7 +7,6 @@
 
 {#include <sys.iec>}
 {#include <array/array.iec>}
-{#include <math/floor.iec>}
 
 (*{doc Eigenvalues of a real symmetric matrix (cyclic Jacobi method).
 The matrix is divided by its largest absolute element, rotated in sweeps over all off-diagonal elements

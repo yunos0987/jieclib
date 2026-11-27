@@ -110,7 +110,9 @@ The padding may be omitted.
   Default value: 0
 @return Number of bytes written to dat.
 @error If offset is negative, the decoded bytes do not fit in dat from offset,
-  or the text ends after the first character of a group of four.}*)
+  or the text ends after the first character of a group of four.
+  The bytes decoded before the error was found stay in dat (dat is not restored), and the return value is not valid.
+  Check eno before using dat.}*)
 function base64decode: dint
 	_PROLOGUE_OF_FUNCTION_()
 	var_input

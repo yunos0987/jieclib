@@ -8,7 +8,6 @@
 
 {#include <sys.iec>}
 {#include <array/array.iec>}
-{#include <math/floor.iec>}
 
 // L1 Norm
 (*{doc ベクトルのL1ノルム（マンハッタン距離）を計算する。

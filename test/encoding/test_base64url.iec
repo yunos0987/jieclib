@@ -248,4 +248,19 @@ TEST_S(test_base64url_decode)
 	base64url_decode(txt:='AQID', dat:=x_4096, offset:=-1, eno=>ok);
 		// Assert
 	EXPECT_FALSE(ok);
+
+	// Fact: When decoding fails part-way, the bytes decoded before the error stay in dat.
+		// Arrange
+	x_low[1] := byte#16#ee;
+	x_low[2] := byte#16#ee;
+	x_low[3] := byte#16#ee;
+	x_low[4] := byte#16#ee;
+		// Act
+	base64url_decode(txt:='AQID+A', dat:=x_low, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+	EXPECT_EQ_BYTE(byte#16#01, x_low[1]);
+	EXPECT_EQ_BYTE(byte#16#02, x_low[2]);
+	EXPECT_EQ_BYTE(byte#16#03, x_low[3]);
+	EXPECT_EQ_BYTE(byte#16#ee, x_low[4]);
 END_TEST_S

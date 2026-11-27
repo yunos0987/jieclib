@@ -151,6 +151,52 @@ TEST_S(test_bcd_encode)
 	EXPECT_EQ_BYTE(byte#16#48, dat[3]);
 	EXPECT_EQ_BYTE(byte#16#36, dat[4]);
 	EXPECT_EQ_BYTE(byte#16#47, dat[5]);
+
+	// Fact: The upper limit of digits is twice the number of bytes of dat from offset.
+		// Act
+	bcd_encode(val:=5, dat:=dat, digits:=16, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_BYTE(byte#16#00, dat[0]);
+	EXPECT_EQ_BYTE(byte#16#05, dat[7]);
+		// Act
+	bcd_encode(val:=5, dat:=dat, offset:=1, digits:=14, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_BYTE(byte#16#05, dat[7]);
+
+	// Fact: digits above the upper limit returns an error and dat is unchanged.
+		// Arrange
+	dat[0] := byte#16#EE;
+	dat[7] := byte#16#EE;
+		// Act
+	bcd_encode(val:=5, dat:=dat, digits:=17, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Act
+	bcd_encode(val:=5, dat:=dat, offset:=1, digits:=15, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+	EXPECT_EQ_BYTE(byte#16#EE, dat[0]);
+	EXPECT_EQ_BYTE(byte#16#EE, dat[7]);
+
+	// Fact: The largest DINT as digits returns an error (the byte count does not wrap around) and dat is unchanged.
+		// Act
+	ok := bcd_encode(val:=5, dat:=dat, digits:=2147483647);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Act
+	bcd_encode(val:=5, dat:=dat, digits:=2147483647, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+	EXPECT_EQ_BYTE(byte#16#EE, dat[0]);
+	EXPECT_EQ_BYTE(byte#16#EE, dat[7]);
+
+	// Fact: The largest DINT as offset returns an error (the end position does not wrap around).
+		// Act
+	bcd_encode(val:=1234, dat:=dat, offset:=2147483647, digits:=4, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
 END_TEST_S
 
 TEST_S(test_bcd_decode)
@@ -236,6 +282,23 @@ TEST_S(test_bcd_decode)
 	bcd_decode(dat:=dat, length:=-1, eno=>ok);
 		// Assert
 	EXPECT_FALSE(ok);
+
+	// Fact: The largest DINT as offset or length returns an error (the end position does not wrap around).
+		// Act
+	bcd_decode(dat:=dat, offset:=2147483647, length:=2, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Act
+	bcd_decode(dat:=dat, offset:=2, length:=2147483647, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+
+	// Fact: length=0 at the end of dat returns 0 without error, as before.
+		// Act
+	nn := bcd_decode(dat:=dat, offset:=8, length:=0, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_INT32(0, nn);
 
 	// Fact: The largest DINT value is decoded, also with leading zero bytes.
 		// Arrange

@@ -15,11 +15,14 @@ Example: val=123, digits=3 -> dat[offset]=0x01, dat[offset+1]=0x23
 @input val Value to encode (must be >= 0).
 @input digits Number of decimal digits to encode (must be >= 1).
   Required bytes = ceil(digits / 2).
+  Upper limit: twice the number of bytes of dat from offset (the bytes must fit in dat).
+  A DINT has at most 10 digits; more digits are filled with leading zeros.
 @in_out dat Destination byte array.
 @input offset Write start offset in dat, counted from the lower bound of dat.
   Default value: 0
 @return true on success.
-@error If val is negative, digits <= 0, val has more than digits decimal digits, or dat is out of range.
+@error If val is negative, digits <= 0, digits is above its upper limit, val has more than digits decimal digits,
+  or offset is outside dat.
   Nothing is written to dat on an error.}*)
 function bcd_encode: bool
 	_PROLOGUE_OF_FUNCTION_()
@@ -45,10 +48,17 @@ function bcd_encode: bool
 		eno := false;
 		return;
 	end_if;
-	bytes_needed := (digits + 1) / 2;
 	i0 := lower_bound(dat, 1);
 	i1 := upper_bound(dat, 1);
-	if (offset < 0) or (i0 + offset + bytes_needed - 1 > i1) then
+	if (offset < 0) or (offset > i1 - i0) then
+		eno := false;
+		return;
+	end_if;
+	// Upper limit of digits: two digits for each byte of dat from offset.
+	// The sums (digits + 1) / 2 and i0 + offset + bytes_needed are not used:
+	// they wrap around for values near 2147483647, and the check would pass.
+	bytes_needed := digits / 2 + digits mod 2;
+	if bytes_needed > i1 - i0 - offset + 1 then
 		eno := false;
 		return;
 	end_if;
@@ -108,7 +118,13 @@ function bcd_decode: dint
 	end_if;
 	i0 := lower_bound(dat, 1);
 	i1 := upper_bound(dat, 1);
-	if (offset < 0) or (i0 + offset + length - 1 > i1) then
+	// Written without the sum i0 + offset + length, which wraps around for
+	// values near 2147483647 (the check would pass).
+	if (offset < 0) or (offset > i1 - i0 + 1) then
+		eno := false;
+		return;
+	end_if;
+	if length > i1 - i0 - offset + 1 then
 		eno := false;
 		return;
 	end_if;

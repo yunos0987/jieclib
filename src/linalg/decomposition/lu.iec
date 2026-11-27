@@ -7,7 +7,6 @@
 
 {#include <sys.iec>}
 {#include <array/array.iec>}
-{#include <math/floor.iec>}
 
 (*{doc LU分解。
 行列をLU分解し、下三角行列Lと上三角行列Uを得る。

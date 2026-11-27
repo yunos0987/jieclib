@@ -8,7 +8,6 @@
 
 {#include <sys.iec>}
 {#include <array/array.iec>}
-{#include <math/floor.iec>}
 
 // Determinant
 (*{doc 行列の行列式を計算する。
