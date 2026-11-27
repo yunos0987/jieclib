@@ -182,6 +182,27 @@ TEST_S(test_matrix_norm_spectral)
 		n9: lreal;
 		a10: array[0..1, 0..1] of lreal := [1.0, 0.0, 0.0, 1.0];
 		n10: lreal;
+		a_hidden: array[0..2, 0..2] of lreal := [1.0, -1.0, 0.0, -1.0, 1.0, 0.0, 0.0, 0.0, 0.1];
+		a_zero: array[0..2, 0..2] of lreal;
+		a_big: array[0..7, 0..7] of lreal;
+		a_row: array[0..0, 0..2] of lreal := [1.0, 2.0, 2.0];
+		a_tall: array[0..2, 0..1] of lreal := [1.0, 2.0, 3.0, 4.0, 5.0, 6.0];
+		a_wide: array[0..1, 0..2] of lreal := [1.0, 3.0, 5.0, 2.0, 4.0, 6.0];
+		a_limit: array[0..32, 0..32] of lreal;
+		a_long: array[0..1, 0..39] of lreal;
+		a_tiny: array[0..1, 0..1] of lreal := [1.0e-90, 1.0e-90, 1.0e-90, 1.0e-90];
+		a_tiny_one: array[0..0, 0..0] of lreal := [1.0e-170];
+		a_huge_one: array[0..0, 0..0] of lreal := [-1.0e80];
+		a_huge: array[0..1, 0..1] of lreal := [1.0e200, 1.0e200, 1.0e200, 1.0e200];
+		a_graded: array[0..2, 0..2] of lreal := [1.0e-14, 0.0, 0.0, 0.0, 2.0e-14, 0.0, 0.0, 0.0, 1.0];
+		a_most: array[0..31, 0..31] of lreal;
+		a_dozen: array[0..11, 0..11] of lreal;
+		a_over: array[0..1, 0..1] of lreal := [1.7e308, 1.7e308, 1.7e308, 1.7e308];
+		a_bad: array[0..1, 0..1] of lreal;
+		big_val, inf_val, nan_val: lreal;
+		row, col: dint;
+		norm_val: lreal;
+		ok: bool;
 	end
 	n1 := Matrix_norm_spectral(a:=a1);
 	EXPECT_NEAR(1.0, n1, EPS);
@@ -203,6 +224,153 @@ TEST_S(test_matrix_norm_spectral)
 	EXPECT_NEAR(5.46498570, n9, 1e-7);
 	n10 := Matrix_norm_spectral(a:=a10);
 	EXPECT_NEAR(1.0, n10, EPS);
+
+	// Fact: The largest singular value is found when (1, 1, 1) is orthogonal to its singular vector: [1, -1, 0; -1, 1, 0; 0, 0, 0.1] has the norm 2.
+		// Act
+	norm_val := Matrix_norm_spectral(a:=a_hidden, eno=>ok);
+		// Assert: the matrix is not changed.
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(2.0, norm_val, 1.0e-12);
+	EXPECT_NEAR(-1.0, a_hidden[0, 1], 0.0);
+	EXPECT_NEAR(0.1, a_hidden[2, 2], 0.0);
+
+	// Fact: The norm of a 3 x 3 zero matrix is 0.
+		// Act
+	norm_val := Matrix_norm_spectral(a:=a_zero, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(0.0, norm_val, 0.0);
+
+	// Fact: A matrix larger than 3 x 3 is accepted: the 8 x 8 matrix a[i, j] = min(i, j) + 1 has the norm 1 / (4 sin^2(pi / 34)).
+		// Arrange
+	for row := 0 to 7 by 1 do
+		for col := 0 to 7 by 1 do
+			a_big[row, col] := dint_to_lreal(min(row, col) + 1);
+		end_for;
+	end_for;
+		// Act
+	norm_val := Matrix_norm_spectral(a:=a_big, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(1.0 / (4.0 * sin(3.141592653589793 / 34.0) * sin(3.141592653589793 / 34.0)), norm_val, 1.0e-10);
+
+	// Fact: The norm of a single row is its Euclidean length: (1, 2, 2) has the norm 3.
+		// Act
+	norm_val := Matrix_norm_spectral(a:=a_row, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(3.0, norm_val, 1.0e-12);
+
+	// Fact: A matrix that is not square is accepted, and a matrix and its transpose have the same norm.
+		// Act/Assert: the eigenvalues of [35, 44; 44, 56] are (91 +- sqrt(8185)) / 2.
+	norm_val := Matrix_norm_spectral(a:=a_tall, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(sqrt((91.0 + sqrt(8185.0)) / 2.0), norm_val, 1.0e-12);
+	norm_val := Matrix_norm_spectral(a:=a_wide, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(sqrt((91.0 + sqrt(8185.0)) / 2.0), norm_val, 1.0e-12);
+
+	// Fact: A 2 x 40 matrix is accepted, because the smaller size is 32 or less: two rows of ones have the norm sqrt(80).
+		// Arrange
+	for col := 0 to 39 by 1 do
+		a_long[0, col] := 1.0;
+		a_long[1, col] := 1.0;
+	end_for;
+		// Act
+	norm_val := Matrix_norm_spectral(a:=a_long, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(sqrt(80.0), norm_val, 1.0e-12);
+
+	// Fact: Very small elements do not underflow: a 2 x 2 matrix of 1e-90 has the norm 2e-90.
+		// Act
+	norm_val := Matrix_norm_spectral(a:=a_tiny, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(2.0e-90, norm_val, 1.0e-102);
+
+	// Fact: The norm of the 1 x 1 matrix [1e-170] is 1e-170, not 0.
+		// Act
+	norm_val := Matrix_norm_spectral(a:=a_tiny_one, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(1.0e-170, norm_val, 1.0e-182);
+
+	// Fact: Very large elements do not overflow: [-1e80] has the norm 1e80 and a 2 x 2 matrix of 1e200 has the norm 2e200.
+		// Act/Assert
+	norm_val := Matrix_norm_spectral(a:=a_huge_one, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(1.0e80, norm_val, 1.0e68);
+	norm_val := Matrix_norm_spectral(a:=a_huge, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(2.0e200, norm_val, 1.0e188);
+
+	// Fact: Small diagonal elements beside a large one do not disturb the norm: diag(1e-14, 2e-14, 1) has the norm 1.
+		// Act
+	norm_val := Matrix_norm_spectral(a:=a_graded, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(1.0, norm_val, 1.0e-15);
+
+	// Fact: A 32 x 32 matrix is accepted (the largest size): the norm of diag(1, 2, ..., 32) is 32.
+		// Arrange: the other elements are 0 as declared. A dense 32 x 32 matrix takes about 30 s on jier.
+	for row := 0 to 31 by 1 do
+		a_most[row, row] := dint_to_lreal(row + 1);
+	end_for;
+		// Act
+	norm_val := Matrix_norm_spectral(a:=a_most, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(32.0, norm_val, 1.0e-12);
+
+	// Fact: A dense 12 x 12 matrix needs several sweeps and converges: a[i, j] = min(i, j) + 1 has the norm 1 / (4 sin^2(pi / 50)).
+		// Arrange
+	for row := 0 to 11 by 1 do
+		for col := 0 to 11 by 1 do
+			a_dozen[row, col] := dint_to_lreal(min(row, col) + 1);
+		end_for;
+	end_for;
+		// Act
+	norm_val := Matrix_norm_spectral(a:=a_dozen, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(1.0 / (4.0 * sin(3.141592653589793 / 50.0) * sin(3.141592653589793 / 50.0)), norm_val, 1.0e-10);
+
+	// Fact: A norm larger than the largest LREAL is an error: a 2 x 2 matrix of 1.7e308 has the norm 3.4e308.
+		// Act
+	Matrix_norm_spectral(a:=a_over, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+
+	// Fact: A matrix with a NaN or an infinity is rejected.
+	// Only on jier: an overflow to make an infinity (and a NaN from it) cannot be made in the same way on every PLC tool.
+{#ifdef _JIER}
+		// Arrange
+	big_val := 1.0e308;
+	inf_val := big_val * 10.0;
+	nan_val := inf_val - inf_val;
+	a_bad[0, 0] := 1.0;
+	a_bad[0, 1] := nan_val;
+	a_bad[1, 0] := nan_val;
+	a_bad[1, 1] := 1.0;
+		// Act
+	Matrix_norm_spectral(a:=a_bad, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Arrange
+	a_bad[0, 1] := 2.0;
+	a_bad[1, 0] := -inf_val;
+		// Act
+	Matrix_norm_spectral(a:=a_bad, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+{#endif}
+
+	// Fact: A 33 x 33 matrix is rejected, because the smaller size is more than 32.
+		// Act
+	Matrix_norm_spectral(a:=a_limit, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
 END_TEST_S
 
 TEST_S(test_matrix_rank)

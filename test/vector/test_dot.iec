@@ -383,7 +383,25 @@ TEST_S(test_vector_angle_from_cross_product)
 		b9: array[0..2] of lreal := [1.0, 0.0, 0.0];
 		a10: array[0..2] of lreal := [1.0, 2.0, 3.0];
 		b10: array[0..2] of lreal := [4.0, 5.0, 6.0];
+		a_obtuse: array[0..2] of lreal := [1.0, 0.0, 0.0];
+		b_obtuse: array[0..2] of lreal := [-1.0, 1.0, 0.0];
+		a_right: array[0..2] of lreal := [1.0, 2.0, 3.0];
+		b_right: array[0..2] of lreal := [3.0, 0.0, -1.0];
+		a_opposite: array[0..2] of lreal := [1.0, 2.0, 3.0];
+		b_opposite: array[0..2] of lreal := [-2.0, -4.0, -6.0];
+		a_wide: array[0..2] of lreal := [1.0, 1.0, 1.0];
+		b_wide: array[0..2] of lreal := [-1.0, 0.0, 0.0];
+		a_huge: array[0..2] of lreal := [1.0e160, 0.0, 0.0];
+		b_huge: array[0..2] of lreal := [-1.0e160, 1.0e160, 0.0];
+		a_tiny: array[0..2] of lreal := [1.0e-200, 0.0, 0.0];
+		b_tiny: array[0..2] of lreal := [1.0e-200, 1.0e-200, 0.0];
+		a_zero: array[0..2] of lreal := [0.0, 0.0, 0.0];
+		a_bad: array[0..2] of lreal := [1.0, 0.0, 0.0];
+		b_bad: array[0..2] of lreal := [0.0, 1.0, 0.0];
+		big_val, inf_val, nan_val: lreal;
+		b_any: array[0..2] of lreal := [1.0, 2.0, 3.0];
 		result: lreal;
+		ok: bool;
 	end
 	result := Vector_angle_from_cross_product(a:=a1, b:=b1);
 	EXPECT_NEAR(1.5707963267948966, result, ANG_EPS);
@@ -405,6 +423,82 @@ TEST_S(test_vector_angle_from_cross_product)
 	EXPECT_NEAR(0.9553166181245092, result, ANG_EPS);
 	result := Vector_angle_from_cross_product(a:=a10, b:=b10);
 	EXPECT_NEAR(0.2257261285527342, result, ANG_EPS);
+
+	// Fact: An obtuse angle is returned as it is: (1, 0, 0) and (-1, 1, 0) make 3 pi / 4, not pi / 4.
+		// Arrange: a_obtuse and b_obtuse are set in the declaration.
+		// Act
+	result := Vector_angle_from_cross_product(a:=a_obtuse, b:=b_obtuse);
+		// Assert
+	EXPECT_NEAR(2.356194490192345, result, EPS);
+
+	// Fact: Orthogonal vectors that are not unit vectors make pi / 2.
+		// Arrange: a_right . b_right = 3 + 0 - 3 = 0.
+		// Act
+	result := Vector_angle_from_cross_product(a:=a_right, b:=b_right);
+		// Assert
+	EXPECT_NEAR(1.5707963267948966, result, EPS);
+
+	// Fact: Vectors in opposite directions make pi.
+		// Arrange: b_opposite = -2 * a_opposite.
+		// Act
+	result := Vector_angle_from_cross_product(a:=a_opposite, b:=b_opposite);
+		// Assert
+	EXPECT_NEAR(3.141592653589793, result, EPS);
+
+	// Fact: (1, 1, 1) and (-1, 0, 0) make pi - acos(1 / sqrt(3)).
+		// Arrange: a_wide and b_wide are set in the declaration.
+		// Act
+	result := Vector_angle_from_cross_product(a:=a_wide, b:=b_wide);
+		// Assert
+	EXPECT_NEAR(2.186276035465284, result, EPS);
+
+	// Fact: Very large components do not overflow: (1e160, 0, 0) and (-1e160, 1e160, 0) make 3 pi / 4.
+		// Act
+	result := Vector_angle_from_cross_product(a:=a_huge, b:=b_huge, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(2.356194490192345, result, EPS);
+
+	// Fact: Very small components do not underflow: (1e-200, 0, 0) and (1e-200, 1e-200, 0) make pi / 4.
+		// Act
+	result := Vector_angle_from_cross_product(a:=a_tiny, b:=b_tiny, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(0.7853981633974483, result, EPS);
+
+	// Fact: A zero vector has no angle, so eno is false.
+		// Arrange: a_zero is the zero vector.
+		// Act
+	Vector_angle_from_cross_product(a:=a_zero, b:=b_any, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+
+	// Fact: A vector with a NaN or an infinity has no angle, so eno is false.
+	// Only on jier: an overflow to make an infinity (and a NaN from it) cannot be made in the same way on every PLC tool.
+{#ifdef _JIER}
+		// Arrange
+	big_val := 1.0e308;
+	inf_val := big_val * 10.0;
+	nan_val := inf_val - inf_val;
+	b_bad[0] := inf_val;
+		// Act
+	Vector_angle_from_cross_product(a:=a_bad, b:=b_bad, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Arrange
+	b_bad[0] := nan_val;
+		// Act
+	Vector_angle_from_cross_product(a:=a_bad, b:=b_bad, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Arrange
+	b_bad[0] := 0.0;
+	a_bad[2] := -inf_val;
+		// Act
+	Vector_angle_from_cross_product(a:=a_bad, b:=b_bad, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+{#endif}
 END_TEST_S
 
 TEST_S(test_vector_is_parallel)

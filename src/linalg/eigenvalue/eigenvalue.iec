@@ -8,32 +8,39 @@
 {#include <sys.iec>}
 {#include <array/array.iec>}
 {#include <math/floor.iec>}
-{#include <math/atan2.iec>}
 
-(*{doc 固有値計算。
-行列の固有値を求める。
-@in_out a 入力行列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@in_out eigenvalues 結果の固有値ベクトル。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@error 入力値が不正な場合、または収束しない場合。}*)
+(*{doc Eigenvalues of a real symmetric matrix (cyclic Jacobi method).
+The matrix is divided by its largest absolute element, rotated in sweeps over all off-diagonal elements
+until every one of them is 0 or negligible against the diagonal elements of its row and column, and the
+result is multiplied back. The eigenvalues are returned in ascending order.
+@in_out a Input matrix. It is overwritten.
+  It must be a regular array (every dimension starts at 0 and has 1 or more elements), square, and
+  symmetric: every abs(a[i, j] - a[j, i]) must be at most 1e-10 times the larger of abs(a[i, j]) and abs(a[j, i]),
+  plus 1e-15 times the largest abs(a[k, l]) of the matrix (rounding errors of a computed matrix are accepted).
+@in_out eigenvalues Resulting eigenvalues, in ascending order.
+  It must be a regular array with as many elements as a has rows.
+@error If an array is not regular, a is not square, the sizes do not match, a is not symmetric,
+  a contains a NaN or an infinity, an eigenvalue is larger than the largest LREAL,
+  or the iteration does not converge in 50 sweeps.}*)
 function Matrix_eigenvalue_compute
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc 入力行列。}*)
+		(*{doc Input matrix (symmetric). It is overwritten.}*)
 		a: array[*, *] of lreal;
 	end
 	var_in_out
-		(*{doc 結果の固有値ベクトル。}*)
+		(*{doc Resulting eigenvalues, in ascending order.}*)
 		eigenvalues: array[*] of lreal;
 	end
 	var_temp
-		i, j, k, p, q, iter, max_idx: dint;
+		i, j, k, p, q, sweep, max_idx: dint;
 		n: dint;
 		a_size, e_size: dint;
 		a_rows, a_cols: dint;
-		max_val, apq, app, aqq, phi, c, s_rot, tmp: lreal;
+		apq, app, aqq, zeta, tan_rot, cos_rot, sin_rot, tmp: lreal;
+		scale, off_sum: lreal;
 		tmp_val: lreal;
+		converged: bool;
 	end
 	a_size := Array_isRegular2d_lreal(a);
 	e_size := Array_isRegular_lreal(eigenvalues);
@@ -54,47 +61,117 @@ function Matrix_eigenvalue_compute
 	end_if;
 
 	n := a_rows;
-	for iter := 0 to 49 by 1 do
-		max_val := 0.0;
-		p := 0;
-		q := 1;
-		for i := 0 to n - 1 by 1 do
-			for j := i + 1 to n - 1 by 1 do
-				if abs(a[i, j]) > max_val then
-					max_val := abs(a[i, j]);
-					p := i;
-					q := j;
-				end_if;
-			end_for;
-		end_for;
-		if max_val < 1e-12 then
-			exit;
-		end_if;
-
-		app := a[p, p];
-		aqq := a[q, q];
-		apq := a[p, q];
-		phi := 0.5 * Math_atan2(2.0 * apq, aqq - app);
-		c := cos(phi);
-		s_rot := sin(phi);
-
-		for k := 0 to n - 1 by 1 do
-			if (k <> p) and (k <> q) then
-				tmp := a[p, k];
-				a[p, k] := c * tmp - s_rot * a[q, k];
-				a[k, p] := a[p, k];
-				a[q, k] := s_rot * tmp + c * a[q, k];
-				a[k, q] := a[q, k];
+	scale := 0.0;
+	for i := 0 to n - 1 by 1 do
+		for j := 0 to n - 1 by 1 do
+			// A NaN (the only value that differs from itself) or an infinity. Both tests are written out,
+			// because the environments do not agree on abs() and the comparisons of a NaN.
+			if (a[i, j] <> a[i, j]) or (not ((a[i, j] <= 1.7e308) and (a[i, j] >= -1.7e308))) then
+				eno := false;
+				return;
 			end_if;
+			scale := max(scale, abs(a[i, j]));
 		end_for;
-		a[p, p] := c * c * app - 2.0 * c * s_rot * apq + s_rot * s_rot * aqq;
-		a[q, q] := s_rot * s_rot * app + 2.0 * c * s_rot * apq + c * c * aqq;
-		a[p, q] := 0.0;
-		a[q, p] := 0.0;
 	end_for;
 
+	// The Jacobi method is only valid for a symmetric matrix. Each pair is compared with its own size,
+	// so that a large element elsewhere does not hide a difference. The second term accepts a pair that
+	// is rounding noise around 0 (for example 1e-16 and 0 in a matrix computed as Q^T B Q). It is taken
+	// from the largest element, not from the diagonal of the pair, which may be 0 (a hollow matrix).
 	for i := 0 to n - 1 by 1 do
-		eigenvalues[i] := a[i, i];
+		for j := i + 1 to n - 1 by 1 do
+			if abs(a[i, j] - a[j, i]) > 1.0e-10 * max(abs(a[i, j]), abs(a[j, i])) + 1.0e-15 * scale then
+				eno := false;
+				return;
+			end_if;
+		end_for;
+	end_for;
+
+	// Every eigenvalue of the zero matrix is 0.
+	if scale = 0.0 then
+		for i := 0 to n - 1 by 1 do
+			eigenvalues[i] := 0.0;
+		end_for;
+		return;
+	end_if;
+
+	// Scaled so that the largest absolute element is 1: no product below overflows or underflows.
+	for i := 0 to n - 1 by 1 do
+		for j := 0 to n - 1 by 1 do
+			a[i, j] := a[i, j] / scale;
+		end_for;
+	end_for;
+
+	// Cyclic Jacobi sweeps. The iteration ends when every off-diagonal element is exactly 0:
+	// an element is set to 0 by its rotation, or (from the fifth sweep) when it is negligible against
+	// both diagonal elements of its row and column, so that a small block beside a large element
+	// is still rotated.
+	converged := false;
+	sweep := 0;
+	while (not converged) and (sweep <= 50) do
+		off_sum := 0.0;
+		for i := 0 to n - 1 by 1 do
+			for j := i + 1 to n - 1 by 1 do
+				off_sum := off_sum + abs(a[i, j]);
+			end_for;
+		end_for;
+		if off_sum = 0.0 then
+			converged := true;
+		elsif sweep < 50 then
+			for p := 0 to n - 2 by 1 do
+				for q := p + 1 to n - 1 by 1 do
+					apq := a[p, q];
+					if apq <> 0.0 then
+						app := a[p, p];
+						aqq := a[q, q];
+						if (sweep > 3) and (abs(apq) <= 1.0e-18 * abs(app)) and (abs(apq) <= 1.0e-18 * abs(aqq)) then
+							a[p, q] := 0.0;
+							a[q, p] := 0.0;
+						else
+							// tan_rot is the smaller root of t^2 + 2 * zeta * t - 1 = 0.
+							zeta := (aqq - app) / (2.0 * apq);
+							if abs(zeta) > 1.0e150 then
+								tan_rot := 0.5 / zeta;
+							else
+								tan_rot := 1.0 / (abs(zeta) + sqrt(1.0 + zeta * zeta));
+								if zeta < 0.0 then
+									tan_rot := -tan_rot;
+								end_if;
+							end_if;
+							cos_rot := 1.0 / sqrt(1.0 + tan_rot * tan_rot);
+							sin_rot := cos_rot * tan_rot;
+							for k := 0 to n - 1 by 1 do
+								if (k <> p) and (k <> q) then
+									tmp := a[p, k];
+									a[p, k] := cos_rot * tmp - sin_rot * a[q, k];
+									a[k, p] := a[p, k];
+									a[q, k] := sin_rot * tmp + cos_rot * a[q, k];
+									a[k, q] := a[q, k];
+								end_if;
+							end_for;
+							a[p, p] := app - tan_rot * apq;
+							a[q, q] := aqq + tan_rot * apq;
+							a[p, q] := 0.0;
+							a[q, p] := 0.0;
+						end_if;
+					end_if;
+				end_for;
+			end_for;
+		end_if;
+		sweep := sweep + 1;
+	end_while;
+	if not converged then
+		eno := false;
+		return;
+	end_if;
+
+	for i := 0 to n - 1 by 1 do
+		eigenvalues[i] := a[i, i] * scale;
+		// An eigenvalue can be up to n times the largest element, and overflows near the largest LREAL.
+		if not ((eigenvalues[i] <= 1.7e308) and (eigenvalues[i] >= -1.7e308)) then
+			eno := false;
+			return;
+		end_if;
 	end_for;
 
 	for i := 0 to n - 2 by 1 do

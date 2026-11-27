@@ -159,28 +159,32 @@ function Matrix_norm_frobenius: lreal
 end
 
 // Spectral Norm (2-norm)
-(*{doc 行列のスペクトルノルム (2-norm) を計算する。
-||a||_2 = max(√λ_i)  λ_i: a^T a の固有値
-@in_out a 入力行列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@return スペクトルノルムの値。
-@error 入力配列が正規配列でない場合。}*)
+(*{doc Spectral norm (2-norm) of a matrix: the largest singular value.
+||a||_2 = sqrt(largest eigenvalue of a^T a)
+The matrix is divided by its largest absolute element, the eigenvalues of the smaller of a^T a and a a^T
+are computed with the cyclic Jacobi method, and the result is multiplied back.
+@in_out a Input matrix. It is not changed.
+  It must be a regular array (every dimension starts at 0 and has 1 or more elements).
+  It does not have to be square. The smaller of the number of rows and the number of columns must be 32 or less.
+@return Spectral norm.
+@error If a is not a regular array, the smaller of the number of rows and the number of columns is more than 32,
+  a contains a NaN or an infinity, the norm is larger than the largest LREAL,
+  or the iteration does not converge in 50 sweeps.}*)
 function Matrix_norm_spectral: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc 入力行列。}*)
+		(*{doc Input matrix.}*)
 		a: array[*, *] of lreal;
 	end
 	var_temp
-		i, j, k, iter: dint;
+		i, j, k, p, q, sweep: dint;
 		n: dint;
 		a_rows, a_cols: dint;
 		a_size: dint;
-		val00, val01, val10, val11: lreal;
-		t11, t12, t22, tr, det, disc, lambda_max: lreal;
-		is_diag: bool;
-		v3, w3, av3: array[0..2] of lreal;
-		norm_val, max_diag: lreal;
+		gram: array[0..31, 0..31] of lreal;
+		scale, sum_val, off_sum, lambda_max: lreal;
+		apq, app, aqq, zeta, tan_rot, cos_rot, sin_rot, tmp: lreal;
+		converged: bool;
 	end
 	a_size := Array_isRegular2d_lreal(a);
 	if (a_size = 0) then
@@ -190,103 +194,124 @@ function Matrix_norm_spectral: lreal
 
 	a_rows := upper_bound(a, 1) - lower_bound(a, 1) + 1;
 	a_cols := upper_bound(a, 2) - lower_bound(a, 2) + 1;
-	if (a_rows <> a_cols) then
+	n := min(a_rows, a_cols);
+	if n > 32 then
 		eno := false;
 		return;
 	end_if;
 
-	n := a_rows;
-	if n = 1 then
-		Matrix_norm_spectral := abs(a[0, 0]);
-		return;
-	end_if;
-	if n = 2 then
-		val00 := a[0, 0];
-		val01 := a[0, 1];
-		val10 := a[1, 0];
-		val11 := a[1, 1];
-		t11 := val00 * val00 + val10 * val10;
-		t12 := val00 * val01 + val10 * val11;
-		t22 := val01 * val01 + val11 * val11;
-		tr := t11 + t22;
-		det := t11 * t22 - t12 * t12;
-		disc := tr * tr - 4.0 * det;
-		if disc < 0.0 then
-			disc := 0.0;
-		end_if;
-		lambda_max := (tr + sqrt(disc)) / 2.0;
-		if lambda_max < 0.0 then
-			lambda_max := 0.0;
-		end_if;
-		Matrix_norm_spectral := sqrt(lambda_max);
-		return;
-	end_if;
-	if n = 3 then
-		is_diag := true;
-		for i := 0 to 2 by 1 do
-			for j := 0 to 2 by 1 do
-				if (i <> j) and (abs(a[i, j]) > 1e-12) then
-					is_diag := false;
-				end_if;
-			end_for;
-		end_for;
-		if is_diag then
-			max_diag := abs(a[0, 0]);
-			if abs(a[1, 1]) > max_diag then
-				max_diag := abs(a[1, 1]);
-			end_if;
-			if abs(a[2, 2]) > max_diag then
-				max_diag := abs(a[2, 2]);
-			end_if;
-			Matrix_norm_spectral := max_diag;
-			return;
-		end_if;
-		v3[0] := 1.0;
-		v3[1] := 1.0;
-		v3[2] := 1.0;
-		for iter := 0 to 19 by 1 do
-			for i := 0 to 2 by 1 do
-				av3[i] := 0.0;
-				for k := 0 to 2 by 1 do
-					av3[i] := av3[i] + a[i, k] * v3[k];
-				end_for;
-			end_for;
-			for i := 0 to 2 by 1 do
-				w3[i] := 0.0;
-				for k := 0 to 2 by 1 do
-					w3[i] := w3[i] + a[k, i] * av3[k];
-				end_for;
-			end_for;
-			norm_val := sqrt(w3[0] * w3[0] + w3[1] * w3[1] + w3[2] * w3[2]);
-			if norm_val < 1e-15 then
-				Matrix_norm_spectral := 0.0;
+	scale := 0.0;
+	for i := 0 to a_rows - 1 by 1 do
+		for j := 0 to a_cols - 1 by 1 do
+			// A NaN (the only value that differs from itself) or an infinity. Both tests are written out,
+			// because the environments do not agree on abs() and the comparisons of a NaN.
+			if (a[i, j] <> a[i, j]) or (not ((a[i, j] <= 1.7e308) and (a[i, j] >= -1.7e308))) then
+				eno := false;
 				return;
 			end_if;
-			v3[0] := w3[0] / norm_val;
-			v3[1] := w3[1] / norm_val;
-			v3[2] := w3[2] / norm_val;
+			scale := max(scale, abs(a[i, j]));
 		end_for;
-		for i := 0 to 2 by 1 do
-			av3[i] := 0.0;
-			for k := 0 to 2 by 1 do
-				av3[i] := av3[i] + a[i, k] * v3[k];
-			end_for;
-		end_for;
-		for i := 0 to 2 by 1 do
-			w3[i] := 0.0;
-			for k := 0 to 2 by 1 do
-				w3[i] := w3[i] + a[k, i] * av3[k];
-			end_for;
-		end_for;
-		lambda_max := v3[0] * w3[0] + v3[1] * w3[1] + v3[2] * w3[2];
-		if lambda_max < 0.0 then
-			lambda_max := 0.0;
-		end_if;
-		Matrix_norm_spectral := sqrt(lambda_max);
+	end_for;
+	if scale = 0.0 then
+		Matrix_norm_spectral := 0.0;
 		return;
 	end_if;
 
-	eno := false;
+	// gram = b^T b, or b b^T when a has fewer rows than columns (the same non-zero eigenvalues),
+	// where b = a / scale: its largest absolute element is 1, so no product overflows or underflows.
+	for i := 0 to n - 1 by 1 do
+		for j := i to n - 1 by 1 do
+			sum_val := 0.0;
+			if a_rows >= a_cols then
+				for k := 0 to a_rows - 1 by 1 do
+					sum_val := sum_val + (a[k, i] / scale) * (a[k, j] / scale);
+				end_for;
+			else
+				for k := 0 to a_cols - 1 by 1 do
+					sum_val := sum_val + (a[i, k] / scale) * (a[j, k] / scale);
+				end_for;
+			end_if;
+			gram[i, j] := sum_val;
+			gram[j, i] := sum_val;
+		end_for;
+	end_for;
+
+	// Cyclic Jacobi sweeps. The iteration ends when every off-diagonal element is exactly 0:
+	// an element is set to 0 by its rotation, or (from the fifth sweep) when it is negligible against
+	// both diagonal elements of its row and column, so that a small block beside a large element
+	// is still rotated.
+	converged := false;
+	sweep := 0;
+	while (not converged) and (sweep <= 50) do
+		off_sum := 0.0;
+		for i := 0 to n - 1 by 1 do
+			for j := i + 1 to n - 1 by 1 do
+				off_sum := off_sum + abs(gram[i, j]);
+			end_for;
+		end_for;
+		if off_sum = 0.0 then
+			converged := true;
+		elsif sweep < 50 then
+			for p := 0 to n - 2 by 1 do
+				for q := p + 1 to n - 1 by 1 do
+					apq := gram[p, q];
+					if apq <> 0.0 then
+						app := gram[p, p];
+						aqq := gram[q, q];
+						if (sweep > 3) and (abs(apq) <= 1.0e-18 * abs(app)) and (abs(apq) <= 1.0e-18 * abs(aqq)) then
+							gram[p, q] := 0.0;
+							gram[q, p] := 0.0;
+						else
+							// tan_rot is the smaller root of t^2 + 2 * zeta * t - 1 = 0.
+							zeta := (aqq - app) / (2.0 * apq);
+							if abs(zeta) > 1.0e150 then
+								tan_rot := 0.5 / zeta;
+							else
+								tan_rot := 1.0 / (abs(zeta) + sqrt(1.0 + zeta * zeta));
+								if zeta < 0.0 then
+									tan_rot := -tan_rot;
+								end_if;
+							end_if;
+							cos_rot := 1.0 / sqrt(1.0 + tan_rot * tan_rot);
+							sin_rot := cos_rot * tan_rot;
+							for k := 0 to n - 1 by 1 do
+								if (k <> p) and (k <> q) then
+									tmp := gram[p, k];
+									gram[p, k] := cos_rot * tmp - sin_rot * gram[q, k];
+									gram[k, p] := gram[p, k];
+									gram[q, k] := sin_rot * tmp + cos_rot * gram[q, k];
+									gram[k, q] := gram[q, k];
+								end_if;
+							end_for;
+							gram[p, p] := app - tan_rot * apq;
+							gram[q, q] := aqq + tan_rot * apq;
+							gram[p, q] := 0.0;
+							gram[q, p] := 0.0;
+						end_if;
+					end_if;
+				end_for;
+			end_for;
+		end_if;
+		sweep := sweep + 1;
+	end_while;
+	if not converged then
+		eno := false;
+		return;
+	end_if;
+
+	lambda_max := 0.0;
+	for i := 0 to n - 1 by 1 do
+		if gram[i, i] > lambda_max then
+			lambda_max := gram[i, i];
+		end_if;
+	end_for;
+	lambda_max := sqrt(lambda_max) * scale;
+	// The norm can be up to sqrt(rows * columns) times the largest element, and overflows near the largest LREAL.
+	if not (lambda_max <= 1.7e308) then
+		eno := false;
+		return;
+	end_if;
+	Matrix_norm_spectral := lambda_max;
 end
 
 // Rank

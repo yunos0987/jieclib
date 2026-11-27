@@ -8,43 +8,51 @@
 {#include <sys.iec>}
 {#include <array/array.iec>}
 {#include <math/floor.iec>}
-{#include <math/atan2.iec>}
 
-(*{doc 特異値分解（SVD）。
-行列をSVDし、複数の行列と特異値を得る。A = U * Σ * V^Tが成立する。
-@in_out a 入力行列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@in_out u 結果の左特異ベクトル行列U。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@in_out s 結果の特異値ベクトル。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@in_out v 結果の右特異ベクトル行列V。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@error 入力配列が正規配列でない場合、aが正方行列でない場合、u/vの行列サイズがaと一致しない場合、またはsの要素数がaの行数と一致しない場合。}*)
+(*{doc Singular value decomposition (SVD) of a square matrix: a = u * diag(s) * v^T.
+The one-sided Jacobi method is used: the columns of a are rotated in sweeps until they are orthogonal
+to each other. u and v are orthogonal matrices (u^T u = v^T v = I) and the singular values are
+returned in descending order.
+The matrix is divided by its largest absolute element first and the singular values are multiplied back.
+A singular value that is at most n * 1e-16 times the largest one (n: the number of rows; this is the level
+of the rounding errors) is returned as 0, and its column of u is chosen so that u stays orthogonal
+(the matrix a is then singular to working precision, and that column is not unique).
+@in_out a Input matrix. It is not changed.
+  It must be a regular array (every dimension starts at 0 and has 1 or more elements) and square.
+@in_out u Resulting matrix U of the left singular vectors (columns).
+  It must be a regular array of the same size as a.
+@in_out s Resulting singular values, in descending order.
+  It must be a regular array with as many elements as a has rows.
+@in_out v Resulting matrix V of the right singular vectors (columns; not transposed).
+  It must be a regular array of the same size as a.
+@error If an array is not regular, a is not square, the size of u, s or v does not match a,
+  a contains a NaN or an infinity, a singular value is larger than the largest LREAL,
+  or the iteration does not converge in 60 sweeps.}*)
 function Matrix_svd_decompose
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc 入力行列。}*)
+		(*{doc Input matrix (square).}*)
 		a: array[*, *] of lreal;
 	end
 	var_in_out
-		(*{doc 結果の左特異ベクトル行列U。}*)
+		(*{doc Resulting matrix U of the left singular vectors.}*)
 		u: array[*, *] of lreal;
-		(*{doc 結果の特異値ベクトル。}*)
+		(*{doc Resulting singular values, in descending order.}*)
 		s: array[*] of lreal;
-		(*{doc 結果の右特異ベクトル行列V。}*)
+		(*{doc Resulting matrix V of the right singular vectors.}*)
 		v: array[*, *] of lreal;
 	end
 	var_temp
-		i, j, k, p, q, iter, max_idx: dint;
+		i, j, k, p, q, sweep, max_idx, pass, best_row: dint;
 		n: dint;
 		a_size, u_size, v_size, s_size: dint;
 		a_rows, a_cols: dint;
 		u_rows, u_cols: dint;
 		v_rows, v_cols: dint;
-		apq, app, aqq, phi, c, s_rot, tau: lreal;
-		max_val, tmp, sum_val: lreal;
+		alpha, beta, gamma, zeta, tan_rot, c, s_rot: lreal;
+		scale, tol, tmp, sum_val, best_val: lreal;
 		tmp_s: lreal;
+		converged: bool;
 	end
 	a_size := Array_isRegular2d_lreal(a);
 	u_size := Array_isRegular2d_lreal(u);
@@ -79,79 +87,98 @@ function Matrix_svd_decompose
 	end_if;
 
 	n := a_rows;
+	scale := 0.0;
 	for i := 0 to n - 1 by 1 do
 		for j := 0 to n - 1 by 1 do
-			sum_val := 0.0;
-			for k := 0 to n - 1 by 1 do
-				sum_val := sum_val + a[k, i] * a[k, j];
-			end_for;
-			v[i, j] := sum_val;
+			// A NaN (the only value that differs from itself) or an infinity. Both tests are written out,
+			// because the environments do not agree on abs() and the comparisons of a NaN.
+			if (a[i, j] <> a[i, j]) or (not ((a[i, j] <= 1.7e308) and (a[i, j] >= -1.7e308))) then
+				eno := false;
+				return;
+			end_if;
+			scale := max(scale, abs(a[i, j]));
 		end_for;
 	end_for;
 
+	// Start from u = a / scale and v = I. Rotating the same pair of columns of both keeps
+	// a / scale = u * v^T. The largest absolute element of u is 1, so no product below overflows,
+	// and a column of u underflows only when it is far below the rounding errors of the other columns.
+	// For the zero matrix, u stays 0 and no column is rotated.
 	for i := 0 to n - 1 by 1 do
 		for j := 0 to n - 1 by 1 do
-			if i = j then
-				u[i, j] := 1.0;
+			if scale > 0.0 then
+				u[i, j] := a[i, j] / scale;
 			else
 				u[i, j] := 0.0;
 			end_if;
+			if i = j then
+				v[i, j] := 1.0;
+			else
+				v[i, j] := 0.0;
+			end_if;
 		end_for;
 	end_for;
 
-	for iter := 0 to 49 by 1 do
-		max_val := 0.0;
-		p := 0;
-		q := 1;
-		for i := 0 to n - 1 by 1 do
-			for j := i + 1 to n - 1 by 1 do
-				if abs(v[i, j]) > max_val then
-					max_val := abs(v[i, j]);
-					p := i;
-					q := j;
+	// Two columns are taken as orthogonal below this cosine of the angle between them.
+	tol := 1.0e-15 * dint_to_lreal(n);
+
+	converged := false;
+	sweep := 0;
+	while (not converged) and (sweep < 60) do
+		converged := true;
+		for p := 0 to n - 2 by 1 do
+			for q := p + 1 to n - 1 by 1 do
+				alpha := 0.0;
+				beta := 0.0;
+				gamma := 0.0;
+				for k := 0 to n - 1 by 1 do
+					alpha := alpha + u[k, p] * u[k, p];
+					beta := beta + u[k, q] * u[k, q];
+					gamma := gamma + u[k, p] * u[k, q];
+				end_for;
+				// A column whose sum of squares underflows has nothing left to rotate.
+				if (alpha > 1.0e-300) and (beta > 1.0e-300) and (abs(gamma) > tol * sqrt(alpha) * sqrt(beta)) then
+					converged := false;
+					// tan_rot is the smaller root of t^2 + 2 * zeta * t - 1 = 0.
+					zeta := (beta - alpha) / (2.0 * gamma);
+					if abs(zeta) > 1.0e150 then
+						tan_rot := 0.5 / zeta;
+					else
+						tan_rot := 1.0 / (abs(zeta) + sqrt(1.0 + zeta * zeta));
+						if zeta < 0.0 then
+							tan_rot := -tan_rot;
+						end_if;
+					end_if;
+					c := 1.0 / sqrt(1.0 + tan_rot * tan_rot);
+					s_rot := c * tan_rot;
+					for k := 0 to n - 1 by 1 do
+						tmp := u[k, p];
+						u[k, p] := c * tmp - s_rot * u[k, q];
+						u[k, q] := s_rot * tmp + c * u[k, q];
+						tmp := v[k, p];
+						v[k, p] := c * tmp - s_rot * v[k, q];
+						v[k, q] := s_rot * tmp + c * v[k, q];
+					end_for;
 				end_if;
 			end_for;
 		end_for;
-		if max_val < 1e-12 then
-			exit;
-		end_if;
+		sweep := sweep + 1;
+	end_while;
+	if not converged then
+		eno := false;
+		return;
+	end_if;
 
-		app := v[p, p];
-		aqq := v[q, q];
-		apq := v[p, q];
-		phi := 0.5 * Math_atan2(2.0 * apq, aqq - app);
-		c := cos(phi);
-		s_rot := sin(phi);
-
+	// The singular values (of a / scale) are the norms of the columns of u.
+	for j := 0 to n - 1 by 1 do
+		sum_val := 0.0;
 		for k := 0 to n - 1 by 1 do
-			if (k <> p) and (k <> q) then
-				tmp := v[p, k];
-				v[p, k] := c * tmp - s_rot * v[q, k];
-				v[k, p] := v[p, k];
-				v[q, k] := s_rot * tmp + c * v[q, k];
-				v[k, q] := v[q, k];
-			end_if;
+			sum_val := sum_val + u[k, j] * u[k, j];
 		end_for;
-		v[p, p] := c * c * app - 2.0 * c * s_rot * apq + s_rot * s_rot * aqq;
-		v[q, q] := s_rot * s_rot * app + 2.0 * c * s_rot * apq + c * c * aqq;
-		v[p, q] := 0.0;
-		v[q, p] := 0.0;
-
-		for k := 0 to n - 1 by 1 do
-			tmp := u[k, p];
-			u[k, p] := c * tmp - s_rot * u[k, q];
-			u[k, q] := s_rot * tmp + c * u[k, q];
-		end_for;
+		s[j] := sqrt(sum_val);
 	end_for;
 
-	for i := 0 to n - 1 by 1 do
-		if v[i, i] < 0.0 then
-			s[i] := 0.0;
-		else
-			s[i] := sqrt(v[i, i]);
-		end_if;
-	end_for;
-
+	// Descending order. The columns of u and v move with their singular value.
 	for i := 0 to n - 2 by 1 do
 		max_idx := i;
 		for j := i + 1 to n - 1 by 1 do
@@ -167,29 +194,76 @@ function Matrix_svd_decompose
 				tmp := u[k, i];
 				u[k, i] := u[k, max_idx];
 				u[k, max_idx] := tmp;
+				tmp := v[k, i];
+				v[k, i] := v[k, max_idx];
+				v[k, max_idx] := tmp;
 			end_for;
 		end_if;
 	end_for;
 
-	for i := 0 to n - 1 by 1 do
-		for j := 0 to n - 1 by 1 do
-			v[i, j] := u[i, j];
-		end_for;
+	// A column at the level of the rounding errors of the largest one carries no direction:
+	// its singular value is returned as 0 and the column is rebuilt below.
+	tmp_s := 1.0e-16 * dint_to_lreal(n) * s[0];
+	for j := 0 to n - 1 by 1 do
+		if (s[j] <= tmp_s) or (s[j] <= 1.0e-150) then
+			s[j] := 0.0;
+		else
+			for k := 0 to n - 1 by 1 do
+				u[k, j] := u[k, j] / s[j];
+			end_for;
+		end_if;
+	end_for;
+
+	// The columns of u for the singular value 0 come last. Each is replaced by a unit vector that is
+	// orthogonal to the columns before it (Gram-Schmidt from the coordinate axis that those columns
+	// cover least; what is left of that axis has a norm of at least 1 / sqrt(n)).
+	for j := 0 to n - 1 by 1 do
+		if s[j] = 0.0 then
+			best_row := 0;
+			best_val := -1.0;
+			for k := 0 to n - 1 by 1 do
+				sum_val := 1.0;
+				for i := 0 to j - 1 by 1 do
+					sum_val := sum_val - u[k, i] * u[k, i];
+				end_for;
+				if sum_val > best_val then
+					best_val := sum_val;
+					best_row := k;
+				end_if;
+			end_for;
+			for k := 0 to n - 1 by 1 do
+				u[k, j] := 0.0;
+			end_for;
+			u[best_row, j] := 1.0;
+			// Two passes, to remove the rounding errors of the first one.
+			for pass := 1 to 2 by 1 do
+				for i := 0 to j - 1 by 1 do
+					sum_val := 0.0;
+					for k := 0 to n - 1 by 1 do
+						sum_val := sum_val + u[k, i] * u[k, j];
+					end_for;
+					for k := 0 to n - 1 by 1 do
+						u[k, j] := u[k, j] - sum_val * u[k, i];
+					end_for;
+				end_for;
+			end_for;
+			sum_val := 0.0;
+			for k := 0 to n - 1 by 1 do
+				sum_val := sum_val + u[k, j] * u[k, j];
+			end_for;
+			sum_val := sqrt(sum_val);
+			for k := 0 to n - 1 by 1 do
+				u[k, j] := u[k, j] / sum_val;
+			end_for;
+		end_if;
 	end_for;
 
 	for j := 0 to n - 1 by 1 do
-		if s[j] > 1e-15 then
-			for i := 0 to n - 1 by 1 do
-				sum_val := 0.0;
-				for k := 0 to n - 1 by 1 do
-					sum_val := sum_val + a[i, k] * v[k, j];
-				end_for;
-				u[i, j] := sum_val / s[j];
-			end_for;
-		else
-			for i := 0 to n - 1 by 1 do
-				u[i, j] := 0.0;
-			end_for;
+		s[j] := s[j] * scale;
+		// A singular value can be up to n times the largest element, and overflows near the largest LREAL.
+		if not (s[j] <= 1.7e308) then
+			eno := false;
+			return;
 		end_if;
 	end_for;
 end

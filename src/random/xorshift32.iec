@@ -22,7 +22,8 @@ end
 
 (*{doc Initializes the Xorshift32 pseudorandom number generator.
 @inout self The Xorshift32 generator state.
-@input seed The initial seed value. It must be a 32-bit bits value and non-zero. }*)
+@input seed The initial seed value. It must be a 32-bit bits value and non-zero.
+@error If seed is 0 (every output would be 0). The generator state is not changed then. }*)
 function Xorshift32_init
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -33,7 +34,11 @@ function Xorshift32_init
 		(*{doc The initial seed value. It must be a 32-bit bits value and non-zero.}*)
 		seed: dword;
 	end
-	self.state := seed;
+	if seed = dword#0 then
+		eno := false;
+	else
+		self.state := seed;
+	end_if;
 end
 
 (*{doc Generates a pseudo-random number.

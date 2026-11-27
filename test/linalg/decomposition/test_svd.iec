@@ -18,6 +18,48 @@ DEFINE_CONFIGURATION(
 {#endif}
 
 {#define EPS 1.0e-9}
+// Tolerances of Svd_residual_for_test. Measured on jier: at most 5.4e-15 for the matrices of up to 4 x 4
+// (elements up to 9) and 1.2e-14 for the 8 x 8 matrix (elements up to 8).
+{#define TOL_SMALL 1.0e-13}
+{#define TOL_BIG 2.0e-13}
+
+// Largest absolute element of u * diag(s) * v^T - a, u^T u - I and v^T v - I (square matrices of the same size).
+function Svd_residual_for_test: lreal
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		a: array[*, *] of lreal;
+		u: array[*, *] of lreal;
+		s: array[*] of lreal;
+		v: array[*, *] of lreal;
+	end
+	var_temp
+		row, col, idx, last: dint;
+		usv, utu, vtv, expected, worst: lreal;
+	end
+	last := upper_bound(s, 1);
+	worst := 0.0;
+	for row := 0 to last by 1 do
+		for col := 0 to last by 1 do
+			usv := 0.0;
+			utu := 0.0;
+			vtv := 0.0;
+			for idx := 0 to last by 1 do
+				usv := usv + u[row, idx] * s[idx] * v[col, idx];
+				utu := utu + u[idx, row] * u[idx, col];
+				vtv := vtv + v[idx, row] * v[idx, col];
+			end_for;
+			if row = col then
+				expected := 1.0;
+			else
+				expected := 0.0;
+			end_if;
+			worst := max(worst, abs(usv - a[row, col]));
+			worst := max(worst, abs(utu - expected));
+			worst := max(worst, abs(vtv - expected));
+		end_for;
+	end_for;
+	Svd_residual_for_test := worst;
+end
 
 TEST_S(test_matrix_svd_decompose)
 	var
@@ -69,6 +111,45 @@ TEST_S(test_matrix_svd_decompose)
 		u12: array[0..3, 0..3] of lreal;
 		s12: array[0..3] of lreal;
 		v12: array[0..3, 0..3] of lreal;
+		a_full: array[0..2, 0..2] of lreal := [4.0, 0.0, 2.0, 1.0, 3.0, 1.0, 0.0, 2.0, 5.0];
+		u_full: array[0..2, 0..2] of lreal;
+		s_full: array[0..2] of lreal;
+		v_full: array[0..2, 0..2] of lreal;
+		a_zero: array[0..2, 0..2] of lreal;
+		u_zero: array[0..2, 0..2] of lreal;
+		s_zero: array[0..2] of lreal := [9.0, 9.0, 9.0];
+		v_zero: array[0..2, 0..2] of lreal;
+		a_one: array[0..0, 0..0] of lreal := [-3.0];
+		u_one: array[0..0, 0..0] of lreal;
+		s_one: array[0..0] of lreal;
+		v_one: array[0..0, 0..0] of lreal;
+		a_big: array[0..7, 0..7] of lreal;
+		u_big: array[0..7, 0..7] of lreal;
+		s_big: array[0..7] of lreal;
+		v_big: array[0..7, 0..7] of lreal;
+		a_tiny: array[0..1, 0..1] of lreal := [1.0e-170, 2.0e-170, 3.0e-170, 4.0e-170];
+		u_tiny: array[0..1, 0..1] of lreal;
+		s_tiny: array[0..1] of lreal;
+		v_tiny: array[0..1, 0..1] of lreal;
+		a_huge: array[0..1, 0..1] of lreal := [1.0e160, 2.0e160, 3.0e160, 4.0e160];
+		u_huge: array[0..1, 0..1] of lreal;
+		s_huge: array[0..1] of lreal;
+		v_huge: array[0..1, 0..1] of lreal;
+		a_graded: array[0..2, 0..2] of lreal := [1.0e14, 0.0, 0.0, 0.0, 2.0, 1.0, 0.0, 1.0, 2.0];
+		u_graded: array[0..2, 0..2] of lreal;
+		s_graded: array[0..2] of lreal;
+		v_graded: array[0..2, 0..2] of lreal;
+		a_limit: array[0..1, 0..1] of lreal := [1.7e308, 1.7e308, 1.7e308, 1.7e308];
+		u_limit: array[0..1, 0..1] of lreal;
+		s_limit: array[0..1] of lreal;
+		v_limit: array[0..1, 0..1] of lreal;
+		a_bad: array[0..1, 0..1] of lreal;
+		u_bad: array[0..1, 0..1] of lreal;
+		s_bad: array[0..1] of lreal;
+		v_bad: array[0..1, 0..1] of lreal;
+		big_val, inf_val, nan_val: lreal;
+		row, col: dint;
+		ok: bool;
 	end
 	Matrix_svd_decompose(a:=a1, u:=u1, s:=s1, v:=v1);
 	EXPECT_NEAR(1.0, s1[0], EPS);
@@ -100,6 +181,129 @@ TEST_S(test_matrix_svd_decompose)
 	EXPECT_NEAR(1.16515139, s11[1], 1.0e-6);
 	Matrix_svd_decompose(a:=a12, u:=u12, s:=s12, v:=v12);
 	EXPECT_NEAR(9.52282685, s12[0], 1.0e-6);
+
+	// Fact: For a full-rank matrix, u * diag(s) * v^T = a, u^T u = I and v^T v = I, and s is in descending order.
+		// Act
+	Matrix_svd_decompose(a:=a_full, u:=u_full, s:=s_full, v:=v_full, eno=>ok);
+		// Assert: the singular values are the square roots of the eigenvalues of a^T a.
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(6.38154261973361, s_full[0], 1.0e-12);
+	EXPECT_NEAR(3.6909963591910113, s_full[1], 1.0e-12);
+	EXPECT_NEAR(2.377490203757361, s_full[2], 1.0e-12);
+	EXPECT_NEAR(0.0, Svd_residual_for_test(a_full, u_full, s_full, v_full), TOL_SMALL);
+
+	// Fact: For the singular matrix [1..9] (rank 2), the last singular value is 0 and u is still orthogonal.
+		// Act: a5 is not changed by the call above, so it is decomposed again.
+	Matrix_svd_decompose(a:=a5, u:=u5, s:=s5, v:=v5, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(16.848103352614213, s5[0], 1.0e-12);
+	EXPECT_NEAR(1.0683695145547087, s5[1], 1.0e-12);
+	EXPECT_NEAR(0.0, s5[2], 1.0e-13);
+	EXPECT_NEAR(0.0, Svd_residual_for_test(a5, u5, s5, v5), TOL_SMALL);
+
+	// Fact: For a 4 x 4 matrix of rank 2, two singular values are 0 and u * diag(s) * v^T = a, u^T u = I, v^T v = I hold.
+		// Act
+	Matrix_svd_decompose(a:=a11, u:=u11, s:=s11, v:=v11, eno=>ok);
+		// Assert: a11 is symmetric with the eigenvalues 8 +- sqrt(84) and 0 (twice).
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(8.0 + sqrt(84.0), s11[0], 1.0e-12);
+	EXPECT_NEAR(sqrt(84.0) - 8.0, s11[1], 1.0e-12);
+	EXPECT_NEAR(0.0, s11[2], 1.0e-13);
+	EXPECT_NEAR(0.0, s11[3], 1.0e-13);
+	EXPECT_NEAR(0.0, Svd_residual_for_test(a11, u11, s11, v11), TOL_SMALL);
+
+	// Fact: For the zero matrix, every singular value is 0 and u and v are orthogonal.
+		// Act
+	Matrix_svd_decompose(a:=a_zero, u:=u_zero, s:=s_zero, v:=v_zero, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(0.0, s_zero[0], 0.0);
+	EXPECT_NEAR(0.0, s_zero[1], 0.0);
+	EXPECT_NEAR(0.0, s_zero[2], 0.0);
+	EXPECT_NEAR(0.0, Svd_residual_for_test(a_zero, u_zero, s_zero, v_zero), TOL_SMALL);
+
+	// Fact: For a 1 x 1 matrix, the singular value is the absolute value of the element.
+		// Act
+	Matrix_svd_decompose(a:=a_one, u:=u_one, s:=s_one, v:=v_one, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(3.0, s_one[0], 0.0);
+	EXPECT_NEAR(0.0, Svd_residual_for_test(a_one, u_one, s_one, v_one), TOL_SMALL);
+
+	// Fact: A dense 8 x 8 matrix converges: a[i, j] = min(i, j) + 1 has the singular values 1 / (4 sin^2(pi / 34)) first and 1 / (4 sin^2(15 pi / 34)) last.
+		// Arrange
+	for row := 0 to 7 by 1 do
+		for col := 0 to 7 by 1 do
+			a_big[row, col] := dint_to_lreal(min(row, col) + 1);
+		end_for;
+	end_for;
+		// Act
+	Matrix_svd_decompose(a:=a_big, u:=u_big, s:=s_big, v:=v_big, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(1.0 / (4.0 * sin(3.141592653589793 / 34.0) * sin(3.141592653589793 / 34.0)), s_big[0], 1.0e-10);
+	EXPECT_NEAR(1.0 / (4.0 * sin(15.0 * 3.141592653589793 / 34.0) * sin(15.0 * 3.141592653589793 / 34.0)), s_big[7], 1.0e-10);
+	EXPECT_NEAR(0.0, Svd_residual_for_test(a_big, u_big, s_big, v_big), TOL_BIG);
+
+	// Fact: Very small elements do not underflow: [1, 2; 3, 4] * 1e-170 has the singular values of [1, 2; 3, 4] times 1e-170.
+		// Act
+	Matrix_svd_decompose(a:=a_tiny, u:=u_tiny, s:=s_tiny, v:=v_tiny, eno=>ok);
+		// Assert: the residual checks that u and v are orthogonal (the product term is far below the tolerance).
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(5.464985704219043e-170, s_tiny[0], 1.0e-182);
+	EXPECT_NEAR(3.659661906262578e-171, s_tiny[1], 1.0e-182);
+	EXPECT_NEAR(0.0, Svd_residual_for_test(a_tiny, u_tiny, s_tiny, v_tiny), TOL_SMALL);
+
+	// Fact: Very large elements do not overflow: [1, 2; 3, 4] * 1e160 has the singular values of [1, 2; 3, 4] times 1e160.
+		// Act
+	Matrix_svd_decompose(a:=a_huge, u:=u_huge, s:=s_huge, v:=v_huge, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(5.464985704219043e160, s_huge[0], 1.0e148);
+	EXPECT_NEAR(3.659661906262578e159, s_huge[1], 1.0e148);
+
+	// Fact: Small singular values beside a large one keep their accuracy: diag(1e14) with [2, 1; 1, 2] gives 1e14, 3 and 1.
+		// Act
+	Matrix_svd_decompose(a:=a_graded, u:=u_graded, s:=s_graded, v:=v_graded, eno=>ok);
+		// Assert: the residual is not divided by 1e14, so its tolerance is 1e14 times a rounding error.
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(1.0e14, s_graded[0], 1.0);
+	EXPECT_NEAR(3.0, s_graded[1], 1.0e-12);
+	EXPECT_NEAR(1.0, s_graded[2], 1.0e-12);
+	EXPECT_NEAR(0.0, Svd_residual_for_test(a_graded, u_graded, s_graded, v_graded), 0.1);
+
+	// Fact: A singular value larger than the largest LREAL is an error: a 2 x 2 matrix of 1.7e308 has the singular value 3.4e308.
+		// Act
+	Matrix_svd_decompose(a:=a_limit, u:=u_limit, s:=s_limit, v:=v_limit, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+
+	// Fact: A matrix with a NaN or an infinity is rejected.
+	// Only on jier: an overflow to make an infinity (and a NaN from it) cannot be made in the same way on every PLC tool.
+{#ifdef _JIER}
+		// Arrange
+	big_val := 1.0e308;
+	inf_val := big_val * 10.0;
+	nan_val := inf_val - inf_val;
+	a_bad[0, 0] := 1.0;
+	a_bad[0, 1] := nan_val;
+	a_bad[1, 0] := nan_val;
+	a_bad[1, 1] := 1.0;
+		// Act
+	Matrix_svd_decompose(a:=a_bad, u:=u_bad, s:=s_bad, v:=v_bad, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Arrange
+	a_bad[0, 1] := 2.0;
+	a_bad[1, 0] := -inf_val;
+		// Act
+	Matrix_svd_decompose(a:=a_bad, u:=u_bad, s:=s_bad, v:=v_bad, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+{#endif}
 END_TEST_S
 
 {#undef EPS}
+{#undef TOL_SMALL}
+{#undef TOL_BIG}

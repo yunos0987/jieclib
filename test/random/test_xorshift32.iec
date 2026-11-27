@@ -14,6 +14,7 @@
 {#ifdef _TEST_}
 DEFINE_CONFIGURATION(
 	_JIEC_TESTNAMES_LIST_(
+		test_xorshift32_init,
 		test_xorshift32_nextUint32,
 		test_xorshift32_nextBool,
 		test_xorshift32_nextUint64,
@@ -28,6 +29,28 @@ DEFINE_CONFIGURATION(
 	)
 )
 {#endif}
+
+TEST_S(test_xorshift32_init)
+	var
+		prng: Xorshift32_t;
+		ok: bool;
+	end
+	// Fact: The seed 0 is rejected, because every output of that state is 0.
+		// Arrange
+	Xorshift32_init(prng, dword#16#92d68ca2);
+		// Act
+	Xorshift32_init(self:=prng, seed:=dword#0, eno=>ok);
+		// Assert: eno is false and the state of the earlier seed is kept.
+	EXPECT_FALSE(ok);
+	EXPECT_EQ_UDINT(udint#723471715, Xorshift32_nextUint32(prng));
+
+	// Fact: A non-zero seed is accepted.
+		// Act
+	Xorshift32_init(self:=prng, seed:=dword#1, eno=>ok);
+		// Assert: 1 xor shl 13, xor shr 17, xor shl 5 gives 270369.
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_UDINT(udint#270369, Xorshift32_nextUint32(prng));
+END_TEST_S
 
 TEST_S(test_xorshift32_nextUint32)
 	var prng: Xorshift32_t; end

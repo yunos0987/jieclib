@@ -69,8 +69,11 @@ end_function
 
 (*{doc Initialize the MersenneTwister PRNG with an array of seed values.
 @inout self The MersenneTwister generator state.
-@inout seeds The seed array.
-@input seeds_length The length of the seeds array. }*)
+@inout seeds The seed array. Its lower bound can be any value.
+@input seeds_length The number of elements of seeds to use, counted from the first element.
+	It must be between 1 and the number of elements of seeds.
+@error If seeds_length is less than 1 or more than the number of elements of seeds.
+	The generator state is not changed then. }*)
 function MersenneTwister_initByArray
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -82,12 +85,18 @@ function MersenneTwister_initByArray
 		seeds: array[*] of dword;
 	end_var
 	var_input
-		(*{doc The length of the seeds array.}*)
+		(*{doc The number of elements of seeds to use (1 to the number of elements of seeds).}*)
 		seeds_length: dint;
 	end_var
 	var_temp
 		mt_idx, seed_idx, loop_cnt: dint;
+		seeds_low: dint;
 	end_var
+	seeds_low := lower_bound(seeds, 1);
+	if (seeds_length < 1) or (seeds_length > upper_bound(seeds, 1) - seeds_low + 1) then
+		eno := false;
+		return;
+	end_if;
 	MersenneTwister_init(self, dword#19650218);
 	mt_idx := 1;
 	seed_idx := 0;
@@ -99,7 +108,7 @@ function MersenneTwister_initByArray
 	for loop_cnt := loop_cnt to 1 by -1 do
 		self.mt[mt_idx] := udint_to_dword(
 			dword_to_udint(self.mt[mt_idx] xor udint_to_dword(dword_to_udint(self.mt[mt_idx - 1] xor shr(self.mt[mt_idx - 1], 30)) * udint#1664525))
-			+ dword_to_udint(seeds[seed_idx]) + dint_to_udint(seed_idx));
+			+ dword_to_udint(seeds[seeds_low + seed_idx]) + dint_to_udint(seed_idx));
 		mt_idx := mt_idx + 1;
 		seed_idx := seed_idx + 1;
 		if mt_idx >= N then
@@ -125,6 +134,8 @@ function MersenneTwister_initByArray
 end_function
 
 (*{doc Generates a pseudo-random number.
+A state that was never initialized (all members are 0, as a PLC variable is at startup) is first
+initialized with the seed 5489, as mt19937ar.c does.
 @inout self The MersenneTwister generator state.
 @input bits The number of significant bits (1..32). Default: 32.
 @return A pseudo-random number, less than 2^bits.
@@ -150,10 +161,12 @@ function MersenneTwister_next: dword
 		eno := false;
 		return;
 	end_if;
+	// An initialized state always has mti in 1..N here: the init functions set N, and a call
+	// leaves 1..N. A zero-initialized variable has mti = 0, which mt19937ar.c expresses as N + 1.
+	if (self.mti < 1) or (self.mti > N) then
+		MersenneTwister_init(self, dword#5489);
+	end_if;
 	if self.mti >= N then
-		if self.mti = 625 then
-			MersenneTwister_init(self, dword#5489);
-		end_if;
 
 		for kk := 0 to (N - 1) - M by 1 do
 			yw := (self.mt[kk] and UPPER_MASK) or (self.mt[kk + 1] and LOWER_MASK);
