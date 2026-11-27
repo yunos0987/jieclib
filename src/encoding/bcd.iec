@@ -10,14 +10,17 @@
 (*{doc Encode a DINT value into a Packed BCD byte array.
 Each byte stores two decimal digits: upper nibble = higher digit, lower nibble = lower digit.
 Example: val=1234, digits=4 -> dat[offset]=0x12, dat[offset+1]=0x34
+With an odd number of digits, the upper nibble of the first byte is 0.
+Example: val=123, digits=3 -> dat[offset]=0x01, dat[offset+1]=0x23
 @input val Value to encode (must be >= 0).
-@in_out dat Destination byte array.
-@input offset Write start offset in dat.
-  Default value: 0
 @input digits Number of decimal digits to encode (must be >= 1).
   Required bytes = ceil(digits / 2).
+@in_out dat Destination byte array.
+@input offset Write start offset in dat, counted from the lower bound of dat.
+  Default value: 0
 @return true on success.
-@error If val is negative, digits <= 0, val exceeds the given number of digits, or dat is out of range.}*)
+@error If val is negative, digits <= 0, val has more than digits decimal digits, or dat is out of range.
+  Nothing is written to dat on an error.}*)
 function bcd_encode: bool
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
@@ -49,6 +52,18 @@ function bcd_encode: bool
 		eno := false;
 		return;
 	end_if;
+	// Error if val has more digits than allowed (checked before writing, so
+	// that an odd number of digits leaves the upper nibble of the first byte 0).
+	remaining := val;
+	jj := 0;
+	while (jj < digits) and (remaining <> 0) do
+		remaining := remaining / 10;
+		jj := jj + 1;
+	end_while;
+	if remaining <> 0 then
+		eno := false;
+		return;
+	end_if;
 	// Fill BCD bytes from least significant (right to left)
 	remaining := val;
 	jj := bytes_needed - 1;
@@ -60,21 +75,17 @@ function bcd_encode: bool
 		dat[i0 + offset + jj] := dint_to_byte(hi_nibble * 16 + lo_nibble);
 		jj := jj - 1;
 	end_while;
-	// Error if val has more digits than allowed
-	if remaining <> 0 then
-		eno := false;
-		return;
-	end_if;
 	bcd_encode := true;
 end
 
 (*{doc Decode a Packed BCD byte array into a DINT value.
 @in_out dat Input byte array.
-@input offset Read start offset in dat.
+@input offset Read start offset in dat, counted from the lower bound of dat.
   Default value: 0
-@input length Number of bytes to read.
+@input length Number of bytes to read (must be >= 0; 0 gives 0).
 @return Decoded DINT value.
-@error If an invalid BCD nibble (0xA-0xF) is found, or dat is out of range.}*)
+@error If an invalid BCD nibble (0xA-0xF) is found, the value is above 2147483647,
+  length is negative, or dat is out of range.}*)
 function bcd_decode: dint
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -107,6 +118,11 @@ function bcd_decode: dint
 		hi := byte_to_dint(shr(bb, 4));
 		lo := byte_to_dint(bb and byte#16#0F);
 		if (hi > 9) or (lo > 9) then
+			eno := false;
+			return;
+		end_if;
+		// result * 100 + hi * 10 + lo must stay in the range of DINT.
+		if result > (2147483647 - (hi * 10 + lo)) / 100 then
 			eno := false;
 			return;
 		end_if;

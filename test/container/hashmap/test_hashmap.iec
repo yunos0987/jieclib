@@ -311,6 +311,7 @@ TEST_S(test_hashmap_dint_equals)
 		map2: HashMap_dint_t;
 		map3: HashMap_dint_t;
 		map4: HashMap_dint_t;
+		map5: HashMap_dint_t;
 		replaced: bool;
 	end
 
@@ -338,6 +339,17 @@ TEST_S(test_hashmap_dint_equals)
 	// Fact: equals returns false for different key count.
 		// Assert
 	EXPECT_FALSE(HashMap_dint_equals(map1, map4));
+
+	// Fact: equals returns false without an error for the same count and different keys.
+		// Arrange
+	HashMap_dint_init(map5);
+	ASSERT_TRUE(HashMap_dint_upsert(map5, 'a', 1, replaced));
+	ASSERT_TRUE(HashMap_dint_upsert(map5, 'c', 2, replaced));
+		// Act / Assert
+	EXPECT_FALSE(HashMap_dint_equals(self:=map1, other:=map5, eno=>result_eno));
+	EXPECT_TRUE(result_eno);
+	EXPECT_FALSE(HashMap_dint_equals(self:=map5, other:=map1, eno=>result_eno));
+	EXPECT_TRUE(result_eno);
 END_TEST_S
 
 TEST_S(test_hashmap_dint_keys)

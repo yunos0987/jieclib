@@ -116,6 +116,41 @@ TEST_S(test_bcd_encode)
 	bcd_encode(val:=1234, dat:=dat, offset:=7, digits:=4, eno=>ok);
 		// Assert
 	EXPECT_FALSE(ok);
+
+	// Fact: With an odd digit count, a value that needs the unused upper nibble returns an error and dat is unchanged.
+		// Arrange
+	dat[0] := byte#16#EE;
+	dat[1] := byte#16#EE;
+		// Act
+	bcd_encode(val:=1234, dat:=dat, digits:=3, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+	EXPECT_EQ_BYTE(byte#16#EE, dat[0]);
+	EXPECT_EQ_BYTE(byte#16#EE, dat[1]);
+		// Act
+	bcd_encode(val:=10, dat:=dat, digits:=1, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+
+	// Fact: The largest value of an odd digit count is encoded with a zero upper nibble.
+		// Act
+	bcd_encode(val:=999, dat:=dat, digits:=3, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_BYTE(byte#16#09, dat[0]);
+	EXPECT_EQ_BYTE(byte#16#99, dat[1]);
+
+	// Fact: More digits than a DINT has are filled with leading zeros.
+		// Act
+	bcd_encode(val:=2147483647, dat:=dat, digits:=12, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_BYTE(byte#16#00, dat[0]);
+	EXPECT_EQ_BYTE(byte#16#21, dat[1]);
+	EXPECT_EQ_BYTE(byte#16#47, dat[2]);
+	EXPECT_EQ_BYTE(byte#16#48, dat[3]);
+	EXPECT_EQ_BYTE(byte#16#36, dat[4]);
+	EXPECT_EQ_BYTE(byte#16#47, dat[5]);
 END_TEST_S
 
 TEST_S(test_bcd_decode)
@@ -199,6 +234,39 @@ TEST_S(test_bcd_decode)
 	// Fact: A negative length returns an error.
 		// Act
 	bcd_decode(dat:=dat, length:=-1, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+
+	// Fact: The largest DINT value is decoded, also with leading zero bytes.
+		// Arrange
+	dat[0] := byte#16#00;
+	dat[1] := byte#16#21;
+	dat[2] := byte#16#47;
+	dat[3] := byte#16#48;
+	dat[4] := byte#16#36;
+	dat[5] := byte#16#47;
+		// Act
+	nn := bcd_decode(dat:=dat, length:=6, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_INT32(2147483647, nn);
+
+	// Fact: A value above the range of DINT returns an error.
+		// Arrange
+	dat[5] := byte#16#48;
+		// Act
+	bcd_decode(dat:=dat, length:=6, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Arrange
+	dat[0] := byte#16#99;
+	dat[1] := byte#16#99;
+	dat[2] := byte#16#99;
+	dat[3] := byte#16#99;
+	dat[4] := byte#16#99;
+	dat[5] := byte#16#99;
+		// Act
+	bcd_decode(dat:=dat, length:=6, eno=>ok);
 		// Assert
 	EXPECT_FALSE(ok);
 END_TEST_S

@@ -144,7 +144,8 @@ tools do not multiply or divide a TIME value by a number, so the remainder
 is computed with subtractions and comparisons too.
 @input value The duration; must not be negative.
 @input unit The unit; must be positive.
-@return value minus the whole units in it (less than unit).}*)
+@return value minus the whole units in it (less than unit).
+	value as it is when unit is not positive (nothing can be taken out).}*)
 function jiec_time_remainder: time
 	_PROLOGUE_OF_FUNCTION_FOR_SYS_();
 	var_input
@@ -159,6 +160,11 @@ function jiec_time_remainder: time
 		chunk_count: dint;
 	end
 	remaining := value;
+	if unit <= time#0s then
+		// The loop below would never end: remaining does not decrease.
+		jiec_time_remainder := value;
+		return;
+	end_if;
 	while remaining >= unit do
 		chunk := unit;
 		chunk_count := 1;

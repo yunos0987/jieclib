@@ -41,4 +41,10 @@ TEST_S(test_Console_print)
 	EXPECT_EQ_STRING('line', con.rows[0]);
 	EXPECT_EQ_STRING('x', con.rows[1]);
 	EXPECT_EQ_DINT(1, con.row_index);
+
+	// Fact: Console_initialize and Console_print return true.
+		// Arrange/Act/Assert
+	EXPECT_TRUE(Console_initialize(con));
+	EXPECT_TRUE(Console_print(con, 'y'));
+	EXPECT_EQ_STRING('y', con.rows[0]);
 END_TEST_S

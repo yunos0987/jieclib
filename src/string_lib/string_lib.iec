@@ -350,7 +350,10 @@ function String_indexOf: dint
 			String_indexOf := -1;
 		end_if;
 	else
-		String_indexOf := p;
+		// An empty search string is found at the position, which is clamped
+		// to the length (as String.prototype.indexOf of JavaScript does).
+		l := len(self);
+		String_indexOf := min(p, l);
 	end_if;
 end
 
@@ -384,7 +387,9 @@ function String_lastIndexOf: dint
 		end_if;
 		String_lastIndexOf := -1;
 	else
-		String_lastIndexOf := min(position, l);
+		// An empty search string is found at the position, which is clamped
+		// to 0..length (as String.prototype.lastIndexOf of JavaScript does).
+		String_lastIndexOf := max(0, min(position, l));
 	end_if;
 end
 

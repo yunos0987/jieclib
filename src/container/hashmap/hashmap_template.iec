@@ -670,7 +670,8 @@ end
 Require equal counts and equal values for each key.
 @inout self First HashMap.
 @inout other Second HashMap.
-@return true when all keys and values match. }*)
+@return true when all keys and values match; false otherwise (different keys are not an error).
+@error ENO is set to false on internal error. }*)
 function HashMap_equals: bool
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -705,6 +706,12 @@ function HashMap_equals: bool
 			return;
 		end_if;
 
+		// A key that other does not have makes the maps different; it is
+		// not an error (HashMap_lookup would set eno to false for it).
+		if not HashMap_contains(self:=other, key:=keys[idx], eno=>eno) then
+			HashMap_equals := false;
+			return;
+		end_if;
 		HashMap_lookup(self:=other, key:=keys[idx], value:=v_other, eno=>eno);
 		if not eno then
 			return;

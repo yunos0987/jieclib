@@ -105,10 +105,11 @@ end
 No padding character '=' is expected. Uses '-' and '_' instead of '+' and '/'.
 @input txt Input Base64URL string.
 @in_out dat Array to write the decoded result into.
-@input offset Write start offset in dat.
+@input offset Write start offset in dat, counted from the lower bound of dat.
   Default value: 0
 @return Number of bytes written to dat.
-@error If an invalid character is encountered.}*)
+@error If an invalid character is encountered, the text ends after the first character of a group of four,
+  offset is negative, or the decoded bytes do not fit in dat from offset.}*)
 function base64url_decode: dint
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
@@ -134,10 +135,17 @@ function base64url_decode: dint
 		p, l: dint;
 		o: dint;
 		code: dint;
+		i0, i1: dint;
 	end
+	i0 := lower_bound(dat, 1);
+	i1 := upper_bound(dat, 1);
+	if offset < 0 then
+		eno := false;
+		return;
+	end_if;
 	l := uint_to_dint(len(txt));
 	p := 0;
-	o := offset;
+	o := i0 + offset;
 	while p < l do
 		// b1
 		code := String_asciiCharCodeAt(txt, p);
@@ -152,6 +160,7 @@ function base64url_decode: dint
 		b2 := C2B[code];
 		p := p + 1;
 		if b2 = byte#255 then eno := false; return; end_if;
+		if o > i1 then eno := false; return; end_if;
 		dat[o] := dword_to_byte(byte_to_dword(shl(b1, 2)) or shr(b2 and byte#16#30, 4));
 		o := o + 1;
 		// b3 (optional: end of 2-char group)
@@ -161,6 +170,7 @@ function base64url_decode: dint
 		b3 := C2B[code];
 		p := p + 1;
 		if b3 = byte#255 then eno := false; return; end_if;
+		if o > i1 then eno := false; return; end_if;
 		dat[o] := dword_to_byte(shl(b2 and byte#16#0f, 4) or shr(b3 and byte#16#3c, 2));
 		o := o + 1;
 		// b4 (optional: end of 3-char group)
@@ -170,10 +180,11 @@ function base64url_decode: dint
 		b4 := C2B[code];
 		p := p + 1;
 		if b4 = byte#255 then eno := false; return; end_if;
+		if o > i1 then eno := false; return; end_if;
 		dat[o] := dword_to_byte(shl(b3 and byte#16#03, 6) or byte_to_dword(b4));
 		o := o + 1;
 	end_while;
-	base64url_decode := o - offset;
+	base64url_decode := o - (i0 + offset);
 end
 
 {#endif}

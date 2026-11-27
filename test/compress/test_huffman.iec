@@ -75,6 +75,18 @@ TEST_S(test_huffman_encode)
 	huffman_encode(dat:=src, dst:=encoded, offset:=300, length:=1, eno=>ok);
 		// Assert
 	EXPECT_FALSE(ok);
+
+	// Fact: length=-1 with the offset at the end of dat is an empty input and returns an error.
+		// Act
+	huffman_encode(dat:=src, dst:=encoded, offset:=256, length:=-1, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+
+	// Fact: A negative length other than -1 returns an error.
+		// Act
+	huffman_encode(dat:=src, dst:=encoded, offset:=0, length:=-2, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
 END_TEST_S
 
 TEST_S(test_huffman_decode)
@@ -85,6 +97,8 @@ TEST_S(test_huffman_decode)
 		nn_enc: dint;
 		nn_decoded: dint;
 		ii: dint;
+		ok: bool;
+		decoded_small: array[0..3] of byte;
 	end
 	// Fact: A round-trip of a short ASCII string returns the original bytes.
 		// Arrange: "ABRACADABRA" = [41 42 52 41 43 41 44 41 42 52 41]
@@ -165,4 +179,63 @@ TEST_S(test_huffman_decode)
 	for ii := 0 to 255 by 1 do
 		EXPECT_EQ_BYTE(dint_to_byte(ii), decoded[ii]);
 	end_for;
+
+	// Fact: A code length above 32 in the header returns an error.
+		// Arrange: "ABRA" with the code length of the symbol A replaced
+	src[0] := byte#16#41;
+	src[1] := byte#16#42;
+	src[2] := byte#16#52;
+	src[3] := byte#16#41;
+	nn_enc := huffman_encode(dat:=src, dst:=encoded, offset:=0, length:=4);
+	encoded[4 + 16#41] := byte#200;
+		// Act
+	huffman_decode(dat:=encoded, dst:=decoded, offset:=0, length:=nn_enc, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+
+	// Fact: Code lengths that cannot form a prefix code return an error.
+		// Arrange: three symbols with the code length 1
+	nn_enc := huffman_encode(dat:=src, dst:=encoded, offset:=0, length:=4);
+	encoded[4 + 16#41] := byte#1;
+	encoded[4 + 16#42] := byte#1;
+	encoded[4 + 16#52] := byte#1;
+		// Act
+	huffman_decode(dat:=encoded, dst:=decoded, offset:=0, length:=nn_enc, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+
+	// Fact: An original length above the range of DINT returns an error.
+		// Arrange
+	nn_enc := huffman_encode(dat:=src, dst:=encoded, offset:=0, length:=4);
+	encoded[0] := byte#16#80;
+		// Act
+	huffman_decode(dat:=encoded, dst:=decoded, offset:=0, length:=nn_enc, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+
+	// Fact: A length shorter than the header returns an error.
+		// Arrange
+	nn_enc := huffman_encode(dat:=src, dst:=encoded, offset:=0, length:=4);
+		// Act
+	huffman_decode(dat:=encoded, dst:=decoded, offset:=0, length:=259, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+
+	// Fact: An original length that does not fit in dst returns an error.
+		// Arrange
+	for ii := 0 to 7 by 1 do
+		src[ii] := byte#16#AA;
+	end_for;
+	nn_enc := huffman_encode(dat:=src, dst:=encoded, offset:=0, length:=8);
+		// Act
+	huffman_decode(dat:=encoded, dst:=decoded_small, offset:=0, length:=nn_enc, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+
+	// Fact: Unchanged data still decodes after the checks of the header.
+		// Act
+	nn_decoded := huffman_decode(dat:=encoded, dst:=decoded, offset:=0, length:=nn_enc, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_INT32(8, nn_decoded);
 END_TEST_S

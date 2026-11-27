@@ -100,12 +100,17 @@ function base64encode: STRING
 	end_while;
 end
 
-(*{doc Base64文字列をデコードし、バイト配列へ格納する。
-@input txt 入力Base64文字列。
-@in_out dat デコード結果を書き込む配列。
-@input offset datへの書き込み開始オフセット。
-  デフォルト値: 0
-@return datへ格納したバイト数。}*)
+(*{doc Decode a Base64 string into a byte array.
+Characters outside the Base64 alphabet (line breaks, spaces and so on) are skipped.
+Decoding ends at the padding character (=) that follows two or three characters of a group, or at the end of the text.
+The padding may be omitted.
+@input txt Input Base64 string.
+@in_out dat Array to write the decoded result into.
+@input offset Write start offset in dat, counted from the lower bound of dat.
+  Default value: 0
+@return Number of bytes written to dat.
+@error If offset is negative, the decoded bytes do not fit in dat from offset,
+  or the text ends after the first character of a group of four.}*)
 function base64decode: dint
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
@@ -130,66 +135,67 @@ function base64decode: dint
 		b1, b2, b3, b4: byte;
 		p, l: dint;
 		o: dint;
-		i0, i1, i: dint;
+		i0, i1: dint;
+		code: dint;
+		sextet: byte;
+		group_pos: dint;
+		at_padding: bool;
 	end
+	i0 := lower_bound(dat, 1);
+	i1 := upper_bound(dat, 1);
+	if offset < 0 then
+		eno := false;
+		return;
+	end_if;
 	l := len(txt);
 	p := 0;
-	o := offset;
-	while p < l do
-		// b1
-		repeat
-			b1 := C2B[String_asciiCharCodeAt(txt, p)];
-			p := p + 1;
-			until (p >= l) or (b1 <> byte#255)
-		end_repeat;
-		if b1 = byte#255 then
-			exit;
-		end_if;
-		// b2
-		repeat
-			b2 := C2B[String_asciiCharCodeAt(txt, p)];
-			p := p + 1;
-			until (p >= l) or (b2 <> byte#255)
-		end_repeat;
-		if b2 = byte#255 then
-			exit;
-		end_if;
-		dat[o] := dword_to_byte(byte_to_dword(shl(b1, 2)) or shr(b2 and byte#16#30, 4));
-		o := o + 1;
-		// b3
-		repeat
-			b3 := dint_to_byte(String_asciiCharCodeAt(txt, p));
-			p := p + 1;
-			if b3 = byte#61 then
-				base64decode := o - offset;
-				return;
+	o := i0 + offset;
+	// Position in the group of four characters: 0 = b1, 1 = b2, 2 = b3, 3 = b4.
+	group_pos := 0;
+	at_padding := false;
+	while (p < l) and (not at_padding) do
+		// -1 for a character outside ASCII: it is skipped like the other
+		// characters outside the alphabet.
+		code := String_asciiCharCodeAt(txt, p);
+		p := p + 1;
+		if (code = 61) and (group_pos >= 2) then
+			// Padding after b2 or b3: the end of the data.
+			at_padding := true;
+		else
+			sextet := byte#255;
+			if (code >= 0) and (code <= 127) then
+				sextet := C2B[code];
 			end_if;
-			b3 := C2B[byte_to_usint(b3)];
-			until (p >= l) or (b3 <> byte#255)
-		end_repeat;
-		if b3 = byte#255 then
-			exit;
-		end_if;
-		dat[o] := dword_to_byte(shl(b2 and byte#16#0f, 4) or shr(b3 and byte#16#3c, 2));
-		o := o + 1;
-		// b4
-		repeat
-			b4 := dint_to_byte(String_asciiCharCodeAt(txt, p));
-			p := p + 1;
-			if b4 = byte#61 then
-				base64decode := o - offset;
-				return;
+			if sextet <> byte#255 then
+				if group_pos = 0 then
+					b1 := sextet;
+				else
+					if o > i1 then
+						eno := false;
+						return;
+					end_if;
+					if group_pos = 1 then
+						b2 := sextet;
+						dat[o] := dword_to_byte(byte_to_dword(shl(b1, 2)) or shr(b2 and byte#16#30, 4));
+					elsif group_pos = 2 then
+						b3 := sextet;
+						dat[o] := dword_to_byte(shl(b2 and byte#16#0f, 4) or shr(b3 and byte#16#3c, 2));
+					else
+						b4 := sextet;
+						dat[o] := dword_to_byte(shl(b3 and byte#16#03, 6) or byte_to_dword(b4));
+					end_if;
+					o := o + 1;
+				end_if;
+				group_pos := (group_pos + 1) mod 4;
 			end_if;
-			b4 := C2B[byte_to_usint(b4)];
-			until (p >= l) or (b4 <> byte#255)
-		end_repeat;
-		if b4 = byte#255 then
-			exit;
 		end_if;
-		dat[o] := dword_to_byte(shl(b3 and byte#16#03, 6) or byte_to_dword(b4));
-		o := o + 1;
 	end_while;
-	base64decode := o - offset;
+	if group_pos = 1 then
+		// A single character of a group carries less than one byte.
+		eno := false;
+		return;
+	end_if;
+	base64decode := o - (i0 + offset);
 end
 
 {#endif}

@@ -120,4 +120,9 @@ TEST_S(test_jiec_time_quotient)
 	EXPECT_TRUE(time#999ms = jiec_time_remainder(time#999ms, time#1s));
 	EXPECT_TRUE(time#0s = jiec_time_remainder(time#1s, time#1s));
 	EXPECT_TRUE(time#12h = jiec_time_remainder(time#36500d12h, time#1d));
+
+	// Fact: jiec_time_remainder returns the value as it is for a unit that is not positive.
+		// Arrange/Act/Assert
+	EXPECT_TRUE(time#5s = jiec_time_remainder(time#5s, time#0s));
+	EXPECT_TRUE(time#5s = jiec_time_remainder(time#5s, time#-1s));
 END_TEST_S
