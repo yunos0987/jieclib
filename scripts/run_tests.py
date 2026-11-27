@@ -497,7 +497,7 @@ def compile_item(jiecc, root, item, target, outdir, timeout, keep=False):
     if error_lines:
         _remove(out_path)
         return False, ['exit code 0 but the output has "error: " line(s)'] + error_lines, warning_lines
-    if keep and not os.path.isfile(out_path):
+    if not os.path.isfile(out_path):
         return False, ['jiecc did not write {}'.format(out_path)], warning_lines
     return True, [], warning_lines
 
