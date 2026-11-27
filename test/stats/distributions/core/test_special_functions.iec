@@ -236,6 +236,7 @@ END_TEST_S
 TEST_S(test_stats_gammaincc)
 	var arg, arg2: lreal; ok: bool; end
 	var result, q, p, s, p1, p2, q1, q2: lreal; end
+	var subnormal_min: lreal; end
 		// Q = 1 - P when z < a+1, use P=gammainc then Q=1-P
 		// a=0.5: all z < 1.5, so use gammainc
 		p := Stats_gammainc(a:=0.5, z:=0.25, gln:=Stats_lgamma(x:=0.5));
@@ -388,8 +389,13 @@ TEST_S(test_stats_gammaincc)
 		// Assert
 		// Reference: 130-digit evaluation of the continued fraction (Python decimal),
 		// checked against a * E1(z) and against 1 - P for a = 1e-40.
+		// Sysmac Studio rejects a subnormal literal ("the value is out of range"), so the smallest
+		// subnormal 2^-1074 is computed at run time: 2^-1022 (the smallest normal) / 2^52, which is exact;
+		// the tolerance 3.8e-313 is 76912856257 * 2^-1074 (exact).
+		subnormal_min := 2.2250738585072014e-308;
+		subnormal_min := subnormal_min / 4503599627370496.0;
 		EXPECT_TRUE(ok);
-		EXPECT_NEAR(3.77935240984890648e-303, result, 3.8e-313);
+		EXPECT_NEAR(3.77935240984890648e-303, result, 76912856257.0 * subnormal_min);
 		EXPECT_NEAR(4.15696892968532428e-106, Stats_gammaincc(a:=1.0e-100, z:=10.0, gln:=Stats_lgamma(x:=1.0e-100)), 4.2e-116);
 		EXPECT_NEAR(1.86011267749264748e-5, Stats_gammaincc(a:=1.0e-4, z:=1.1, gln:=Stats_lgamma(x:=1.0e-4)), 1.9e-15);
 END_TEST_S
@@ -594,6 +600,7 @@ END_TEST_S
 TEST_S(test_stats_lgamma)
 	var arg: lreal; ok: bool; end
 	var result: lreal; end
+	var subnormal_min: lreal; end
 		// lgamma(0.1) ≈ 2.252712651734206
 		result := Stats_lgamma(x:=0.1);
 		EXPECT_NEAR(2.25271265173420596, result, 1.0e-9);
@@ -679,8 +686,14 @@ TEST_S(test_stats_lgamma)
 		// equal to -ln(x) - gamma * x to 18 digits (gamma = 0.5772..., the Euler constant).
 		EXPECT_TRUE(ok);
 		EXPECT_NEAR(690.775527898213705, result, 7.0e-8);
-		EXPECT_NEAR(713.801378828154162, Stats_lgamma(x:=1.0e-310), 7.2e-8);
-		EXPECT_NEAR(744.440071921381262, Stats_lgamma(x:=4.9406564584124654e-324), 7.5e-8);
+		// Sysmac Studio rejects a subnormal literal ("the value is out of range"), so the smallest
+		// subnormal 2^-1074 is computed at run time: 2^-1022 (the smallest normal) / 2^52, which is exact;
+		// 1.0e-310 is 20240225330731 * 2^-1074 (exact).
+		subnormal_min := 2.2250738585072014e-308;
+		subnormal_min := subnormal_min / 4503599627370496.0;
+		arg := 20240225330731.0 * subnormal_min;
+		EXPECT_NEAR(713.801378828154162, Stats_lgamma(x:=arg), 7.2e-8);
+		EXPECT_NEAR(744.440071921381262, Stats_lgamma(x:=subnormal_min), 7.5e-8);
 		EXPECT_NEAR(36.8413614879047309, Stats_lgamma(x:=1.0e-16), 3.7e-9);
 
 	// Fact: lgamma(x) is continuous where sin(pi * x) falls below 1e-15 (x = 3.183098861837907e-16).
@@ -700,6 +713,7 @@ END_TEST_S
 TEST_S(test_stats_beta)
 	var arg, arg2: lreal; ok: bool; end
 	var result: lreal; end
+	var subnormal_min: lreal; end
 		// Beta(1, 1) = 1
 		result := Stats_beta(a:=1.0, b:=1.0);
 		EXPECT_NEAR(1.0, result, 1.0e-10);
@@ -800,7 +814,12 @@ TEST_S(test_stats_beta)
 
 	// Fact: Beta(1e-310, 1) = 1e310 does not fit an LREAL: eno is false and the result is 0.
 		// Arrange
-		arg := 1.0e-310;
+		// Sysmac Studio rejects a subnormal literal ("the value is out of range"), so the smallest
+		// subnormal 2^-1074 is computed at run time: 2^-1022 (the smallest normal) / 2^52, which is exact;
+		// 1.0e-310 is 20240225330731 * 2^-1074 (exact).
+		subnormal_min := 2.2250738585072014e-308;
+		subnormal_min := subnormal_min / 4503599627370496.0;
+		arg := 20240225330731.0 * subnormal_min;
 		// Act
 		result := Stats_beta(a:=arg, b:=1.0, eno=>ok);
 		// Assert
@@ -809,14 +828,17 @@ TEST_S(test_stats_beta)
 
 	// Fact: Beta(1.25e-308, 1.25e-308) = 1.6e308 fits an LREAL and is returned.
 		// Arrange
-		arg := 1.25e-308;
+		// 1.25e-308 is subnormal (below 2^-1022) and is 2530028166341383 * 2^-1074 (exact).
+		arg := 2530028166341383.0 * subnormal_min;
 		// Act
 		result := Stats_beta(a:=arg, b:=arg, eno=>ok);
 		// Assert
 		// Reference: 2 / a to 18 digits (130-digit evaluation, Python decimal).
 		EXPECT_TRUE(ok);
 		EXPECT_NEAR(1.6e308, result, 1.6e298);
-		result := Stats_beta(a:=5.0e-309, b:=1.0, eno=>ok);
+		// 5.0e-309 is 1012011266536553 * 2^-1074 (exact).
+		arg := 1012011266536553.0 * subnormal_min;
+		result := Stats_beta(a:=arg, b:=1.0, eno=>ok);
 		EXPECT_FALSE(ok);
 
 	// Fact: Beta(a, b) keeps its precision for a huge b (no cancellation of large lgamma values).

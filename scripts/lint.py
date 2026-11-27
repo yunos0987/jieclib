@@ -18,6 +18,16 @@ Rules (rule id, severity):
   no-continue    error    continue is not used.
   no-c-comment   error    /* */ comments are not used.
   test-fact      warning  Every TEST_S / TEST_M has a "// Fact:" comment.
+  omron-nested-minmax error  No function call is written in the argument
+                          list of max, min or limit (Sysmac Studio rejects
+                          it: "the combination of input parameter types is
+                          invalid"). Put the inner call into a variable.
+                          Checked on the source text, including {#define}
+                          bodies; a call hidden in a macro is not seen.
+  omron-subnormal-literal error  No real literal is subnormal for LREAL
+                          (nonzero and below 2^-1022 = 2.2250738585072014e-308;
+                          Sysmac Studio rejects it: "the value is out of
+                          range"). Compute the value at run time instead.
   parse          error    The file can be split into code, comments, strings
                           and pragmas (e.g. no unterminated comment).
   target-consistency error  The entry files under src/<module>/ and the test
@@ -54,6 +64,7 @@ Usage:
 """
 import argparse
 import collections
+import decimal
 import json
 import os
 import re
@@ -83,6 +94,8 @@ RULES = collections.OrderedDict([
     ('no-continue', ERROR),
     ('no-c-comment', ERROR),
     ('test-fact', WARNING),
+    ('omron-nested-minmax', ERROR),
+    ('omron-subnormal-literal', ERROR),
     ('parse', ERROR),
 ])
 SOURCE_RULES = tuple(RULES)
@@ -138,6 +151,13 @@ _RE_DEFINE = re.compile(r'\{#define[ \t]+([A-Za-z_]\w*)(\([^)\n]*\))?')
 # a string or a pragma, and in a {#define} body also its end and the escape.
 _RE_SCAN_STOP = re.compile(r'[(/\'"{]')
 _RE_SCAN_STOP_IN_DEFINE = re.compile(r'[(/\'"{}$]')
+# The standard functions whose arguments must not contain a function call (omron-nested-minmax).
+_MINMAX_FUNCTIONS = frozenset(['max', 'min', 'limit'])
+# A real literal (with a fraction or an exponent); its type prefix (lreal#) is not part of it.
+_RE_REAL_LITERAL = re.compile(
+    r'(?<![\w.])(\d[\d_]*(?:\.\d[\d_]*(?:[eE][+-]?\d[\d_]*)?|[eE][+-]?\d[\d_]*))(?![\w.])')
+# The smallest normal LREAL, 2^-1022 (exact).
+_LREAL_MIN_NORMAL = decimal.Decimal(2.0 ** -1022)
 
 
 def _repo_root():
@@ -385,6 +405,67 @@ def _first_non_ascii_line(text):
     return ''
 
 
+def _call_paren(code, end):
+    # type: (str, int) -> int
+    """Return the offset of '(' when only white space separates it from end, else -1."""
+    i = end
+    while i < len(code) and code[i] in ' \t\r\n':
+        i += 1
+    return i if i < len(code) and code[i] == '(' else -1
+
+
+def _nested_minmax_calls(code, macros):
+    # type: (str, set) -> list
+    """Return [(offset of max/min/limit, its name, the first call in its arguments)].
+
+    code is Scan.code (comments, strings and pragmas are blanked). A call is a
+    name that is not a keyword, followed by '('. Array indexes ([...]) and
+    parentheses for grouping are not calls.
+    """
+    result = []
+    for m in _RE_IDENT.finditer(code):
+        word = m.group(0)
+        start = m.start()
+        if word.lower() not in _MINMAX_FUNCTIONS or word in macros:
+            continue
+        if start > 0 and code[start - 1] in '#@.':
+            continue
+        paren = _call_paren(code, m.end())
+        if paren < 0:
+            continue
+        depth = 1
+        i = paren + 1
+        while i < len(code) and depth:
+            if code[i] == '(':
+                depth += 1
+            elif code[i] == ')':
+                depth -= 1
+            i += 1
+        args_end = i - 1 if depth == 0 else len(code)
+        for inner in _RE_IDENT.finditer(code, paren + 1, args_end):
+            name = inner.group(0)
+            if name.lower() in _KEYWORDS or code[inner.start() - 1] in '#@.':
+                continue
+            if _call_paren(code, inner.end()) >= 0:
+                result.append((start, word, name))
+                break
+    return result
+
+
+def _subnormal_literals(code):
+    # type: (str) -> list
+    """Return [(offset, literal)] of the real literals that are subnormal for LREAL."""
+    result = []
+    for m in _RE_REAL_LITERAL.finditer(code):
+        start = m.start()
+        if start >= 2 and code[start - 1] == '#' and code[start - 2].isdigit():
+            continue  # the digits of a based literal such as 16#1E
+        value = decimal.Decimal(m.group(1).replace('_', ''))
+        if value != 0 and value < _LREAL_MIN_NORMAL:
+            result.append((start, m.group(1)))
+    return result
+
+
 class Sources(object):
     """The files scanned in one run. Each file is read and scanned once."""
 
@@ -445,6 +526,16 @@ def lint_text(text, path, macros=frozenset(), scan=None):
         add('no-c-comment', m.start(), 'use // or (* *) instead of /* */')
     for m in re.finditer(r'\*\)', code):
         add('parse', m.start(), "'*)' without a matching '(*'")
+    for offset, outer, inner in _nested_minmax_calls(code, known_macros):
+        add('omron-nested-minmax', offset,
+            '{}() has the call {}() in its arguments; Sysmac Studio rejects it (the combination of '
+            'input parameter types is invalid): assign {}() to a variable first'.format(
+                outer, inner, inner))
+    for offset, literal in _subnormal_literals(code):
+        add('omron-subnormal-literal', offset,
+            '{} is a subnormal LREAL (below 2.2250738585072014e-308); Sysmac Studio rejects it '
+            '(the value is out of range): compute it at run time, e.g. '
+            '2.2250738585072014e-308 / 4503599627370496.0 for 2^-1074'.format(literal))
 
     for doc in scan.docs:
         if doc.style != '(*{doc':

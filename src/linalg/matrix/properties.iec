@@ -182,6 +182,7 @@ function Matrix_norm_spectral: lreal
 		a_size: dint;
 		gram: array[0..31, 0..31] of lreal;
 		scale, sum_val, off_sum, lambda_max: lreal;
+		abs_elem: lreal;
 		apq, app, aqq, zeta, tan_rot, cos_rot, sin_rot, tmp: lreal;
 		converged: bool;
 	end
@@ -208,7 +209,10 @@ function Matrix_norm_spectral: lreal
 				eno := false;
 				return;
 			end_if;
-			scale := max(scale, abs(a[i, j]));
+			// Sysmac Studio rejects a function call as an argument of max / min
+			// ("the combination of input parameter types is invalid"), so the inner call is separate.
+			abs_elem := abs(a[i, j]);
+			scale := max(scale, abs_elem);
 		end_for;
 	end_for;
 	if scale = 0.0 then

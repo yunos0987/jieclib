@@ -31,6 +31,7 @@ DEFINE_CONFIGURATION(
 
 TEST_S(test_stats_chi_square_pdf)
 	var
+		subnormal_min, subnormal_x: lreal;
 		result: lreal;
 		result1: lreal;
 		result2: lreal;
@@ -120,14 +121,21 @@ TEST_S(test_stats_chi_square_pdf)
 
 	// Fact: A density above the largest LREAL is an error; a large one that fits is returned.
 		// Act
-		result := Stats_chi_square_pdf(x:=4.9406564584124654e-324, df:=3.0e-15, eno=>result_eno);
+		// Sysmac Studio rejects a subnormal literal ("the value is out of range"), so the smallest
+		// subnormal 2^-1074 is computed at run time: 2^-1022 (the smallest normal) / 2^52, which is exact.
+		subnormal_min := 2.2250738585072014e-308;
+		subnormal_min := subnormal_min / 4503599627370496.0;
+		result := Stats_chi_square_pdf(x:=subnormal_min, df:=3.0e-15, eno=>result_eno);
 		// Assert
 		// The densities are 3.0e308 here and 5e309 below.
 		EXPECT_FALSE(result_eno);
 		EXPECT_NEAR(0.0, result, 0.0);
-		result := Stats_chi_square_pdf(x:=1.0e-320, df:=1.0e-10, eno=>result_eno);
+		// x = 1.0e-320 = 2024 * 2^-1074 and 1.0e-310 = 20240225330731 * 2^-1074 (exact).
+		subnormal_x := 2024.0 * subnormal_min;
+		result := Stats_chi_square_pdf(x:=subnormal_x, df:=1.0e-10, eno=>result_eno);
 		EXPECT_FALSE(result_eno);
-		result := Stats_chi_square_pdf(x:=1.0e-310, df:=0.5, eno=>result_eno);
+		subnormal_x := 20240225330731.0 * subnormal_min;
+		result := Stats_chi_square_pdf(x:=subnormal_x, df:=0.5, eno=>result_eno);
 		// Reference: 130-digit evaluation of the definition with lgamma (Python decimal).
 		EXPECT_TRUE(result_eno);
 		EXPECT_NEAR(7.33434653971532301e231, result, 7.4e221);
@@ -143,6 +151,7 @@ END_TEST_S
 TEST_S(test_stats_chi_square_cdf)
 	var arg, arg2: lreal; ok: bool; end
 	var
+		subnormal_min: lreal;
 		result: lreal;
 		cdf1: lreal;
 		cdf2: lreal;
@@ -281,12 +290,16 @@ TEST_S(test_stats_chi_square_cdf)
 
 	// Fact: When x / 2 underflows to 0 (x = 4.9e-324), the CDF is the leading term of the series, not 0.
 		// Act
-		arg2 := Stats_chi_square_cdf(x:=4.9406564584124654e-324, df:=1.0e-17, eno=>ok);
+		// Sysmac Studio rejects a subnormal literal ("the value is out of range"), so the smallest
+		// subnormal 2^-1074 is computed at run time: 2^-1022 (the smallest normal) / 2^52, which is exact.
+		subnormal_min := 2.2250738585072014e-308;
+		subnormal_min := subnormal_min / 4503599627370496.0;
+		arg2 := Stats_chi_square_cdf(x:=subnormal_min, df:=1.0e-17, eno=>ok);
 		// Assert
 		// Reference: 130-digit evaluation of the series (Python decimal).
 		EXPECT_TRUE(ok);
 		EXPECT_NEAR(0.999999999999996277, arg2, 1.0e-10);
-		arg2 := Stats_chi_square_cdf(x:=4.9406564584124654e-324, df:=1.0, eno=>ok);
+		arg2 := Stats_chi_square_cdf(x:=subnormal_min, df:=1.0, eno=>ok);
 		EXPECT_TRUE(ok);
 		EXPECT_NEAR(1.77350488860362726e-162, arg2, 1.8e-172);
 
@@ -301,6 +314,7 @@ END_TEST_S
 TEST_S(test_stats_chi_square_ppf)
 	var arg, arg2: lreal; ok: bool; end
 	var
+		subnormal_min: lreal;
 		p90: lreal;
 		p95: lreal;
 		x: lreal;
@@ -475,8 +489,13 @@ TEST_S(test_stats_chi_square_ppf)
 		// Assert
 		// Reference: 45-digit evaluation of the defining series (Python decimal).
 		// The spacing of LREAL at 1e-320 is 4.9e-324.
+		// Sysmac Studio rejects a subnormal literal ("the value is out of range"), so the expected value
+		// and the tolerance are multiples of 2^-1074 = 2^-1022 (the smallest normal) / 2^52, computed at run time:
+		// 1.14596481045188458e-320 rounds to 2319 * 2^-1074, and the tolerance is 4 * 2^-1074 (2.0e-323).
+		subnormal_min := 2.2250738585072014e-308;
+		subnormal_min := subnormal_min / 4503599627370496.0;
 		EXPECT_TRUE(ok);
-		EXPECT_NEAR(1.14596481045188458e-320, arg2, 2.0e-323);
+		EXPECT_NEAR(2319.0 * subnormal_min, arg2, 4.0 * subnormal_min);
 
 	// Fact: The quantile keeps its relative precision for a small p with df below 1.
 		// Arrange

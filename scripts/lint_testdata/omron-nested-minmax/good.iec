@@ -1,0 +1,26 @@
+(*{doc Calls around max, min and limit, not in their arguments.}*)
+function Lint_nested_minmax_good: lreal
+	var_input
+		(*{doc A value.}*)
+		first: lreal;
+		(*{doc Another value.}*)
+		second: lreal;
+	end
+	var
+		values: array[0..1] of lreal;
+		abs_second: lreal;
+		result: lreal;
+		message: string;
+	end
+	// max(first, abs(second)) is rejected by Sysmac Studio.
+	(* min(first, sqrt(second)) too. *)
+	message := 'max(first, abs(second))';
+	values[0] := first;
+	abs_second := abs(second);
+	result := max(first, abs_second) * 2.0;
+	result := abs(max(first, second));
+	result := max(values[0], (first + second) * (first - second));
+	result := limit(0.0, -(first), 1.0);
+	result := min(result, abs_second);
+	Lint_nested_minmax_good := result;
+end

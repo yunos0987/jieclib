@@ -43,6 +43,8 @@ _EXPECTED = {
     ('no-continue', 'bad.iec'): 1,
     ('no-c-comment', 'bad.iec'): 1,
     ('test-fact', 'bad.iec'): 2,
+    ('omron-nested-minmax', 'bad.iec'): 5,
+    ('omron-subnormal-literal', 'bad.iec'): 4,
     ('parse', 'bad_comment.iec'): 1,
     ('parse', 'bad_nested.iec'): 1,
 }
@@ -90,6 +92,23 @@ class RuleTest(unittest.TestCase):
             'src/lint_testdata/no-continue/bad.iec:12: error: no-continue: '
             'continue is not supported in the OMRON environment',
             findings[0].format())
+
+    def test_nested_minmax_reports_the_outer_call_once(self):
+        # max(a, max(b, abs(c))): the outer max has a call (max), and so has the inner one (abs).
+        code = lint.Scan('x := MAX(a, max(b, abs(c)));\ny := max(a, b) * min(c, d);\n').code
+        self.assertEqual([(5, 'MAX', 'max'), (12, 'max', 'abs')],
+                         lint._nested_minmax_calls(code, set()))
+
+    def test_nested_minmax_ignores_keywords_members_and_macro_names(self):
+        code = lint.Scan('x := max(a, not (b)); y := fb.max(abs(c)); z := MAX(abs(d));\n').code
+        self.assertEqual([], lint._nested_minmax_calls(code, {'MAX'}))
+
+    def test_subnormal_literal_threshold(self):
+        # 2^-1022 itself is normal; anything nonzero below it is subnormal (or underflows to 0).
+        code = lint.Scan('a := 2.2250738585072014e-308; b := 2.2e-308; c := 0.0e-400; '
+                         'd := 1e-400; e := 16#1E; f := 1_0.0e-320;\n').code
+        self.assertEqual(['2.2e-308', '1e-400', '1_0.0e-320'],
+                         [lit for _, lit in lint._subnormal_literals(code)])
 
     def test_doc_missing_applies_only_to_src(self):
         text = 'function F1: dint\n\tF1 := 1;\nend\n'

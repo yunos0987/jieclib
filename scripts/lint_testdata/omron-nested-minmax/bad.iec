@@ -1,0 +1,23 @@
+(*{doc The larger absolute value of x and y.}*)
+{#define LINT_LARGER(x, y) max(abs(x), y)}
+
+(*{doc Calls in the arguments of max, min and limit.}*)
+function Lint_nested_minmax_bad: lreal
+	var_input
+		(*{doc A value.}*)
+		first: lreal;
+		(*{doc Another value.}*)
+		second: lreal;
+	end
+	var
+		result: lreal;
+	end
+	result := max(first, abs(second));
+	result := min(
+		first,
+		sqrt(second));
+	result := limit(0.0, abs(first), 1.0);
+	result := max(first, max(second, 0.0));
+	result := LINT_LARGER(first, second);
+	Lint_nested_minmax_bad := result;
+end

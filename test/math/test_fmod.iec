@@ -19,7 +19,12 @@ DEFINE_CONFIGURATION(
 TEST_S(test_fmod)
 	var
 		ok: bool;
+		subnormal_min: lreal;
 	end
+	// Sysmac Studio rejects a subnormal literal ("the value is out of range"), so the smallest
+	// subnormal 2^-1074 is computed at run time: 2^-1022 (the smallest normal) / 2^52, which is exact.
+	subnormal_min := 2.2250738585072014e-308;
+	subnormal_min := subnormal_min / 4503599627370496.0;
 	// Fact: fmod is exact even when dividend / divisor is rounded.
 		// Arrange/Act/Assert
 	EXPECT_EQ_LREAL(0.09999999999999953, Math_fmod(dividend:=5.3, divisor:=0.1));
@@ -50,7 +55,7 @@ TEST_S(test_fmod)
 
 	// Fact: Subnormal values are exact: fmod(3m, 2m) = m for the smallest subnormal m.
 		// Arrange/Act/Assert
-	EXPECT_EQ_LREAL(5e-324, Math_fmod(dividend:=1.5e-323, divisor:=1e-323));
+	EXPECT_EQ_LREAL(subnormal_min, Math_fmod(dividend:=3.0 * subnormal_min, divisor:=2.0 * subnormal_min));
 
 	// Fact: divisor = 0 is an error.
 		// Arrange

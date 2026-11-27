@@ -75,6 +75,7 @@
 - 処理を速くしました（結果は変わりません）。jier での計測で、`Stats_covariance_matrix` は 1000 行 × 8 列で約 5 倍（列ごとの平均を 1 回だけ計算し、対称な半分だけを計算します）、`Stats_median` は要素数が偶数のとき約 2 倍（`Stats_select_kth` が作業用の配列に残す整列済みの並びを使います。この並びを `Stats_select_kth` の説明に明記しました）、`Stats_quantiles`・`Stats_iqr`・`Stats_quartiles_desc` は約 3 倍（並べ替えを 1 回にしました）です。
 - `scripts/run_tests.py --output-dir` が、コンパイルの前に古い XML を消すようにしました。jiecc が XML を書かなかったときに、前回の XML が残っていて成功に見えることがありました。
 - 添字の範囲の検査と配列の要素の参照を、1 つの `and` / `or` の式に書いていた箇所を、検査の後で参照する形に直しました。ST は `and` / `or` の右側を評価しないことを保証しないので、両側を評価する PLC では範囲の外の要素を読んでいました。対象は `rle_encode`（`src/compress/rle.iec`）、`Stats_mode`（`src/stats/descriptive/mode.iec`）、`Stats_rankdata`（`src/stats/sequences/rank.iec`）、コンテナのテンプレート `linkedlist`・`linkedhashmap`・`linkedhashset` です。結果は変わりません。
+- Sysmac Studio で `Matrix_norm_spectral`・`Matrix_svd_decompose`・`Matrix_eigenvalue_compute`・`Vector_angle_from_cross_product`・`String_lastIndexOf` がビルドできなかった不具合を直しました。`max` / `min` の引数に関数の呼び出し（`max(scale, abs(a[i, j]))`、`max(0, min(position, l))` など）を書いていたため、「入力パラメータの型の組み合わせが不正です」になっていました。内側の呼び出しを一時変数に入れてから渡します。結果は変わりません。
 
 ### その他 / Other
 
@@ -98,6 +99,7 @@
 - `src/sys_conv.iec` に、JiecUnit の `sys/sys_conv.iec` にある注記 2 つを戻しました（動作は変わりません）。
 - `scripts/run_tests.py` は、jiecc が終了コード 0 で終わっても XML を書いていなければ、コンパイルの失敗とみなします（これまでは `--output-dir` を付けたときだけでした）。
 - CONTRIBUTING.md に、CI が動く条件（`develop` への直接の push では動かない）を書きました。
+- Sysmac Studio がビルドで拒む 2 つの書き方を、`scripts/lint.py` の規則（どちらもエラー）にしました。`omron-nested-minmax` は `max` / `min` / `limit` の引数の中の関数の呼び出しを、`omron-subnormal-literal` は非正規化数の実数リテラル（0 でなく、絶対値が `2.2250738585072014e-308` より小さい。Sysmac Studio は「値が範囲外です」で拒む）を検出します。テストの同じ箇所も直しました。`test/fft/test_transform.iec`・`test/linalg/decomposition/test_svd.iec` は `max` の中の `abs` を一時変数に入れ、`test/math/`（`fmod`・`sign`・`trunc`）と `test/stats/distributions/`（カイ二乗分布・特殊関数）は、非正規化数の引数・期待値・許容幅を、実行時に 2^-1074（`2.2250738585072014e-308 / 4503599627370496.0`）の整数倍として計算します。値は元のリテラルと同じで、確かめる内容は変わりません。
 - この節の修正は、jier（Jiecc 9.6.0）で確かめました。Sysmac Studio と KV Studio では確かめていません。
 
 ## [6.0.0] - 2026-11-15

@@ -31,6 +31,7 @@ function Svd_residual_for_test: lreal
 	var_temp
 		row, col, idx, last: dint;
 		usv, utu, vtv, expected, worst: lreal;
+		abs_diff: lreal;
 	end
 	last := upper_bound(s, 1);
 	worst := 0.0;
@@ -49,9 +50,14 @@ function Svd_residual_for_test: lreal
 			else
 				expected := 0.0;
 			end_if;
-			worst := max(worst, abs(usv - a[row, col]));
-			worst := max(worst, abs(utu - expected));
-			worst := max(worst, abs(vtv - expected));
+			// Sysmac Studio rejects a function call as an argument of max / min
+			// ("the combination of input parameter types is invalid"), so the inner call is separate.
+			abs_diff := abs(usv - a[row, col]);
+			worst := max(worst, abs_diff);
+			abs_diff := abs(utu - expected);
+			worst := max(worst, abs_diff);
+			abs_diff := abs(vtv - expected);
+			worst := max(worst, abs_diff);
 		end_for;
 	end_for;
 	Svd_residual_for_test := worst;
