@@ -12,10 +12,12 @@
   - 重みの和が 0 の `Stats_weighted_mean`、逆数の和が 0 の `Stats_harmonic_mean`、`n` が配列より大きい `Stats_rankdata`。
   - 正規でない配列（下限が 0 でない配列）: `Stats_wilcoxon_signed_rank`・`Stats_chi_square_independence`・`Stats_covariance_matrix`。これまでは受け付けていました。`Stats_t_test_paired`・`Stats_shapiro_wilk`・`Stats_sums_cumsum`・`Stats_mean_axis` は、範囲外の参照になっていたのをエラーにしました。
   - 定数の標本を渡した `Stats_test_pearson_correlation`（`Stats_pearson` のエラーを見ていませんでした）。
+  - 定数の標本を渡した `Stats_spearman`、2 つの群がどちらも定数（プールした標準偏差が 0）の `Stats_cohens_d`・`Stats_hedges_g`。これまでは 0 を `eno = true` で返していました（`Stats_pearson` に合わせました）。
+  - 正規でない配列を渡した `Stats_t_test_ind`。これまでは、誤った統計量を `eno = true` で返していました。`Stats_t_test_1samp`・`Stats_jarque_bera` は、内側の関数の失敗に頼らず、最初に検査します（結果は変わりません）。
   - 分布の関数が失敗したとき: 信頼区間（`Stats_ci_*`）、p 値（`Stats_p_value_*`）、t 検定、カイ二乗検定、Mann-Whitney、Wilcoxon、Jarque-Bera、Shapiro-Wilk、相関の検定。これまでは、失敗した値のまま結果を作っていました。
 - `Stats_quantile`（`src/stats/sequences/quantile.iec`）の type 1〜4 を、Hyndman and Fan (1996) の定義（R の `quantile(type=)` と同じ番号）に合わせました。これまでは定義と違う値を返していました（[1, 2, 3] の p = 0.5 で、type 2 が 3、type 3 が 2.5。正しくはどちらも 2）。type 7 は変わりません。type 5・6 は、これまでどおり対応していません。要素が 1 つのときも、対応していない type はエラーにします。
 - `Stats_rankdata`（`src/stats/sequences/rank.iec`）の `rank_type` 3（first）を、同じ値に出現順で別々の順位を付ける動作にしました（これまでは min と同じでした）。0〜3 以外の `rank_type` はエラーにします。
-- t 検定（`Stats_t_test_1samp`・`Stats_t_test_ind`・`Stats_t_test_paired`）の `ci_lower`・`ci_upper` を、両側 95 % の信頼区間（t 分布の 97.5 % 点 × 標準誤差）にしました。これまでは、自由度によらず ±2.0 × 標準誤差でした。
+- t 検定（`Stats_t_test_1samp`・`Stats_t_test_ind`・`Stats_t_test_paired`）の `ci_lower`・`ci_upper` を、両側 95 % の信頼区間（t 分布の 97.5 % 点 × 標準誤差）にしました。これまでは、自由度によらず ±2.0 × 標準誤差でした。信頼水準は、新しい入力 `conf_level`（省略時 0.95）で変えられます。0 より大きく 1 より小さい値でなければ `eno = false` にします。引数を位置で渡している呼び出しは、`conf_level` を足さないとコンパイルできません（名前で渡している呼び出しは、そのままで 95 % です）。
 - 分布と特殊関数（`src/stats/distributions/`）の精度を上げました。結果は 7 桁目以降が変わります（これまでの `Stats_erf` は誤差が約 1e-7、`Stats_gamma`・`Stats_lgamma` は係数が 2 つ欠けていました）。これに伴い、p 値なども同じ桁で変わります。
   - `Stats_erf`・`Stats_erfc` は、級数と連分数で計算します（`Stats_erfc` は 1 - erf ではなく直接計算します）。`Stats_normal_cdf` は `Stats_erfc` を使います。
   - `Stats_normal_ppf`・`Stats_chi_square_ppf`・`Stats_student_t_ppf` は、収束を確かめる反復に変えました。これまでは、裾で大きく外れていました（`Stats_normal_ppf(1e-6)` が -4.50。正しくは -4.753424）。
@@ -29,12 +31,14 @@
 - `Vector_angle_from_cross_product`（`src/vector/dot.iec`）は、0 から π の角度を返します（`atan2(|a × b|, a・b)`）。これまでは `asin` を使っていて、鈍角が鋭角になっていました（3π/4 が π/4）。ノルムが 1e-15 未満のベクトルはエラーにしていましたが、成分がすべて 0 のときだけエラーにします。
 - 乱数（`src/random/`）。
   - `Xorshift32_init` は、種 0 を `eno = false` にします（出力がすべて 0 になるため）。
+  - `LFSR32_init` は、`poly` が 0 のとき `eno = false` にし、状態を変えません（最初の 32 ビットの後、出力がすべて 0 になるため）。
   - `MersenneTwister_initByArray` は、`seeds_length` が 1 から配列の要素数の範囲にないとき `eno = false` にします。種は配列の下限から読みます。
   - 初期化していない `MersenneTwister_t` は、参照実装（mt19937ar.c）と同じく、種 5489 で初期化してから乱数を返します。これまでは 0 を返し続けていました。
 - エンコーディングと圧縮（`src/encoding/`・`src/compress/`）。
   - `base64decode`・`base64url_decode` の `offset` は、`dat` の下限からの位置です（`base64encode` と同じ）。これまでは絶対の添字として使っていたので、下限が 0 でない配列では、書く位置が変わります。出力が `dat` に収まらないとき、`offset` が負のときは `eno = false` にします。`base64decode` は、パディングのない入力（`'QQ'` など）を復号し、4 文字の組の 1 文字目で終わる入力（`'QUJDQ='` など）を `eno = false` にします。
   - `huffman_decode` は、ヘッダーを検査し、符号長が 32 を超える、`length` が 260 未満、元の長さが `dst` に収まらない、符号長が接頭符号にならないとき `eno = false` にします。`huffman_encode` は、`length` が -1 未満のときと、空の入力（`length = -1` で `offset` が末尾）を `eno = false` にします。
   - `bcd_encode` は、値が `digits` 桁に収まらないとき `eno = false` にし、`dat` に書きません。これまでは、桁数が奇数のときに余分な桁を書いていました（1234 を 3 桁で 12 34）。`bcd_decode` は、結果が DINT を超えるとき `eno = false` にします。
+  - `bcd_encode` は、`digits` が `dat` の `offset` 以降のバイト数の 2 倍を超えるとき `eno = false` にします。これまでは、`digits := 2147483647` が桁あふれで真を返し、何も書きませんでした。`bcd_encode`・`bcd_decode` は、`offset` が極端に大きいときも、範囲外の参照にならず `eno = false` にします。
 - コンテナ（`src/container/`）。
   - `RingBuffer` の `init` は、`buf_size` が 0 以下のとき `eno = false` にします。`enqueue`・`dequeue` は、`buf_size` が要素の配列より大きいとき、添字が範囲外のときに `eno = false` にします。要素は、配列の下限から数えた位置に置きます。
   - `RingBuffer_t` の `r_idx` は 0 から `buf_size - 1`、`w_idx` は `r_idx` から `r_idx + buf_size` に収まります（これまでは増え続け、約 2^31 回で桁あふれしました）。個数は `w_idx - r_idx`、要素の位置は `(r_idx + k) mod buf_size` のままです。以前の版が作った状態（保持変数など）は、初期化し直してください。
@@ -42,6 +46,11 @@
   - `HashMap_equals` は、個数が同じでキーが違うとき、`eno = true` で偽を返します。これまでは `eno = false` でした。
 - `String_indexOf`・`String_lastIndexOf`（`src/string_lib/string_lib.iec`）は、検索する文字列が空のとき、位置を 0 から文字列の長さの範囲に丸めます（JavaScript と同じ）。これまでは、範囲外の位置や負の位置をそのまま返していました。
 - `Array_copy_x`（`src/array/copy_template.iec`）は、`n` が -1 未満のとき、添字が末尾の 1 つ先を超えるときに、`eno = false` で 0 を返します。これまでは -1 を `eno = true` で返すことがありました。
+- 重複していた公開の POU と、使われていない型を削除しました。
+  - `Stats_variance_two_pass`（`src/stats/descriptive/variance.iec`）: `Stats_variance_ddof` と同じ処理でした。`Stats_variance_ddof` に変えてください（引数は同じです）。
+  - `Vector_utils_normalize`（`src/vector/utils.iec`）: `Vector_normalize_l2`（`src/vector/norms.iec`）と同じ処理でした。`Vector_normalize_l2(vector, result)` に変えてください。`tolerance` の入力はありません（しきい値は 1e-15 です）。
+  - 型 `Stats_welford_state`（`src/stats/sequences/accumulate.iec`）: どこからも使われていませんでした。
+- 使っていない include を削除しました。`src/linalg/`・`src/vector/` の 19 ファイルと `src/stats/descriptive/arithmetic_mean.iec` は `math/floor.iec` を、`src/stats/` の `mean.iec`・`mad.iec`・`mode.iec`・`accumulate.iec`・`rank.iec`・`correlation.iec` は、使っていない `array/copy.iec`・`array/sort.iec`・`sort_select.iec`・`variance.iec` を取り込まなくなりました。これらのファイルを include するだけで `Math_floor`・`Stats_sorted_copy`・`Stats_select_kth` などを使っていたコードは、定義しているファイルを自分で include してください。
 
 ### 修正 / Fixed
 
@@ -61,6 +70,13 @@
 - Pull Request の L4 の欄が、keyence を宣言したファイルが include するファイル（`sys.iec` など）を変更したときにも要ることを、CONTRIBUTING.md とテンプレートに書きました（`scripts/check_pr_body.py` の動作は変わりません）。
 - 上の修正ごとにテストを足しました。README.md に、`Matrix_eigenvalue_compute` が対称行列を前提にすること、`Matrix_norm_spectral` の大きさの上限、ringbuffer の `buf_size` の条件を書きました。`samples/ringbuffer_recent_values/README.md` から、添字が桁あふれする注意を消しました。
 - `test/encoding/test_base64.iec` の、ASCII でない文字列リテラルを使う確認は、jier のときだけ行います（PLC の開発環境では確かめていません）。
+- `base64decode`・`base64url_decode` の説明に、復号が途中で失敗したとき、そこまでに復号したバイトが `dat` に残ることを書きました（動作は変わりません）。`Xorshift32_t`・`LFSR32_t` の説明に、初期化していない状態では 0 を返し続けることを書きました。
+- `src/array/array.iec` から、どのターゲットでも使われない分岐（`_JIECC` が未定義のときの定義）を削除しました。`src/stats/`・`src/linalg/` の使っていない局所変数を削除しました。動作は変わりません。
+- テストを直しました。p 値などの許容幅が広かった確認（Jarque-Bera、相関の検定、`test_mad.iec`）を 1e-9 にしました。`test/test_sys_conv.iec` は、コメントにしていた確認（`lreal_to_string`、負の時間の `time_to_literal`）を動く形で戻し、定数どうしの比較と、古い JiecUnit 向けの条件を消しました。
+- README.md の hashset・stack の例に、利用者が用意する `Dint_equals`・`Dint_hash` の定義と、`HashSetCapacity` を足しました（これまでの例は、そのままではコンパイルできませんでした）。
+- `docs/roadmap.md` を、未決の事項（D-1・D-9・D-10）だけにしました。済んだ計画は、この変更履歴と Git の履歴にあります。
+- 5.0.0 の節の件数の誤りを直しました（日本語のコメント・doc プラグマ 1,139 → 1,138、キーエンスの名前の制約 54 → 35）。4.0.0 の「既知の問題」に、5.0.0 で解消したことを書きました。
+- `main` 宛ての Pull Request（リリース）では、`lint-baseline` の検査をしません（`pr-body` と同じ扱い。`.github/workflows/pr-checks.yml`）。
 - この節の修正は、jier（Jiecc 9.6.0）で確かめました。Sysmac Studio と KV Studio では確かめていません。
 
 ## [6.0.0] - 2026-11-15
@@ -122,7 +138,7 @@
 - 対応ターゲットの宣言を整理しました。ソースとテストで食い違っていた `keyence` の宣言を外しました（`src/array/array.iec`・`src/array/sort.iec`、`test/math/test_floor.iec`・`test/math/test_atan2.iec`、`test/test_sys.iec`・`test/test_sys_conv.iec`）。KV Studio で確かめた記録がないためです。確かめた後で、ソースとテストの両方に宣言を戻します。CI は、これらを keyence ではコンパイルしなくなります。
 - README.md に「対応ターゲット」の節を設け、ライブラリごとの宣言の表（`scripts/target_table.py` で作り、CI が一致を確かめる）と、開発環境で確かめた結果の表を載せました。三菱電機（mitsubishi）には対応しないことを明記しました。
 - lint に `target-consistency`（同じライブラリのソースとテストで、宣言したターゲットが同じ）を追加しました。
-- `scripts/lint.py` を追加しました。CONTRIBUTING.md と AGENTS.md の規約のうち、ソースを読んで判定できるもの（キーワードなどの小文字、doc プラグマの書き方・引用符・有無、`continue` と `/* */` の禁止、コメントの英語、テストの `// Fact:`）を検査します。既存の警告（日本語のコメント・doc プラグマ 1,139 件、`// Fact:` のないテスト 273 件）は `scripts/lint_baseline.json` に一覧として記録し、一覧にない警告だけを失敗にします。`scripts/test_lint.py` がその単体テストです。
+- `scripts/lint.py` を追加しました。CONTRIBUTING.md と AGENTS.md の規約のうち、ソースを読んで判定できるもの（キーワードなどの小文字、doc プラグマの書き方・引用符・有無、`continue` と `/* */` の禁止、コメントの英語、テストの `// Fact:`）を検査します。既存の警告（日本語のコメント・doc プラグマ 1,138 件、`// Fact:` のないテスト 273 件）は `scripts/lint_baseline.json` に一覧として記録し、一覧にない警告だけを失敗にします。`scripts/test_lint.py` がその単体テストです。
 - 規約に合わせて、既存のソースを直しました。動作は変わりません。
   - 大文字のキーワードと真理値（`OR` 2 か所、`TRUE` 2 か所）と、大文字の標準関数の名前（`COS`・`SQRT`・`SIN`・`LN`・`EXP`・`ASIN` の 18 か所）を小文字にしました。
   - doc プラグマの書き方を `(*{doc ...}*)` に揃えました（`{doc ...}`・`{doc: ...}`・`(*{doc: ...}*)` の 49 か所。6 ファイル）。生成される XML の `Documentation` は変わりません。
@@ -136,7 +152,7 @@
   - 既定の `--max-cycles` を 100000 から 2000 に下げました。JiecUnit v7.0.0 ではテストが終わると jier が止まるので、`--max-cycles` は `halt` に届かないテストを止めるための上限です。
   - `[========] Running N tests.` の数と、実行したテストの数が合わないとき（周期数が足りないとき）も、失敗と判定するようにしました。
   - `--output-dir DIR`（生成した XML を残す）を追加しました。
-- `scripts/lint.py` に `--xml-dir DIR` を追加しました。`run_tests.py --compile-only --output-dir DIR` でコンパイルした XML を読み、テンプレートが作る名前も含めて、名前と型の規則（`left` などの予約語、`p_` の接頭辞、可変長配列は `var_in_out` だけ、構造体を返す関数、エイリアス型、64 バイトを超える POU 名、キーエンスの名前の制約）を検査します（`scripts/lint_xml.py`）。既存のコードの違反は、キーエンスの名前の制約の 54 件（警告。`scripts/lint_baseline.json` に記録）だけです。CI の `compile` ジョブが、コンパイルの後にこの検査を行います。
+- `scripts/lint.py` に `--xml-dir DIR` を追加しました。`run_tests.py --compile-only --output-dir DIR` でコンパイルした XML を読み、テンプレートが作る名前も含めて、名前と型の規則（`left` などの予約語、`p_` の接頭辞、可変長配列は `var_in_out` だけ、構造体を返す関数、エイリアス型、64 バイトを超える POU 名、キーエンスの名前の制約）を検査します（`scripts/lint_xml.py`）。既存のコードの違反は、キーエンスの名前の制約の 35 件（警告。`scripts/lint_baseline.json` に記録）だけです。CI の `compile` ジョブが、コンパイルの後にこの検査を行います。
 - テストのない公開の POU を検出する `scripts/pou_inventory.py` を追加しました。CI の `compile` ジョブが、コンパイルした XML で検査します。今テストのない 31 個（array の dint 版 8 個、stats の 16 個、random の 2 個、`Console_print`、`hex_nibble`、恒等変換 3 個）は、理由と一緒に `scripts/pou_inventory_allow.txt` に載せました。
 - 乱数の分布のテスト `test/random/test_random_distribution.iec` を追加しました。各生成器の `nextIntInRange`・`nextRealInRange`・`nextBernoulli`・`nextGaussian`・`nextExponential`・`nextPoisson` について、固定したシードで 10,000 個を生成し、標本平均・標本分散・出現回数（カイ二乗）が理論値の許容幅に収まることを確かめます。このテストは jier でも実行できます。jier では 10,000 個で 669 秒かかるため、`_JIER` のときだけ 200 個にし、許容幅を同じ式（同じ 5 シグマ・1.0e-6 の水準）で計算し直しています。PLC のターゲットでは 10,000 個のままです。
 - JiecUnit の `TEST_M`（複数の周期にわたるテスト）が jier で動くことを確かめるテスト `test/test_jiecunit_test_m.iec` を追加しました。
@@ -154,6 +170,7 @@
 ### 既知の問題 / Known issues
 
 - jier（`jiecc --run`）でテストを実行すると、`test/` の 83 ファイルが失敗します。幅なしの `shl` / `shr` は `UNDEFINED_SYMBOL` で止まり、dint の `max` / `min` は `cannot marshal Python int ... LREAL` で止まります。Jiecc 8.0.0 でも同じ結果になるため、今回の変更による退行ではありません。PLC ベンダーの環境向けのコンパイルには影響しません。このため、CI の run ジョブが失敗しても、ライブラリが壊れているとは限りません。Jiecc の型推論が完成するまで、対応を保留しています。
+  - 注記: この問題は 5.0.0 以降には当てはまりません。5.0.0 から、CI の `run` ジョブは全テストを jier で実行し、1 つでも失敗すると CI を失敗にします（5.0.0 の「その他」）。
 
 ### その他 / Other
 

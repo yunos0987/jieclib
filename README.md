@@ -375,8 +375,32 @@ HashMapベースの集合です。
 | `copy` | コピー |
 
 生成例（dint要素）:
+
+`Dint_equals` と `Dint_hash` は、JiecLib にはありません。利用者が用意する関数です。等価判定の関数は、要素を 2 つ受け取り `bool` を返します。ハッシュの関数は、要素を 1 つ受け取り `udint` を返します。テンプレートを取り込む位置より前に定義します。`HashSetElementEqualsFunction` を省くと、`=` で比べます。
+
 ```
+{#include <sys.iec>}
+{#include <sys_conv.iec>}
+
+function Dint_equals: bool
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		lhs: dint;
+		rhs: dint;
+	end
+	Dint_equals := lhs = rhs;
+end
+
+function Dint_hash: udint
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		self: dint;
+	end
+	Dint_hash := dword_to_udint(dint_to_dword(self));
+end
+
 {#define HashSetName myset}
+{#define HashSetCapacity 256}
 {#define HashSetElementType dint}
 {#define HashSetElementEqualsFunction Dint_equals}
 {#define HashSetElementHashFunction Dint_hash}
@@ -447,6 +471,9 @@ LinkedHashMapベースの挿入順を維持する集合です。`LinkedHashSetAc
 | `copy` | コピー |
 
 生成例（dint要素）:
+
+`Dint_equals` と `Dint_hash` は、利用者が用意する関数です。定義の例は、[hashset](#hashsethashset_template) の生成例にあります。どちらのマクロも省けます。`StackElementEqualsFunction` を省くと `=` で比べ、`StackElementHashFunction` を省くと `hash` を生成しません。
+
 ```
 {#define StackName dint}
 {#define StackCapacity 64}
@@ -856,7 +883,7 @@ IEC 61131-10 XML生成コマンド: `jiecc ./src/vector/vector.iec -I./src -o ./
   * `Vector_distance_l1` / `Vector_distance_l2` / `Vector_distance_linf`: 距離
   * `Vector_is_unit`: 単位ベクトル判定
 * **ユーティリティ**（[utils.iec](./src/vector/utils.iec)）
-  * `Vector_utils_is_regular` / `Vector_utils_is_zero` / `Vector_utils_normalize`: 補助関数
+  * `Vector_utils_is_regular` / `Vector_utils_is_zero`: 補助関数
 
 ## 利用例（samples）
 
