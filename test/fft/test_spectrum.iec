@@ -16,10 +16,6 @@
  * and the phase 0.4 at bin 3 for cos(2 pi 3 n / 16 + 0.4).
  *)
 {#include <jiecunit.iec>}
-{#if _JIECUNIT and (_JIECUNIT_VER < 402)}
-	{#error This test requires JiecUnit 4.2 or later.}
-{#endif}
-
 {#include <fft/fft.iec>}
 {#include <vector/arithmetic.iec>}
 

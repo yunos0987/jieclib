@@ -6,10 +6,6 @@
  * The expected values come from start_value + (end_value - start_value) * ratio.
  *)
 {#include <jiecunit.iec>}
-{#if _JIECUNIT and (_JIECUNIT_VER < 402)}
-	{#error This test requires JiecUnit 4.2 or later.}
-{#endif}
-
 {#include <math/lerp.iec>}
 
 {#ifdef _TEST_}

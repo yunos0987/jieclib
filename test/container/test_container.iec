@@ -5,10 +5,6 @@
  * $ jiecc ./test/container/test_container.iec -I./src -I./vendor/jiecunit -D_TEST_ -o ./test/container/test_container.xml -t keyence
  *)
 {#include <jiecunit.iec>}
-{#if _JIECUNIT and (_JIECUNIT_VER < 402)}
-	{#error This test requires JiecUnit 4.2 or later.}
-{#endif}
-
 {#ifdef _TEST_}
 DEFINE_CONFIGURATION(
 	_JIEC_TESTNAMES_LIST_(

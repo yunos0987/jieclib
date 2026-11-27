@@ -13,10 +13,6 @@
  *   gain = sum(w) / L.
  *)
 {#include <jiecunit.iec>}
-{#if _JIECUNIT and (_JIECUNIT_VER < 402)}
-	{#error This test requires JiecUnit 4.2 or later.}
-{#endif}
-
 {#include <fft/window.iec>}
 
 {#ifdef _TEST_}

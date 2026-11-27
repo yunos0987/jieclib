@@ -16,10 +16,6 @@
  * below, for N = 1 (complex only), 2, 4, 8 and 64.
  *)
 {#include <jiecunit.iec>}
-{#if _JIECUNIT and (_JIECUNIT_VER < 402)}
-	{#error This test requires JiecUnit 4.2 or later.}
-{#endif}
-
 {#include <fft/transform.iec>}
 
 {#ifdef _TEST_}

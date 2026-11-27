@@ -1,5 +1,5 @@
 (*
- * Statistical tests of the random distributions (roadmap PR-6).
+ * Statistical tests of the random distributions.
  * $ cd <JiecLib Project Root>
  * $ jiecc ./test/random/test_random_distribution.iec -I. -I./src -I./vendor/jiecunit -D_TEST_ -o ./test/random/test_random_distribution.xml -t omron
  *
@@ -35,10 +35,6 @@
  * and the literals are those of the formulas with N = 10000.
  *)
 {#include <jiecunit.iec>}
-{#if _JIECUNIT and (_JIECUNIT_VER < 402)}
-	{#error This test requires JiecUnit 4.2 or later.}
-{#endif}
-
 {#include <random/mersenne_twister.iec>}
 {#include <random/xorshift32.iec>}
 {#include <random/lcg.iec>}

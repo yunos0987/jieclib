@@ -5,10 +5,6 @@
  * $ jiecc ./test/container/linkedhashset/test_linkedhashset.iec -I./src -I./vendor/jiecunit -D_TEST_ -o ./test/container/linkedhashset/test_linkedhashset.xml -t keyence
  *)
 {#include <jiecunit.iec>}
-{#if _JIECUNIT_VER < 402}
-	{#error "This test requires JiecUnit 4.2 or later."}
-{#endif}
-
 {#include "linkedhashset_dint.iec"}
 {#include "linkedhashset_dint_collision.iec"}
 {#include "linkedhashset_string.iec"}

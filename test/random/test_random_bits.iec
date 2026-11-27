@@ -1,6 +1,6 @@
 (*
  * Tests of MersenneTwister_next and Xorshift32_next with a number of bits
- * (roadmap PR-7).
+ *.
  * $ cd <JiecLib Project Root>
  * $ jiecc ./test/random/test_random_bits.iec -I. -I./src -I./vendor/jiecunit -D_TEST_ -o ./test/random/test_random_bits.xml -t omron
  *
@@ -17,10 +17,6 @@
  * does not support, so this test runs on the PLC environments only.
  *)
 {#include <jiecunit.iec>}
-{#if _JIECUNIT and (_JIECUNIT_VER < 402)}
-	{#error This test requires JiecUnit 4.2 or later.}
-{#endif}
-
 {#include <random/mersenne_twister.iec>}
 {#include <random/xorshift32.iec>}
 

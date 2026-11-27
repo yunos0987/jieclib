@@ -1,6 +1,6 @@
 (*
  * Tests of the p-value functions of src/stats/inference/tests/test_core.iec
- * (roadmap PR-7).
+ *.
  * $ cd <JiecLib Project Root>
  * $ jiecc ./test/stats/inference/tests/test_p_values.iec -I. -I./src -I./vendor/jiecunit -D_TEST_ -o ./test/stats/inference/tests/test_p_values.xml -t omron
  *
@@ -16,10 +16,6 @@
  * error of 1.0e-4 would accept a wrong small p-value.
  *)
 {#include <jiecunit.iec>}
-{#if _JIECUNIT and (_JIECUNIT_VER < 402)}
-	{#error This test requires JiecUnit 4.2 or later.}
-{#endif}
-
 {#include <stats/inference/tests/test_core.iec>}
 
 {#ifdef _TEST_}

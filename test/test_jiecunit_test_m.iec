@@ -1,15 +1,11 @@
 (*
  * Checks that a TEST_M test of JiecUnit runs over several cycles and keeps
- * its variables between the cycles (roadmap PR-6). The tests of signal and
+ * its variables between the cycles. The tests of signal and
  * control use TEST_M.
  * $ cd <JiecLib Project Root>
  * $ jiecc ./test/test_jiecunit_test_m.iec -I. -I./src -I./vendor/jiecunit -D_TEST_ -o ./test/test_jiecunit_test_m.xml -t omron
  *)
 {#include <jiecunit.iec>}
-{#if _JIECUNIT and (_JIECUNIT_VER < 402)}
-	{#error This test requires JiecUnit 4.2 or later.}
-{#endif}
-
 {#ifdef _TEST_}
 DEFINE_CONFIGURATION(
 	_JIEC_TESTNAMES_LIST_(

@@ -5,10 +5,6 @@
  * $ jiecc ./test/container/dequeue/test_dequeue.iec -I./src -I./vendor/jiecunit -D_TEST_ -o ./test/container/dequeue/test_dequeue.xml -t keyence
  *)
 {#include <jiecunit.iec>}
-{#if _JIECUNIT_VER < 402}
-	{#error "This test requires JiecUnit 4.2 or later."}
-{#endif}
-
 {#include "dequeue_int.iec"}
 {#include "dequeue_string_caseinsensitive.iec"}
 

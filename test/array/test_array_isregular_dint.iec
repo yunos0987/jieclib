@@ -1,6 +1,6 @@
 (*
  * Tests of the dint versions of Array_isRegular, Array_isRegular2d and
- * Array_isRegular2d_x (roadmap PR-7). They check the facts of the lreal
+ * Array_isRegular2d_x. They check the facts of the lreal
  * tests in test_array.iec with dint arrays.
  * $ cd <JiecLib Project Root>
  * $ jiecc ./test/array/test_array_isregular_dint.iec -I./src -I./vendor/jiecunit -D_TEST_ -o ./test/array/test_array_isregular_dint.xml -t omron
@@ -9,10 +9,6 @@
  * support, so this test runs on the PLC environments only.
  *)
 {#include <jiecunit.iec>}
-{#if _JIECUNIT and (_JIECUNIT_VER < 402)}
-	{#error This test requires JiecUnit 4.2 or later.}
-{#endif}
-
 {#include <array/array.iec>}
 
 {#ifdef _TEST_}

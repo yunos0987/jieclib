@@ -6,10 +6,6 @@
  * The expected values come from the definition (Python round() for these values).
  *)
 {#include <jiecunit.iec>}
-{#if _JIECUNIT and (_JIECUNIT_VER < 402)}
-	{#error This test requires JiecUnit 4.2 or later.}
-{#endif}
-
 {#include <math/round_half_even.iec>}
 
 {#ifdef _TEST_}

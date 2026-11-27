@@ -1,7 +1,6 @@
 (*
  * Tests of the basic statistics of src/stats/stats.iec (sampleSize, sum,
- * mean, ...), which call the Stats_* functions of descriptive/ (roadmap
- * PR-7).
+ * mean, ...), which call the Stats_* functions of descriptive/.
  * $ cd <JiecLib Project Root>
  * $ jiecc ./test/stats/test_stats_basic.iec -I. -I./src -I./vendor/jiecunit -D_TEST_ -o ./test/stats/test_stats_basic.xml -t omron
  *
@@ -19,10 +18,6 @@
  * environments only.
  *)
 {#include <jiecunit.iec>}
-{#if _JIECUNIT and (_JIECUNIT_VER < 402)}
-	{#error This test requires JiecUnit 4.2 or later.}
-{#endif}
-
 {#include <stats/stats.iec>}
 
 {#ifdef _TEST_}

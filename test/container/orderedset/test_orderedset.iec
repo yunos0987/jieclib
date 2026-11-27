@@ -5,10 +5,6 @@
  * $ jiecc ./test/container/orderedset/test_orderedset.iec -I./src -I./vendor/jiecunit -D_TEST_ -o ./test/container/orderedset/test_orderedset.xml -t keyence
  *)
 {#include <jiecunit.iec>}
-{#if _JIECUNIT_VER < 402}
-	{#error "This test requires JiecUnit 4.2 or later."}
-{#endif}
-
 {#include "orderedset_dint.iec"}
 {#include "orderedset_dint_collision.iec"}
 {#include "orderedset_string.iec"}
