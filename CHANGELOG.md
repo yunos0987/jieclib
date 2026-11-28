@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [7.0.0] - 2026-11-28
+
 ### 互換性に影響する変更 / Breaking changes
 
 - `src/encoding/json_string.iec` の `json_escape`・`json_unescape` で、`\f` を改ページ（0x0C）に対応させました（RFC 8259）。これまでは垂直タブ（0x0B）に対応させていました。`json_escape` は、0x0C を `\f`、0x0B を `\u000B` にします。`json_unescape` は、`\f` を 0x0C にします。
