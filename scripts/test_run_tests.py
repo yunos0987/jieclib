@@ -11,7 +11,6 @@ Usage:
 import io
 import os
 import shutil
-import subprocess
 import sys
 import tempfile
 import textwrap
@@ -363,11 +362,53 @@ class CompileItemTest(unittest.TestCase):
         self.assertTrue(os.path.isfile(xml))
 
     def test_failure_removes_the_xml(self):
-        xml = os.path.join(self.outdir, 'omron', 'x', 'sample.xml')
         _write(self.tmp, 'out/omron/x/sample.xml', 'stale')
         ok, detail, xml = self.compile('function Broken: dint\n\tBroken := ;\nend_function\n')
         self.assertFalse(ok)
         self.assertFalse(os.path.exists(xml))
+
+
+class CompileWithoutXmlTest(unittest.TestCase):
+    """A compile that exits with 0, prints no error and writes no XML is a failure."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.outdir = os.path.join(self.tmp, 'out')
+        os.makedirs(self.outdir)
+        self.original = run_tests._execute
+
+    def tearDown(self):
+        run_tests._execute = self.original
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def compile(self, keep, write_xml):
+        item = run_tests.Item('x/sample.iec', os.path.join(self.tmp, 'x', 'sample.iec'),
+                              'src', ['omron'])
+
+        def fake_execute(cmd, cwd, timeout):
+            if write_xml:
+                _write(self.tmp, 'written.xml', '<Project/>')
+                shutil.copyfile(os.path.join(self.tmp, 'written.xml'), cmd[cmd.index('-o') + 1])
+            return 0, ''
+
+        run_tests._execute = fake_execute
+        return run_tests.compile_item('jiecc', self.tmp, item, 'omron', self.outdir, 5,
+                                      keep=keep)
+
+    def test_no_xml_in_the_temporary_directory_is_a_failure(self):
+        ok, detail, warnings = self.compile(keep=False, write_xml=False)
+        self.assertFalse(ok)
+        self.assertIn('jiecc did not write', detail[0])
+
+    def test_no_xml_in_the_output_directory_is_a_failure(self):
+        ok, detail, warnings = self.compile(keep=True, write_xml=False)
+        self.assertFalse(ok)
+        self.assertIn('jiecc did not write', detail[0])
+
+    def test_a_written_xml_passes(self):
+        for keep in (False, True):
+            ok, detail, warnings = self.compile(keep=keep, write_xml=True)
+            self.assertTrue(ok, detail)
 
 
 # A JiecUnit test file with one test; BODY is replaced by the statements.

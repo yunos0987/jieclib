@@ -3,10 +3,6 @@
  * $ jiecc ./test/encoding/test_json_string.iec -I. -I./src -I./vendor/jiecunit -D_TEST_ -o ./test/encoding/test_json_string.xml -t omron
  *)
 {#include <jiecunit.iec>}
-{#if _JIECUNIT and (_JIECUNIT_VER < 402)}
-	{#error This test requires JiecUnit 4.2 or later.}
-{#endif}
-
 {#include <encoding/json_string.iec>}
 
 {#ifdef _TEST_}
@@ -55,9 +51,9 @@ TEST_S(test_json_escape)
 		// Act/Assert
 	EXPECT_EQ_STRING('\n', json_escape(txt:='$0A'));
 
-	// Fact: Vertical tab (0x0B) is escaped as \f.
+	// Fact: Form feed (0x0C) is escaped as \f.
 		// Act/Assert
-	EXPECT_EQ_STRING('\f', json_escape(txt:='$0B'));
+	EXPECT_EQ_STRING('\f', json_escape(txt:='$0C'));
 
 	// Fact: Carriage return (0x0D) is escaped as \r.
 		// Act/Assert
@@ -75,9 +71,9 @@ TEST_S(test_json_escape)
 		// Act/Assert
 	EXPECT_EQ_STRING('\u0007', json_escape(txt:='$07'));
 
-	// Fact: Form feed (0x0C) is escaped as \u000C.
+	// Fact: Vertical tab (0x0B) has no shorthand and is escaped as \u000B.
 		// Act/Assert
-	EXPECT_EQ_STRING('\u000C', json_escape(txt:='$0C'));
+	EXPECT_EQ_STRING('\u000B', json_escape(txt:='$0B'));
 
 	// Fact: Unit separator (0x1F) is escaped as \u001F.
 		// Act/Assert
@@ -133,9 +129,9 @@ TEST_S(test_json_unescape)
 		// Act/Assert
 	EXPECT_EQ_STRING('$0A', json_unescape(txt:='\n'));
 
-	// Fact: \f unescapes to vertical tab (0x0B).
+	// Fact: \f unescapes to form feed (0x0C).
 		// Act/Assert
-	EXPECT_EQ_STRING('$0B', json_unescape(txt:='\f'));
+	EXPECT_EQ_STRING('$0C', json_unescape(txt:='\f'));
 
 	// Fact: \r unescapes to carriage return (0x0D).
 		// Act/Assert

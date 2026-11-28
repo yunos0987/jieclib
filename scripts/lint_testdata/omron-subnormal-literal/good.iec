@@ -1,0 +1,19 @@
+(*{doc Normal LREAL literals, and a subnormal value computed at run time.}*)
+function Lint_subnormal_literal_good: lreal
+	var
+		result: lreal;
+		x1e5: lreal;
+		message: string;
+	end
+	// 5e-324 is the smallest subnormal LREAL.
+	(* 1.0e-310 too. *)
+	message := '5e-324';
+	result := 2.2250738585072014e-308;
+	result := result / 4503599627370496.0;
+	result := 0.0;
+	result := 0.0e-400;
+	result := 1.0e-300;
+	result := dword_to_lreal(16#1E);
+	x1e5 := 1.0e5;
+	Lint_subnormal_literal_good := result + x1e5;
+end

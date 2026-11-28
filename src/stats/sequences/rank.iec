@@ -7,25 +7,29 @@
 
 {#include <sys.iec>}
 {#include <array/array.iec>}
-{#include <array/copy.iec>}
-{#include <array/sort.iec>}
 
-(*{doc サンプルの順位を得る。
-dataの順位をrankに格納する。
-rank_type: 0=average, 1=min, 2=max, 3=first
-@inout data サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@input n 先頭n個を使用する。
-  デフォルト値: -1
-@input rank_type 順位の付け方。
-  デフォルト値: 0
-@inout rank 作業配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@inout work1 作業配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@inout work2 作業配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@error 入力値が不正な場合。}*)
+(*{doc Rank the sample data.
+The rank of data[k] (1 for the smallest value) is stored in rank[k].
+@inout data Array of the sample data.
+  It must be a regular array (lower bound 0, 1 or more elements).
+@input n Number of leading elements to use. -1 uses all the elements.
+  0 or more than the number of elements is an error.
+  Default: -1
+@input rank_type Ranks given to equal values (ties).
+	0: average. The mean of the ranks the tied values span.
+	1: min. The smallest of those ranks.
+	2: max. The largest of those ranks.
+	3: first. Distinct ranks in the order the values appear in data
+	   (method ordinal of scipy.stats.rankdata).
+	Any other value is an error.
+  Default: 0
+@inout rank Array that receives the ranks.
+  It must be a regular array with at least as many elements as are used.
+@inout work1 Work array.
+  It must be a regular array with at least as many elements as are used.
+@inout work2 Work array.
+  It must be a regular array with at least as many elements as are used.
+@error The input is invalid (arrays, n or rank_type).}*)
 function Stats_rankdata
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -82,7 +86,12 @@ function Stats_rankdata
 			actual_n := ndata;
 		end_if;
 
-		if actual_n < 1 then
+		if (actual_n < 1) or (actual_n > ndata) then
+			eno := false;
+			return;
+		end_if;
+
+		if (rank_type < 0) or (rank_type > 3) then
 			eno := false;
 			return;
 		end_if;
@@ -102,7 +111,11 @@ function Stats_rankdata
 			tmpd := work1[i];
 			tmpi := work2[i];
 			j := i - 1;
-			while (j >= 0) and (work1[j] > tmpd) do
+			// The element is read only after the range check: ST does not guarantee short-circuit evaluation.
+			while j >= 0 do
+				if not (work1[j] > tmpd) then
+					exit;
+				end_if;
 				work1[j + 1] := work1[j];
 				work2[j + 1] := work2[j];
 				j := j - 1;
@@ -115,7 +128,10 @@ function Stats_rankdata
 		i := 0;
 		while i < actual_n do
 			start := i;
-			while (i + 1 < actual_n) and (work1[i + 1] = work1[i]) do
+			while i + 1 < actual_n do
+				if not (work1[i + 1] = work1[i]) then
+					exit;
+				end_if;
 				i := i + 1;
 			end_while;
 			endp := i; // inclusive
@@ -126,11 +142,17 @@ function Stats_rankdata
 				rank_value := dint_to_lreal(start + 1);
 			2: // max rank
 				rank_value := dint_to_lreal(endp + 1);
-			3: // first rank (same as min in this context)
+			3: // first rank: set per element below
 				rank_value := dint_to_lreal(start + 1);
 			end_case;
 			for j := start to endp do
-				rank[work2[j]] := rank_value;
+				if rank_type = 3 then
+					// The insertion sort is stable, so tied values are
+					// still in the order they appear in data.
+					rank[work2[j]] := dint_to_lreal(j + 1);
+				else
+					rank[work2[j]] := rank_value;
+				end_if;
 			end_for;
 			i := i + 1;
 		end_while;

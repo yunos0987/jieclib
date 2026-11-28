@@ -350,7 +350,10 @@ function String_indexOf: dint
 			String_indexOf := -1;
 		end_if;
 	else
-		String_indexOf := p;
+		// An empty search string is found at the position, which is clamped
+		// to the length (as String.prototype.indexOf of JavaScript does).
+		l := len(self);
+		String_indexOf := min(p, l);
 	end_if;
 end
 
@@ -366,6 +369,7 @@ function String_lastIndexOf: dint
 		i: dint;
 		l, m: dint;
 		start_pos: dint;
+		clamped: dint;
 		segment: STRING;
 	end
 	l := len(self);
@@ -384,7 +388,12 @@ function String_lastIndexOf: dint
 		end_if;
 		String_lastIndexOf := -1;
 	else
-		String_lastIndexOf := min(position, l);
+		// An empty search string is found at the position, which is clamped
+		// to 0..length (as String.prototype.lastIndexOf of JavaScript does).
+		// Sysmac Studio rejects a function call as an argument of max / min
+		// ("the combination of input parameter types is invalid"), so the inner call is separate.
+		clamped := min(position, l);
+		String_lastIndexOf := max(0, clamped);
 	end_if;
 end
 

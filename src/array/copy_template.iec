@@ -51,13 +51,16 @@
 
 (*{doc Copy n elements from src starting at src_index into dst starting at dst_index.
 If n is -1, copy all remaining elements of src from src_index.
+An index may be one past the upper bound of its array when nothing is copied
+(n is 0, or n is -1 with src_index one past the upper bound of src).
 @inout src Source array.
 @input src_index Starting index in src.
 @inout dst Destination array.
 @input dst_index Starting index in dst.
 @input n Number of elements to copy; -1 copies to end of src.
-@return Number of elements actually copied.
-@error If any index is out of bounds or n exceeds available space.}*)
+@return Number of elements actually copied (0 on an error).
+@error If any index is out of bounds (below the lower bound or more than one past the upper bound),
+  n is below -1, or n exceeds available space.}*)
 function Array_copy_x: dint
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -83,23 +86,27 @@ function Array_copy_x: dint
 		dst_i_0, dst_i_1: dint;
 		src_i, dst_i, actual_n: dint;
 	end
-	src_i_0 := lower_bound(src, 1);
-	if src_index < src_i_0 then
+	if n < -1 then
 		eno := false;
 		return;
 	end_if;
+	src_i_0 := lower_bound(src, 1);
 	src_i_1 := upper_bound(src, 1);
+	if (src_index < src_i_0) or (src_index > src_i_1 + 1) then
+		eno := false;
+		return;
+	end_if;
 	if n > src_i_1 - src_index + 1 then
 		eno := false;
 		return;
 	end_if;
 
 	dst_i_0 := lower_bound(dst, 1);
-	if dst_index < dst_i_0 then
+	dst_i_1 := upper_bound(dst, 1);
+	if (dst_index < dst_i_0) or (dst_index > dst_i_1 + 1) then
 		eno := false;
 		return;
 	end_if;
-	dst_i_1 := upper_bound(dst, 1);
 	if n > dst_i_1 - dst_index + 1 then
 		eno := false;
 		return;

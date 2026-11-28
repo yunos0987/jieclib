@@ -3,10 +3,6 @@
  * $ jiecc ./test/stats/distributions/discrete/test_poisson.iec -I./src -I./vendor/jiecunit -D_TEST_ -o ./test/stats/distributions/discrete/test_poisson.xml -t omron
  *)
 {#include <jiecunit.iec>}
-{#if _JIECUNIT and (_JIECUNIT_VER < 402)}
-	{#error This test requires JiecUnit 4.2 or later.}
-{#endif}
-
 {#include <stats/distributions/discrete/poisson.iec>}
 
 {#ifdef _TEST_}
@@ -20,53 +16,64 @@ DEFINE_CONFIGURATION(
 )
 {#endif}
 
+// Expected values: lambda^k / k! and its sums in exact rational arithmetic
+// (Python fractions), multiplied by exp(-lambda) with 130 digits (Python decimal).
+// They are written with 18 significant digits and are the values for the
+// arguments as written in decimal, not for their rounding to LREAL (the two
+// differ by up to 2e-14 of the value). Each tolerance is 10 times the error
+// measured on jier, rounded up to a power of ten, and at least 1e-10 of the
+// expected value (1e-10 absolute where the expected value is 0 or an operand
+// is of order 1), so that a PLC whose math functions differ from jier by a
+// few ulp still passes.
+
 {#define EPS 1.0e-6}
 
 // Stats_poisson_pmf: Probability mass function
 TEST_S(test_stats_poisson_pmf)
+	var ok: bool; end
 	var result: lreal; end
 	var pmf1, pmf2: lreal; end
 		// ========== Basic cases (lambda=3) ==========
 
 		// P(k=0|λ=3) = e^-3 ≈ 0.0498
 		result := Stats_poisson_pmf(k:=0, lambda:=3.0);
-		EXPECT_NEAR(0.049787068367863944, result, EPS);
+		EXPECT_NEAR(0.049787068367863943, result, 1.0e-11);
 
 		// P(k=2|λ=3) = (3^2 * e^-3) / 2! ≈ 0.2240
 		result := Stats_poisson_pmf(k:=2, lambda:=3.0);
-		EXPECT_NEAR(0.22404456893517831, result, 1.0e-4);
+		EXPECT_NEAR(0.224041807655387743, result, 1.0e-10);
 
 		// P(k=3|λ=3) = (3^3 * e^-3) / 3! ≈ 0.2240 (mode)
 		result := Stats_poisson_pmf(k:=3, lambda:=3.0);
-		EXPECT_NEAR(0.22404456893517831, result, 1.0e-4);
+		EXPECT_NEAR(0.224041807655387743, result, 1.0e-10);
 
 		// P(k=5|λ=3) ≈ 0.1008
 		result := Stats_poisson_pmf(k:=5, lambda:=3.0);
-		EXPECT_NEAR(0.10081881344492458, result, 1.0e-4);
+		EXPECT_NEAR(0.100818813444924485, result, 1.0e-10);
 
 		// ========== Different lambda values ==========
 
 		// P(k=1|λ=1) = e^-1 ≈ 0.3679
 		result := Stats_poisson_pmf(k:=1, lambda:=1.0);
-		EXPECT_NEAR(0.36787944117144233, result, EPS);
+		EXPECT_NEAR(0.367879441171442322, result, 1.0e-10);
 
 		// P(k=5|λ=5) = (5^5 * e^-5) / 5! ≈ 0.1755
 		result := Stats_poisson_pmf(k:=5, lambda:=5.0);
-		EXPECT_NEAR(0.17546736976785068, result, EPS);
+		EXPECT_NEAR(0.175467369767850706, result, 1.0e-10);
 
 		// P(k=10|λ=10) ≈ 0.1251
 		result := Stats_poisson_pmf(k:=10, lambda:=10.0);
-		EXPECT_NEAR(0.12511003572113329, result, 1.0e-5);
+		EXPECT_NEAR(0.125110035721133299, result, 1.0e-10);
 
 		// ========== Edge cases ==========
 
 		// Small lambda: P(k=0|λ=0.5) = e^-0.5 ≈ 0.6065
 		result := Stats_poisson_pmf(k:=0, lambda:=0.5);
-		EXPECT_NEAR(0.6065306597126334, result, EPS);
+		EXPECT_NEAR(0.606530659712633424, result, 1.0e-10);
 
 		// Large k
 		result := Stats_poisson_pmf(k:=20, lambda:=15.0);
-		EXPECT_NEAR(0.04180399709930106, result, 1.0e-5);
+		EXPECT_NEAR(0.0418103050010645906, result, 1.0e-11);
 
 		// ========== Properties check ==========
 
@@ -79,25 +86,49 @@ TEST_S(test_stats_poisson_pmf)
 		pmf2 := Stats_poisson_pmf(k:=5, lambda:=5.0);
 		EXPECT_TRUE(pmf1 > 0.0);
 		EXPECT_TRUE(pmf2 > 0.0);
+
+	// Fact: The PMF does not overflow for a large k (k = 150, where 150! is above 1e262).
+		// Act
+		result := Stats_poisson_pmf(k:=150, lambda:=140.0, eno=>ok);
+		// Assert
+		// Reference: exact rational arithmetic and a 50-digit exp (Python decimal).
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(0.0229659531402237124, result, 1.0e-13);
+
+	// Fact: The PMF does not overflow for k = lambda = 1000.
+		// Act
+		result := Stats_poisson_pmf(k:=1000, lambda:=1000.0, eno=>ok);
+		// Assert
+		// Reference: exact rational arithmetic and a 50-digit exp (Python decimal).
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(0.0126146113487214997, result, 1.0e-12);
+
+	// Fact: P(X = 0) is exactly exp(-lambda), and it does not exceed 1 for a tiny lambda.
+		// Act
+		result := Stats_poisson_pmf(k:=0, lambda:=3.0);
+		// Assert
+		EXPECT_NEAR(exp(-3.0), result, 0.0);
+		EXPECT_NEAR(1.0, Stats_poisson_pmf(k:=0, lambda:=1.0e-20), 0.0);
 END_TEST_S
 
 // Stats_poisson_cdf: Cumulative distribution function
 TEST_S(test_stats_poisson_cdf)
+	var ok: bool; end
 	var result: lreal; end
 	var cdf1, cdf2, cdf3: lreal; end
 		// ========== Basic cases (lambda=3) ==========
 
 		// CDF at k=0
 		result := Stats_poisson_cdf(k:=0, lambda:=3.0);
-		EXPECT_NEAR(0.049787068367863944, result, 1.0e-4);
+		EXPECT_NEAR(0.049787068367863943, result, 1.0e-11);
 
 		// CDF at k=2
 		result := Stats_poisson_cdf(k:=2, lambda:=3.0);
-		EXPECT_NEAR(0.42319008112684353, result, 1.0e-4);
+		EXPECT_NEAR(0.423190081126843515, result, 1.0e-10);
 
 		// CDF at k=5
 		result := Stats_poisson_cdf(k:=5, lambda:=3.0);
-		EXPECT_NEAR(0.91608371872359129, result, 1.0e-4);
+		EXPECT_NEAR(0.916082057968696551, result, 1.0e-10);
 
 		// ========== Monotonicity check ==========
 
@@ -111,31 +142,62 @@ TEST_S(test_stats_poisson_cdf)
 
 		// CDF for lambda=1
 		result := Stats_poisson_cdf(k:=2, lambda:=1.0);
-		EXPECT_NEAR(0.91969860292860951, result, EPS);
+		EXPECT_NEAR(0.919698602928605804, result, 1.0e-10);
 
 		// CDF for lambda=5
 		result := Stats_poisson_cdf(k:=5, lambda:=5.0);
-		EXPECT_NEAR(0.61596060667361513, result, EPS);
+		EXPECT_NEAR(0.615960654833063117, result, 1.0e-10);
 
 		// CDF for lambda=10
 		result := Stats_poisson_cdf(k:=10, lambda:=10.0);
-		EXPECT_NEAR(0.58303975158170563, result, 1.0e-5);
+		EXPECT_NEAR(0.583039750192985507, result, 1.0e-10);
 
 		// ========== Edge cases ==========
 
 		// Small lambda
 		result := Stats_poisson_cdf(k:=1, lambda:=0.5);
-		EXPECT_NEAR(0.90979598956770974, result, EPS);
+		EXPECT_NEAR(0.909795989568950135, result, 1.0e-10);
 
 		// Large k approaches 1.0
 		result := Stats_poisson_cdf(k:=30, lambda:=10.0);
-		EXPECT_NEAR(0.99999999663605224, result, 1.0e-7);
+		EXPECT_NEAR(0.999999920162053401, result, 1.0e-10);
 
 		// ========== Properties check ==========
 
 		// CDF at k=0 equals PMF at k=0
 		result := Stats_poisson_cdf(k:=0, lambda:=2.0);
-		EXPECT_NEAR(Stats_poisson_pmf(k:=0, lambda:=2.0), result, 1.0e-6);
+		EXPECT_NEAR(Stats_poisson_pmf(k:=0, lambda:=2.0), result, 1.0e-10);
+
+	// Fact: The CDF does not underflow for a large lambda (exp(-800) is 0 in LREAL).
+		// Act
+		result := Stats_poisson_cdf(k:=800, lambda:=800.0, eno=>ok);
+		// Assert
+		// Reference: exact rational arithmetic and a 50-digit exp (Python decimal).
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(0.509401657999942393, result, 1.0e-11);
+
+	// Fact: The CDF keeps its relative precision in the lower tail.
+		// Act
+		result := Stats_poisson_cdf(k:=2, lambda:=50.0, eno=>ok);
+		// Assert
+		// Reference: exact rational arithmetic and a 50-digit exp (Python decimal).
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(2.50930355220105704e-19, result, 2.6e-30);
+
+	// Fact: The CDF is accurate to 1e-14 near 1.
+		// Act
+		result := Stats_poisson_cdf(k:=10, lambda:=3.0, eno=>ok);
+		// Assert
+		// Reference: exact rational arithmetic and a 50-digit exp (Python decimal).
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(0.999707663049352663, result, 1.0e-14);
+
+	// Fact: The CDF for lambda = 0 is 1.
+		// Act
+		result := Stats_poisson_cdf(k:=0, lambda:=0.0, eno=>ok);
+		// Assert
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(1.0, result, 0.0);
 END_TEST_S
 
 // Stats_poisson_mean: Mean of Poisson distribution
@@ -145,21 +207,21 @@ TEST_S(test_stats_poisson_mean)
 
 		// Mean = λ = 3.0
 		result := Stats_poisson_mean(lambda:=3.0);
-		EXPECT_NEAR(3.0, result, EPS);
+		EXPECT_NEAR(3.0, result, 1.0e-9);
 
 		// Mean = λ = 5.0
 		result := Stats_poisson_mean(lambda:=5.0);
-		EXPECT_NEAR(5.0, result, EPS);
+		EXPECT_NEAR(5.0, result, 1.0e-9);
 
 		// Mean = λ = 100.0
 		result := Stats_poisson_mean(lambda:=100.0);
-		EXPECT_NEAR(100.0, result, EPS);
+		EXPECT_NEAR(100.0, result, 1.0e-8);
 
 		// ========== Edge cases ==========
 
 		// Small lambda
 		result := Stats_poisson_mean(lambda:=0.5);
-		EXPECT_NEAR(0.5, result, EPS);
+		EXPECT_NEAR(0.5, result, 1.0e-10);
 
 		// Large lambda
 		result := Stats_poisson_mean(lambda:=1000.0);
@@ -168,13 +230,13 @@ TEST_S(test_stats_poisson_mean)
 		// ========== Various values ==========
 
 		result := Stats_poisson_mean(lambda:=1.5);
-		EXPECT_NEAR(1.5, result, EPS);
+		EXPECT_NEAR(1.5, result, 1.0e-9);
 
 		result := Stats_poisson_mean(lambda:=7.25);
-		EXPECT_NEAR(7.25, result, EPS);
+		EXPECT_NEAR(7.25, result, 1.0e-9);
 
 		result := Stats_poisson_mean(lambda:=50.0);
-		EXPECT_NEAR(50.0, result, EPS);
+		EXPECT_NEAR(50.0, result, 1.0e-8);
 END_TEST_S
 
 // Stats_poisson_variance: Variance of Poisson distribution
@@ -184,21 +246,21 @@ TEST_S(test_stats_poisson_variance)
 
 		// Variance = λ = 3.0
 		result := Stats_poisson_variance(lambda:=3.0);
-		EXPECT_NEAR(3.0, result, EPS);
+		EXPECT_NEAR(3.0, result, 1.0e-9);
 
 		// Variance = λ = 3.5
 		result := Stats_poisson_variance(lambda:=3.5);
-		EXPECT_NEAR(3.5, result, EPS);
+		EXPECT_NEAR(3.5, result, 1.0e-9);
 
 		// Variance = λ = 50.0
 		result := Stats_poisson_variance(lambda:=50.0);
-		EXPECT_NEAR(50.0, result, EPS);
+		EXPECT_NEAR(50.0, result, 1.0e-8);
 
 		// ========== Edge cases ==========
 
 		// Small lambda
 		result := Stats_poisson_variance(lambda:=0.5);
-		EXPECT_NEAR(0.5, result, EPS);
+		EXPECT_NEAR(0.5, result, 1.0e-10);
 
 		// Large lambda
 		result := Stats_poisson_variance(lambda:=1000.0);
@@ -207,9 +269,9 @@ TEST_S(test_stats_poisson_variance)
 		// ========== Property: Mean = Variance ==========
 
 		// For Poisson distribution, mean = variance
-		EXPECT_NEAR(Stats_poisson_mean(lambda:=7.0), Stats_poisson_variance(lambda:=7.0), EPS);
-		EXPECT_NEAR(Stats_poisson_mean(lambda:=15.5), Stats_poisson_variance(lambda:=15.5), EPS);
-		EXPECT_NEAR(Stats_poisson_mean(lambda:=100.0), Stats_poisson_variance(lambda:=100.0), EPS);
+		EXPECT_NEAR(Stats_poisson_mean(lambda:=7.0), Stats_poisson_variance(lambda:=7.0), 1.0e-9);
+		EXPECT_NEAR(Stats_poisson_mean(lambda:=15.5), Stats_poisson_variance(lambda:=15.5), 1.0e-8);
+		EXPECT_NEAR(Stats_poisson_mean(lambda:=100.0), Stats_poisson_variance(lambda:=100.0), 1.0e-8);
 END_TEST_S
 
 {#undef EPS}

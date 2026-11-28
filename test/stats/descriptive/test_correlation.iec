@@ -3,10 +3,6 @@
  * $ jiecc ./test/stats/descriptive/test_correlation.iec -I./src -I./vendor/jiecunit -D_TEST_ -o ./test/stats/descriptive/test_correlation.xml -t omron
  *)
 {#include <jiecunit.iec>}
-{#if _JIECUNIT and (_JIECUNIT_VER < 402)}
-	{#error This test requires JiecUnit 4.2 or later.}
-{#endif}
-
 {#include <stats/descriptive/correlation.iec>}
 
 {#ifdef _TEST_}
@@ -40,6 +36,9 @@ TEST_S(test_stats_pearson)
 	var x_p2: array[0..6] of lreal := [1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5]; end
 	var y_p2: array[0..6] of lreal := [3.0, 5.1, 7.2, 9.0, 11.1, 13.0, 15.2]; end
 	var result: lreal; end
+	var x_one: array[0..0] of lreal := [1.0]; end
+	var y_one: array[0..0] of lreal := [2.0]; end
+	var pearson_eno: bool; end
 		// Correlation perfect positive
 		result := Stats_pearson(x:=x_pos, y:=y_pos);
 		EXPECT_NEAR(1.0, result, EPS);
@@ -80,6 +79,23 @@ TEST_S(test_stats_pearson)
 		result := Stats_pearson(x:=x_p2, y:=y_p2);
 		EXPECT_GT_LREAL(result, 0.99);
 		EXPECT_LT_LREAL(result, 1.01);
+
+	// Fact: Fewer than 2 elements are an error (n = 1, n = 0, or arrays of one element).
+		// Act/Assert
+		result := Stats_pearson(x:=x_pos, y:=y_pos, n:=1, eno=>pearson_eno);
+		EXPECT_FALSE(pearson_eno);
+		result := Stats_pearson(x:=x_pos, y:=y_pos, n:=0, eno=>pearson_eno);
+		EXPECT_FALSE(pearson_eno);
+		result := Stats_pearson(x:=x_one, y:=y_one, eno=>pearson_eno);
+		EXPECT_FALSE(pearson_eno);
+
+	// Fact: Two elements are enough, and a constant sample is an error.
+		// Act/Assert
+		result := Stats_pearson(x:=x_pos, y:=y_neg, n:=2, eno=>pearson_eno);
+		EXPECT_TRUE(pearson_eno);
+		EXPECT_NEAR(-1.0, result, EPS);
+		result := Stats_pearson(x:=x_ident, y:=y_pos, n:=4, eno=>pearson_eno);
+		EXPECT_FALSE(pearson_eno);
 END_TEST_S
 
 TEST_S(test_stats_spearman)
@@ -102,6 +118,8 @@ TEST_S(test_stats_spearman)
 		rank_x_work, rank_y_work: array[0..9] of lreal;
 	end
 	var result: lreal; end
+	var x_s_const: array[0..4] of lreal := [3.0, 3.0, 3.0, 3.0, 3.0]; end
+	var result_eno: bool; end
 		// Spearman basic/monotonic
 		result := Stats_spearman(x:=x_pos, y:=y_spearman_basic, idx_x:=idx_x, idx_y:=idx_y, x_work:=x_work, y_work:=x_work, rank_x_work:=rank_x_work, rank_y_work:=rank_y_work);
 		EXPECT_NEAR(1.0, result, EPS);
@@ -119,6 +137,21 @@ TEST_S(test_stats_spearman)
 		EXPECT_NEAR(1.0, result, EPS);
 		result := Stats_spearman(x:=x_s_nonmono, y:=y_s_nonmono, idx_x:=idx_x, idx_y:=idx_y, x_work:=x_work, y_work:=y_work, rank_x_work:=rank_x_work, rank_y_work:=rank_y_work);
 		EXPECT_NEAR(-0.9, result, EPS);
+
+		// Fact: A constant sample (all ranks equal, undefined correlation) is an error, as in Stats_pearson.
+			// Act/Assert
+		result := Stats_spearman(x:=x_s_const, y:=x_pos, idx_x:=idx_x, idx_y:=idx_y, x_work:=x_work, y_work:=y_work, rank_x_work:=rank_x_work, rank_y_work:=rank_y_work, eno=>result_eno);
+		EXPECT_FALSE(result_eno);
+		result := Stats_spearman(x:=x_pos, y:=x_s_const, idx_x:=idx_x, idx_y:=idx_y, x_work:=x_work, y_work:=y_work, rank_x_work:=rank_x_work, rank_y_work:=rank_y_work, eno=>result_eno);
+		EXPECT_FALSE(result_eno);
+		result := Stats_pearson(x:=x_s_const, y:=x_pos, eno=>result_eno);
+		EXPECT_FALSE(result_eno);
+
+		// Fact: The same call with a sample that is not constant succeeds.
+			// Act
+		result := Stats_spearman(x:=x_pos, y:=y_spearman_basic, idx_x:=idx_x, idx_y:=idx_y, x_work:=x_work, y_work:=y_work, rank_x_work:=rank_x_work, rank_y_work:=rank_y_work, eno=>result_eno);
+			// Assert
+		EXPECT_TRUE(result_eno);
 END_TEST_S
 
 {#undef EPS}

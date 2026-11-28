@@ -4,10 +4,6 @@
  *)
 {#include <jiecunit.iec>}
 {#include <array/array.iec>}
-{#if _JIECUNIT and (_JIECUNIT_VER < 402)}
-	{#error This test requires JiecUnit 4.2 or later.}
-{#endif}
-
 {#ifdef _TEST_}
 DEFINE_CONFIGURATION(
 	_JIEC_TESTNAMES_LIST_(

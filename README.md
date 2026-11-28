@@ -9,9 +9,9 @@
 - [JiecLibに含まれるライブラリ](#jieclibに含まれるライブラリ)
   - [array](#array)
   - [bitset](#bitset)
-  - [control](#control)
   - [compress](#compress)
   - [container](#container)
+  - [control](#control)
   - [encoding](#encoding)
   - [fft](#fft)
   - [hash](#hash)
@@ -84,9 +84,9 @@ JiecLibは、<a href="https://www.graviness.com/iec_61131-3/">IEC 61131-3 ST言�
 
 * [Jiecc 9.4.0以降](https://www.graviness.com/iec_61131-3/jiecc.html#Header.Jiecc%E3%81%AE%E3%83%80%E3%82%A6%E3%83%B3%E3%83%AD%E3%83%BC%E3%83%89%E3%81%A8%E5%AE%9F%E8%A1%8C%E6%96%B9%E6%B3%95)
   * IEC 61131-3テキストをIEC 61131-10 XMLに変換するコマンドラインの無料ソフトウェアです。
-  * JiecLibのテスト（`test/`。JiecUnit v8.0.0を使います）の実行にも、Jiecc 9.4.0以降を使います。
+  * JiecLibのテスト（`test/`。JiecUnit v8.2.0を使います）の実行にも、Jiecc 9.4.0以降を使います。
   * Jiecc 9.4.0未満では、`{#error}`でコンパイルを止めます。
-  * Jiecc 9.4.0と9.6.0で、`python scripts/run_tests.py`のすべての検査が通ることを確認しています。
+  * Jiecc 9.4.0、9.6.0、9.8.0で、`python scripts/run_tests.py`のすべての検査が通ることを確認しています。
 * [Sysmac Studio](https://www.fa.omron.co.jp/products/family/3077/download/software.html)
   * 同梱のシミュレータでテスト可能です。必要に応じてPLC本体も入手してください。
 
@@ -102,7 +102,7 @@ $ cd jieclib
 $ git submodule update --init --recursive
 ```
 
-> 一部のライブラリは [JiecUnit](https://github.com/yunos0987/jiecunit) に依存しているため、サブモジュールの初期化が必要です。
+> サブモジュール（[JiecUnit](https://github.com/yunos0987/jiecunit)）は、`test/` のテストが使います。ライブラリ（`src/`）の XML を作るだけなら、初期化を省けます。
 
 2. 次のコマンドを実行します。事前に [jiecc.exe](https://www.graviness.com/iec_61131-3/jiecc.html#Header.Jiecc%E3%81%AE%E3%83%80%E3%82%A6%E3%83%B3%E3%83%AD%E3%83%BC%E3%83%89%E3%81%A8%E5%AE%9F%E8%A1%8C%E6%96%B9%E6%B3%95) を jieclib ディレクトリ直下におくか、jiecc があるディレクトリへパスを通しておいてください。
 
@@ -120,7 +120,7 @@ $ jiecc ./src/string_lib/string_lib.iec -I./src -o ./src/string_lib/string_lib.x
 
 [string_lib](./src/string_lib/string_lib.iec) に含まれるPOU群（`String_charAt`、`String_lower` など）がインポートされます。
 
-Jiecc を用意しない場合は、GitHub の [Releases](https://github.com/yunos0987/jieclib/releases) から、ターゲットごとの zip（`jieclib-X.Y.Z-omron.zip` など。4.1.0 以降）をダウンロードし、中の XML（例: `string_lib/string_lib.xml`）を取り込みます。各 XML は、そのライブラリが include するファイルの POU（`sys.iec` の `Console_*` など）も含むので、複数の XML を 1 つのプロジェクトに取り込むと、同じ POU が重なります。すでにある POU は、取り込みを省くか上書きしてください。テンプレートは zip に入っていません（マクロを選んで、Jiecc で具体化します）。
+Jiecc を用意しない場合は、GitHub の [Releases](https://github.com/yunos0987/jieclib/releases) から、ターゲットごとの zip（`jieclib-X.Y.Z-omron.zip` など。5.0.0 以降）をダウンロードし、中の XML（例: `string_lib/string_lib.xml`）を取り込みます。各 XML は、そのライブラリが include するファイルの POU（`sys.iec` の `Console_*` など）も含むので、複数の XML を 1 つのプロジェクトに取り込むと、同じ POU が重なります。すでにある POU は、取り込みを省くか上書きしてください。テンプレートは zip に入っていません（マクロを選んで、Jiecc で具体化します）。
 
 テンプレート（container など）の具体化の仕方と、プログラムからの使い方は、[利用例（samples）](#利用例samples) を参照してください。
 
@@ -375,8 +375,32 @@ HashMapベースの集合です。
 | `copy` | コピー |
 
 生成例（dint要素）:
+
+`Dint_equals` と `Dint_hash` は、JiecLib にはありません。利用者が用意する関数です。等価判定の関数は、要素を 2 つ受け取り `bool` を返します。ハッシュの関数は、要素を 1 つ受け取り `udint` を返します。テンプレートを取り込む位置より前に定義します。`HashSetElementEqualsFunction` を省くと、`=` で比べます。
+
 ```
+{#include <sys.iec>}
+{#include <sys_conv.iec>}
+
+function Dint_equals: bool
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		lhs: dint;
+		rhs: dint;
+	end
+	Dint_equals := lhs = rhs;
+end
+
+function Dint_hash: udint
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		self: dint;
+	end
+	Dint_hash := dword_to_udint(dint_to_dword(self));
+end
+
 {#define HashSetName myset}
+{#define HashSetCapacity 256}
 {#define HashSetElementType dint}
 {#define HashSetElementEqualsFunction Dint_equals}
 {#define HashSetElementHashFunction Dint_hash}
@@ -447,6 +471,9 @@ LinkedHashMapベースの挿入順を維持する集合です。`LinkedHashSetAc
 | `copy` | コピー |
 
 生成例（dint要素）:
+
+`Dint_equals` と `Dint_hash` は、利用者が用意する関数です。定義の例は、[hashset](#hashsethashset_template) の生成例にあります。どちらのマクロも省けます。`StackElementEqualsFunction` を省くと `=` で比べ、`StackElementHashFunction` を省くと `hash` を生成しません。
+
 ```
 {#define StackName dint}
 {#define StackCapacity 64}
@@ -467,6 +494,8 @@ FIFO形式のリングバッファです。`overwrite=true` で初期化する�
 | `init` | 初期化（容量と上書きモード指定） |
 | `enqueue` | 要素追加 |
 | `dequeue` | 要素取り出し |
+
+`init` の容量（`buf_size`）は、1 以上、要素の配列の大きさ以下にします。容量が範囲外のとき、`init`・`enqueue`・`dequeue` は `eno` を偽にします。
 
 テスト用XML生成コマンド: `jiecc ./test/container/ringbuffer/test_ringbuffer.iec -I./src -I./vendor/jiecunit -D_TEST_ -o ./test/container/ringbuffer/test_ringbuffer.xml -t omron`
 
@@ -659,14 +688,14 @@ IEC 61131-10 XML生成コマンド: `jiecc ./src/linalg/linalg.iec -I./src -o ./
   * [Matrix_vector_multiply](./src/linalg/matrix/arithmetic.iec): 行列とベクトルの乗算
   * [Matrix_inverse](./src/linalg/matrix/inverse.iec): 逆行列
   * [Matrix_determinant](./src/linalg/matrix/properties.iec) / [Matrix_trace](./src/linalg/matrix/properties.iec) / [Matrix_rank](./src/linalg/matrix/properties.iec): 行列式・トレース・ランク
-  * [Matrix_norm_frobenius](./src/linalg/matrix/properties.iec) / [Matrix_norm_spectral](./src/linalg/matrix/properties.iec) / [Matrix_norm_l1](./src/linalg/matrix/properties.iec) / [Matrix_norm_linf](./src/linalg/matrix/properties.iec): 行列ノルム
+  * [Matrix_norm_frobenius](./src/linalg/matrix/properties.iec) / [Matrix_norm_spectral](./src/linalg/matrix/properties.iec) / [Matrix_norm_l1](./src/linalg/matrix/properties.iec) / [Matrix_norm_linf](./src/linalg/matrix/properties.iec): 行列ノルム（`Matrix_norm_spectral` は、行数と列数の小さい方が 32 以下の行列）
 * **分解**
   * [Matrix_lu_decompose](./src/linalg/decomposition/lu.iec): LU分解
   * [Matrix_qr_decompose](./src/linalg/decomposition/qr.iec): QR分解
   * [Matrix_cholesky_decompose](./src/linalg/decomposition/cholesky.iec): コレスキー分解
   * [Matrix_svd_decompose](./src/linalg/decomposition/svd.iec): 特異値分解（SVD）
 * **固有値問題**
-  * [Matrix_eigenvalue_compute](./src/linalg/eigenvalue/eigenvalue.iec): 固有値計算
+  * [Matrix_eigenvalue_compute](./src/linalg/eigenvalue/eigenvalue.iec): 固有値計算（対称行列。対称でない行列はエラー）
   * [Matrix_eigenvector_compute](./src/linalg/eigenvalue/eigenvector.iec): 固有ベクトル計算
 * **連立方程式**
   * [Matrix_solve_gaussian](./src/linalg/solve/gaussian.iec): ガウス消去法
@@ -854,7 +883,7 @@ IEC 61131-10 XML生成コマンド: `jiecc ./src/vector/vector.iec -I./src -o ./
   * `Vector_distance_l1` / `Vector_distance_l2` / `Vector_distance_linf`: 距離
   * `Vector_is_unit`: 単位ベクトル判定
 * **ユーティリティ**（[utils.iec](./src/vector/utils.iec)）
-  * `Vector_utils_is_regular` / `Vector_utils_is_zero` / `Vector_utils_normalize`: 補助関数
+  * `Vector_utils_is_regular` / `Vector_utils_is_zero`: 補助関数
 
 ## 利用例（samples）
 
@@ -872,7 +901,7 @@ IEC 61131-10 XML生成コマンド: `jiecc ./src/vector/vector.iec -I./src -o ./
 
 ## JiecLib開発者向け
 
-JiecLibの一部のライブラリは [JiecUnit](https://github.com/yunos0987/jiecunit) に依存しています。外部依存の管理に Git submodule を使用します。
+JiecLibのテスト（`test/`）は [JiecUnit](https://github.com/yunos0987/jiecunit) に依存しています（ライブラリ `src/` は依存しません）。外部依存の管理に Git submodule を使用します。
 
 ### サブモジュール含むリポジトリのクローン方法
 

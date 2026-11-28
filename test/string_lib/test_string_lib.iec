@@ -5,10 +5,6 @@
  * $ jiecc ./test/string_lib/test_string_lib.iec -I./src -I./vendor/jiecunit -D_TEST_ -o ./test/string_lib/test_string_lib.xml -t keyence
  *)
 {#include <jiecunit.iec>}
-{#if _JIECUNIT and (_JIECUNIT_VER < 402)}
-	{#error This test requires JiecUnit 4.2 or later.}
-{#endif}
-
 {#include <string_lib/string_lib.iec>}
 
 {#ifdef _TEST_}
@@ -560,7 +556,7 @@ TEST_S(test_String_indexOf)
 	EXPECT_EQ_INT32(-1, String_indexOf('hello', 'hellO', 1));
 	EXPECT_EQ_INT32(-1, String_indexOf('hello', 'Hello', 1));
 	//
-	EXPECT_EQ_INT32(1, String_indexOf('', '', 1));
+	EXPECT_EQ_INT32(0, String_indexOf('', '', 1));
 	EXPECT_EQ_INT32(-1, String_indexOf('', 'a', 1));
 	// 2
 	EXPECT_EQ_INT32(2, String_indexOf('hello', '', 2));
@@ -597,7 +593,7 @@ TEST_S(test_String_indexOf)
 	EXPECT_EQ_INT32(-1, String_indexOf('hello', 'hellO', 2));
 	EXPECT_EQ_INT32(-1, String_indexOf('hello', 'Hello', 2));
 	//
-	EXPECT_EQ_INT32(2, String_indexOf('', '', 2));
+	EXPECT_EQ_INT32(0, String_indexOf('', '', 2));
 	EXPECT_EQ_INT32(-1, String_indexOf('', 'a', 2));
 	// 3
 	EXPECT_EQ_INT32(3, String_indexOf('hello', '', 3));
@@ -634,7 +630,7 @@ TEST_S(test_String_indexOf)
 	EXPECT_EQ_INT32(-1, String_indexOf('hello', 'hellO', 3));
 	EXPECT_EQ_INT32(-1, String_indexOf('hello', 'Hello', 3));
 	//
-	EXPECT_EQ_INT32(3, String_indexOf('', '', 3));
+	EXPECT_EQ_INT32(0, String_indexOf('', '', 3));
 	EXPECT_EQ_INT32(-1, String_indexOf('', 'a', 3));
 	// 4
 	EXPECT_EQ_INT32(4, String_indexOf('hello', '', 4));
@@ -671,7 +667,7 @@ TEST_S(test_String_indexOf)
 	EXPECT_EQ_INT32(-1, String_indexOf('hello', 'hellO', 4));
 	EXPECT_EQ_INT32(-1, String_indexOf('hello', 'Hello', 4));
 	//
-	EXPECT_EQ_INT32(4, String_indexOf('', '', 4));
+	EXPECT_EQ_INT32(0, String_indexOf('', '', 4));
 	EXPECT_EQ_INT32(-1, String_indexOf('', 'a', 4));
 	// 5
 	EXPECT_EQ_INT32(5, String_indexOf('hello', '', 5));
@@ -708,8 +704,14 @@ TEST_S(test_String_indexOf)
 	EXPECT_EQ_INT32(-1, String_indexOf('hello', 'hellO', 5));
 	EXPECT_EQ_INT32(-1, String_indexOf('hello', 'Hello', 5));
 	//
-	EXPECT_EQ_INT32(5, String_indexOf('', '', 5));
+	EXPECT_EQ_INT32(0, String_indexOf('', '', 5));
 	EXPECT_EQ_INT32(-1, String_indexOf('', 'a', 5));
+
+	// Fact: With an empty search string, a position beyond the end gives the length and never an index outside the string.
+		// Arrange/Act/Assert
+	EXPECT_EQ_INT32(5, String_indexOf('hello', '', 6));
+	EXPECT_EQ_INT32(5, String_indexOf('hello', '', 100));
+	EXPECT_EQ_INT32(0, String_indexOf('hello', '', -1));
 END_TEST_S
 
 TEST_S(test_String_lastIndexOf)
@@ -824,6 +826,16 @@ TEST_S(test_String_lastIndexOf)
 	//
 	EXPECT_EQ_INT32(0, String_lastIndexOf(self:='', searchString:='', position:=2));
 	EXPECT_EQ_INT32(-1, String_lastIndexOf(self:='', searchString:='a', position:=2));
+
+	// Fact: With an empty search string, a negative position gives 0 and never a negative index.
+		// Arrange/Act/Assert
+	EXPECT_EQ_INT32(0, String_lastIndexOf(self:='hello', searchString:='', position:=-1));
+	EXPECT_EQ_INT32(0, String_lastIndexOf(self:='hello', searchString:='', position:=-100));
+	EXPECT_EQ_INT32(0, String_lastIndexOf(self:='', searchString:='', position:=-1));
+
+	// Fact: With an empty search string, a position beyond the end gives the length.
+		// Arrange/Act/Assert
+	EXPECT_EQ_INT32(5, String_lastIndexOf(self:='hello', searchString:='', position:=6));
 END_TEST_S
 
 TEST_S(test_String_includes)

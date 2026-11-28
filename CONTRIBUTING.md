@@ -23,7 +23,7 @@ JiecLib への貢献に関心を持っていただき、ありがとうござい
 2. 変更する。コミットは、目的が分かる最小の単位にする。
 3. `python scripts/run_tests.py` を実行し、`All checks passed.` と表示されることを確認する。`python scripts/lint.py` を実行し、`Lint passed.` と表示されることを確認する（[テストの実行](#テストの実行)）。
 4. 利用者に関係する変更は、[CHANGELOG.md](CHANGELOG.md) の `[Unreleased]` 節に書く。
-5. Pull Request を作る。通常は `develop` を宛先にする。`main` への Pull Request は、`develop` からのリリースの取り込みに使う。本文は、テンプレート（`.github/pull_request_template.md`）の欄を埋める。`src/` を変更したときは Sysmac Studio のシミュレータでの実行（L3）の結果を、keyence を宣言したファイルを変更したときは KV Studio での実行（L4）の結果を書く（未実施なら理由を書く）。CI がこの欄の書式を確かめる。
+5. Pull Request を作る。通常は `develop` を宛先にする。`main` への Pull Request は、`develop` からのリリースの取り込みに使う。本文は、テンプレート（`.github/pull_request_template.md`）の欄を埋める。`src/` を変更したときは Sysmac Studio のシミュレータでの実行（L3）の結果を、keyence を宣言したファイル、またはそのファイルが include するファイル（`sys.iec` など）を変更したときは KV Studio での実行（L4）の結果を書く（未実施なら理由を書く）。CI がこの欄の書式を確かめる。 CI は、`main` と `develop` を宛先にした Pull Request と、`main` への push で動く（`.github/workflows/ci.yml` の `on:`）。`develop` への直接の push では動かないので、`develop` の変更は Pull Request を通す。
 6. リリースは、`main` のコミットにタグ `vX.Y.Z` を付けて行う（[バージョン管理](#バージョン管理)）。
 
 ## テストの実行
@@ -38,7 +38,7 @@ $ python scripts/run_tests.py
 `scripts/run_tests.py` は、次の 2 つを行います。
 
 - コンパイル: `src/` のライブラリと `samples/` の利用例（先頭コメントに `$ jiecc` のコマンド行があるファイル）と、`test/` のテスト（`DEFINE_CONFIGURATION` を含むファイル）を、先頭コメントの `-t` に書かれたターゲット（書かれていなければ `omron`）でコンパイルします。生成した XML は一時ディレクトリに出力し、終了時に削除します。
-- 実行: `test/` のテストを、jier（`jiecc --run`）で実行します。JiecUnit（v7.0.0 以降。今は v8.0.0）は、テストが終わると `halt` で jier を止めるので、`jiecc --run` は `--max-cycles` を待たずに終わり、終了コードはテストの結果を反映します（全テストが合格なら 0、失敗があれば 1）。終了コードが 0 で、JiecUnit の集計行（`[========] N tests ran.` など）が全テストの合格を示すときだけ、合格とします。
+- 実行: `test/` のテストを、jier（`jiecc --run`）で実行します。JiecUnit（v7.0.0 以降。今は v8.2.0）は、テストが終わると `halt` で jier を止めるので、`jiecc --run` は `--max-cycles` を待たずに終わり、終了コードはテストの結果を反映します（全テストが合格なら 0、失敗があれば 1）。終了コードが 0 で、JiecUnit の集計行（`[========] N tests ran.` など）が全テストの合格を示すときだけ、合格とします。
 - 実行の例外: ライブラリのテストを 1 つにまとめるファイル（自分では `TEST_S` / `TEST_M` を定義せず、テストファイルを `{#include "..."}` するだけのファイル。例: `test/container/test_container.iec`）は、まとめるファイルがすべて実行の対象にあるとき、コンパイルだけを行い、jier では実行しません（同じテストを 2 回実行しないため）。`SKIP run` の行に表示します。そのファイルだけを指定したときは実行します。PLC の環境で、全テストを一度に取り込むときに使います。
 
 どちらも、`jiecc` の出力に `error:` の行があれば失敗とみなします。すべて成功すると、最後に `All checks passed.` と表示されます。
@@ -75,7 +75,13 @@ $ python scripts/lint.py src/math test/math
 
 `src/`・`test/`・`samples/` の `.iec` を読み、違反を `<path>:<line>: error: <規則>: <説明>`（警告は `warning:`）の形で 1 行ずつ出力します。違反がなければ、最後に `Lint passed.` と表示されます。規則の一覧は `scripts/lint.py` の先頭のコメントにあります。キーワードなどの小文字の規則では、`{#define}` で定義したマクロの名前（`STRING` など）と、`.` の後のメンバーの名前は検査しません。マクロの名前は、どのファイルで定義したものでも、すべてのファイルで検査の対象外になります。
 
-- エラーの規則（キーワードなどを小文字で書く、doc プラグマを `(*{doc ...}*)` の形で書く、doc プラグマの引用符を対にする、`src/` の POU の直前に doc プラグマを書く、`continue` と `/* */` を使わない）は、1 件でもあれば失敗です。
+- エラーの規則（キーワードなどを小文字で書く、doc プラグマを `(*{doc ...}*)` の形で書く、doc プラグマの引用符を対にする、`src/` の POU の直前に doc プラグマを書く、`continue` と `/* */` を使わない、下の Sysmac Studio の 2 つの規則）は、1 件でもあれば失敗です。
+- Sysmac Studio（オムロン）がビルドで拒む書き方を、ソースの段階で検出する規則です。コメント・doc プラグマ・文字列は対象外で、`{#define}` の本体は対象です。
+
+  | 規則 | 重さ | 内容 |
+  |---|---|---|
+  | `omron-nested-minmax` | エラー | `max` / `min` / `limit` の引数の中に関数の呼び出しを書く（例: `max(scale, abs(x))`。Sysmac Studio は「入力パラメータの型の組み合わせが不正です」で拒む）。内側の呼び出しを一時変数に入れてから渡す。`max(a, b) * 2` のように、外で呼ぶのはよい。マクロの中に隠れた呼び出し（`max(a, M(x))` の `M` は呼び出しとみなす。`max(a, M)` で `M` が呼び出しに展開されるものは見えない）は検出しない |
+  | `omron-subnormal-literal` | エラー | 非正規化数の実数リテラル（0 でなく、絶対値が LREAL の最小の正規化数 2^-1022 = `2.2250738585072014e-308` より小さい。例: `4.9406564584124654e-324`・`1e-310`）を書く（Sysmac Studio は「値が範囲外です」で拒む）。実行時に正規化数から計算する（例: 2^-1074 は `2.2250738585072014e-308 / 4503599627370496.0`。k × 2^-1074 は `k.0 * 2^-1074` で正確） |
 - 警告の規則（コメントと doc プラグマを英語で書く、テストに `// Fact:` を書く）は、既存の違反を `scripts/lint_baseline.json` に一覧として記録しています。一覧にない警告が出たら失敗です。新しく書くコードでは、警告も出さないでください。
 - 一覧の項目は、ファイルと、コメントの最初の日本語の行（またはテストの名前）です。行番号は含まないので、コードを動かしても変わりません。既存の日本語のコメントの、最初の日本語の行を書き換えると、新しい警告になります。そのときは英語に直してください。
 - 警告を直したら、`python scripts/lint.py --update-baseline` で一覧から消します。このオプションは、一覧にある規則の項目を消すだけで、足しません。一覧に節のない規則（新しく足した警告の規則）だけは、今の警告で節を作ります。一覧のファイルがないときはエラーになります。
@@ -134,7 +140,7 @@ $ python scripts/pou_inventory.py --xml-dir out --check
 
 ### CI
 
-GitHub Actions の CI（`.github/workflows/ci.yml`）は、Windows と Linux の両方で、最新の Jiecc（Windows は [jiecc.zip](https://www.graviness.com/iec_61131-3/jiecc.zip)、Linux は [jiecc.tgz](https://www.graviness.com/iec_61131-3/jiecc.tgz)）を取得し、`--compile-only` と `--run-only` を別々のジョブで実行します。`run` ジョブは、全テストを jier で実行し（1 ファイルあたり `--timeout 300`）、1 つでも失敗すると CI を失敗にします。このジョブは、`scripts/run_tests.py` と `scripts/lint.py` の単体テストも、jiecc を使って実行します。`compile` ジョブは、コンパイルの後に、生成した XML を `python scripts/lint.py --xml-dir out` で検査します（[コンパイルした XML の検査](#コンパイルした-xml-の検査)）。`lint` ジョブは `scripts/lint.py` とその単体テストを実行します。
+GitHub Actions の CI（`.github/workflows/ci.yml`）は、Windows と Linux の両方で、最新の Jiecc（Windows は [jiecc.zip](https://www.graviness.com/iec_61131-3/jiecc.zip)、Linux は [jiecc.tgz](https://www.graviness.com/iec_61131-3/jiecc.tgz)）を取得し、`--compile-only` と `--run-only` を別々のジョブで実行します。`run` ジョブは、全テストを jier で実行し（1 ファイルあたり `--timeout 300`）、1 つでも失敗すると CI を失敗にします。このジョブは、`scripts/run_tests.py` と `scripts/lint.py` の単体テストも、jiecc を使って実行します。`compile` ジョブは、コンパイルの後に、生成した XML を `python scripts/lint.py --xml-dir out` で検査します（[コンパイルした XML の検査](#コンパイルした-xml-の検査)）。`lint` ジョブは、jiecc の要らない単体テスト（`scripts/test_lint.py`・`test_check_pr_body.py`・`test_pou_inventory.py`・`test_package_release.py`・`test_target_table.py`）と `scripts/lint.py` を実行し、README.md の対応ターゲットの表がヘッダーと一致することを確かめます（`scripts/target_table.py --check`）。
 
 Pull Request では、`.github/workflows/pr-checks.yml` も実行します。本文やラベルを変えたときにも再実行されます。
 

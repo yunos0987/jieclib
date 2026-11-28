@@ -43,16 +43,22 @@ function Stats_sorted_copy
 	end_if;
 end
 
-(*{doc data 内で k 番目(0-origin)の要素値を返す（非破壊的、work配列を使用、メディアン・オブ・スリーでピボット選択）
-@inout data サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@input n 先頭n個を使用する。
-  デフォルト値: -1
-@input k 取得する順位(0-origin)。
-@inout work 作業配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+(*{doc Return the k-th smallest element (k counted from 0) of data.
+data is not changed. The elements used are copied to work and sorted there.
+On success, the first n elements of work (all the elements of data when
+n = -1) hold the data sorted in ascending order, so that the caller can
+read other order statistics from work (Stats_median does). When the input
+is invalid, work is not written.
+@inout data Array of the sample data.
+  It must be a regular array (lower bound 0, 1 or more elements).
+@input n Number of leading elements to use. -1 uses all the elements.
+  Default: -1
+@input k Rank of the element to return, counted from 0 (0 <= k < number of elements used).
+@inout work Work array. It receives the sorted copy of the data.
+  It must be a regular array with at least as many elements as are used.
+@return The k-th smallest element.
+@error data or work is not a regular array, n is larger than data, work has
+  fewer elements than are used, or k is out of range.}*)
 function Stats_select_kth: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out

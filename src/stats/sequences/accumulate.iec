@@ -7,7 +7,6 @@
 
 {#include <sys.iec>}
 {#include <array/array.iec>}
-{#include <array/copy.iec>}
 
 (*{doc 合計 (単純加算)
 @inout x サンプルデータを含む配列。
@@ -185,15 +184,6 @@ function Stats_mean_acc: lreal
 	end_if;
 	Stats_mean_acc := s / dint_to_lreal(n);
 end
-
-(*{doc Welford法のオンライン分散更新用状態}*)
-type Stats_welford_state :
-	struct
-		n: dint;		// 処理済みサンプル数
-		mean: lreal;	// 現在の平均
-		M2: lreal;	  // 二乗偏差の累積
-	end_struct;
-end_type
 
 (*{doc Welford更新: 1サンプル x を状態に反映
 @input x 入力値。

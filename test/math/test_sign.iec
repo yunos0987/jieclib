@@ -6,10 +6,6 @@
  * The expected values come from the definition.
  *)
 {#include <jiecunit.iec>}
-{#if _JIECUNIT and (_JIECUNIT_VER < 402)}
-	{#error This test requires JiecUnit 4.2 or later.}
-{#endif}
-
 {#include <math/sign.iec>}
 
 {#ifdef _TEST_}
@@ -21,11 +17,18 @@ DEFINE_CONFIGURATION(
 {#endif}
 
 TEST_S(test_sign)
+	var
+		subnormal_min: lreal;
+	end
+	// Sysmac Studio rejects a subnormal literal ("the value is out of range"), so the smallest
+	// subnormal 2^-1074 is computed at run time: 2^-1022 (the smallest normal) / 2^52, which is exact.
+	subnormal_min := 2.2250738585072014e-308;
+	subnormal_min := subnormal_min / 4503599627370496.0;
 	// Fact: sign is -1, 0 or 1.
 		// Arrange/Act/Assert
 	EXPECT_EQ_LREAL(-1.0, Math_sign(value:=-3.0));
 	EXPECT_EQ_LREAL(0.0, Math_sign(value:=0.0));
 	EXPECT_EQ_LREAL(1.0, Math_sign(value:=2.5));
-	EXPECT_EQ_LREAL(1.0, Math_sign(value:=5e-324));
+	EXPECT_EQ_LREAL(1.0, Math_sign(value:=subnormal_min));
 	EXPECT_EQ_LREAL(-1.0, Math_sign(value:=-1.7976931348623157e+308));
 END_TEST_S

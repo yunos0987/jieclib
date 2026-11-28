@@ -16,8 +16,14 @@
 @inout data サンプルデータを含む配列。
   正規配列（次元の始点が0で要素数1以上）でなければいけない。
 @inout result 結果を格納する。
+  ci_lower and ci_upper are the two-sided confidence interval of the mean
+  at the level conf_level: mean -/+ t(1 - (1 - conf_level) / 2, n - 1) * se.
 @input mu0 平均。
-@error 入力値が不正な場合。}*)
+@input conf_level Confidence level of the interval, strictly between 0 and 1.
+  Default value: 0.95
+@error 入力値が不正な場合。
+  It is also an error when an array is not a regular array, or when conf_level
+  is not strictly between 0 and 1 (NaN included).}*)
 function Stats_t_test_1samp
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -29,12 +35,20 @@ function Stats_t_test_1samp
 	var_input
 		(*{doc 平均。}*)
 		mu0: lreal;
+		(*{doc Confidence level of ci_lower and ci_upper.}*)
+		conf_level: lreal := 0.95;
 	end
 	var_temp
-		n, mean_val, std_val, se, t_stat, pvalue: lreal;
+		n, mean_val, std_val, se, t_stat, pvalue, t_crit: lreal;
 	end
-		n := dint_to_lreal(Array_size(data));
+		// A non-regular array gives 0 and is rejected here
+		n := dint_to_lreal(Array_isRegular_lreal(data));
 		if n <= 1.0 then
+			eno := false;
+			return;
+		end_if;
+		// Written so that NaN is rejected as well
+		if not ((conf_level > 0.0) and ((1.0 - (1.0 - conf_level) / 2.0) < 1.0)) then
 			eno := false;
 			return;
 		end_if;
@@ -50,13 +64,21 @@ function Stats_t_test_1samp
 		end_if;
 
 		t_stat := (mean_val - mu0) / se;
-		pvalue := Stats_p_value_t_two_tailed(t:=t_stat, df:=n - 1.0);
+		pvalue := Stats_p_value_t_two_tailed(t:=t_stat, df:=n - 1.0, eno=>eno);
+		if not eno then
+			return;
+		end_if;
+		// Critical value of the two-sided confidence interval
+		t_crit := Stats_student_t_ppf(p:=1.0 - (1.0 - conf_level) / 2.0, df:=n - 1.0, eno=>eno);
+		if not eno then
+			return;
+		end_if;
 
 		result.statistic := t_stat;
 		result.pvalue := pvalue;
 		result.df := n - 1.0;
-		result.ci_lower := mean_val - 2.0 * se;
-		result.ci_upper := mean_val + 2.0 * se;
+		result.ci_lower := mean_val - t_crit * se;
+		result.ci_upper := mean_val + t_crit * se;
 		result.effect_size := t_stat / sqrt(n);
 end
 
@@ -67,8 +89,14 @@ equal_var=true の場合は Student t、false の場合は Welch t。
 @inout y サンプルデータを含む配列。
   正規配列（次元の始点が0で要素数1以上）でなければいけない。
 @inout result 結果を格納する。
+  ci_lower and ci_upper are the two-sided confidence interval of
+  the difference of the means (x - y) at the level conf_level.
 @input equal_var 等分散を仮定するか。
-@error 入力値が不正な場合。}*)
+@input conf_level Confidence level of the interval, strictly between 0 and 1.
+  Default value: 0.95
+@error 入力値が不正な場合。
+  It is also an error when an array is not a regular array, or when conf_level
+  is not strictly between 0 and 1 (NaN included).}*)
 function Stats_t_test_ind
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -82,14 +110,22 @@ function Stats_t_test_ind
 	var_input
 		(*{doc 等分散を仮定するか。}*)
 		equal_var: bool;
+		(*{doc Confidence level of ci_lower and ci_upper.}*)
+		conf_level: lreal := 0.95;
 	end
 	var_temp
-		n_x, n_y, mean_x, mean_y, var_x, var_y, t_stat, pvalue, se, df, s_p: lreal;
+		n_x, n_y, mean_x, mean_y, var_x, var_y, t_stat, pvalue, se, df, s_p, t_crit: lreal;
 	end
-		n_x := dint_to_lreal(Array_size(x));
-		n_y := dint_to_lreal(Array_size(y));
+		// A non-regular array gives 0 and is rejected here
+		n_x := dint_to_lreal(Array_isRegular_lreal(x));
+		n_y := dint_to_lreal(Array_isRegular_lreal(y));
 
 		if n_x < 2.0 or n_y < 2.0 then
+			eno := false;
+			return;
+		end_if;
+		// Written so that NaN is rejected as well
+		if not ((conf_level > 0.0) and ((1.0 - (1.0 - conf_level) / 2.0) < 1.0)) then
 			eno := false;
 			return;
 		end_if;
@@ -117,13 +153,21 @@ function Stats_t_test_ind
 		end_if;
 
 		t_stat := (mean_x - mean_y) / se;
-		pvalue := Stats_p_value_t_two_tailed(t:=t_stat, df:=df);
+		pvalue := Stats_p_value_t_two_tailed(t:=t_stat, df:=df, eno=>eno);
+		if not eno then
+			return;
+		end_if;
+		// Critical value of the two-sided confidence interval
+		t_crit := Stats_student_t_ppf(p:=1.0 - (1.0 - conf_level) / 2.0, df:=df, eno=>eno);
+		if not eno then
+			return;
+		end_if;
 
 		result.statistic := t_stat;
 		result.pvalue := pvalue;
 		result.df := df;
-		result.ci_lower := (mean_x - mean_y) - 2.0 * se;
-		result.ci_upper := (mean_x - mean_y) + 2.0 * se;
+		result.ci_lower := (mean_x - mean_y) - t_crit * se;
+		result.ci_upper := (mean_x - mean_y) + t_crit * se;
 		result.effect_size := (mean_x - mean_y) / sqrt((var_x + var_y) / 2.0);
 end
 
@@ -133,7 +177,13 @@ end
 @inout y サンプルデータを含む配列。
   正規配列（次元の始点が0で要素数1以上）でなければいけない。
 @inout result 結果を格納する。
-@error 入力値が不正な場合。}*)
+  ci_lower and ci_upper are the two-sided confidence interval of
+  the mean of the differences (x - y) at the level conf_level.
+@input conf_level Confidence level of the interval, strictly between 0 and 1.
+  Default value: 0.95
+@error 入力値が不正な場合。
+  It is also an error when an array is not a regular array, or when conf_level
+  is not strictly between 0 and 1 (NaN included).}*)
 function Stats_t_test_paired
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -144,13 +194,22 @@ function Stats_t_test_paired
 		(*{doc 検定結果。}*)
 		result: Stats_TestResult;
 	end
+	var_input
+		(*{doc Confidence level of ci_lower and ci_upper.}*)
+		conf_level: lreal := 0.95;
+	end
 	var_temp
 		n, i: dint;
 		n_lreal, mean_diff, std_diff, se, t_stat, pvalue: lreal;
-		sum_diff, sum_sq_diff, variance_diff: lreal;
+		sum_diff, sum_sq_diff, variance_diff, t_crit: lreal;
 	end
-	n := Array_size(x);
-	if n < 2 or Array_size(y) <> n then
+	n := Array_isRegular_lreal(x);
+	if (n < 2) or (Array_isRegular_lreal(y) <> n) then
+		eno := false;
+		return;
+	end_if;
+	// Written so that NaN is rejected as well
+	if not ((conf_level > 0.0) and ((1.0 - (1.0 - conf_level) / 2.0) < 1.0)) then
 		eno := false;
 		return;
 	end_if;
@@ -179,13 +238,21 @@ function Stats_t_test_paired
 	end_if;
 
 	t_stat := mean_diff / se;
-	pvalue := Stats_p_value_t_two_tailed(t:=t_stat, df:=n_lreal - 1.0);
+	pvalue := Stats_p_value_t_two_tailed(t:=t_stat, df:=n_lreal - 1.0, eno=>eno);
+	if not eno then
+		return;
+	end_if;
+	// Critical value of the two-sided confidence interval
+	t_crit := Stats_student_t_ppf(p:=1.0 - (1.0 - conf_level) / 2.0, df:=n_lreal - 1.0, eno=>eno);
+	if not eno then
+		return;
+	end_if;
 
 	result.statistic := t_stat;
 	result.pvalue := pvalue;
 	result.df := n_lreal - 1.0;
-	result.ci_lower := mean_diff - 2.0 * se;
-	result.ci_upper := mean_diff + 2.0 * se;
+	result.ci_lower := mean_diff - t_crit * se;
+	result.ci_upper := mean_diff + t_crit * se;
 	result.effect_size := t_stat / sqrt(n_lreal);
 end
 

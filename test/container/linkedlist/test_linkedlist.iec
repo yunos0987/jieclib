@@ -5,10 +5,6 @@
  * $ jiecc ./test/container/linkedlist/test_linkedlist.iec -I./src -I./vendor/jiecunit -D_TEST_ -o ./test/container/linkedlist/test_linkedlist.xml -t keyence
  *)
 {#include <jiecunit.iec>}
-{#if _JIECUNIT_VER < 402}
-	{#error "This test requires JiecUnit 4.2 or later."}
-{#endif}
-
 {#include "linkedlist_dint.iec"}
 {#include "linkedlist_string_caseinsensitive.iec"}
 

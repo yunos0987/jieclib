@@ -1,5 +1,5 @@
 (*
- * Tests of src/interp/ (roadmap PR-13).
+ * Tests of src/interp/.
  * $ cd <JiecLib Project Root>
  * $ jiecc ./test/interp/test_interp.iec -I. -I./src -I./vendor/jiecunit -D_TEST_ -o ./test/interp/test_interp.xml -t omron
  *
@@ -9,10 +9,6 @@
  * interpolation reproduces exactly.
  *)
 {#include <jiecunit.iec>}
-{#if _JIECUNIT and (_JIECUNIT_VER < 402)}
-	{#error This test requires JiecUnit 4.2 or later.}
-{#endif}
-
 {#include <interp/interp.iec>}
 
 {#ifdef _TEST_}

@@ -63,18 +63,22 @@ function Stats_ci_mean_t
 		return;
 	end_if;
 
-	mean_val := Stats_mean(data:=data, n:=actual_n);
+	mean_val := Stats_mean(data:=data, n:=actual_n, eno=>eno);
 	if not eno then
 		return;
 	end_if;
-	std_val := Stats_sample_stddev(data:=data, n:=actual_n);
+	std_val := Stats_sample_stddev(data:=data, n:=actual_n, eno=>eno);
 	if not eno then
 		return;
 	end_if;
 	se := std_val / sqrt(dint_to_lreal(actual_n));
 
 	alpha := (1.0 - confidence) / 2.0; // t 臨界値の取得（両側）
-	t_crit := abs(Stats_student_t_ppf(p:=alpha, df:=dint_to_lreal(actual_n - 1)));
+	t_crit := Stats_student_t_ppf(p:=alpha, df:=dint_to_lreal(actual_n - 1), eno=>eno);
+	if not eno then
+		return;
+	end_if;
+	t_crit := abs(t_crit);
 
 	ci_lower := mean_val - t_crit * se;
 	ci_upper := mean_val + t_crit * se;
@@ -253,10 +257,11 @@ function Stats_ci_mean_known_var
 	se := sigma / sqrt(dint_to_lreal(actual_n));
 
 	alpha := (1.0 - confidence) / 2.0; // z 臨界値の取得（両側）
-	z_crit := abs(Stats_normal_ppf(p:=alpha, mu:=0.0, sigma:=1.0, eno=>eno));
+	z_crit := Stats_normal_ppf(p:=alpha, mu:=0.0, sigma:=1.0, eno=>eno);
 	if not eno then
 		return;
 	end_if;
+	z_crit := abs(z_crit);
 
 	ci_lower := mean_val - z_crit * se;
 	ci_upper := mean_val + z_crit * se;
@@ -335,10 +340,11 @@ function Stats_ci_proportion
 	n := dint_to_lreal(trials);
 
 	// z臨界値の取得（両側）
-	z := abs(Stats_normal_ppf(p:=(1.0 - confidence) / 2.0, mu:=0.0, sigma:=1.0, eno=>eno));
+	z := Stats_normal_ppf(p:=(1.0 - confidence) / 2.0, mu:=0.0, sigma:=1.0, eno=>eno);
 	if not eno then
 		return;
 	end_if;
+	z := abs(z);
 
 	// Wilson score interval の計算
 	denominator := 1.0 + z * z / n;

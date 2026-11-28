@@ -7,7 +7,6 @@
 
 {#include <sys.iec>}
 {#include <array/array.iec>}
-{#include <math/floor.iec>}
 
 (*{doc 行列の加算。
 @in_out a 第一の行列。

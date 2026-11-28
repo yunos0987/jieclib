@@ -36,7 +36,7 @@ function Stats_coefficient_of_variation: lreal
 		mean_val, std_val, var_val: lreal;
 	end
 	actual_n := Array_isRegular_lreal(data);
-	if (actual_n = 0) or (n > actual_n) then
+	if (actual_n = 0) or (n > actual_n) or (n = 0) then
 		eno := false;
 		return;
 	end_if;
@@ -54,7 +54,10 @@ function Stats_coefficient_of_variation: lreal
 		return;
 	end_if;
 
-	mean_val := Stats_mean(data:=data, n:=actual_n);
+	mean_val := Stats_mean(data:=data, n:=actual_n, eno=>eno);
+	if not eno then
+		return;
+	end_if;
 
 	// Mean too close to zero makes CV undefined
 	if abs(mean_val) < 1e-15 then
@@ -67,6 +70,9 @@ function Stats_coefficient_of_variation: lreal
 		var_val := Stats_variance(data:=data, n:=actual_n, eno=>eno);
 	else
 		var_val := Stats_sample_variance(data:=data, n:=actual_n, eno=>eno);
+	end_if;
+	if not eno then
+		return;
 	end_if;
 
 	std_val := sqrt(var_val);

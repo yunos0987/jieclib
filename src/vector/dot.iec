@@ -8,7 +8,7 @@
 
 {#include <sys.iec>}
 {#include <array/array.iec>}
-{#include <math/floor.iec>}
+{#include <math/atan2.iec>}
 
 // 3D Vector Cross Product
 (*{doc 3次元ベクトルの外積を計算する。
@@ -156,12 +156,15 @@ function Vector_vector_triple_product
 end
 
 // Angle Between Vectors
-(*{doc 2つのベクトルのなす角を外積を使って計算する。
-arcsin(||a × b|| / (||a|| * ||b||))
-@in_out a 3次元ベクトルA（配列[0..2]）。
-@in_out b 3次元ベクトルB（配列[0..2]）。
-@return なす角（ラジアン）。
-@error 入力配列のサイズが3でない場合、またはベクトルがゼロベクトルの場合。}*)
+(*{doc Angle between two 3-dimensional vectors, from 0 to pi.
+atan2(||a x b||, a . b)
+The cross product gives the sine and the dot product gives the cosine, so obtuse angles are told from acute ones.
+Each vector is divided by its largest absolute component first, so very large or very small components
+do not overflow or underflow.
+@in_out a 3-dimensional vector A (array[0..2]).
+@in_out b 3-dimensional vector B (array[0..2]).
+@return Angle in radians, from 0 (same direction) to pi (opposite direction).
+@error If every component of a or of b is 0, or a component is a NaN or an infinity.}*)
 function Vector_angle_from_cross_product: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -171,22 +174,55 @@ function Vector_angle_from_cross_product: lreal
 		b: array[0..2] of lreal;
 	end
 	var_temp
-		cx, cy, cz, cross_mag, a_mag, b_mag: lreal;
+		cx, cy, cz, cross_mag, a_max, b_max, dot_product: lreal;
+		abs0, abs1, abs2: lreal;
+		ua0, ua1, ua2, ub0, ub1, ub2: lreal;
+		idx: dint;
 	end
-	cx := a[1] * b[2] - a[2] * b[1];
-	cy := a[2] * b[0] - a[0] * b[2];
-	cz := a[0] * b[1] - a[1] * b[0];
-	cross_mag := sqrt(cx * cx + cy * cy + cz * cz);
-	
-	a_mag := sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]);
-	b_mag := sqrt(b[0] * b[0] + b[1] * b[1] + b[2] * b[2]);
-	
-	if (a_mag < 1e-15) or (b_mag < 1e-15) then
+	for idx := 0 to 2 by 1 do
+		// A NaN (the only value that differs from itself) or an infinity. Both tests are written out,
+		// because the environments do not agree on abs() and the comparisons of a NaN.
+		if (a[idx] <> a[idx]) or (not ((a[idx] <= 1.7e308) and (a[idx] >= -1.7e308))) then
+			eno := false;
+			return;
+		end_if;
+		if (b[idx] <> b[idx]) or (not ((b[idx] <= 1.7e308) and (b[idx] >= -1.7e308))) then
+			eno := false;
+			return;
+		end_if;
+	end_for;
+	// Sysmac Studio rejects a function call as an argument of max / min
+	// ("the combination of input parameter types is invalid"), so the inner call is separate.
+	abs0 := abs(a[0]);
+	abs1 := abs(a[1]);
+	abs2 := abs(a[2]);
+	a_max := max(abs0, abs1);
+	a_max := max(a_max, abs2);
+	abs0 := abs(b[0]);
+	abs1 := abs(b[1]);
+	abs2 := abs(b[2]);
+	b_max := max(abs0, abs1);
+	b_max := max(b_max, abs2);
+	if (a_max = 0.0) or (b_max = 0.0) then
 		eno := false;
 		return;
 	end_if;
-	
-	Vector_angle_from_cross_product := asin(cross_mag / (a_mag * b_mag));
+
+	// The angle does not depend on the lengths: the largest absolute component of each becomes 1.
+	ua0 := a[0] / a_max;
+	ua1 := a[1] / a_max;
+	ua2 := a[2] / a_max;
+	ub0 := b[0] / b_max;
+	ub1 := b[1] / b_max;
+	ub2 := b[2] / b_max;
+	cx := ua1 * ub2 - ua2 * ub1;
+	cy := ua2 * ub0 - ua0 * ub2;
+	cz := ua0 * ub1 - ua1 * ub0;
+	cross_mag := sqrt(cx * cx + cy * cy + cz * cz);
+
+	// asin(||a x b|| / (||a|| * ||b||)) cannot tell an obtuse angle from an acute one.
+	dot_product := ua0 * ub0 + ua1 * ub1 + ua2 * ub2;
+	Vector_angle_from_cross_product := Math_atan2(y:=cross_mag, x:=dot_product);
 end
 
 // Vector Relationship Tests

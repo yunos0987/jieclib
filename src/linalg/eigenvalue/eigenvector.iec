@@ -7,7 +7,6 @@
 
 {#include <sys.iec>}
 {#include <array/array.iec>}
-{#include <math/floor.iec>}
 
 (*{doc 対応する固有値の固有ベクトルを求める。
 @in_out a 入力行列。
@@ -31,7 +30,7 @@ function Matrix_eigenvector_compute
 		eigenvector: array[*] of lreal;
 	end
 	var_temp
-		i, j, k, row, col, pivot_row, free_col, pivot_col: dint;
+		i, j, row, col, pivot_row, free_col, pivot_col: dint;
 		n: dint;
 		a_size, e_size: dint;
 		a_rows, a_cols: dint;

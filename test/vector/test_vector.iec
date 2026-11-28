@@ -3,10 +3,6 @@
  * $ jiecc ./test/vector/test_vector.iec -I. -I./src -I./vendor/jiecunit -D_TEST_ -o ./test/vector/test_vector.xml -t omron
  *)
 {#include <jiecunit.iec>}
-{#if _JIECUNIT and (_JIECUNIT_VER < 402)}
-	{#error This test requires JiecUnit 4.2 or later.}
-{#endif}
-
 {#ifdef _TEST_}
 DEFINE_CONFIGURATION(
 	_JIEC_TESTNAMES_LIST_(
@@ -40,8 +36,7 @@ DEFINE_CONFIGURATION(
 		test_vector_distance_linf,
 		test_vector_is_unit,
 		test_vector_utils_is_regular,
-		test_vector_utils_is_zero,
-		test_vector_utils_normalize
+		test_vector_utils_is_zero
 	)
 )
 {#undef _TEST_}

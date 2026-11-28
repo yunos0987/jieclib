@@ -7,94 +7,192 @@
 
 {#include <sys.iec>}
 
-(*{doc 誤差関数。Error function。erf(x)
-Abramowitz-Stegun 高精度近似。精度: 1e-12。
-@input x 入力値。
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+(*{doc Error function erf(x).
+For |x| < 1.5 it sums the series
+erf(x) = 2/sqrt(pi) * exp(-x^2) * sum(2^n * x^(2n+1) / (1*3*...*(2n+1))),
+and for larger |x| it returns 1 - erfc(|x|) from the continued fraction of erfc.
+Precision: the absolute error is below 1e-15 (checked against 50-digit
+reference values for x = 0.002 to 8 in steps of 0.002).
+@input x Input value.
+@return erf(x), in the range -1 to 1.}*)
 function Stats_erf: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
-		(*{doc 入力値。}*)
+		(*{doc Input value.}*)
 		x: lreal;
 	end
 	var_temp
-		a1, a2, a3, a4, a5, p, t, abs_x: lreal;
-		sign, erf_val, x2, series: lreal;
+		abs_x, sq_x, term, sum_val, erf_val: lreal;
+		cf_an, cf_b, cf_c, cf_d, cf_del, cf_h: lreal;
+		idx: dint;
 	end
-		// 符号を保持し、絶対値で作業
+		abs_x := abs(x);
+		sq_x := abs_x * abs_x;
+
+		if abs_x < 1.5 then
+			// Series with positive terms only (no cancellation).
+			term := abs_x;
+			sum_val := abs_x;
+			for idx := 1 to 200 do
+				term := term * 2.0 * sq_x / (2.0 * dint_to_lreal(idx) + 1.0);
+				sum_val := sum_val + term;
+				if term <= sum_val * 1.0e-17 then
+					exit;
+				end_if;
+			end_for;
+			// 2 / sqrt(pi) = 1.1283791670955126
+			erf_val := 1.1283791670955126 * exp(-sq_x) * sum_val;
+		elsif abs_x > 6.0 then
+			// erfc(6) = 2.2e-17 is below half the spacing of LREAL at 1.
+			erf_val := 1.0;
+		else
+			// erfc(|x|) = Q(1/2, x^2) by the continued fraction (modified Lentz).
+			cf_b := sq_x + 0.5;
+			cf_c := 1.0e30;
+			cf_d := 1.0 / cf_b;
+			cf_h := cf_d;
+			for idx := 1 to 500 do
+				cf_an := -dint_to_lreal(idx) * (dint_to_lreal(idx) - 0.5);
+				cf_b := cf_b + 2.0;
+				cf_d := cf_an * cf_d + cf_b;
+				if abs(cf_d) < 1.0e-30 then cf_d := 1.0e-30; end_if;
+				cf_c := cf_b + cf_an / cf_c;
+				if abs(cf_c) < 1.0e-30 then cf_c := 1.0e-30; end_if;
+				cf_d := 1.0 / cf_d;
+				cf_del := cf_d * cf_c;
+				cf_h := cf_h * cf_del;
+				if abs(cf_del - 1.0) < 3.0e-16 then
+					exit;
+				end_if;
+			end_for;
+			// 1 / sqrt(pi) = 0.5641895835477563
+			erf_val := 1.0 - exp(-sq_x) * abs_x * 0.5641895835477563 * cf_h;
+		end_if;
+
 		if x < 0.0 then
-			sign := -1.0;
-			abs_x := -x;
+			Stats_erf := -erf_val;
 		else
-			sign := 1.0;
-			abs_x := x;
+			Stats_erf := erf_val;
 		end_if;
-
-		if abs_x = 0.0 then
-			Stats_erf := 0.0;
-			return;
-		end_if;
-
-		if abs_x < 3.5 then
-			// 高精度 Abramowitz-Stegun 近似 (7.1.26)
-			a1 := 0.254829592;
-			a2 := -0.284496736;
-			a3 := 1.421413741;
-			a4 := -1.453152027;
-			a5 := 1.061405429;
-			p := 0.3275911;
-
-			t := 1.0 / (1.0 + p * abs_x);
-			erf_val := 1.0 - (((((a5 * t + a4) * t + a3) * t + a2) * t + a1) * t) * exp(-abs_x * abs_x);
-		else
-			// 大きな x 値に対する漸近近似
-			x2 := abs_x * abs_x;
-			series := 1.0 / (abs_x * sqrt(3.14159265358979323846));
-			series := series * exp(-x2);
-			series := series * (1.0 - 1.0 / (2.0 * x2) + 3.0 / (4.0 * x2 * x2));
-			erf_val := 1.0 - series;
-		end_if;
-
-		Stats_erf := sign * erf_val;
 end
 
-(*{doc 補誤差関数 erfc(x) = 1 - erf(x)。高精度実装。
-@input x 入力値。
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+(*{doc Complementary error function erfc(x) = 1 - erf(x).
+For x >= 1.5 it is computed directly from the continued fraction of
+Q(1/2, x^2), so that small values in the upper tail keep their relative
+precision. For x < 1.5 it is 1 - erf(x).
+Precision: for 0 <= x <= 26 the relative error is below 1e-13 (checked
+against 50-digit reference values for x = 0.002 to 8 in steps of 0.002, and
+for x = 10, 20 and 26); for x < 0 the absolute error is below 1e-15.
+Above x = 26.5 the result is a subnormal LREAL (below 2.2e-308) with fewer
+significant digits, and it is 0 when x^2 > 745.
+@input x Input value.
+@return erfc(x), in the range 0 to 2.}*)
 function Stats_erfc: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
-		(*{doc 入力値。}*)
-		x: lreal;
-	end
-		if x = 0.0 then
-			Stats_erfc := 1.0;
-			return;
-		end_if;
-
-		Stats_erfc := 1.0 - Stats_erf(x:=x);
-end
-
-(*{doc ガンマ関数 Gamma(x)。Lanczos近似、x > 0。
-@input x 入力値。
-@return 計算結果。
-@error 入力値が不正な場合。}*)
-function Stats_gamma: lreal
-	_PROLOGUE_OF_FUNCTION_()
-	var_input
-		(*{doc 入力値。}*)
+		(*{doc Input value.}*)
 		x: lreal;
 	end
 	var_temp
-		result, work_x, sin_val, gamma_complement: lreal;
+		sq_x: lreal;
+		cf_an, cf_b, cf_c, cf_d, cf_del, cf_h: lreal;
+		idx: dint;
+	end
+		if x < 1.5 then
+			Stats_erfc := 1.0 - Stats_erf(x:=x);
+			return;
+		end_if;
+
+		sq_x := x * x;
+		if sq_x > 745.0 then
+			// exp(-x^2) underflows.
+			Stats_erfc := 0.0;
+			return;
+		end_if;
+
+		// erfc(x) = Q(1/2, x^2) by the continued fraction (modified Lentz).
+		cf_b := sq_x + 0.5;
+		cf_c := 1.0e30;
+		cf_d := 1.0 / cf_b;
+		cf_h := cf_d;
+		for idx := 1 to 500 do
+			cf_an := -dint_to_lreal(idx) * (dint_to_lreal(idx) - 0.5);
+			cf_b := cf_b + 2.0;
+			cf_d := cf_an * cf_d + cf_b;
+			if abs(cf_d) < 1.0e-30 then cf_d := 1.0e-30; end_if;
+			cf_c := cf_b + cf_an / cf_c;
+			if abs(cf_c) < 1.0e-30 then cf_c := 1.0e-30; end_if;
+			cf_d := 1.0 / cf_d;
+			cf_del := cf_d * cf_c;
+			cf_h := cf_h * cf_del;
+			if abs(cf_del - 1.0) < 3.0e-16 then
+				exit;
+			end_if;
+		end_for;
+
+		// 1 / sqrt(pi) = 0.5641895835477563
+		Stats_erfc := exp(-sq_x) * x * 0.5641895835477563 * cf_h;
+end
+
+(*{doc Gamma function Gamma(x) for x > 0, by the Lanczos approximation
+(g = 7, 9 coefficients), with the reflection formula
+Gamma(x) = pi / (sin(pi * x) * Gamma(1 - x)) for x < 0.5. The relative error
+is below 1e-12.
+For x < 1e-8 it uses Gamma(x) = Gamma(1 + x) / x with the series
+Gamma(1 + x) = 1 - 0.5772156649015329 * x + 0.9890559953279725 * x^2, that is
+Gamma(x) = 1 / x - 0.5772156649015329 + 0.9890559953279725 * x (the omitted
+terms are below 1e-24 of the result). Measured on jier against 170-digit
+reference values: the relative error is below 2e-16 for x from 5.6e-309 to
+1e-8, and below 7e-16 for x from 1e-8 to 1e-5 (1.3e-16 at x = 1e-8, so
+that the result is continuous there to the rounding of LREAL). Results for a subnormal x (below 2.2e-308) were checked
+on jier only; they depend on the support of subnormal LREAL values on the
+target.
+Gamma(x) does not fit an LREAL for x > 171.624 or x <= 2^-1024 (about
+5.562684646268003e-309, a subnormal LREAL, where 1 / x exceeds the largest
+LREAL); these are errors.
+@input x Input value (5.562684646268003e-309 < x <= 171.624).
+@return Gamma(x). 0 on an error.
+@error x <= 0, x > 171.624, or x <= 5.562684646268003e-309 (2^-1024); in the
+last two cases the result does not fit an LREAL.}*)
+function Stats_gamma: lreal
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc Input value (5.562684646268003e-309 < x <= 171.624).}*)
+		x: lreal;
+	end
+	var_temp
+		work_x, sin_val, gamma_complement: lreal;
 		z, sum_val, base, pi: lreal;
 		g, c0, c1, c2, c3, c4, c5, c6: lreal;
+		coef7, coef8, half_pow, overflow_x: lreal;
 	end
 		if x <= 0.0 then
 			eno := false;
 			Stats_gamma := 0.0;
+			return;
+		end_if;
+
+		// Gamma(171.624) = 1.794e308; above this the result exceeds the largest LREAL.
+		if x > 171.624 then
+			eno := false;
+			Stats_gamma := 0.0;
+			return;
+		end_if;
+
+		if x < 1.0e-8 then
+			// Gamma(x) = Gamma(1 + x) / x with Gamma(1 + x) = 1 - gamma_E*x + c*x^2 + O(x^3),
+			// gamma_E = 0.5772156649015329 (the Euler constant), c = gamma_E^2/2 + pi^2/12.
+			// The omitted terms are below 1e-24 of the result. 1 / x exceeds the largest
+			// LREAL for x <= 2^-1024 = 5.562684646268003e-309 (a subnormal LREAL).
+			// 2^-1024 = 2^-1022 / 4, computed at run time: some environments reject a
+			// subnormal LREAL literal.
+			overflow_x := 2.2250738585072014e-308 / 4.0;
+			if x <= overflow_x then
+				eno := false;
+				Stats_gamma := 0.0;
+				return;
+			end_if;
+			Stats_gamma := 1.0 / x - 0.5772156649015329 + 0.9890559953279725 * x;
 			return;
 		end_if;
 
@@ -109,6 +207,8 @@ function Stats_gamma: lreal
 		c4 := -176.61502916214059;
 		c5 := 12.507343278686905;
 		c6 := -0.13857109526572012;
+		coef7 := 9.9843695780195716e-6;
+		coef8 := 1.5056327351493116e-7;
 
 		if x < 0.5 then
 			// 対称性: Gamma(x) = pi / (sin(pi*x) * Gamma(1-x)) を非再帰で計算
@@ -116,47 +216,68 @@ function Stats_gamma: lreal
 
 			// work_x (= 1-x) に対するガンマ関数をLanczos近似で計算
 			z := work_x - 1.0;
-			sum_val := c0 + c1/(z+1.0) + c2/(z+2.0) + c3/(z+3.0) + c4/(z+4.0) + c5/(z+5.0) + c6/(z+6.0);
+			sum_val := c0 + c1/(z+1.0) + c2/(z+2.0) + c3/(z+3.0) + c4/(z+4.0) + c5/(z+5.0) + c6/(z+6.0)
+				+ coef7/(z+7.0) + coef8/(z+8.0);
 			base := z + g + 0.5;
 			gamma_complement := sqrt(2.0 * pi) * (base ** (z + 0.5)) * exp(-base) * sum_val;
 
-			// 対称性公式を適用
+			// Reflection formula; sin(pi * x) >= 3.1e-8 here (x >= 1e-8).
 			sin_val := sin(pi * x);
-			if abs(sin_val) < 1.0e-15 then
-				eno := false;
-				Stats_gamma := 0.0;
-				return;
-			end_if;
-
 			Stats_gamma := pi / (sin_val * gamma_complement);
 			return;
 		end_if;
 
 		// x >= 0.5 向け Lanczos近似
 		z := x - 1.0;
-		sum_val := c0 + c1/(z+1.0) + c2/(z+2.0) + c3/(z+3.0) + c4/(z+4.0) + c5/(z+5.0) + c6/(z+6.0);
+		sum_val := c0 + c1/(z+1.0) + c2/(z+2.0) + c3/(z+3.0) + c4/(z+4.0) + c5/(z+5.0) + c6/(z+6.0)
+			+ coef7/(z+7.0) + coef8/(z+8.0);
 		base := z + g + 0.5;
 
-		Stats_gamma := sqrt(2.0 * pi) * (base ** (z + 0.5)) * exp(-base) * sum_val;
+		// base ** (z + 0.5) alone overflows from x = 144, although Gamma(x) fits
+		// up to x = 171.624. Multiply by exp(-base) between the two halves of the power.
+		half_pow := base ** ((z + 0.5) / 2.0);
+		Stats_gamma := sqrt(2.0 * pi) * half_pow * exp(-base) * half_pow * sum_val;
 end
 
-(*{doc 自然対数ガンマ関数 lgamma(x) = ln(Gamma(x))。x > 0。
-@input x 入力値。
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+(*{doc Natural logarithm of the gamma function, lgamma(x) = ln(Gamma(x)), for every x > 0.
+For x >= 0.5 it uses the Lanczos approximation (g = 7, 9 coefficients) of
+ln(Gamma(x)) directly. For x < 0.5 it uses the reflection formula
+ln(Gamma(x)) = ln(pi) - ln(sin(pi * x)) - ln(Gamma(1 - x)); where
+sin(pi * x) is below 1e-15 (x below 3.2e-16), it uses
+ln(Gamma(x)) = -ln(x) - ln(Gamma(1 - x)) instead, because sin(pi * x) equals
+pi * x to the precision of LREAL there, and pi * x would lose digits when it
+is a subnormal LREAL. The result is finite for every positive LREAL, including
+the subnormal ones (lgamma(4.9e-324) = 744.44). lgamma(1) and lgamma(2) are
+exactly 0.
+Precision (measured on jier against 130-digit reference values, for x from
+4.9e-324 to 1e300): the relative error is below 1e-15 for x below 0.5 and
+above 10, and the absolute error is below 1e-14 from 0.5 to 10 (where
+lgamma(x) passes through 0). Results for a subnormal x (below 2.2e-308) were
+checked on jier only; they depend on the support of subnormal LREAL values on
+the target (with subnormal values flushed to 0, ln(x) is not finite).
+@input x Input value (x > 0).
+@return ln(Gamma(x)). 0 on an error.
+@error x <= 0.}*)
 function Stats_lgamma: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
-		(*{doc 入力値。}*)
+		(*{doc Input value (x > 0).}*)
 		x: lreal;
 	end
 	var_temp
-		result, work_x, sin_val, lgamma_complement: lreal;
+		work_x, sin_val, lgamma_complement: lreal;
 		z, sum_val, base, pi: lreal;
 		g, c0, c1, c2, c3, c4, c5, c6: lreal;
+		coef7, coef8: lreal;
 	end
 		if x <= 0.0 then
 			eno := false;
+			Stats_lgamma := 0.0;
+			return;
+		end_if;
+
+		// Gamma(1) = Gamma(2) = 1: return exactly 0, so that small factorials stay exact.
+		if (x = 1.0) or (x = 2.0) then
 			Stats_lgamma := 0.0;
 			return;
 		end_if;
@@ -172,125 +293,234 @@ function Stats_lgamma: lreal
 		c4 := -176.61502916214059;
 		c5 := 12.507343278686905;
 		c6 := -0.13857109526572012;
+		coef7 := 9.9843695780195716e-6;
+		coef8 := 1.5056327351493116e-7;
 
 		if x < 0.5 then
-			// 対称性: ln(Gamma(x)) = ln(pi) - ln(sin(pi*x)) - ln(Gamma(1-x))
-			work_x := 1.0 - x;  // work_x の初期化
-			// work_x (= 1-x) に対する ln(Gamma) をLanczos近似で直接計算
+			// Reflection: ln(Gamma(x)) = ln(pi) - ln(sin(pi*x)) - ln(Gamma(1-x)).
+			work_x := 1.0 - x;
+			// ln(Gamma(work_x)) by the Lanczos approximation.
 			z := work_x - 1.0;
-			sum_val := c0 + c1/(z+1.0) + c2/(z+2.0) + c3/(z+3.0) + c4/(z+4.0) + c5/(z+5.0) + c6/(z+6.0);
+			sum_val := c0 + c1/(z+1.0) + c2/(z+2.0) + c3/(z+3.0) + c4/(z+4.0) + c5/(z+5.0) + c6/(z+6.0)
+				+ coef7/(z+7.0) + coef8/(z+8.0);
 			base := z + g + 0.5;
 			lgamma_complement := ln(sqrt(2.0 * pi)) + (z + 0.5) * ln(base) - base + ln(sum_val);
 
-			// 対称性公式を適用
+			// sin(pi*x) is positive for 0 < x < 0.5.
 			sin_val := sin(pi * x);
-			if abs(sin_val) < 1.0e-15 then
-				eno := false;
-				Stats_lgamma := 0.0;
+			if sin_val < 1.0e-15 then
+				// x < 3.2e-16: sin(pi*x) = pi*x * (1 - 1.7e-31), so
+				// ln(pi) - ln(sin(pi*x)) = -ln(x). This also avoids pi*x, which
+				// loses digits when it is a subnormal LREAL.
+				Stats_lgamma := -ln(x) - lgamma_complement;
 				return;
 			end_if;
 
-			Stats_lgamma := ln(pi) - ln(abs(sin_val)) - lgamma_complement;
+			Stats_lgamma := ln(pi) - ln(sin_val) - lgamma_complement;
 			return;
 		end_if;
 
-		// x >= 0.5 向け Lanczos近似でln(Gamma)を直接計算
+		// x >= 0.5: ln(Gamma(x)) by the Lanczos approximation.
 		z := x - 1.0;
-		sum_val := c0 + c1/(z+1.0) + c2/(z+2.0) + c3/(z+3.0) + c4/(z+4.0) + c5/(z+5.0) + c6/(z+6.0);
+		sum_val := c0 + c1/(z+1.0) + c2/(z+2.0) + c3/(z+3.0) + c4/(z+4.0) + c5/(z+5.0) + c6/(z+6.0)
+			+ coef7/(z+7.0) + coef8/(z+8.0);
 		base := z + g + 0.5;
 
 		Stats_lgamma := ln(sqrt(2.0 * pi)) + (z + 0.5) * ln(base) - base + ln(sum_val);
 end
 
-(*{doc 正規化下側不完全ガンマ関数 P(a,z) - gammainc(a,z)
-P(a,z) = (1/Gamma(a)) * integral_0^z t^(a-1) * exp(-t) dt
-シリーズ展開により計算。z < a+1 の場合に使用。
-@input a 入力値。
-@input z 入力値。
-@input gln 入力値。
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+(*{doc Regularized lower incomplete gamma function P(a, z).
+P(a, z) = (1/Gamma(a)) * integral_0^z t^(a-1) * exp(-t) dt
+For z < a + 1 it sums the series, until a term is below 1e-16 of the sum.
+For z >= a + 1 it returns 1 - Q(a, z) from the continued fraction of
+Stats_gammaincc, which converges faster there. The number of steps grows
+with sqrt(a) near z = a (about 600 for a = z = 5000).
+For a < 1e-3, gln is not used: the prefactor exp(-z + a*ln(z) - ln(Gamma(a)))
+is computed as a * exp(-z + a*ln(z) - ln(Gamma(1 + a))), with ln(Gamma(1 + a))
+from Stats_lgamma, and the factor a goes into the series, which is summed
+from 1 instead of 1 / a. ln(Gamma(a))
+grows to 708 for a tiny a, and its rounding (about 1e-13 of the result) would
+otherwise dominate; for a >= 1e-3 it is at most 6.9, and the result is the
+same as before.
+@input a Shape parameter (a > 0).
+@input z Upper limit of the integral (z >= 0).
+@input gln ln(Gamma(a)), for example from Stats_lgamma. Not used for a < 1e-3.
+@return P(a, z), in the range 0 to 1. 0 on an error.
+@error a <= 0 (with z <> 0), z < 0, or the series or the continued fraction
+has not converged after 100000 steps (z near a, with a above about 1e8).}*)
 function Stats_gammainc: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
-		(*{doc パラメータ。}*)
+		(*{doc Shape parameter (a > 0).}*)
 		a: lreal;
-		(*{doc 入力値。}*)
+		(*{doc Upper limit of the integral (z >= 0).}*)
 		z: lreal;
-		(*{doc 対数ガンマ関数値。}*)
+		(*{doc ln(Gamma(a)).}*)
 		gln: lreal;
 	end
 	var_temp
-		sum_val, ap, del, term: lreal;
+		sum_val, ap, del, log_pre, lg_small: lreal;
+		cf_an, cf_b, cf_c, cf_d, cf_h: lreal;
 		i: dint;
+		converged, small_a: bool;
 	end
 		// boundary: z=0 -> P=0
 		if z = 0.0 then
 			Stats_gammainc := 0.0;
 			return;
 		end_if;
-		if z < 0.0 then
+		if (z < 0.0) or (a <= 0.0) then
 			eno := false;
 			Stats_gammainc := 0.0;
 			return;
 		end_if;
 
-		ap := a;
-		del := 1.0 / a;
-		sum_val := del;
-
-	for i := 1 to 200 do
-		ap := ap + 1.0;
-		del := del * z / ap;
-		sum_val := sum_val + del;
-
-		if abs(del) < abs(sum_val) * 1.0e-15 then
-			exit;
+		// For a small a, use ln(Gamma(1 + a)) = ln(Gamma(a)) + ln(a), which is close to 0.
+		small_a := a < 1.0e-3;
+		lg_small := 0.0;
+		if small_a then
+			lg_small := Stats_lgamma(x:=1.0 + a);
 		end_if;
-	end_for;
 
-	// P(a,z) = sum * exp(-z + a*ln(z) - gln)
-	Stats_gammainc := sum_val * exp(-z + a * ln(z) - gln);
-	if Stats_gammainc < 0.0 then Stats_gammainc := 0.0; end_if;
-	if Stats_gammainc > 1.0 then Stats_gammainc := 1.0; end_if;
+		converged := false;
+		if z < a + 1.0 then
+			// Series: P(a,z) = sum * exp(-z + a*ln(z) - gln)
+			// For a small a: (a * sum) * exp(-z + a*ln(z) - ln(Gamma(1 + a))).
+			ap := a;
+			if small_a then
+				del := 1.0;
+			else
+				del := 1.0 / a;
+			end_if;
+			sum_val := del;
+			for i := 1 to 100000 do
+				ap := ap + 1.0;
+				del := del * z / ap;
+				sum_val := sum_val + del;
+
+				if abs(del) < abs(sum_val) * 1.0e-16 then
+					converged := true;
+					exit;
+				end_if;
+			end_for;
+		else
+			// Continued fraction (modified Lentz): Q(a,z) = cf_h * exp(-z + a*ln(z) - gln)
+			cf_b := z + 1.0 - a;
+			// z + 1 - a can round to 0 for a huge a.
+			if abs(cf_b) < 1.0e-30 then cf_b := 1.0e-30; end_if;
+			cf_c := 1.0 / 1.0e-30;
+			cf_d := 1.0 / cf_b;
+			cf_h := cf_d;
+			for i := 1 to 100000 do
+				cf_an := dint_to_lreal(-i) * (dint_to_lreal(i) - a);
+				cf_b := cf_b + 2.0;
+				cf_d := cf_an * cf_d + cf_b;
+				if abs(cf_d) < 1.0e-30 then cf_d := 1.0e-30; end_if;
+				cf_c := cf_b + cf_an / cf_c;
+				if abs(cf_c) < 1.0e-30 then cf_c := 1.0e-30; end_if;
+				cf_d := 1.0 / cf_d;
+				del := cf_d * cf_c;
+				cf_h := cf_h * del;
+
+				if abs(del - 1.0) < 3.0e-16 then
+					converged := true;
+					exit;
+				end_if;
+			end_for;
+		end_if;
+
+		if small_a then
+			log_pre := -z + a * ln(z) - lg_small;
+		else
+			log_pre := -z + a * ln(z) - gln;
+		end_if;
+		if (not converged) or (log_pre > 700.0) then
+			eno := false;
+			Stats_gammainc := 0.0;
+			return;
+		end_if;
+
+		if z < a + 1.0 then
+			Stats_gammainc := sum_val * exp(log_pre);
+		elsif small_a then
+			// exp(-z + a*ln(z) - ln(Gamma(a))) = a * exp(log_pre)
+			Stats_gammainc := 1.0 - cf_h * (a * exp(log_pre));
+		else
+			Stats_gammainc := 1.0 - cf_h * exp(log_pre);
+		end_if;
+		if Stats_gammainc < 0.0 then Stats_gammainc := 0.0; end_if;
+		if Stats_gammainc > 1.0 then Stats_gammainc := 1.0; end_if;
 end
 
-(*{doc 正規化上側不完全ガンマ関数 Q(a,z) - gammaincc(a,z)
-Q(a,z) = (1/Gamma(a)) * integral_z^infinity t^(a-1) * exp(-t) dt
-連分率展開により計算。z >= a+1 の場合に使用。
-@input a 入力値。
-@input z 入力値。
-@input gln 入力値。
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+(*{doc Regularized upper incomplete gamma function Q(a, z) = 1 - P(a, z).
+Q(a, z) = (1/Gamma(a)) * integral_z^infinity t^(a-1) * exp(-t) dt
+For z >= a + 1 it evaluates the continued fraction (modified Lentz), until a
+factor differs from 1 by less than 3e-16, so that a small Q keeps its
+relative precision. For z < a + 1, where the continued fraction converges
+slowly or not at all, it returns 1 - P(a, z) from the series of
+Stats_gammainc; a small Q then keeps only the absolute precision of P (about
+1e-15), not its relative precision (Q(1e-10, 1e-10) = 2.2e-9 is off by 1e-6
+relative). The number of steps grows with sqrt(a) near z = a (about 600
+for a = 5000, z = 5001).
+For a < 1e-3, gln is not used (as in Stats_gammainc): the prefactor is
+a * exp(-z + a*ln(z) - ln(Gamma(1 + a))), so that a tiny Q, about a * E1(z),
+keeps its relative precision (measured on jier against 130-digit reference
+values: below 6e-15 for a from 2.2e-308 to 1e-3 and z from 1.1 to 30, where
+Q is a normal LREAL).
+@input a Shape parameter (a > 0).
+@input z Lower limit of the integral (z >= 0).
+@input gln ln(Gamma(a)), for example from Stats_lgamma. Not used for a < 1e-3.
+@return Q(a, z), in the range 0 to 1. 0 on an error.
+@error a <= 0 (with z <> 0), z < 0, or the series or the continued fraction
+has not converged after 100000 steps (z near a, with a above about 1e8).}*)
 function Stats_gammaincc: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
-		(*{doc パラメータ。}*)
+		(*{doc Shape parameter (a > 0).}*)
 		a: lreal;
-		(*{doc 入力値。}*)
+		(*{doc Lower limit of the integral (z >= 0).}*)
 		z: lreal;
-		(*{doc 対数ガンマ関数値。}*)
+		(*{doc ln(Gamma(a)).}*)
 		gln: lreal;
 	end
 	var_temp
-		i0, i1, an, b, c, d, del, h: lreal;
+		an, b, c, d, del, h, log_pre, lower_val: lreal;
 		i: dint;
+		converged, ok: bool;
 	end
 		// boundary: z=0 -> Q=1
 		if z = 0.0 then
 			Stats_gammaincc := 1.0;
 			return;
 		end_if;
-		(* 連分率展開
-		   Q(a,z) = exp(-z + a*ln(z) - gln) * cf *)
+		if (z < 0.0) or (a <= 0.0) then
+			eno := false;
+			Stats_gammaincc := 0.0;
+			return;
+		end_if;
 
+		if z < a + 1.0 then
+			// Q = 1 - P; P(a,z) by the series.
+			lower_val := Stats_gammainc(a:=a, z:=z, gln:=gln, eno=>ok);
+			if not ok then
+				eno := false;
+				Stats_gammaincc := 0.0;
+				return;
+			end_if;
+			Stats_gammaincc := 1.0 - lower_val;
+			return;
+		end_if;
+
+		// Q(a,z) = exp(-z + a*ln(z) - gln) * (continued fraction)
 		b := z + 1.0 - a;
+		// z + 1 - a can round to 0 for a huge a.
+		if abs(b) < 1.0e-30 then b := 1.0e-30; end_if;
 		c := 1.0 / 1.0e-30;
 		d := 1.0 / b;
 		h := d;
+		converged := false;
 
-		for i := 1 to 200 do
+		for i := 1 to 100000 do
 			an := dint_to_lreal(-i) * (dint_to_lreal(i) - a);
 			b := b + 2.0;
 			d := an * d + b;
@@ -301,53 +531,175 @@ function Stats_gammaincc: lreal
 			del := d * c;
 			h := h * del;
 
-			if abs(del - 1.0) < 1.0e-15 then
+			if abs(del - 1.0) < 3.0e-16 then
+				converged := true;
 				exit;
 			end_if;
 		end_for;
 
+		if a < 1.0e-3 then
+			// ln(Gamma(a)) = ln(Gamma(1 + a)) - ln(a), see Stats_gammainc.
+			log_pre := -z + a * ln(z) - Stats_lgamma(x:=1.0 + a);
+		else
+			log_pre := -z + a * ln(z) - gln;
+		end_if;
+		if (not converged) or (log_pre > 700.0) then
+			eno := false;
+			Stats_gammaincc := 0.0;
+			return;
+		end_if;
+
 		// Q(a,z) = h * exp(-z + a*ln(z) - gln)
-		Stats_gammaincc := h * exp(-z + a * ln(z) - gln);
+		if a < 1.0e-3 then
+			Stats_gammaincc := h * (a * exp(log_pre));
+		else
+			Stats_gammaincc := h * exp(log_pre);
+		end_if;
 		if Stats_gammaincc < 0.0 then Stats_gammaincc := 0.0; end_if;
 		if Stats_gammaincc > 1.0 then Stats_gammaincc := 1.0; end_if;
 end
 
-(*{doc ベータ関数 Beta(a, b) = Gamma(a)*Gamma(b)/Gamma(a+b)。a,b > 0。
-@input a 入力値。
-@input b 入力値。
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+(*{doc Stirling correction of ln(Gamma(x)) for x >= 10, a helper of Stats_private_lbeta:
+delta(x) = ln(Gamma(x)) - ((x - 0.5)*ln(x) - x + ln(sqrt(2*pi))),
+from the first 8 terms of its asymptotic series in 1 / x (the first omitted
+term is below 2e-18 for x >= 10).
+@input x Input value (x >= 10).
+@return delta(x), about 1 / (12 * x).}*)
+function Stats_private_lgamma_correction: lreal
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc Input value (x >= 10).}*)
+		x: lreal;
+	end
+	var_temp
+		recip, recip2: lreal;
+	end
+		recip := 1.0 / x;
+		recip2 := recip * recip;
+		// Coefficients B(2n) / (2n * (2n - 1)): 1/12, -1/360, 1/1260, -1/1680,
+		// 1/1188, -691/360360, 1/156, -3617/122400.
+		Stats_private_lgamma_correction := recip * (0.08333333333333333 + recip2 * (-0.002777777777777778
+			+ recip2 * (7.936507936507937e-4 + recip2 * (-5.952380952380952e-4 + recip2 * (8.417508417508418e-4
+			+ recip2 * (-1.9175269175269176e-3 + recip2 * (6.41025641025641e-3 + recip2 * (-2.955065359477124e-2))))))));
+end
+
+(*{doc Natural logarithm of the beta function, ln(Beta(a, b)), for a, b > 0,
+a helper of Stats_beta and Stats_beta_incomplete.
+With p = min(a, b) and q = max(a, b):
+for q < 10 it is lgamma(a) + lgamma(b) - lgamma(a + b);
+for p < 10 <= q it is lgamma(p) + delta(q) - delta(p + q) + p - p*ln(p + q)
++ (q - 0.5)*ln(1 - p/(p + q)), and for p >= 10 it is
+-0.5*ln(q) + ln(sqrt(2*pi)) + delta(p) + delta(q) - delta(p + q)
++ (p - 0.5)*ln(p/(p + q)) + q*ln(1 - p/(p + q)), where delta is
+Stats_private_lgamma_correction. The last two forms avoid the difference of
+two large lgamma values (lgamma(1e15) is 3.3e16, and its rounding alone
+would be 4 in the logarithm).
+@input a Parameter a (a > 0).
+@input b Parameter b (b > 0).
+@return ln(Beta(a, b)).}*)
+function Stats_private_lbeta: lreal
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc Parameter a (a > 0).}*)
+		a: lreal;
+		(*{doc Parameter b (b > 0).}*)
+		b: lreal;
+	end
+	var_temp
+		small_p, large_q, frac, work, log_comp, corr: lreal;
+	end
+		if a < b then
+			small_p := a;
+			large_q := b;
+		else
+			small_p := b;
+			large_q := a;
+		end_if;
+		if large_q < 10.0 then
+			Stats_private_lbeta := Stats_lgamma(x:=a) + Stats_lgamma(x:=b) - Stats_lgamma(x:=a + b);
+			return;
+		end_if;
+
+		// log_comp = ln(1 - frac) = ln(q / (p + q)) without the rounding of 1 - frac:
+		// ln(w) * (-frac) / (w - 1) with w = 1 - frac.
+		frac := small_p / (small_p + large_q);
+		work := 1.0 - frac;
+		if work = 1.0 then
+			log_comp := -frac;
+		else
+			log_comp := ln(work) * (-frac) / (work - 1.0);
+		end_if;
+
+		if small_p < 10.0 then
+			corr := Stats_private_lgamma_correction(x:=large_q) - Stats_private_lgamma_correction(x:=small_p + large_q);
+			Stats_private_lbeta := Stats_lgamma(x:=small_p) + corr + small_p - small_p * ln(small_p + large_q)
+				+ (large_q - 0.5) * log_comp;
+		else
+			corr := Stats_private_lgamma_correction(x:=small_p) + Stats_private_lgamma_correction(x:=large_q)
+				- Stats_private_lgamma_correction(x:=small_p + large_q);
+			// ln(sqrt(2 * pi)) = 0.9189385332046728
+			Stats_private_lbeta := -0.5 * ln(large_q) + 0.9189385332046728 + corr + (small_p - 0.5) * ln(frac)
+				+ large_q * log_comp;
+		end_if;
+end
+
+(*{doc Beta function Beta(a, b) = Gamma(a)*Gamma(b)/Gamma(a+b) for a, b > 0.
+It is computed as exp(ln(Beta(a, b))), so that large arguments do not
+overflow (Beta(100, 100) = 2.2e-61). For max(a, b) < 10 the logarithm is
+lgamma(a) + lgamma(b) - lgamma(a+b); for larger arguments it comes from the
+Stirling series of the differences, without the cancellation of large
+lgamma values (Beta(0.5, 1e15) = 5.6e-8). The result is 0 when Beta(a, b) is
+below the smallest LREAL. For a tiny a and a moderate b, Beta(a, b) is close
+to 1 / a; it fits an LREAL down to about a = 5.6e-309.
+Precision (measured on jier against 130-digit reference values): the
+relative error is below 1e-13 for a and b from 1e-300 to 1e17, where the
+result is a normal LREAL. Results for a subnormal a or b
+were checked on jier only, and they depend on the support of subnormal
+LREAL values on the target.
+@input a Parameter a (a > 0).
+@input b Parameter b (b > 0).
+@return Beta(a, b). 0 on an error.
+@error a <= 0, b <= 0, or ln(Beta(a, b)) > 709.782712893384 (the result does
+not fit an LREAL, for example for a or b below about 5.6e-309).}*)
 function Stats_beta: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
-		(*{doc パラメータ a。}*)
+		(*{doc Parameter a (a > 0).}*)
 		a: lreal;
-		(*{doc パラメータ b。}*)
+		(*{doc Parameter b (b > 0).}*)
 		b: lreal;
 	end
-	var_temp ga, gb, gab: lreal; end
+	var_temp
+		log_beta: lreal;
+	end
 		if a <= 0.0 or b <= 0.0 then
 			eno := false;
 			Stats_beta := 0.0;
 			return;
 		end_if;
-		ga := Stats_gamma(x:=a);
-		gb := Stats_gamma(x:=b);
-		gab := Stats_gamma(x:=a + b);
-		if gab <= 0.0 then
+		log_beta := Stats_private_lbeta(a:=a, b:=b);
+		// 709.782712893384 = ln of the largest LREAL.
+		if log_beta > 709.782712893384 then
 			eno := false;
 			Stats_beta := 0.0;
 			return;
 		end_if;
-		Stats_beta := (ga * gb) / gab;
+		if log_beta < -745.0 then
+			// exp underflows.
+			Stats_beta := 0.0;
+			return;
+		end_if;
+		Stats_beta := exp(log_beta);
 end
 
-(*{doc ベータ関数の連分率展開による計算補助関数
-@input x 入力値。
-@input a 入力値。
-@input b 入力値。
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+(*{doc Continued fraction of the incomplete beta function (modified Lentz),
+a helper of Stats_beta_incomplete. It converges fast for
+x < (a + 1) / (a + b + 2); the number of steps grows with sqrt(max(a, b)).
+@input x Input value (0 <= x <= 1).
+@input a Parameter a (a > 0).
+@input b Parameter b (b > 0).
+@return Value of the continued fraction. 0 on an error.
+@error The continued fraction has not converged after 100000 steps.}*)
 function Stats_beta_continued_fraction: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
@@ -360,8 +712,9 @@ function Stats_beta_continued_fraction: lreal
 	end
 	var_temp
 		qab, qap, qam, c, d, h, m2: lreal;
-		aa: lreal;
+		aa, m_val: lreal;
 		m: dint;
+		converged: bool;
 	end
 		qab := a + b;
 		qap := a + 1.0;
@@ -371,12 +724,14 @@ function Stats_beta_continued_fraction: lreal
 		if abs(d) < 1.0e-15 then d := 1.0e-15; end_if;
 		d := 1.0 / d;
 		h := d;
+		converged := false;
 
-		for m := 1 to 100 do
-			m2 := 2 * m;
+		for m := 1 to 100000 do
+			m_val := dint_to_lreal(m);
+			m2 := 2.0 * m_val;
 
 			// 偶数ステップ
-			aa := m * (b - m) * x / ((qam + m2) * (a + m2));
+			aa := m_val * (b - m_val) * x / ((qam + m2) * (a + m2));
 			d := 1.0 + aa * d;
 			if abs(d) < 1.0e-15 then d := 1.0e-15; end_if;
 			c := 1.0 + aa / c;
@@ -385,7 +740,7 @@ function Stats_beta_continued_fraction: lreal
 			h := h * d * c;
 
 			// 奇数ステップ
-			aa := -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2));
+			aa := -(a + m_val) * (qab + m_val) * x / ((a + m2) * (qap + m2));
 			d := 1.0 + aa * d;
 			if abs(d) < 1.0e-15 then d := 1.0e-15; end_if;
 			c := 1.0 + aa / c;
@@ -394,19 +749,44 @@ function Stats_beta_continued_fraction: lreal
 			h := h * d * c;
 
 			// 収束判定
-			if abs(d * c - 1.0) < 1.0e-15 then exit; end_if;
+			if abs(d * c - 1.0) < 3.0e-16 then
+				converged := true;
+				exit;
+			end_if;
 		end_for;
+
+		if not converged then
+			eno := false;
+			Stats_beta_continued_fraction := 0.0;
+			return;
+		end_if;
 
 		Stats_beta_continued_fraction := h;
 end
 
-(*{doc 正規化不完全ベータ関数 Beta_incomplete(x, a, b)
-x の範囲は 0 <= x <= 1、a > 0、b > 0
-@input x 入力値。
-@input a 入力値。
-@input b 入力値。
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+(*{doc Regularized incomplete beta function I_x(a, b),
+for 0 <= x <= 1, a > 0 and b > 0.
+For max(a, b) >= 10 the prefactor uses ln(Beta(a, b)) from the Stirling
+series of the differences (see Stats_beta), without the cancellation of
+large lgamma values.
+Precision (measured on jier against 130-digit reference values): the
+relative error is about 2e-15 near the centre and up to about 5e-14 in the
+tails for a and b up to 100 (3.2e-14 for a = 30, b = 3, x = 1e-5; 1e-15 for
+x = 1e-5, a = 0.5, b = 50000). Near the centre with large a and b it grows to about
+2e-17 * (a + b) (1.4e-13 for a = b = 5000, 3.8e-12 for a = b = 1e5).
+For x close to 1 with a small b, the result (about -b * ln(1 - x)) is
+1 minus a number close to 1 and keeps only an absolute precision of about
+3e-15: with a = 1 and x from 0.9 to 0.999999, the relative error is up to
+100 % for b = 3.2e-16, 9 % for b = 1e-14, 1e-3 for b = 1e-12, 5e-6 for
+b = 1e-10, 1e-7 for b = 1e-8 and 7e-11 for b = 1e-6.
+@input x Input value (0 <= x <= 1).
+@input a Parameter a (a > 0).
+@input b Parameter b (b > 0).
+@return I_x(a, b), in the range 0 to 1. 0 on an error.
+@error x < 0, x > 1, a <= 0, b <= 0, a or b below 3.183098861837907e-16
+(about 1e-15 / pi; for 0 < x < 1; the limit is the same as in earlier
+versions, where Stats_lgamma failed there; the loss of precision for x
+close to 1 continues above it), or the continued fraction does not converge.}*)
 function Stats_beta_incomplete: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
@@ -419,9 +799,8 @@ function Stats_beta_incomplete: lreal
 	end
 	var_temp
 		bt, result: lreal;
-		qab, qap, qam, c, d, h, m2: lreal;
-		aa: lreal;
-		m: dint;
+		lg_a, lg_b, lg_ab, comp, log_comp, cf_val: lreal;
+		ok_a, ok_b, ok_ab, ok_cf: bool;
 	end
 		if x < 0.0 or x > 1.0 or a <= 0.0 or b <= 0.0 then
 			eno := false;
@@ -439,18 +818,58 @@ function Stats_beta_incomplete: lreal
 			return;
 		end_if;
 
-		// 前因子を計算
-		bt := exp(Stats_lgamma(x:=a + b) - Stats_lgamma(x:=a) - Stats_lgamma(x:=b) + a * ln(x) + b * ln(1.0 - x));
+		// The limit is the same as before (it was the limit of Stats_lgamma).
+		// It does not mark where the results become inaccurate: for x close to 1
+		// with a small b, the result is 1 minus a number close to 1 on both sides
+		// of it (see the description).
+		if (a < 3.183098861837907e-16) or (b < 3.183098861837907e-16) then
+			eno := false;
+			Stats_beta_incomplete := 0.0;
+			return;
+		end_if;
+
+		// Prefactor x^a * (1-x)^b / Beta(a, b), from logarithms.
+		lg_ab := Stats_lgamma(x:=a + b, eno=>ok_ab);
+		lg_a := Stats_lgamma(x:=a, eno=>ok_a);
+		lg_b := Stats_lgamma(x:=b, eno=>ok_b);
+		if (not ok_a) or (not ok_b) or (not ok_ab) then
+			eno := false;
+			Stats_beta_incomplete := 0.0;
+			return;
+		end_if;
+		// ln(1 - x) without the rounding of 1 - x for a small x:
+		// ln(w) * (-x) / (w - 1) with w = 1 - x (the rounding errors of w cancel).
+		comp := 1.0 - x;
+		if comp = 1.0 then
+			log_comp := -x;
+		else
+			log_comp := ln(comp) * (-x) / (comp - 1.0);
+		end_if;
+		if (a < 10.0) and (b < 10.0) then
+			bt := exp(lg_ab - lg_a - lg_b + a * ln(x) + b * log_comp);
+		else
+			// ln(Beta(a, b)) without the difference of large lgamma values.
+			bt := exp(a * ln(x) + b * log_comp - Stats_private_lbeta(a:=a, b:=b));
+		end_if;
 
 		if x < (a + 1.0) / (a + b + 2.0) then
 			// 直接計算
-			result := bt * Stats_beta_continued_fraction(x:=x, a:=a, b:=b) / a;
-			Stats_beta_incomplete := result;
+			cf_val := Stats_beta_continued_fraction(x:=x, a:=a, b:=b, eno=>ok_cf);
+			result := bt * cf_val / a;
 		else
 			// 補完を使用
-			result := 1.0 - bt * Stats_beta_continued_fraction(x:=1.0 - x, a:=b, b:=a) / b;
-			Stats_beta_incomplete := result;
+			cf_val := Stats_beta_continued_fraction(x:=comp, a:=b, b:=a, eno=>ok_cf);
+			result := 1.0 - bt * cf_val / b;
 		end_if;
+
+		if not ok_cf then
+			eno := false;
+			Stats_beta_incomplete := 0.0;
+			return;
+		end_if;
+		if result < 0.0 then result := 0.0; end_if;
+		if result > 1.0 then result := 1.0; end_if;
+		Stats_beta_incomplete := result;
 end
 
 {#endif}

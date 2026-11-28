@@ -21,7 +21,8 @@ Output format:
 @input dst_offset Start offset in dst.
   Default value: 0
 @return Number of bytes written to dst.
-@error If offset/length is out of dat bounds, dst is too small, or input is empty.}*)
+@error If offset/length is out of dat bounds, length is below -1, dst is too small, input is empty
+  (length is 0, or length is -1 with offset at the end of dat), or a code would be longer than 32 bits.}*)
 function huffman_encode: dint
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -90,7 +91,9 @@ function huffman_encode: dint
 	else
 		in_end := in_start + length - 1;
 	end_if;
-	if (in_start < i0_in) or (in_end > i1_in) then
+	// length < -1 is invalid; in_end < in_start is an empty input (length = -1
+	// with offset at the end of dat).
+	if (length < -1) or (in_start < i0_in) or (in_end > i1_in) or (in_end < in_start) then
 		eno := false;
 		return;
 	end_if;
@@ -192,6 +195,11 @@ function huffman_encode: dint
 		len_count[ii] := 0;
 	end_for;
 	for ii := 0 to 255 by 1 do
+		if code_len[ii] > 32 then
+			// The code table and the bit packing hold at most 32 bits per code.
+			eno := false;
+			return;
+		end_if;
 		if code_len[ii] > 0 then
 			len_count[code_len[ii]] := len_count[code_len[ii]] + 1;
 		end_if;
@@ -278,12 +286,14 @@ end
 @in_out dat Source byte array containing compressed data.
 @input offset Start offset in dat.
   Default value: 0
-@input length Number of compressed bytes to read.
+@input length Number of compressed bytes to read (the header of 260 bytes included).
 @in_out dst Destination byte array for decompressed output.
 @input dst_offset Start offset in dst.
   Default value: 0
 @return Number of bytes written to dst.
-@error If compressed data is malformed or dst is too small.}*)
+@error If offset/length is out of dat bounds, length is shorter than the header, dst is too small,
+  or compressed data is malformed (an original length above 2147483647, a code length above 32,
+  code lengths that do not form a prefix code, or a bit stream that ends early or matches no code).}*)
 function huffman_decode: dint
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -320,17 +330,18 @@ function huffman_decode: dint
 		found_sym: dint;
 		sym_offset: udint;
 		len_first_ii: udint;
+		free_codes: dint;
 	end
 	i0_in  := lower_bound(dat, 1);
 	i1_in  := upper_bound(dat, 1);
 	i0_out := lower_bound(dst, 1);
 	i1_out := upper_bound(dst, 1);
 
-	if length < 0 then
+	// Minimum: 4 (length) + 256 (code_lens) = 260 header bytes
+	if length < 260 then
 		eno := false;
 		return;
 	end_if;
-	// Minimum: 4 (length) + 256 (code_lens) = 260 header bytes
 	if (offset < 0) or (i0_in + offset + 259 > i1_in) then
 		eno := false;
 		return;
@@ -349,17 +360,31 @@ function huffman_decode: dint
 	out_idx := i0_out + dst_offset;
 
 	// Read original length (big-endian 4 bytes)
+	if byte_to_dint(dat[in_idx]) >= 128 then
+		// Above the range of DINT.
+		eno := false;
+		return;
+	end_if;
 	orig_len :=   byte_to_dint(dat[in_idx])     * 16777216
 	            + byte_to_dint(dat[in_idx + 1])  * 65536
 	            + byte_to_dint(dat[in_idx + 2])  * 256
 	            + byte_to_dint(dat[in_idx + 3]);
 	in_idx := in_idx + 4;
+	if orig_len > i1_out - out_idx + 1 then
+		eno := false;
+		return;
+	end_if;
 
 	// Read code lengths
 	max_clen := 0;
 	for ii := 0 to 255 by 1 do
 		code_len[ii] := byte_to_dint(dat[in_idx]);
 		in_idx := in_idx + 1;
+		if code_len[ii] > 32 then
+			// len_count and len_first have the entries 0 to 32.
+			eno := false;
+			return;
+		end_if;
 		if code_len[ii] > max_clen then
 			max_clen := code_len[ii];
 		end_if;
@@ -372,6 +397,22 @@ function huffman_decode: dint
 	for ii := 0 to 255 by 1 do
 		if code_len[ii] > 0 then
 			len_count[code_len[ii]] := len_count[code_len[ii]] + 1;
+		end_if;
+	end_for;
+	// The code lengths must form a prefix code (Kraft inequality): at every
+	// length, the codes in use must not exceed the codes that are free. This
+	// also keeps the codes of every length in use inside that number of bits.
+	// There are at most 256 symbols, so 512 or more free codes are always
+	// enough and the count is capped there.
+	free_codes := 1;
+	for ii := 1 to 32 by 1 do
+		free_codes := free_codes * 2 - len_count[ii];
+		if free_codes < 0 then
+			eno := false;
+			return;
+		end_if;
+		if free_codes > 512 then
+			free_codes := 512;
 		end_if;
 	end_for;
 	len_first[0] := udint#0;

@@ -3,10 +3,6 @@
  * $ jiecc ./test/stats/distributions/continuous/test_normal.iec -I./src -I./vendor/jiecunit -D_TEST_ -o ./test/stats/distributions/continuous/test_normal.xml -t omron
  *)
 {#include <jiecunit.iec>}
-{#if _JIECUNIT and (_JIECUNIT_VER < 402)}
-	{#error This test requires JiecUnit 4.2 or later.}
-{#endif}
-
 {#include <stats/distributions/continuous/normal.iec>}
 
 {#ifdef _TEST_}
@@ -21,43 +17,54 @@ DEFINE_CONFIGURATION(
 )
 {#endif}
 
+// Expected values: computed outside the library with 130-digit arithmetic
+// (Python decimal): the density from its formula, the CDF from the series of
+// erf, and the quantiles by solving CDF(x) = p.
+// They are written with 18 significant digits and are the values for the
+// arguments as written in decimal, not for their rounding to LREAL (the two
+// differ by up to 2e-14 of the value). Each tolerance is 10 times the error
+// measured on jier, rounded up to a power of ten, and at least 1e-10 of the
+// expected value (1e-10 absolute where the expected value is 0 or an operand
+// is of order 1), so that a PLC whose math functions differ from jier by a
+// few ulp still passes.
+
 TEST_S(test_stats_normal_pdf)
 	var result: lreal; end
 	var result1: lreal; end
 	var result2: lreal; end
 		// Standard normal PDF tests
 		result := Stats_normal_pdf(x:=0.0, mu:=0.0, sigma:=1.0);
-		EXPECT_NEAR(0.398942280401433, result, 0.001);
+		EXPECT_NEAR(0.398942280401432678, result, 1.0e-10);
 
 		result := Stats_normal_pdf(x:=1.0, mu:=0.0, sigma:=1.0);
-		EXPECT_NEAR(0.241970724519143, result, 0.001);
+		EXPECT_NEAR(0.24197072451914335, result, 1.0e-10);
 
 		result := Stats_normal_pdf(x:=-1.0, mu:=0.0, sigma:=1.0);
-		EXPECT_NEAR(0.241970724519143, result, 0.001);
+		EXPECT_NEAR(0.24197072451914335, result, 1.0e-10);
 
 		result := Stats_normal_pdf(x:=2.0, mu:=0.0, sigma:=1.0);
-		EXPECT_NEAR(0.053990966513188, result, 0.001);
+		EXPECT_NEAR(0.053990966513188052, result, 1.0e-11);
 
 		result := Stats_normal_pdf(x:=-2.0, mu:=0.0, sigma:=1.0);
-		EXPECT_NEAR(0.053990966513188, result, 0.001);
+		EXPECT_NEAR(0.053990966513188052, result, 1.0e-11);
 
 		// Different mean tests
 		result := Stats_normal_pdf(x:=0.0, mu:=2.0, sigma:=1.0);
-		EXPECT_NEAR(0.053990966513188, result, 0.001);
+		EXPECT_NEAR(0.053990966513188052, result, 1.0e-11);
 
 		result := Stats_normal_pdf(x:=2.0, mu:=2.0, sigma:=1.0);
-		EXPECT_NEAR(0.398942280401433, result, 0.001);
+		EXPECT_NEAR(0.398942280401432678, result, 1.0e-10);
 
 		// Different sigma tests
 		result := Stats_normal_pdf(x:=0.0, mu:=0.0, sigma:=2.0);
-		EXPECT_NEAR(0.199471140200716, result, 0.001);
+		EXPECT_NEAR(0.199471140200716339, result, 1.0e-10);
 
 		result := Stats_normal_pdf(x:=2.0, mu:=0.0, sigma:=2.0);
-		EXPECT_NEAR(0.120985362259572, result, 0.001);
+		EXPECT_NEAR(0.120985362259571675, result, 1.0e-10);
 
 		// Complex parameters
 		result := Stats_normal_pdf(x:=5.0, mu:=3.0, sigma:=1.5);
-		EXPECT_NEAR(0.109340049783996, result, 0.001);
+		EXPECT_NEAR(0.109340049783995747, result, 1.0e-10);
 
 		// Tail behavior - very small values
 		result := Stats_normal_pdf(x:=10.0, mu:=0.0, sigma:=1.0);
@@ -66,190 +73,284 @@ TEST_S(test_stats_normal_pdf)
 		// Symmetry check
 		result1 := Stats_normal_pdf(x:=1.0, mu:=0.0, sigma:=1.0);
 		result2 := Stats_normal_pdf(x:=-1.0, mu:=0.0, sigma:=1.0);
-		EXPECT_NEAR(result1, result2, 0.0001);
+		EXPECT_NEAR(result1, result2, 1.0e-10);
 END_TEST_S
 
 TEST_S(test_stats_normal_cdf)
+	var arg: lreal; end
 	var result: lreal; end
 		// Standard normal CDF tests
 		result := Stats_normal_cdf(x:=0.0, mu:=0.0, sigma:=1.0);
-		EXPECT_NEAR(0.500000000000000, result, 1e-6);
+		EXPECT_NEAR(0.500000000000000, result, 1.0e-10);
 
 		result := Stats_normal_cdf(x:=1.0, mu:=0.0, sigma:=1.0);
-		EXPECT_NEAR(0.841344746068543, result, 1e-6);
+		EXPECT_NEAR(0.841344746068542949, result, 1.0e-10);
 
 		result := Stats_normal_cdf(x:=-1.0, mu:=0.0, sigma:=1.0);
-		EXPECT_NEAR(0.158655253931457, result, 1e-6);
+		EXPECT_NEAR(0.158655253931457051, result, 1.0e-10);
 
 		result := Stats_normal_cdf(x:=1.96, mu:=0.0, sigma:=1.0);
-		EXPECT_NEAR(0.975002104851780, result, 1e-6);
+		EXPECT_NEAR(0.975002104851779566, result, 1.0e-10);
 
 		result := Stats_normal_cdf(x:=-1.96, mu:=0.0, sigma:=1.0);
-		EXPECT_NEAR(0.024997895148220, result, 1e-6);
+		EXPECT_NEAR(0.0249978951482204341, result, 1.0e-11);
 
 		result := Stats_normal_cdf(x:=2.58, mu:=0.0, sigma:=1.0);
-		EXPECT_NEAR(0.995059984242229, result, 1e-6);
+		EXPECT_NEAR(0.995059984242229354, result, 1.0e-10);
 
 		result := Stats_normal_cdf(x:=-2.58, mu:=0.0, sigma:=1.0);
-		EXPECT_NEAR(0.004940015757771, result, 1e-6);
+		EXPECT_NEAR(4.94001575777064571e-3, result, 1.0e-12);
 
 		// Different parameters
 		result := Stats_normal_cdf(x:=0.0, mu:=5.0, sigma:=2.0);
-		EXPECT_NEAR(0.006209665325776, result, 1e-6);
+		EXPECT_NEAR(6.20966532577613517e-3, result, 1.0e-12);
 
 		result := Stats_normal_cdf(x:=5.0, mu:=5.0, sigma:=2.0);
-		EXPECT_NEAR(0.500000000000000, result, 1e-6);
+		EXPECT_NEAR(0.500000000000000, result, 1.0e-10);
 
 		result := Stats_normal_cdf(x:=7.0, mu:=5.0, sigma:=2.0);
-		EXPECT_NEAR(0.841344746068543, result, 1e-6);
+		EXPECT_NEAR(0.841344746068542949, result, 1.0e-10);
 
 		result := Stats_normal_cdf(x:=3.0, mu:=5.0, sigma:=2.0);
-		EXPECT_NEAR(0.158655253931457, result, 1e-6);
+		EXPECT_NEAR(0.158655253931457051, result, 1.0e-10);
 
 		result := Stats_normal_cdf(x:=0.0, mu:=0.0, sigma:=0.5);
-		EXPECT_NEAR(0.500000000000000, result, 1e-6);
+		EXPECT_NEAR(0.500000000000000, result, 1.0e-10);
 
 		// Symmetry: Phi(-x) = 1 - Phi(x) for standard normal
 		result := Stats_normal_cdf(x:=-0.5, mu:=0.0, sigma:=1.0);
-		EXPECT_NEAR(1.0 - Stats_normal_cdf(x:=0.5, mu:=0.0, sigma:=1.0), result, 1e-6);
+		EXPECT_NEAR(1.0 - Stats_normal_cdf(x:=0.5, mu:=0.0, sigma:=1.0), result, 1.0e-10);
 
 		result := Stats_normal_cdf(x:=-1.0, mu:=0.0, sigma:=1.0);
-		EXPECT_NEAR(1.0 - Stats_normal_cdf(x:=1.0, mu:=0.0, sigma:=1.0), result, 1e-6);
+		EXPECT_NEAR(1.0 - Stats_normal_cdf(x:=1.0, mu:=0.0, sigma:=1.0), result, 1.0e-10);
 
 		result := Stats_normal_cdf(x:=-1.96, mu:=0.0, sigma:=1.0);
-		EXPECT_NEAR(1.0 - Stats_normal_cdf(x:=1.96, mu:=0.0, sigma:=1.0), result, 1e-6);
+		EXPECT_NEAR(1.0 - Stats_normal_cdf(x:=1.96, mu:=0.0, sigma:=1.0), result, 1.0e-10);
 
 		result := Stats_normal_cdf(x:=-2.58, mu:=0.0, sigma:=1.0);
-		EXPECT_NEAR(1.0 - Stats_normal_cdf(x:=2.58, mu:=0.0, sigma:=1.0), result, 1e-6);
+		EXPECT_NEAR(1.0 - Stats_normal_cdf(x:=2.58, mu:=0.0, sigma:=1.0), result, 1.0e-10);
 
+		// The subtraction from 1.0 limits the precision to the spacing of LREAL at 1 (1.1e-16).
 		result := Stats_normal_cdf(x:=-5.0, mu:=0.0, sigma:=1.0);
-		EXPECT_NEAR(1.0 - Stats_normal_cdf(x:=5.0, mu:=0.0, sigma:=1.0), result, 1e-6);
+		EXPECT_NEAR(1.0 - Stats_normal_cdf(x:=5.0, mu:=0.0, sigma:=1.0), result, 1.0e-10);
+
+	// Fact: The CDF is accurate to 1e-14 near the centre.
+		// Arrange
+		arg := -1.0;
+		// Act
+		result := Stats_normal_cdf(x:=arg, mu:=0.0, sigma:=1.0);
+		// Assert
+		// Reference: 50-digit evaluation of the defining series (Python decimal).
+		EXPECT_NEAR(0.158655253931457051, result, 1.0e-14);
+
+	// Fact: The CDF keeps a relative precision of 1e-11 in the lower tail.
+		// Arrange
+		arg := -6.0;
+		// Act
+		result := Stats_normal_cdf(x:=arg, mu:=0.0, sigma:=1.0);
+		// Assert
+		// Reference: 50-digit evaluation of the defining series (Python decimal).
+		EXPECT_NEAR(9.86587645037698141e-10, result, 1.0e-20);
+
+	// Fact: The CDF at -8.5 is not lost in rounding.
+		// Arrange
+		arg := -8.5;
+		// Act
+		result := Stats_normal_cdf(x:=arg, mu:=0.0, sigma:=1.0);
+		// Assert
+		// Reference: 50-digit evaluation of the defining series (Python decimal).
+		EXPECT_NEAR(9.47953482220331835e-18, result, 1.0e-28);
 END_TEST_S
 
 TEST_S(test_stats_normal_ppf)
+	var arg: lreal; end
 	var result: lreal; end
 	var lower: lreal; end
 	var upper: lreal; end
 		// Standard normal PPF tests
 		result := Stats_normal_ppf(p:=0.5, mu:=0.0, sigma:=1.0);
-		EXPECT_NEAR(0.000000000000000, result, 0.0001);
+		EXPECT_NEAR(0.000000000000000, result, 1.0e-10);
 
 		result := Stats_normal_ppf(p:=0.025, mu:=0.0, sigma:=1.0);
-		EXPECT_NEAR(-1.959963984540054, result, 0.001);
+		EXPECT_NEAR(-1.95996398454005424, result, 1.0e-9);
 
 		result := Stats_normal_ppf(p:=0.975, mu:=0.0, sigma:=1.0);
-		EXPECT_NEAR(1.959963984540054, result, 0.001);
+		EXPECT_NEAR(1.95996398454005424, result, 1.0e-9);
 
 		result := Stats_normal_ppf(p:=0.05, mu:=0.0, sigma:=1.0);
-		EXPECT_NEAR(-1.644853626951473, result, 0.001);
+		EXPECT_NEAR(-1.64485362695147271, result, 1.0e-9);
 
 		result := Stats_normal_ppf(p:=0.95, mu:=0.0, sigma:=1.0);
-		EXPECT_NEAR(1.644853626951472, result, 0.001);
+		EXPECT_NEAR(1.64485362695147271, result, 1.0e-9);
 
 		result := Stats_normal_ppf(p:=0.1, mu:=0.0, sigma:=1.0);
-		EXPECT_NEAR(-1.281551565544600, result, 0.001);
+		EXPECT_NEAR(-1.28155156554460047, result, 1.0e-9);
 
 		result := Stats_normal_ppf(p:=0.9, mu:=0.0, sigma:=1.0);
-		EXPECT_NEAR(1.281551565544600, result, 0.001);
+		EXPECT_NEAR(1.28155156554460047, result, 1.0e-9);
 
 		result := Stats_normal_ppf(p:=0.25, mu:=0.0, sigma:=1.0);
-		EXPECT_NEAR(-0.674489750196082, result, 0.001);
+		EXPECT_NEAR(-0.674489750196081743, result, 1.0e-10);
 
 		result := Stats_normal_ppf(p:=0.75, mu:=0.0, sigma:=1.0);
-		EXPECT_NEAR(0.674489750196082, result, 0.001);
+		EXPECT_NEAR(0.674489750196081743, result, 1.0e-10);
 
 		// Different parameters
 		result := Stats_normal_ppf(p:=0.5, mu:=2.0, sigma:=3.0);
-		EXPECT_NEAR(2.000000000000000, result, 0.0001);
+		EXPECT_NEAR(2.000000000000000, result, 1.0e-9);
 
 		result := Stats_normal_ppf(p:=0.95, mu:=-1.0, sigma:=0.5);
-		EXPECT_NEAR(-0.177573186524264, result, 0.001);
+		EXPECT_NEAR(-0.177573186524263643, result, 1.0e-10);
 
 		result := Stats_normal_ppf(p:=0.01, mu:=0.0, sigma:=1.0);
-		EXPECT_NEAR(-2.326347874040841, result, 0.001);
+		EXPECT_NEAR(-2.3263478740408411, result, 1.0e-9);
 
 		// Symmetry check
 		lower := Stats_normal_ppf(p:=0.05, mu:=0.0, sigma:=1.0);
 		upper := Stats_normal_ppf(p:=0.95, mu:=0.0, sigma:=1.0);
-		EXPECT_NEAR(-upper, lower, 0.0001);
+		EXPECT_NEAR(-upper, lower, 1.0e-9);
+
+	// Fact: The quantile is accurate in the lower tail (p = 1e-6).
+		// Arrange
+		arg := 1.0e-6;
+		// Act
+		result := Stats_normal_ppf(p:=arg, mu:=0.0, sigma:=1.0);
+		// Assert
+		// Reference: 50-digit evaluation of the defining series (Python decimal).
+		EXPECT_NEAR(-4.75342430882289895, result, 1.0e-12);
+
+	// Fact: The quantile is accurate in the lower tail (p = 1e-7).
+		// Arrange
+		arg := 1.0e-7;
+		// Act
+		result := Stats_normal_ppf(p:=arg, mu:=0.0, sigma:=1.0);
+		// Assert
+		// Reference: 50-digit evaluation of the defining series (Python decimal).
+		EXPECT_NEAR(-5.19933758219281693, result, 1.0e-12);
+
+	// Fact: The quantile is accurate in the lower tail (p = 1e-12).
+		// Arrange
+		arg := 1.0e-12;
+		// Act
+		result := Stats_normal_ppf(p:=arg, mu:=0.0, sigma:=1.0);
+		// Assert
+		// Reference: 50-digit evaluation of the defining series (Python decimal).
+		EXPECT_NEAR(-7.03448382530113193, result, 1.0e-11);
+
+	// Fact: The quantile is accurate in the upper tail (p = 1 - 1e-6).
+		// Arrange
+		arg := 0.999999;
+		// Act
+		result := Stats_normal_ppf(p:=arg, mu:=0.0, sigma:=1.0);
+		// Assert
+		// Reference: 50-digit evaluation of the defining series (Python decimal).
+		// The tolerance covers the rounding of 0.999999 to an LREAL (6e-12 in the quantile).
+		EXPECT_NEAR(4.75342430882289895, result, 1.0e-9);
+
+	// Fact: The quantile is accurate to 1e-13 near the centre.
+		// Arrange
+		arg := 0.025;
+		// Act
+		result := Stats_normal_ppf(p:=arg, mu:=0.0, sigma:=1.0);
+		// Assert
+		// Reference: 50-digit evaluation of the defining series (Python decimal).
+		EXPECT_NEAR(-1.95996398454005424, result, 1.0e-13);
+
+	// Fact: The quantile is scaled by sigma and shifted by mu.
+		// Arrange
+		arg := 0.3;
+		// Act
+		result := Stats_normal_ppf(p:=arg, mu:=2.0, sigma:=3.0);
+		// Assert
+		// Reference: 50-digit evaluation of the defining series (Python decimal).
+		// 2 + 3 * (-0.524400512708040784)
+		EXPECT_NEAR(0.426798461875877648, result, 1.0e-13);
+
+	// Fact: The quantile and the CDF are inverse to each other in the tail.
+		// Arrange
+		arg := 1.0e-9;
+		// Act
+		result := Stats_normal_cdf(x:=Stats_normal_ppf(p:=arg, mu:=0.0, sigma:=1.0), mu:=0.0, sigma:=1.0);
+		// Assert
+		EXPECT_NEAR(1.0e-9, result, 1.0e-20);
 END_TEST_S
 
 TEST_S(test_stats_normal_mean)
 	var mean_val: lreal; end
 		// Various parameter tests
 		mean_val := Stats_normal_mean(mu:=0.0, sigma:=1.0);
-		EXPECT_NEAR(0.000000000000000, mean_val, 0.0001);
+		EXPECT_NEAR(0.000000000000000, mean_val, 1.0e-10);
 
 		mean_val := Stats_normal_mean(mu:=5.0, sigma:=2.0);
-		EXPECT_NEAR(5.000000000000000, mean_val, 0.0001);
+		EXPECT_NEAR(5.000000000000000, mean_val, 1.0e-9);
 
 		mean_val := Stats_normal_mean(mu:=-3.0, sigma:=1.5);
-		EXPECT_NEAR(-3.000000000000000, mean_val, 0.0001);
+		EXPECT_NEAR(-3.000000000000000, mean_val, 1.0e-9);
 
 		mean_val := Stats_normal_mean(mu:=10.0, sigma:=0.1);
-		EXPECT_NEAR(10.000000000000000, mean_val, 0.0001);
+		EXPECT_NEAR(10.000000000000000, mean_val, 1.0e-9);
 
 		mean_val := Stats_normal_mean(mu:=0.0, sigma:=10.0);
-		EXPECT_NEAR(0.000000000000000, mean_val, 0.0001);
+		EXPECT_NEAR(0.000000000000000, mean_val, 1.0e-10);
 
 		mean_val := Stats_normal_mean(mu:=-10.0, sigma:=5.0);
-		EXPECT_NEAR(-10.000000000000000, mean_val, 0.0001);
+		EXPECT_NEAR(-10.000000000000000, mean_val, 1.0e-9);
 
 		mean_val := Stats_normal_mean(mu:=2.5, sigma:=1.2);
-		EXPECT_NEAR(2.500000000000000, mean_val, 0.0001);
+		EXPECT_NEAR(2.500000000000000, mean_val, 1.0e-9);
 
 		mean_val := Stats_normal_mean(mu:=-1.5, sigma:=2.8);
-		EXPECT_NEAR(-1.500000000000000, mean_val, 0.0001);
+		EXPECT_NEAR(-1.500000000000000, mean_val, 1.0e-9);
 
 		mean_val := Stats_normal_mean(mu:=100.0, sigma:=1.0);
-		EXPECT_NEAR(100.000000000000000, mean_val, 0.0001);
+		EXPECT_NEAR(100.000000000000000, mean_val, 1.0e-8);
 
 		mean_val := Stats_normal_mean(mu:=0.001, sigma:=0.001);
-		EXPECT_NEAR(0.001000000000000, mean_val, 0.000001);
+		EXPECT_NEAR(0.001000000000000, mean_val, 1.0e-13);
 
 		mean_val := Stats_normal_mean(mu:=-0.001, sigma:=3.0);
-		EXPECT_NEAR(-0.001000000000000, mean_val, 0.000001);
+		EXPECT_NEAR(-0.001000000000000, mean_val, 1.0e-13);
 
 		mean_val := Stats_normal_mean(mu:=7.89, sigma:=1.23);
-		EXPECT_NEAR(7.890000000000000, mean_val, 0.0001);
+		EXPECT_NEAR(7.890000000000000, mean_val, 1.0e-9);
 END_TEST_S
 
 TEST_S(test_stats_normal_variance)
 	var variance_val: lreal; end
 		// Various parameter tests
 		variance_val := Stats_normal_variance(mu:=0.0, sigma:=1.0);
-		EXPECT_NEAR(1.000000000000000, variance_val, 0.0001);
+		EXPECT_NEAR(1.000000000000000, variance_val, 1.0e-10);
 
 		variance_val := Stats_normal_variance(mu:=5.0, sigma:=2.0);
-		EXPECT_NEAR(4.000000000000000, variance_val, 0.0001);
+		EXPECT_NEAR(4.000000000000000, variance_val, 1.0e-9);
 
 		variance_val := Stats_normal_variance(mu:=-3.0, sigma:=1.5);
-		EXPECT_NEAR(2.250000000000000, variance_val, 0.0001);
+		EXPECT_NEAR(2.250000000000000, variance_val, 1.0e-9);
 
 		variance_val := Stats_normal_variance(mu:=10.0, sigma:=0.1);
-		EXPECT_NEAR(0.010000000000000, variance_val, 0.000001);
+		EXPECT_NEAR(0.010000000000000, variance_val, 1.0e-12);
 
 		variance_val := Stats_normal_variance(mu:=0.0, sigma:=10.0);
-		EXPECT_NEAR(100.000000000000000, variance_val, 0.01);
+		EXPECT_NEAR(100.000000000000000, variance_val, 1.0e-8);
 
 		variance_val := Stats_normal_variance(mu:=-10.0, sigma:=5.0);
-		EXPECT_NEAR(25.000000000000000, variance_val, 0.01);
+		EXPECT_NEAR(25.000000000000000, variance_val, 1.0e-8);
 
 		variance_val := Stats_normal_variance(mu:=2.5, sigma:=1.2);
-		EXPECT_NEAR(1.440000000000000, variance_val, 0.0001);
+		EXPECT_NEAR(1.440000000000000, variance_val, 1.0e-9);
 
 		variance_val := Stats_normal_variance(mu:=-1.5, sigma:=2.8);
-		EXPECT_NEAR(7.840000000000000, variance_val, 0.01);
+		EXPECT_NEAR(7.840000000000000, variance_val, 1.0e-9);
 
 		variance_val := Stats_normal_variance(mu:=100.0, sigma:=1.0);
-		EXPECT_NEAR(1.000000000000000, variance_val, 0.0001);
+		EXPECT_NEAR(1.000000000000000, variance_val, 1.0e-10);
 
 		variance_val := Stats_normal_variance(mu:=0.001, sigma:=0.001);
-		EXPECT_NEAR(0.000001000000000, variance_val, 0.0000001);
+		EXPECT_NEAR(0.000001000000000, variance_val, 1.0e-16);
 
 		variance_val := Stats_normal_variance(mu:=-0.001, sigma:=3.0);
-		EXPECT_NEAR(9.000000000000000, variance_val, 0.01);
+		EXPECT_NEAR(9.000000000000000, variance_val, 1.0e-9);
 
 		variance_val := Stats_normal_variance(mu:=7.89, sigma:=1.23);
-		EXPECT_NEAR(1.512900000000000, variance_val, 0.0001);
+		EXPECT_NEAR(1.512900000000000, variance_val, 1.0e-9);
 END_TEST_S

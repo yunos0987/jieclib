@@ -1,13 +1,9 @@
 (*
- * Tests of the console of src/sys.iec (roadmap PR-7).
+ * Tests of the console of src/sys.iec.
  * $ cd <JiecLib Project Root>
  * $ jiecc ./test/test_sys_console.iec -I. -I./src -I./vendor/jiecunit -D_TEST_ -o ./test/test_sys_console.xml -t omron
  *)
 {#include <jiecunit.iec>}
-{#if _JIECUNIT and (_JIECUNIT_VER < 402)}
-	{#error This test requires JiecUnit 4.2 or later.}
-{#endif}
-
 {#include <sys.iec>}
 
 {#ifdef _TEST_}
@@ -41,4 +37,10 @@ TEST_S(test_Console_print)
 	EXPECT_EQ_STRING('line', con.rows[0]);
 	EXPECT_EQ_STRING('x', con.rows[1]);
 	EXPECT_EQ_DINT(1, con.row_index);
+
+	// Fact: Console_initialize and Console_print return true.
+		// Arrange/Act/Assert
+	EXPECT_TRUE(Console_initialize(con));
+	EXPECT_TRUE(Console_print(con, 'y'));
+	EXPECT_EQ_STRING('y', con.rows[0]);
 END_TEST_S

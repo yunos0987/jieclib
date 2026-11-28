@@ -3,10 +3,6 @@
  * $ jiecc ./test/linalg/eigenvalue/test_eigenvalue.iec -I./src -I./vendor/jiecunit -D_TEST_ -o ./test/linalg/eigenvalue/test_eigenvalue.xml -t omron
  *)
 {#include <jiecunit.iec>}
-{#if _JIECUNIT and (_JIECUNIT_VER < 402)}
-	{#error This test requires JiecUnit 4.2 or later.}
-{#endif}
-
 {#include <linalg/eigenvalue/eigenvalue.iec>}
 
 {#ifdef _TEST_}
@@ -45,6 +41,49 @@ TEST_S(test_matrix_eigenvalue_compute)
 		eigen11: array[0..3] of lreal;
 		a12: array[0..3, 0..3] of lreal := [2.0, 1.0, 0.0, 0.0, 1.0, 3.0, 1.0, 0.0, 0.0, 1.0, 3.0, 1.0, 0.0, 0.0, 1.0, 2.0];
 		eigen12: array[0..3] of lreal;
+		a_min: array[0..7, 0..7] of lreal;
+		eigen_min: array[0..7] of lreal;
+		a_band: array[0..5, 0..5] of lreal;
+		eigen_band: array[0..5] of lreal;
+		a_upper: array[0..1, 0..1] of lreal := [1.0, 2.0, 0.0, 3.0];
+		eigen_upper: array[0..1] of lreal;
+		a_skew: array[0..2, 0..2] of lreal := [2.0, 1.0, 0.0, 1.0, 2.0, 1.0, 0.0, 1.001, 2.0];
+		eigen_skew: array[0..2] of lreal;
+		a_almost: array[0..1, 0..1] of lreal := [2.0, 1.0, 1.0, 2.0];
+		eigen_almost: array[0..1] of lreal;
+		a_zero: array[0..2, 0..2] of lreal;
+		eigen_zero: array[0..2] of lreal := [9.0, 9.0, 9.0];
+		a_graded: array[0..2, 0..2] of lreal := [1.0e14, 0.0, 0.0, 0.0, 2.0, 1.0, 0.0, 1.0, 2.0];
+		eigen_graded: array[0..2] of lreal;
+		a_close: array[0..2, 0..2] of lreal := [1.0e8, 0.0, 0.0, 0.0, 1.0, 3.0e-5, 0.0, 3.0e-5, 1.0];
+		eigen_close: array[0..2] of lreal;
+		a_hidden: array[0..2, 0..2] of lreal := [1.0e12, 0.0, 0.0, 0.0, 1.0, 5.0, 0.0, 0.0, 2.0];
+		eigen_hidden: array[0..2] of lreal;
+		a_tiny: array[0..1, 0..1] of lreal := [2.0e-170, 1.0e-170, 1.0e-170, 2.0e-170];
+		eigen_tiny: array[0..1] of lreal;
+		a_huge: array[0..1, 0..1] of lreal := [2.0e170, 1.0e170, 1.0e170, 2.0e170];
+		eigen_huge: array[0..1] of lreal;
+		a_small_diag: array[0..1, 0..1] of lreal := [1.0, 1.0e-10, 1.0e-10, 1.0e-14];
+		eigen_small_diag: array[0..1] of lreal;
+		a_noise_upper: array[0..1, 0..1] of lreal := [1.0, 1.0e-17, 0.0, 2.0];
+		eigen_noise_upper: array[0..1] of lreal;
+		a_noise_both: array[0..1, 0..1] of lreal := [1.0, 1.0e-17, -2.0e-17, 2.0];
+		eigen_noise_both: array[0..1] of lreal;
+		a_hollow: array[0..2, 0..2] of lreal := [0.0, 1.0e-17, 1.0, 0.0, 0.0, 1.0, 1.0, 1.0, 0.0];
+		eigen_hollow: array[0..2] of lreal;
+		rot: array[0..2, 0..2] of lreal;
+		a_start: array[0..2, 0..2] of lreal;
+		a_half: array[0..2, 0..2] of lreal;
+		a_rotated: array[0..2, 0..2] of lreal;
+		eigen_rotated: array[0..2] of lreal;
+		a_limit: array[0..1, 0..1] of lreal := [1.7e308, 1.7e308, 1.7e308, 1.7e308];
+		eigen_limit: array[0..1] of lreal;
+		a_bad: array[0..1, 0..1] of lreal;
+		eigen_bad: array[0..1] of lreal;
+		big_val, inf_val, nan_val: lreal;
+		row, col, idx: dint;
+		sine: lreal;
+		ok: bool;
 	end
 	Matrix_eigenvalue_compute(a:=a1, eigenvalues:=eigen1);
 	EXPECT_NEAR(1.0, eigen1[0], EPS);
@@ -90,6 +129,226 @@ TEST_S(test_matrix_eigenvalue_compute)
 	EXPECT_NEAR(3.0 - sqrt(2.0), eigen12[1], EPS);
 	EXPECT_NEAR(3.0, eigen12[2], EPS);
 	EXPECT_NEAR(3.0 + sqrt(2.0), eigen12[3], EPS);
+
+	// Fact: A dense 8 x 8 symmetric matrix converges: a[i, j] = min(i, j) + 1 has the eigenvalues 1 / (4 sin^2((2k - 1) pi / 34)), k = 8..1.
+		// Arrange
+	for row := 0 to 7 by 1 do
+		for col := 0 to 7 by 1 do
+			a_min[row, col] := dint_to_lreal(min(row, col) + 1);
+		end_for;
+	end_for;
+		// Act
+	Matrix_eigenvalue_compute(a:=a_min, eigenvalues:=eigen_min, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	for row := 0 to 7 by 1 do
+		sine := sin(dint_to_lreal(2 * (8 - row) - 1) * 3.141592653589793 / 34.0);
+		EXPECT_NEAR(1.0 / (4.0 * sine * sine), eigen_min[row], 1.0e-9);
+	end_for;
+
+	// Fact: A 6 x 6 matrix with 2 on the diagonal and -1 beside it has the eigenvalues 2 - 2 cos(k pi / 7), k = 1..6.
+		// Arrange
+	for row := 0 to 5 by 1 do
+		for col := 0 to 5 by 1 do
+			if row = col then
+				a_band[row, col] := 2.0;
+			elsif abs(row - col) = 1 then
+				a_band[row, col] := -1.0;
+			else
+				a_band[row, col] := 0.0;
+			end_if;
+		end_for;
+	end_for;
+		// Act
+	Matrix_eigenvalue_compute(a:=a_band, eigenvalues:=eigen_band, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	for row := 0 to 5 by 1 do
+		EXPECT_NEAR(2.0 - 2.0 * cos(dint_to_lreal(row + 1) * 3.141592653589793 / 7.0), eigen_band[row], 1.0e-12);
+	end_for;
+
+	// Fact: A matrix that is not symmetric is rejected: [1, 2; 0, 3] has eno = false.
+		// Act
+	Matrix_eigenvalue_compute(a:=a_upper, eigenvalues:=eigen_upper, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+
+	// Fact: A difference of 0.001 between a[1, 2] and a[2, 1] is rejected.
+		// Act
+	Matrix_eigenvalue_compute(a:=a_skew, eigenvalues:=eigen_skew, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+
+	// Fact: A difference at the level of rounding errors between a[0, 1] and a[1, 0] is accepted.
+		// Arrange
+	a_almost[1, 0] := 1.0 + 1.0e-14;
+		// Act
+	Matrix_eigenvalue_compute(a:=a_almost, eigenvalues:=eigen_almost, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(1.0, eigen_almost[0], EPS);
+	EXPECT_NEAR(3.0, eigen_almost[1], EPS);
+
+	// Fact: The eigenvalues of the zero matrix are all 0.
+		// Act
+	Matrix_eigenvalue_compute(a:=a_zero, eigenvalues:=eigen_zero, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(0.0, eigen_zero[0], 0.0);
+	EXPECT_NEAR(0.0, eigen_zero[1], 0.0);
+	EXPECT_NEAR(0.0, eigen_zero[2], 0.0);
+
+	// Fact: A small block beside a large element is still diagonalized: diag(1e14) with [2, 1; 1, 2] gives 1, 3 and 1e14.
+		// Act
+	Matrix_eigenvalue_compute(a:=a_graded, eigenvalues:=eigen_graded, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(1.0, eigen_graded[0], 1.0e-12);
+	EXPECT_NEAR(3.0, eigen_graded[1], 1.0e-12);
+	EXPECT_NEAR(1.0e14, eigen_graded[2], 1.0);
+
+	// Fact: Two close eigenvalues beside a large element are separated: diag(1e8) with [1, 3e-5; 3e-5, 1] gives 1 - 3e-5 and 1 + 3e-5.
+		// Act
+	Matrix_eigenvalue_compute(a:=a_close, eigenvalues:=eigen_close, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(0.99997, eigen_close[0], 1.0e-12);
+	EXPECT_NEAR(1.00003, eigen_close[1], 1.0e-12);
+	EXPECT_NEAR(1.0e8, eigen_close[2], 1.0e-6);
+
+	// Fact: A small eigenvalue keeps its relative accuracy: [1, 1e-10; 1e-10, 1e-14] has 1e-14 - 1e-20 (to first order).
+		// Act
+	Matrix_eigenvalue_compute(a:=a_small_diag, eigenvalues:=eigen_small_diag, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(9.99999e-15, eigen_small_diag[0], 1.0e-26);
+	EXPECT_NEAR(1.0, eigen_small_diag[1], 1.0e-12);
+
+	// Fact: A large element elsewhere does not hide a missing symmetry: [1e12, 0, 0; 0, 1, 5; 0, 0, 2] is rejected.
+		// Act
+	Matrix_eigenvalue_compute(a:=a_hidden, eigenvalues:=eigen_hidden, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+
+	// Fact: Very small elements do not underflow: [2, 1; 1, 2] * 1e-170 gives 1e-170 and 3e-170.
+		// Act
+	Matrix_eigenvalue_compute(a:=a_tiny, eigenvalues:=eigen_tiny, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(1.0e-170, eigen_tiny[0], 1.0e-182);
+	EXPECT_NEAR(3.0e-170, eigen_tiny[1], 1.0e-182);
+
+	// Fact: Very large elements do not overflow: [2, 1; 1, 2] * 1e170 gives 1e170 and 3e170.
+		// Act
+	Matrix_eigenvalue_compute(a:=a_huge, eigenvalues:=eigen_huge, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(1.0e170, eigen_huge[0], 1.0e158);
+	EXPECT_NEAR(3.0e170, eigen_huge[1], 1.0e158);
+
+	// Fact: Rounding noise between zero diagonal elements is accepted: [0, 1e-17, 1; 0, 0, 1; 1, 1, 0] gives -sqrt(2), 0 and sqrt(2).
+		// Act
+	Matrix_eigenvalue_compute(a:=a_hollow, eigenvalues:=eigen_hollow, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(-1.4142135623730951, eigen_hollow[0], 1.0e-14);
+	EXPECT_NEAR(0.0, eigen_hollow[1], 1.0e-14);
+	EXPECT_NEAR(1.4142135623730951, eigen_hollow[2], 1.0e-14);
+
+	// Fact: An off-diagonal pair that is rounding noise around 0 is accepted: [1, 1e-17; 0, 2] and [1, 1e-17; -2e-17, 2] give 1 and 2.
+		// Act/Assert
+	Matrix_eigenvalue_compute(a:=a_noise_upper, eigenvalues:=eigen_noise_upper, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(1.0, eigen_noise_upper[0], 1.0e-15);
+	EXPECT_NEAR(2.0, eigen_noise_upper[1], 1.0e-15);
+	Matrix_eigenvalue_compute(a:=a_noise_both, eigenvalues:=eigen_noise_both, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(1.0, eigen_noise_both[0], 1.0e-15);
+	EXPECT_NEAR(2.0, eigen_noise_both[1], 1.0e-15);
+
+	// Fact: A matrix computed as Q^T (Q diag(1, 2, 3) Q^T) Q, which is symmetric only up to rounding errors, is accepted and gives 1, 2 and 3.
+		// Arrange: Q is a rotation by 0.7 rad about the third axis, times a rotation by 0.4 rad about the first axis.
+	rot[0, 0] := cos(0.7);
+	rot[0, 1] := -sin(0.7) * cos(0.4);
+	rot[0, 2] := sin(0.7) * sin(0.4);
+	rot[1, 0] := sin(0.7);
+	rot[1, 1] := cos(0.7) * cos(0.4);
+	rot[1, 2] := -cos(0.7) * sin(0.4);
+	rot[2, 0] := 0.0;
+	rot[2, 1] := sin(0.4);
+	rot[2, 2] := cos(0.4);
+	for row := 0 to 2 by 1 do
+		for col := 0 to 2 by 1 do
+			a_start[row, col] := 0.0;
+			for idx := 0 to 2 by 1 do
+				a_start[row, col] := a_start[row, col] + rot[row, idx] * dint_to_lreal(idx + 1) * rot[col, idx];
+			end_for;
+		end_for;
+	end_for;
+	for row := 0 to 2 by 1 do
+		for col := 0 to 2 by 1 do
+			a_half[row, col] := 0.0;
+			for idx := 0 to 2 by 1 do
+				a_half[row, col] := a_half[row, col] + rot[idx, row] * a_start[idx, col];
+			end_for;
+		end_for;
+	end_for;
+	for row := 0 to 2 by 1 do
+		for col := 0 to 2 by 1 do
+			a_rotated[row, col] := 0.0;
+			for idx := 0 to 2 by 1 do
+				a_rotated[row, col] := a_rotated[row, col] + a_half[row, idx] * rot[idx, col];
+			end_for;
+		end_for;
+	end_for;
+		// Act
+	Matrix_eigenvalue_compute(a:=a_rotated, eigenvalues:=eigen_rotated, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(1.0, eigen_rotated[0], 1.0e-13);
+	EXPECT_NEAR(2.0, eigen_rotated[1], 1.0e-13);
+	EXPECT_NEAR(3.0, eigen_rotated[2], 1.0e-13);
+
+	// Fact: An eigenvalue larger than the largest LREAL is an error: a 2 x 2 matrix of 1.7e308 has the eigenvalue 3.4e308.
+		// Act
+	Matrix_eigenvalue_compute(a:=a_limit, eigenvalues:=eigen_limit, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+
+	// Fact: A matrix with a NaN or an infinity is rejected.
+	// Only on jier: an overflow to make an infinity (and a NaN from it) cannot be made in the same way on every PLC tool.
+{#ifdef _JIER}
+		// Arrange
+	big_val := 1.0e308;
+	inf_val := big_val * 10.0;
+	nan_val := inf_val - inf_val;
+	a_bad[0, 0] := 1.0;
+	a_bad[0, 1] := nan_val;
+	a_bad[1, 0] := nan_val;
+	a_bad[1, 1] := 1.0;
+		// Act
+	Matrix_eigenvalue_compute(a:=a_bad, eigenvalues:=eigen_bad, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Arrange
+	a_bad[0, 0] := 1.0;
+	a_bad[0, 1] := inf_val;
+	a_bad[1, 0] := inf_val;
+	a_bad[1, 1] := 1.0;
+		// Act
+	Matrix_eigenvalue_compute(a:=a_bad, eigenvalues:=eigen_bad, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Arrange
+	a_bad[0, 0] := -inf_val;
+	a_bad[0, 1] := 0.0;
+	a_bad[1, 0] := 0.0;
+	a_bad[1, 1] := 1.0;
+		// Act
+	Matrix_eigenvalue_compute(a:=a_bad, eigenvalues:=eigen_bad, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+{#endif}
 END_TEST_S
 
 {#undef EPS}

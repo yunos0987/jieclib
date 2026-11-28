@@ -20,7 +20,9 @@ d = (mean_x - mean_y) / pooled_std
 @input n_y 先頭 n_y 個を使用する。
   デフォルト値: -1
 @return 計算結果。
-@error 入力値が不正な場合。}*)
+@error 入力値が不正な場合。
+  It is also an error when the pooled standard deviation is 0 (both groups
+  are constant), because the effect size is undefined.}*)
 function Stats_cohens_d: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -65,14 +67,15 @@ function Stats_cohens_d: lreal
 		return;
 	end_if;
 
-	mean_x := Stats_mean(data:=x, n:=lreal_to_dint(actual_nx));
-	mean_y := Stats_mean(data:=y, n:=lreal_to_dint(actual_ny));
-	var_x := Stats_sample_variance(data:=x, n:=lreal_to_dint(actual_nx));
-	var_y := Stats_sample_variance(data:=y, n:=lreal_to_dint(actual_ny));
+	mean_x := Stats_mean(data:=x, n:=actual_nx);
+	mean_y := Stats_mean(data:=y, n:=actual_ny);
+	var_x := Stats_sample_variance(data:=x, n:=actual_nx);
+	var_y := Stats_sample_variance(data:=y, n:=actual_ny);
 
-	pooled_std := sqrt(((lreal_to_dint(actual_nx) - 1.0) * var_x + (lreal_to_dint(actual_ny) - 1.0) * var_y) / (lreal_to_dint(actual_nx) + lreal_to_dint(actual_ny) - 2.0));
+	pooled_std := sqrt(((dint_to_lreal(actual_nx) - 1.0) * var_x + (dint_to_lreal(actual_ny) - 1.0) * var_y) / (dint_to_lreal(actual_nx) + dint_to_lreal(actual_ny) - 2.0));
 	if pooled_std < 1e-15 then
-		Stats_cohens_d := 0.0;
+		// Both groups are constant: the effect size is undefined
+		eno := false;
 		return;
 	end_if;
 
@@ -90,7 +93,9 @@ g = d * (1 - 3/(4*(n_x+n_y-2)-1))
 @input n_y 先頭 n_y 個を使用する。
   デフォルト値: -1
 @return 計算結果。
-@error 入力値が不正な場合。}*)
+@error 入力値が不正な場合。
+  It is also an error when the pooled standard deviation is 0 (both groups
+  are constant), because the effect size is undefined.}*)
 function Stats_hedges_g: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -135,11 +140,11 @@ function Stats_hedges_g: lreal
 		return;
 	end_if;
 
-	d := Stats_cohens_d(x:=x, y:=y, n_x:=lreal_to_dint(actual_nx), n_y:=lreal_to_dint(actual_ny), eno=>eno);
+	d := Stats_cohens_d(x:=x, y:=y, n_x:=actual_nx, n_y:=actual_ny, eno=>eno);
 	if not eno then
 		return;
 	end_if;
-	correction := 1.0 - 3.0 / (4.0 * (lreal_to_dint(actual_nx) + lreal_to_dint(actual_ny) - 2.0) - 1.0);
+	correction := 1.0 - 3.0 / (4.0 * (dint_to_lreal(actual_nx) + dint_to_lreal(actual_ny) - 2.0) - 1.0);
 	Stats_hedges_g := d * correction;
 end
 

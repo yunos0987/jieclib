@@ -3,10 +3,6 @@
  * $ jiecc ./test/stats/descriptive/test_cv.iec -I./src -I./vendor/jiecunit -D_TEST_ -o ./test/stats/descriptive/test_cv.xml -t omron
  *)
 {#include <jiecunit.iec>}
-{#if _JIECUNIT and (_JIECUNIT_VER < 402)}
-	{#error This test requires JiecUnit 4.2 or later.}
-{#endif}
-
 {#include <stats/descriptive/cv.iec>}
 
 {#ifdef _TEST_}
@@ -40,6 +36,7 @@ TEST_S(test_stats_coefficient_of_variation)
 		x_narrow: array[0..3] of lreal := [1000.0, 1001.0, 1002.0, 1003.0];
 		result_sample, result_pop: lreal;
 		result_eno: bool;
+		x_zero_n: array[0..2] of lreal := [1.0, 2.0, 3.0];
 	end
 		// CV = stddev/mean = sqrt(2.5)/3 ≈ 0.5270
 		result_sample := Stats_coefficient_of_variation(data:=x_simple, ddof:=1);
@@ -106,6 +103,13 @@ TEST_S(test_stats_coefficient_of_variation)
 
 		// Near-zero mean - should handle gracefully
 		result_sample := Stats_coefficient_of_variation(data:=x_near_zero, ddof:=1, eno=>result_eno);
+		EXPECT_FALSE(result_eno);
+
+		// Fact: n = 0 (no element to use) is an error for ddof = 0 and ddof = 1.
+			// Act/Assert
+		result_sample := Stats_coefficient_of_variation(data:=x_zero_n, n:=0, ddof:=0, eno=>result_eno);
+		EXPECT_FALSE(result_eno);
+		result_sample := Stats_coefficient_of_variation(data:=x_zero_n, n:=0, ddof:=1, eno=>result_eno);
 		EXPECT_FALSE(result_eno);
 END_TEST_S
 

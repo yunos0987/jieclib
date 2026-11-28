@@ -63,7 +63,7 @@ jobs:
         with:
           python-version: "3.x"
 
-      - name: Test the lint and PR body scripts
+      - name: Test the scripts that do not need jiecc
         run: |
           python scripts/test_lint.py
           python scripts/test_check_pr_body.py

@@ -6,7 +6,6 @@
 {#define __STATS_DESCRIPTIVE_ARITHMETIC_MEAN_IEC__}
 
 {#include <sys.iec>}
-{#include <math/floor.iec>}
 {#include <array/array.iec>}
 
 {#include "mean.iec"}

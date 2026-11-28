@@ -162,6 +162,7 @@ function Stats_sums_cumsum
 	end
 	var_temp
 		actual_n: dint;
+		nresult: dint;
 		i: dint;
 		acc: lreal;
 	end
@@ -173,7 +174,8 @@ function Stats_sums_cumsum
 	if n >= 0 then
 		actual_n := n;
 	end_if;
-	if Array_size(result) < actual_n then
+	nresult := Array_isRegular_lreal(result);
+	if (nresult = 0) or (nresult < actual_n) then
 		eno := false;
 		return;
 	end_if;

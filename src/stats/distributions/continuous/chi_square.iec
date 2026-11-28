@@ -8,14 +8,32 @@
 {#include <sys.iec>}
 {#include <stats/distributions/core/special_functions.iec>}
 
-(*{doc カイ二乗分布の確率密度関数。f = 自由度。
+{#include "normal.iec"}
+
+(*{doc Probability density function of the chi-square distribution.
 f(x) = (x^(df/2-1) * exp(-x/2)) / (2^(df/2) * Gamma(df/2))
-対数領域での計算でオーバーフロー回避
+It is computed from logarithms, so that it does not overflow:
 ln(f(x)) = (df/2-1)*ln(x) - x/2 - (df/2)*ln(2) - lgamma(df/2)
-@input x 入力値。
-@input df 自由度。
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+For df < 2e-3 (a = df / 2 < 1e-3) it uses Gamma(a) = Gamma(1 + a) / a:
+f(x) = (a / x) * exp(a*ln(x) - x/2 - a*ln(2) - lgamma(1 + a)), so that the
+large ln(Gamma(a)) and ln(x) of a tiny a and a tiny x do not enter the
+exponent; for a tiny df the density is close to (df / 2) * exp(-x / 2) / x.
+Precision (measured on jier against 130-digit reference values, for x from
+1e-300 to 1000, where the density is a normal LREAL): the relative error is
+below 3e-14 for df from 4.5e-308 to 2e-3, and below 2e-13 for df from 2e-3
+to 5 (the larger figure for a tiny x, where ln(x) is about -690).
+A density below 2.2e-308 is a subnormal LREAL with fewer significant digits,
+or 0. Results for df below about 1e-307 or a subnormal x were checked on
+jier only; they use subnormal intermediate values, and they depend on the
+support of subnormal LREAL values on the target.
+At x = 0 the result is 0.5 for df = 2, and 0 otherwise.
+@input x Input value (x >= 0).
+@input df Degrees of freedom (df > 0).
+@return Density at x. 0 on an error.
+@error df <= 0, x < 0, x > 0 with df below 4.4501477170144028e-308 (2^-1021,
+so that df / 2 is a normal LREAL), or the density exceeds the largest LREAL
+(ln(f(x)) > 709.782712893384; a tiny x with df < 2, for example x = 1e-320
+with df = 1e-10).}*)
 function Stats_chi_square_pdf: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
@@ -27,6 +45,8 @@ function Stats_chi_square_pdf: lreal
 	var_temp
 		power: lreal;
 		ln_result: lreal;
+		gln: lreal;
+		work: lreal;
 	end
 		Stats_chi_square_pdf := 0.0;
 		if (df <= 0.0) or (x < 0.0) then
@@ -46,22 +66,72 @@ function Stats_chi_square_pdf: lreal
 			return;
 		end_if;
 
+		// Below 2^-1021, df / 2 is a subnormal LREAL and loses digits.
+		if df < 4.4501477170144028e-308 then
+			eno := false;
+			return;
+		end_if;
+
 		// power = df/2
 		power := df / 2.0;
 
+		if power < 1.0e-3 then
+			// f(x) = (a / x) * exp(a*ln(x) - x/2 - a*ln(2) - ln(Gamma(1 + a))), a = df/2
+			work := power * ln(x) - x / 2.0 - power * ln(2.0) - Stats_lgamma(x:=1.0 + power);
+			ln_result := ln(power) - ln(x) + work;
+			// 709.782712893384 = ln of the largest LREAL.
+			if ln_result > 709.782712893384 then
+				eno := false;
+				return;
+			end_if;
+			if ln(power) - ln(x) < 709.0 then
+				Stats_chi_square_pdf := (power / x) * exp(work);
+			else
+				// power / x alone would overflow.
+				Stats_chi_square_pdf := exp(ln_result);
+			end_if;
+			return;
+		end_if;
+
 		(* 対数領域での計算
 		   ln(f(x)) = (df/2-1)*ln(x) - x/2 - (df/2)*ln(2) - lgamma(df/2) *)
-		ln_result := (power - 1.0) * ln(x) - x / 2.0 - power * ln(2.0) - Stats_lgamma(x:=power);
+		gln := Stats_lgamma(x:=power, eno=>eno);
+		if not eno then
+			// Stats_lgamma fails only for a non-positive argument.
+			return;
+		end_if;
+		ln_result := (power - 1.0) * ln(x) - x / 2.0 - power * ln(2.0) - gln;
+		// 709.782712893384 = ln of the largest LREAL: the density does not fit.
+		if ln_result > 709.782712893384 then
+			eno := false;
+			return;
+		end_if;
 		Stats_chi_square_pdf := exp(ln_result);
 end
 
-(*{doc カイ二乗分布の累積分布関数
-正規化不完全ガンマ関数を使用。CDF = P(df/2, x/2)
+(*{doc Cumulative distribution function of the chi-square distribution,
+by the regularized incomplete gamma function: CDF = P(df/2, x/2).
 P(a,z) = (1/Gamma(a)) * integral_0^z t^(a-1) * exp(-t) dt
-@input x 入力値。
-@input df 自由度。
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+The series (z < a + 1) or the continued fraction (z >= a + 1) is evaluated
+until it converges; the number of steps grows with sqrt(df) (about 600 for
+x = df = 10000). The relative error is about 1e-15 for df up to 10 and grows
+with df (3e-12 at x = df = 10000). For a tiny df the CDF is close to
+1 - (df / 2) * E1(x / 2) (E1 is the exponential integral), which is 1 in
+LREAL unless x is tiny as well; for df < 2e-3 the incomplete gamma functions
+use ln(Gamma(1 + df/2)) instead of ln(Gamma(df/2)) (see Stats_gammainc).
+When x / 2 underflows to 0 (x = 4.9e-324), the CDF is the leading term of
+the series, (x/2)^a / Gamma(1 + a) with a = df / 2, from ln(x) - ln(2).
+Results for df below about 1e-307 or a subnormal x were checked on jier
+only; they use subnormal intermediate values, and they depend on the
+support of subnormal LREAL values on the target.
+@input x Input value (x >= 0).
+@input df Degrees of freedom (df > 0).
+@return Probability that a value is at most x. 0 on an error.
+@error df <= 0, x < 0, df below 4.4501477170144028e-308 (2^-1021) with x > 0
+(there df / 2 is a subnormal LREAL), or the incomplete gamma function does
+not converge within 100000 steps (see Stats_gammainc and Stats_gammaincc). That happens
+for x near df when df is above about 3e8 (measured: no error at df = 1e8,
+an error at df = 1e9).}*)
 function Stats_chi_square_cdf: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
@@ -74,6 +144,7 @@ function Stats_chi_square_cdf: lreal
 		a, z: lreal;
 		gln: lreal;   // ln Gamma(a)
 		p: lreal;
+		ok: bool;
 	end
 		// domain
 		if (df <= 0.0) or (x < 0.0) then
@@ -87,17 +158,43 @@ function Stats_chi_square_cdf: lreal
 			return;
 		end_if;
 
+		// Below 2^-1021, df / 2 is a subnormal LREAL and loses digits.
+		if df < 4.4501477170144028e-308 then
+			eno := false;
+			Stats_chi_square_cdf := 0.0;
+			return;
+		end_if;
+
 		a := df / 2.0;
 		z := x  / 2.0;
 
-		gln := Stats_lgamma(x:=a);  // ln Gamma(a)
+		if z = 0.0 then
+			// x / 2 underflows (x = 4.9e-324): the leading term of the series,
+			// (x/2)^a / Gamma(1 + a); ln(2) = 0.6931471805599453
+			Stats_chi_square_cdf := exp(a * (ln(x) - 0.6931471805599453) - Stats_lgamma(x:=1.0 + a));
+			return;
+		end_if;
+
+		gln := Stats_lgamma(x:=a, eno=>ok);  // ln Gamma(a)
+		if not ok then
+			// Stats_lgamma fails only for a non-positive argument.
+			eno := false;
+			Stats_chi_square_cdf := 0.0;
+			return;
+		end_if;
 
 		if z < (a + 1.0) then
 			// P(a,z) by series
-			p := Stats_gammainc(a:=a, z:=z, gln:=gln);
+			p := Stats_gammainc(a:=a, z:=z, gln:=gln, eno=>ok);
 		else
 			// P = 1 - Q; Q(a,z) by continued fraction
-			p := 1.0 - Stats_gammaincc(a:=a, z:=z, gln:=gln);
+			p := Stats_gammaincc(a:=a, z:=z, gln:=gln, eno=>ok);
+			p := 1.0 - p;
+		end_if;
+		if not ok then
+			eno := false;
+			Stats_chi_square_cdf := 0.0;
+			return;
 		end_if;
 
 		// clamp to [0,1] to absorb roundoff
@@ -106,11 +203,141 @@ function Stats_chi_square_cdf: lreal
 		Stats_chi_square_cdf := p;
 end
 
-(*{doc カイ二乗分布の分位関数。二分法とNewton-Raphson法を併用
-@input p 確率(0..1)。
-@input df 自由度。
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+(*{doc Upper tail of the chi-square distribution, 1 - CDF(x) = Q(df/2, x/2),
+with its relative precision, a helper of Stats_chi_square_ppf.
+For x/2 >= df/2 + 1 it is Q from the continued fraction of Stats_gammaincc.
+Below that, for df < 2e-3 (a = df/2 < 1e-3), it uses
+Q(a, z) = -expm1(u) + a * exp(u) * S, with z = x/2,
+u = a * ln(z) - ln(Gamma(1 + a)) and
+S = sum over n >= 1 of (-1)^(n+1) * z^n / (n! * (n + a)),
+so that a small Q (about a * E1(z)) does not come from 1 - P.
+ln(Gamma(1 + a)) is its Taylor series in a (to a^7), because 1 + a would
+round off the digits of a tiny a, and ln(z) is ln(x) - ln(2), so that a
+subnormal x keeps its digits. Otherwise (df >= 2e-3 and x/2 < df/2 + 1) it is
+1 - P from the series, where Q is at least 2e-4.
+@input x Input value (x > 0).
+@input df Degrees of freedom (df >= 6.366197723675814e-16).
+@input gln ln(Gamma(df/2)), from Stats_lgamma.
+@return Q(df/2, x/2). 0 on an error.
+@error Stats_gammaincc fails (it does not converge).}*)
+function Stats_private_chi_square_upper: lreal
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc Input value (x > 0).}*)
+		x: lreal;
+		(*{doc Degrees of freedom.}*)
+		df: lreal;
+		(*{doc ln(Gamma(df/2)).}*)
+		gln: lreal;
+	end
+	var_temp
+		a, z, ln_z, lg1, u, em, term, sum_val, s_val, power_a: lreal;
+		n: dint;
+	end
+		Stats_private_chi_square_upper := 0.0;
+		a := df / 2.0;
+		z := x / 2.0;
+		if (z >= a + 1.0) or (a >= 1.0e-3) then
+			Stats_private_chi_square_upper := Stats_gammaincc(a:=a, z:=z, gln:=gln, eno=>eno);
+			if not eno then
+				Stats_private_chi_square_upper := 0.0;
+				return;
+			end_if;
+			return;
+		end_if;
+
+		// ln(2) = 0.6931471805599453
+		ln_z := ln(x) - 0.6931471805599453;
+		// ln(Gamma(1 + a)) = -gamma_E*a + sum over k >= 2 of (-1)^k * zeta(k) / k * a^k
+		power_a := a * a;
+		lg1 := -0.5772156649015329 * a + power_a * 0.8224670334241132;
+		power_a := power_a * a;
+		lg1 := lg1 - power_a * 0.4006856343865314;
+		power_a := power_a * a;
+		lg1 := lg1 + power_a * 0.27058080842778454;
+		power_a := power_a * a;
+		lg1 := lg1 - power_a * 0.20738555102867399;
+		power_a := power_a * a;
+		lg1 := lg1 + power_a * 0.16955717699740818;
+		power_a := power_a * a;
+		lg1 := lg1 - power_a * 0.14404989676884612;
+		u := a * ln_z - lg1;
+
+		// em = exp(u) - 1, from its series where exp(u) - 1 would lose digits.
+		if abs(u) < 0.25 then
+			term := u;
+			em := u;
+			for n := 2 to 30 do
+				term := term * u / dint_to_lreal(n);
+				em := em + term;
+				if abs(term) <= 1.0e-17 * abs(em) then
+					exit;
+				end_if;
+			end_for;
+		else
+			em := exp(u) - 1.0;
+		end_if;
+
+		// S = z / (1 + a) - z^2 / (2! * (2 + a)) + ...; z < 1.001 here.
+		term := 1.0;
+		s_val := 0.0;
+		for n := 1 to 100 do
+			term := -term * z / dint_to_lreal(n);
+			sum_val := term / (dint_to_lreal(n) + a);
+			s_val := s_val - sum_val;
+			if abs(sum_val) <= 1.0e-17 * abs(s_val) then
+				exit;
+			end_if;
+		end_for;
+
+		Stats_private_chi_square_upper := -em + a * (em + 1.0) * s_val;
+end
+
+(*{doc Quantile function (inverse of the cumulative distribution function)
+of the chi-square distribution.
+For p <= 0.5 it solves Stats_chi_square_cdf(x, df) = p. For p > 0.5 it
+solves Q(df/2, x/2) = q instead, where Q = 1 - CDF is the upper tail
+(Stats_private_chi_square_upper: the continued fraction of Stats_gammaincc,
+or a series for df < 2e-3) and q = 1 - p, which is exact for p >= 0.5; so
+p close to 1 is resolved to the precision of Q, not only to the spacing of
+LREAL near 1 (1.1e-16).
+The root is bracketed first: the upper end starts at df + 10 * sqrt(df) and
+is doubled until the CDF there reaches p (Q falls to q).
+The leading term of the series, P(a,z) = z^a / Gamma(a+1), gives a lower
+bound of the root; half of it is the lower end of the bracket (for p > 0.5
+it is halved further while Q there is below q). The initial
+value is the larger of that bound and the Wilson-Hilferty approximation.
+Newton steps follow: for p < 0.1 in the variables ln(x) and ln(CDF), where
+the lower tail is nearly a straight line (so that a tiny p such as 1e-300
+converges in a few steps), for q < 0.1 in ln(x) and ln(Q), otherwise in x
+and the CDF (or Q). A step that leaves
+the bracket is replaced by a bisection (geometric when the bracket spans
+more than a factor of 2). The iteration ends when the Newton step is below
+1e-13 * x, the bracket is narrower than 1e-14 * x or holds no further LREAL,
+or the CDF equals p to 4e-16 * p (Q equals q to 4e-16 * q) (at most 200
+steps; 15 or fewer were needed for df from 0.05 to 10000 and p from 1e-300
+to 0.99999).
+Precision: the relative error is below 1e-12 for df from 0.05 to 10000 and
+p from 1e-300 to 0.5, when the quantile is above 1e-300 (checked against
+45-digit reference values). For p from 0.5 to 1 - 1.1e-16 (measured on jier
+against 170-digit reference values, for df from 6.4e-16 to 1000, where the
+quantile is a normal LREAL): below 3e-14 for df >= 0.05, and below 4e-13 for
+a smaller df (the quantile of a small df is sensitive to Q). At
+p = 1 - 1e-15 and p = 1 - 1.1e-16 it is below 4e-15 for df from 1e-14 to
+1000 (2e-14 for df = 6.4e-16). Versions up to 6.0.0 solved CDF = p also
+there and lost up to 90 % at p = 1 - 1.1e-16.
+A quantile below 2.2e-308 is a subnormal LREAL with fewer significant
+digits.
+p = 0 returns 0 and p = 1 returns df + 10 * sqrt(df).
+@input p Probability (0..1).
+@input df Degrees of freedom (df > 0).
+@return x such that Stats_chi_square_cdf(x, df) = p. 0 on an error.
+@error df <= 0, df below 6.366197723675814e-16 (about 2e-15 / pi; for every p
+except 0 and 1; the limit is the same as in earlier versions, where
+Stats_lgamma failed there), p < 0, p > 1,
+Stats_chi_square_cdf or Stats_gammaincc fails, the quantile is below the smallest positive
+LREAL (a small p with a small df, for example p = 1e-300 with df = 1, where
+it is about 1e-600), or the iteration does not converge.}*)
 function Stats_chi_square_ppf: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
@@ -120,8 +347,11 @@ function Stats_chi_square_ppf: lreal
 		df: lreal;
 	end
 	var_temp
-		x_low, x_high, x_mid, cdf_low, cdf_high, cdf_mid, cdf_val, pdf_val, delta: lreal;
+		x_low, x_high, x_mid, cdf_high, cdf_val, delta: lreal;
+		x_next, x_tail, shape, work, log_tail, gln, slope, log_step: lreal;
+		callee_val, q, tail_val, target: lreal;
 		i, j: dint;
+		ok, found, has_step, in_upper: bool;
 	end
 		if df <= 0.0 or p < 0.0 or p > 1.0 then
 			eno := false;
@@ -136,48 +366,227 @@ function Stats_chi_square_ppf: lreal
 			Stats_chi_square_ppf := df + 10.0 * sqrt(df);
 			return;
 		end_if;
+		// The limit is the same as before (it was the limit of Stats_lgamma).
+		// For a tiny df the quantile fits an LREAL only for p very close to 1,
+		// which the upper tail Q below resolves.
+		if df < 6.366197723675814e-16 then
+			eno := false;
+			Stats_chi_square_ppf := 0.0;
+			return;
+		end_if;
 
-		// 二分法で根を狭める
-		x_low := 0.0;
+		shape := df / 2.0;
+		gln := Stats_lgamma(x:=shape, eno=>ok);
+		if (shape <= 0.0) or (not ok) then
+			// Not reached: df >= 6.4e-16 here, and Stats_lgamma fails only for a
+			// non-positive argument.
+			eno := false;
+			Stats_chi_square_ppf := 0.0;
+			return;
+		end_if;
+
+		// For p > 0.5 solve Q(df/2, x/2) = q with q = 1 - p, which is exact there
+		// (Sterbenz), so that p close to 1 is resolved.
+		in_upper := p > 0.5;
+		q := 1.0 - p;
+
+		// Bracket [x_low, x_high]: widen the upper end until it contains the root.
 		x_high := df + 10.0 * sqrt(df);
-		cdf_low := Stats_chi_square_cdf(x:=x_low, df:=df);
-		cdf_high := Stats_chi_square_cdf(x:=x_high, df:=df);
+		found := false;
+		for i := 0 to 63 do
+			if in_upper then
+				tail_val := Stats_private_chi_square_upper(x:=x_high, df:=df, gln:=gln, eno=>ok);
+				if not ok then
+					exit;
+				end_if;
+				if tail_val <= q then
+					found := true;
+					exit;
+				end_if;
+			else
+				cdf_high := Stats_chi_square_cdf(x:=x_high, df:=df, eno=>ok);
+				if not ok then
+					exit;
+				end_if;
+				if cdf_high >= p then
+					found := true;
+					exit;
+				end_if;
+			end_if;
+			x_high := x_high * 2.0;
+		end_for;
+		if not found then
+			eno := false;
+			Stats_chi_square_ppf := 0.0;
+			return;
+		end_if;
 
-		// 二分探索。最大 20 回。
-		for i := 0 to 19 do
-			x_mid := (x_low + x_high) / 2.0;
-			cdf_mid := Stats_chi_square_cdf(x:=x_mid, df:=df);
+		// The leading term of the series, P(a,z) = z^a / Gamma(a+1), is below the
+		// root and close to it in the lower tail.
+		callee_val := Stats_lgamma(x:=shape + 1.0, eno=>ok);
+		if not ok then
+			eno := false;
+			Stats_chi_square_ppf := 0.0;
+			return;
+		end_if;
+		log_tail := (ln(p) + callee_val) / shape;
+		x_tail := 0.0;
+		if log_tail > -746.0 then
+			x_tail := 2.0 * exp(log_tail);
+		end_if;
+		if x_tail <= 0.0 then
+			// The quantile is below the smallest positive LREAL.
+			eno := false;
+			Stats_chi_square_ppf := 0.0;
+			return;
+		end_if;
+		// Half of the lower bound is safely below the root.
+		x_low := 0.5 * x_tail;
+		if not (x_low < x_high) then
+			x_low := 0.0;
+		end_if;
+		if in_upper and (x_low > 0.0) then
+			// For a tiny df, ln(Gamma(1 + df/2)) / (df/2) above carries the rounding of
+			// 1 + df/2; make sure that the lower end is below the root.
+			for i := 0 to 63 do
+				tail_val := Stats_private_chi_square_upper(x:=x_low, df:=df, gln:=gln, eno=>ok);
+				if not ok then
+					eno := false;
+					Stats_chi_square_ppf := 0.0;
+					return;
+				end_if;
+				if tail_val >= q then
+					exit;
+				end_if;
+				x_high := x_low;
+				x_low := x_low * 0.5;
+			end_for;
+		end_if;
 
-			if cdf_mid < p then
+		// Initial value: the lower bound, or the Wilson-Hilferty approximation
+		// when that is larger.
+		x_mid := x_tail;
+		if df >= 0.1 then
+			work := 2.0 / (9.0 * df);
+			callee_val := Stats_normal_ppf(p:=p, mu:=0.0, sigma:=1.0, eno=>ok);
+			if not ok then
+				eno := false;
+				Stats_chi_square_ppf := 0.0;
+				return;
+			end_if;
+			work := 1.0 - work + callee_val * sqrt(work);
+			work := df * work * work * work;
+			if work > x_tail then
+				x_mid := work;
+			end_if;
+		end_if;
+		if not ((x_mid > x_low) and (x_mid < x_high)) then
+			x_mid := 0.5 * (x_low + x_high);
+		end_if;
+
+		// Newton steps, kept inside the bracket by bisection.
+		found := false;
+		for j := 0 to 199 do
+			if in_upper then
+				tail_val := Stats_private_chi_square_upper(x:=x_mid, df:=df, gln:=gln, eno=>ok);
+				if not ok then
+					exit;
+				end_if;
+				// Q decreases with x: delta < 0 below the root, as in the lower tail.
+				delta := q - tail_val;
+				target := q;
+			else
+				cdf_val := Stats_chi_square_cdf(x:=x_mid, df:=df, eno=>ok);
+				if not ok then
+					exit;
+				end_if;
+				delta := cdf_val - p;
+				target := p;
+			end_if;
+			if delta < 0.0 then
 				x_low := x_mid;
-				cdf_low := cdf_mid;
 			else
 				x_high := x_mid;
-				cdf_high := cdf_mid;
+			end_if;
+			if (abs(delta) <= 4.0e-16 * target) or ((x_high - x_low) <= 1.0e-14 * x_high) then
+				found := true;
+				exit;
 			end_if;
 
-			if abs(x_high - x_low) < 1e-10 then
+			// slope = x * PDF(x) = exp(a*ln(x) - x/2 - a*ln(2) - ln(Gamma(a))), a = df/2.
+			// Unlike the PDF itself, it cannot overflow for a tiny x. ln(2) = 0.6931471805599453
+			work := 0.0;
+			has_step := false;
+			slope := 0.0;
+			log_step := shape * ln(x_mid) - x_mid / 2.0 - shape * 0.6931471805599453 - gln;
+			if log_step > -745.0 then
+				slope := exp(log_step);
+			end_if;
+			if (slope > 0.0) and in_upper then
+				if q < 0.1 then
+					// Upper tail: Newton step in ln(x) and ln(Q); d ln(Q) / d ln(x) = -slope / Q.
+					if tail_val > 0.0 then
+						log_step := (ln(tail_val) - ln(q)) * tail_val / slope;
+						if abs(log_step) < 700.0 then
+							work := x_mid * exp(log_step);
+							has_step := true;
+						end_if;
+					end_if;
+				else
+					// Newton step in x and Q: dQ / dx = -PDF = -slope / x.
+					work := x_mid + (tail_val - q) * x_mid / slope;
+					has_step := true;
+				end_if;
+			elsif slope > 0.0 then
+				if p < 0.1 then
+					// Lower tail: Newton step in ln(x) and ln(CDF). The CDF is close to a
+					// power of x there, for which this step is exact; it is a factor,
+					// so it cannot leave the positive numbers.
+					if cdf_val > 0.0 then
+						log_step := -(ln(cdf_val) - ln(p)) * cdf_val / slope;
+						if abs(log_step) < 700.0 then
+							work := x_mid * exp(log_step);
+							has_step := true;
+						end_if;
+					end_if;
+				else
+					// Newton step in x and the CDF: delta / PDF = delta * x / slope.
+					work := x_mid - delta * x_mid / slope;
+					has_step := true;
+				end_if;
+			end_if;
+
+			if has_step and (abs(work - x_mid) <= 1.0e-13 * x_mid) then
+				// Converged: the step is below the precision of the CDF. This is
+				// tested before the bracket, because such a step can land on its end.
+				if work > 0.0 then
+					x_mid := work;
+				end_if;
+				found := true;
 				exit;
 			end_if;
+
+			if has_step and (work > x_low) and (work < x_high) then
+				x_next := work;
+			elsif (x_low > 0.0) and (x_high > 2.0 * x_low) then
+				// Geometric bisection: the bracket can span many decades.
+				x_next := sqrt(x_low) * sqrt(x_high);
+			else
+				x_next := 0.5 * (x_low + x_high);
+			end_if;
+			if (x_next = x_low) or (x_next = x_high) then
+				// No LREAL lies strictly inside the bracket.
+				found := true;
+				exit;
+			end_if;
+			x_mid := x_next;
 		end_for;
 
-		// Newton-Raphson で精度向上。最大 5 回。
-		x_mid := (x_low + x_high) / 2.0;
-		for j := 0 to 4 do
-			cdf_val := Stats_chi_square_cdf(x:=x_mid, df:=df);
-			pdf_val := Stats_chi_square_pdf(x:=x_mid, df:=df);
-			if pdf_val < 1e-15 then
-				exit;
-			end_if;
-			delta := (cdf_val - p) / pdf_val;
-			x_mid := x_mid - delta;
-			if abs(delta) < 1e-12 then
-				exit;
-			end_if;
-			if x_mid < 0.0 then
-				x_mid := 0.0;
-			end_if;
-		end_for;
+		if not found then
+			eno := false;
+			Stats_chi_square_ppf := 0.0;
+			return;
+		end_if;
 		Stats_chi_square_ppf := x_mid;
 end
 

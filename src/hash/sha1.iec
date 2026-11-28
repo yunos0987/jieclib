@@ -7,6 +7,7 @@
 
 {#include <sys.iec>}
 {#include <sys_conv.iec>}
+{#include <hash/hash_private.iec>}
 {#include <string_lib/string_lib.iec>}
 
 {#define STRING string[STRING_MAX_SIZE]}
@@ -48,9 +49,7 @@ function private_SHA1_hexbyte: string[2 + 1]
 		b: byte;
 	end
 	var_temp
-		HEX: array[0..15] of string[1 + 1] constant := [
-			'0','1','2','3','4','5','6','7','8','9','a','b','c','d','e','f'
-		];
+		HEX: PRIVATE_HASH_HEX_DIGITS;
 		hi, lo: dint;
 	end
 	hi := byte_to_dint(shr(b, 4));

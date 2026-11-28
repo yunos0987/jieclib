@@ -7,7 +7,6 @@
 
 {#include <sys.iec>}
 {#include <array/array.iec>}
-{#include <math/floor.iec>}
 
 (*{doc ガウス消去法。
 線形連立方程式 Ax = b をガウス消去法で設き、逆速を求める。

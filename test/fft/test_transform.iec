@@ -16,10 +16,6 @@
  * below, for N = 1 (complex only), 2, 4, 8 and 64.
  *)
 {#include <jiecunit.iec>}
-{#if _JIECUNIT and (_JIECUNIT_VER < 402)}
-	{#error This test requires JiecUnit 4.2 or later.}
-{#endif}
-
 {#include <fft/transform.iec>}
 
 {#ifdef _TEST_}
@@ -42,10 +38,12 @@ DEFINE_CONFIGURATION(
 {#define FFT_FILL(re_arr, im_arr, last) for idx := 0 to last do re_arr[idx] := FFT_SIGNAL_RE(idx); im_arr[idx] := FFT_SIGNAL_IM(idx); end_for;}
 // Fill re_arr[0 .. last] with the real part of the test signal.
 {#define FFT_FILL_REAL(re_arr, last) for idx := 0 to last do re_arr[idx] := FFT_SIGNAL_RE(idx); end_for;}
+// Sysmac Studio rejects a function call as an argument of max / min
+// ("the combination of input parameter types is invalid"), so abs goes into abs_diff (lreal) first.
 // max_error := the largest difference between re_arr, im_arr and the test signal.
-{#define FFT_SIGNAL_ERROR(re_arr, im_arr, last) max_error := 0.0; for idx := 0 to last do max_error := max(max_error, abs(re_arr[idx] - FFT_SIGNAL_RE(idx))); max_error := max(max_error, abs(im_arr[idx] - FFT_SIGNAL_IM(idx))); end_for;}
+{#define FFT_SIGNAL_ERROR(re_arr, im_arr, last) max_error := 0.0; for idx := 0 to last do abs_diff := abs(re_arr[idx] - FFT_SIGNAL_RE(idx)); max_error := max(max_error, abs_diff); abs_diff := abs(im_arr[idx] - FFT_SIGNAL_IM(idx)); max_error := max(max_error, abs_diff); end_for;}
 // max_error := the largest difference between re_arr and the real part of the test signal.
-{#define FFT_REAL_ERROR(re_arr, last) max_error := 0.0; for idx := 0 to last do max_error := max(max_error, abs(re_arr[idx] - FFT_SIGNAL_RE(idx))); end_for;}
+{#define FFT_REAL_ERROR(re_arr, last) max_error := 0.0; for idx := 0 to last do abs_diff := abs(re_arr[idx] - FFT_SIGNAL_RE(idx)); max_error := max(max_error, abs_diff); end_for;}
 
 TEST_S(test_Fft_forward)
 	var
@@ -65,6 +63,7 @@ TEST_S(test_Fft_forward)
 		im_long: array[0..7] of lreal := [5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0];
 		idx: dint;
 		max_error: lreal;
+		abs_diff: lreal;
 		ok: bool;
 	end
 	// Fact: For N = 8 the forward FFT equals the direct DFT X[k] = sum x[n] exp(-2 pi i k n / N), without scaling.
@@ -179,6 +178,7 @@ TEST_S(test_Fft_inverse)
 		im_short: array[0..1] of lreal := [5.0, 6.0];
 		idx: dint;
 		max_error: lreal;
+		abs_diff: lreal;
 		ok: bool;
 	end
 	// Fact: For N = 8 the inverse FFT equals the direct inverse DFT x[n] = (1 / N) sum X[k] exp(2 pi i k n / N).
@@ -318,6 +318,7 @@ TEST_S(test_Fft_rfft)
 		samples_offset: array[1..8] of lreal := [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0];
 		idx: dint;
 		max_error: lreal;
+		abs_diff: lreal;
 		ok: bool;
 	end
 	// Fact: For N = 8 the real FFT equals the bins 0 .. N/2 of the direct DFT, and the samples are not changed.
@@ -355,10 +356,14 @@ TEST_S(test_Fft_rfft)
 	Fft_rfft(samples:=x2, out_re:=half_re2, out_im:=half_im2, eno=>ok);
 		// Assert
 	EXPECT_TRUE(ok);
+	// Sysmac Studio rejects a function call as an argument of max / min
+	// ("the combination of input parameter types is invalid"), so abs goes into abs_diff first (also in the loops below).
 	max_error := 0.0;
 	for idx := 0 to 1 do
-		max_error := max(max_error, abs(half_re2[idx] - full_re2[idx]));
-		max_error := max(max_error, abs(half_im2[idx] - full_im2[idx]));
+		abs_diff := abs(half_re2[idx] - full_re2[idx]);
+		max_error := max(max_error, abs_diff);
+		abs_diff := abs(half_im2[idx] - full_im2[idx]);
+		max_error := max(max_error, abs_diff);
 	end_for;
 	EXPECT_NEAR(0.0, max_error, FFT_EPS);
 		// Act
@@ -368,8 +373,10 @@ TEST_S(test_Fft_rfft)
 	EXPECT_TRUE(ok);
 	max_error := 0.0;
 	for idx := 0 to 2 do
-		max_error := max(max_error, abs(half_re3[idx] - full_re4[idx]));
-		max_error := max(max_error, abs(half_im3[idx] - full_im4[idx]));
+		abs_diff := abs(half_re3[idx] - full_re4[idx]);
+		max_error := max(max_error, abs_diff);
+		abs_diff := abs(half_im3[idx] - full_im4[idx]);
+		max_error := max(max_error, abs_diff);
 	end_for;
 	EXPECT_NEAR(0.0, max_error, FFT_EPS);
 		// Act
@@ -379,8 +386,10 @@ TEST_S(test_Fft_rfft)
 	EXPECT_TRUE(ok);
 	max_error := 0.0;
 	for idx := 0 to 4 do
-		max_error := max(max_error, abs(half_re5[idx] - full_re8[idx]));
-		max_error := max(max_error, abs(half_im5[idx] - full_im8[idx]));
+		abs_diff := abs(half_re5[idx] - full_re8[idx]);
+		max_error := max(max_error, abs_diff);
+		abs_diff := abs(half_im5[idx] - full_im8[idx]);
+		max_error := max(max_error, abs_diff);
 	end_for;
 	EXPECT_NEAR(0.0, max_error, FFT_EPS);
 		// Act
@@ -390,8 +399,10 @@ TEST_S(test_Fft_rfft)
 	EXPECT_TRUE(ok);
 	max_error := 0.0;
 	for idx := 0 to 32 do
-		max_error := max(max_error, abs(half_re33[idx] - full_re64[idx]));
-		max_error := max(max_error, abs(half_im33[idx] - full_im64[idx]));
+		abs_diff := abs(half_re33[idx] - full_re64[idx]);
+		max_error := max(max_error, abs_diff);
+		abs_diff := abs(half_im33[idx] - full_im64[idx]);
+		max_error := max(max_error, abs_diff);
 	end_for;
 	EXPECT_NEAR(0.0, max_error, FFT_EPS);
 
@@ -473,6 +484,7 @@ TEST_S(test_Fft_irfft)
 		in_im_offset: array[1..5] of lreal := [0.7, -1.5, 2.0, 0.5, -0.3];
 		idx: dint;
 		max_error: lreal;
+		abs_diff: lreal;
 		ok: bool;
 	end
 	// Fact: For M = 5 points (N = 8) the inverse real FFT equals the direct inverse DFT of the conjugate-symmetric spectrum, ignoring the imaginary parts of X[0] and X[N/2].

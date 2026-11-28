@@ -3,10 +3,6 @@
  * $ jiecc ./test/random/test_lfsr32.iec -I./src -I./vendor/jiecunit -D_TEST_ -o ./test/random/test_lfsr32.xml -t omron
  *)
 {#include <jiecunit.iec>}
-{#if _JIECUNIT and (_JIECUNIT_VER < 402)}
-	{#error This test requires JiecUnit 4.2 or later.}
-{#endif}
-
 {#include <random/lfsr32.iec>}
 
 {#ifdef _TEST_}
@@ -24,6 +20,8 @@ DEFINE_CONFIGURATION(
 TEST_S(test_LFSR32_init)
 	var
 		lfsr: LFSR32_t;
+		lfsr_raw: LFSR32_t;
+		raw_value: udint;
 		ok: bool;
 	end
 	// seed=0 must fail (LFSR halts at zero state)
@@ -32,6 +30,32 @@ TEST_S(test_LFSR32_init)
 	// seed != 0 must succeed
 	LFSR32_init(self:=lfsr, seed:=dword#1, eno=>ok);
 	EXPECT_TRUE(ok);
+
+	// Fact: poly = 0 is rejected (the register would only shift the seed out), and the generator state is not changed.
+		// Arrange
+	LFSR32_init(self:=lfsr, seed:=dword#16#CAFEBABE, poly:=dword#16#80200003);
+		// Act
+	LFSR32_init(self:=lfsr, seed:=dword#1, poly:=dword#0, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+	EXPECT_TRUE(lfsr.state = dword#16#CAFEBABE);
+	EXPECT_TRUE(lfsr.poly = dword#16#80200003);
+
+	// Fact: A non-zero poly other than the default is accepted and stored.
+		// Act
+	LFSR32_init(self:=lfsr, seed:=dword#1, poly:=dword#16#80200003, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_TRUE(lfsr.state = dword#1);
+	EXPECT_TRUE(lfsr.poly = dword#16#80200003);
+
+	// Fact: A generator that was never initialized is not an error and gives 0 forever.
+		// Act
+	raw_value := LFSR32_nextUint32(self:=lfsr_raw, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_UDINT(udint#0, raw_value);
+	EXPECT_EQ_UDINT(udint#0, LFSR32_nextUint32(lfsr_raw));
 END_TEST_S
 
 TEST_S(test_LFSR32_nextBool)

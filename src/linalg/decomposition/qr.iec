@@ -7,7 +7,6 @@
 
 {#include <sys.iec>}
 {#include <array/array.iec>}
-{#include <math/floor.iec>}
 
 (*{doc QR分解。
 行列をQR分解し、正規直交行列Qと上三角行列Rを得る。

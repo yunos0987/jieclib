@@ -5,15 +5,12 @@
  * $ jiecc ./test/random/test_mersenne_twister.iec -I./src -I./vendor/jiecunit -D_TEST_ -o ./test/random/test_mersenne_twister.xml -t keyence
  *)
 {#include <jiecunit.iec>}
-{#if _JIECUNIT and (_JIECUNIT_VER < 402)}
-	{#error This test requires JiecUnit 4.2 or later.}
-{#endif}
-
 {#include <random/mersenne_twister.iec>}
 
 {#ifdef _TEST_}
 DEFINE_CONFIGURATION(
 	_JIEC_TESTNAMES_LIST_(
+		test_MersenneTwister_initByArray,
 		test_MersenneTwister_nextUint32,
 		test_MersenneTwister_nextBool,
 		test_MersenneTwister_nextUint64,
@@ -29,9 +26,71 @@ DEFINE_CONFIGURATION(
 )
 {#endif}
 
+TEST_S(test_MersenneTwister_initByArray)
+	var
+		mt: MersenneTwister_t;
+		mt_ref: MersenneTwister_t;
+		seeds: array[0..3] of dword := [16#123, 16#234, 16#345, 16#456];
+		seeds_from_one: array[1..4] of dword := [16#123, 16#234, 16#345, 16#456];
+		seeds_two: array[0..1] of dword := [16#123, 16#234];
+		first_value: udint;
+		ok: bool;
+	end
+	// Fact: seeds_length 0 is rejected and the state is not changed.
+		// Arrange
+	MersenneTwister_init(mt_ref, dword#16#cafe_babe);
+	first_value := MersenneTwister_nextUint32(mt_ref);
+	MersenneTwister_init(mt, dword#16#cafe_babe);
+		// Act
+	MersenneTwister_initByArray(self:=mt, seeds:=seeds, seeds_length:=0, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+	EXPECT_EQ_UDINT(first_value, MersenneTwister_nextUint32(mt));
+
+	// Fact: A negative seeds_length is rejected.
+		// Act
+	MersenneTwister_initByArray(self:=mt, seeds:=seeds, seeds_length:=-1, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+
+	// Fact: seeds_length larger than the number of elements of seeds is rejected and the state is not changed.
+		// Arrange
+	MersenneTwister_init(mt, dword#16#cafe_babe);
+		// Act: seeds has 4 elements.
+	MersenneTwister_initByArray(self:=mt, seeds:=seeds, seeds_length:=5, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+	EXPECT_EQ_UDINT(first_value, MersenneTwister_nextUint32(mt));
+
+	// Fact: seeds_length equal to the number of elements is accepted (the reference output of mt19937ar.c).
+		// Act
+	MersenneTwister_initByArray(self:=mt, seeds:=seeds, seeds_length:=4, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_UDINT(udint#1067595299, MersenneTwister_nextUint32(mt));
+
+	// Fact: A seed array whose lower bound is not 0 gives the same sequence.
+		// Act
+	MersenneTwister_initByArray(self:=mt, seeds:=seeds_from_one, seeds_length:=4, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_UDINT(udint#1067595299, MersenneTwister_nextUint32(mt));
+
+	// Fact: seeds_length smaller than the number of elements uses only the first seeds_length elements.
+		// Arrange
+	MersenneTwister_initByArray(mt_ref, seeds_two, 2);
+		// Act
+	MersenneTwister_initByArray(self:=mt, seeds:=seeds, seeds_length:=2, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_UDINT(MersenneTwister_nextUint32(mt_ref), MersenneTwister_nextUint32(mt));
+END_TEST_S
+
 TEST_S(test_MersenneTwister_nextUint32)
 	var
 		mt: MersenneTwister_t;
+		mt_fresh: MersenneTwister_t;
+		mt_default: MersenneTwister_t;
 		seeds: array[0..3] of dword := [16#123, 16#234, 16#345, 16#456];
 		seeds_length: dint := 4;
 		temp: dint;
@@ -45,6 +104,16 @@ TEST_S(test_MersenneTwister_nextUint32)
 	end_for;
 	ASSERT_EQ_UDINT(udint#1397735321, MersenneTwister_nextUint32(mt));
 	ASSERT_EQ_UDINT(udint#3460025646, MersenneTwister_nextUint32(mt));
+
+	// Fact: A state that was never initialized gives the sequence of the seed 5489, as mt19937ar.c does.
+		// Arrange: mt_fresh is left as declared (all members are 0).
+	MersenneTwister_init(mt_default, dword#5489);
+		// Act/Assert: 3499211612 is the first output of mt19937 with the seed 5489.
+	EXPECT_EQ_UDINT(udint#3499211612, MersenneTwister_nextUint32(mt_fresh));
+	EXPECT_EQ_UDINT(udint#3499211612, MersenneTwister_nextUint32(mt_default));
+	for temp := 2 to 10 by 1 do
+		EXPECT_EQ_UDINT(MersenneTwister_nextUint32(mt_default), MersenneTwister_nextUint32(mt_fresh));
+	end_for;
 END_TEST_S
 
 TEST_S(test_MersenneTwister_nextBool)
@@ -123,7 +192,10 @@ END_TEST_S
 TEST_S(test_MersenneTwister_nextIntInRange)
 	var
 		mt: MersenneTwister_t;
+		mt_ref: MersenneTwister_t;
 		result: dint;
+		raw: udint;
+		idx: dint;
 		ok: bool;
 	end
 	// min > max → error
@@ -140,6 +212,33 @@ TEST_S(test_MersenneTwister_nextIntInRange)
 	EXPECT_LE_DINT(result, 100);
 	// Python reference value (seed=0xCAFEBABE, range=-100..100)
 	EXPECT_EQ_DINT(dint#-55, result);
+
+	// Fact: The full DINT range returns the 32-bit output of the generator as it is, read as a DINT.
+		// Arrange
+	MersenneTwister_init(mt, dword#16#cafe_babe);
+	MersenneTwister_init(mt_ref, dword#16#cafe_babe);
+	for idx := 1 to 5 by 1 do
+			// Act
+		result := MersenneTwister_nextIntInRange(self:=mt, min_val:=-2147483647 - 1, max_val:=2147483647, eno=>ok);
+			// Assert
+		EXPECT_TRUE(ok);
+		EXPECT_EQ_DINT(dword_to_dint(udint_to_dword(MersenneTwister_nextUint32(mt_ref))), result);
+	end_for;
+
+	// Fact: A range wider than 2^31 gives min_val + (output mod width) without an overflow.
+		// Arrange: the width of -2000000000..2000000000 is 4000000001.
+	MersenneTwister_init(mt, dword#16#cafe_babe);
+	MersenneTwister_init(mt_ref, dword#16#cafe_babe);
+	for idx := 1 to 5 by 1 do
+			// Act
+		result := MersenneTwister_nextIntInRange(self:=mt, min_val:=-2000000000, max_val:=2000000000, eno=>ok);
+			// Assert: the expected value is computed in LREAL, which holds these integers exactly.
+		raw := MersenneTwister_nextUint32(mt_ref) mod udint#4000000001;
+		EXPECT_TRUE(ok);
+		EXPECT_GE_DINT(result, -2000000000);
+		EXPECT_LE_DINT(result, 2000000000);
+		EXPECT_NEAR(lreal#-2000000000.0 + udint_to_lreal(raw), dint_to_lreal(result), lreal#0.0);
+	end_for;
 END_TEST_S
 
 TEST_S(test_MersenneTwister_nextRealInRange)

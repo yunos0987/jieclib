@@ -5,4 +5,16 @@
 {#include <container/ringbuffer/ringbuffer_template.iec>}
 {#undef RingBufferItemType}
 
+// The template must not leave its macros defined (they would leak into the
+// file that includes it).
+{#ifdef RingBuffer_init}
+	{#error ringbuffer_template.iec left its function name macro (init) defined.}
+{#endif}
+{#ifdef RINGBUFFER_INIT}
+	{#error ringbuffer_template.iec left its upper-case name macro (INIT) defined.}
+{#endif}
+{#ifdef _RINGBUFFER_INIT_}
+	{#error ringbuffer_template.iec left its underscored name macro (INIT) defined.}
+{#endif}
+
 {#endif}

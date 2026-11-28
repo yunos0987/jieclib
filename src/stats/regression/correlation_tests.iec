@@ -31,7 +31,7 @@ function Stats_test_pearson_correlation
 	end
 	var_temp
 		n_x, n_y, n: dint;
-		r, t_stat, df: lreal;
+		r, t_stat, df, pvalue: lreal;
 	end
 	n_x := Array_isRegular_lreal(x);
 	n_y := Array_isRegular_lreal(y);
@@ -46,7 +46,10 @@ function Stats_test_pearson_correlation
 		return;
 	end_if;
 
-	r := Stats_pearson(x:=x, y:=y);
+	r := Stats_pearson(x:=x, y:=y, eno=>eno);
+	if not eno then
+		return;
+	end_if;
 	df := dint_to_lreal(n - 2);
 
 	if abs(abs(r) - 1.0) < 1e-10 then
@@ -56,8 +59,12 @@ function Stats_test_pearson_correlation
 		t_stat := r * sqrt(df / (1.0 - r * r));
 	end_if;
 
+	pvalue := Stats_p_value_t_two_tailed(t:=t_stat, df:=df, eno=>eno);
+	if not eno then
+		return;
+	end_if;
 	result.statistic := r;
-	result.pvalue := Stats_p_value_t_two_tailed(t:=t_stat, df:=df);
+	result.pvalue := pvalue;
 	result.df := df;
 	result.ci_lower := 0.0;
 	result.ci_upper := 0.0;

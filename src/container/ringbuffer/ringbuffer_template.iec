@@ -29,7 +29,11 @@
 	  {#include <container/ringbuffer/ringbuffer_template.iec>}
 
 	Algorithm:
-	  Monotonic write/read indices with optional overwrite on full buffer.
+	  Read/write indices with optional overwrite on full buffer. The read
+	  index stays in 0..buf_size-1 and the write index in
+	  r_idx..r_idx+buf_size, so they never overflow. The kept items are
+	  buf[lower_bound(buf) + (r_idx + k) mod buf_size] for k = 0 to
+	  w_idx - r_idx - 1, from the oldest to the newest.
 	================================================================================
 *)
 {#include <sys.iec>}
@@ -44,9 +48,10 @@
 type
 	(*{doc Ring buffer runtime state.}*)
 	RingBuffer_t: struct
-		(*{doc Absolute write index.}*)
+		(*{doc Write index, r_idx to r_idx + buf_size. w_idx - r_idx is the number of items kept;
+		the next item is written at the offset w_idx mod buf_size from the lower bound of the storage array.}*)
 		w_idx: dint;
-		(*{doc Absolute read index.}*)
+		(*{doc Read index, 0 to buf_size - 1: the offset of the oldest item from the lower bound of the storage array.}*)
 		r_idx: dint;
 		(*{doc Active buffer capacity.}*)
 		buf_size: dint;
@@ -68,11 +73,16 @@ end
 {#define RingBuffer_enqueue RINGBUFFER_ENQUEUE(RingBufferItemType)}
 {#define RingBuffer_dequeue RINGBUFFER_DEQUEUE(RingBufferItemType)}
 
+{#define _RINGBUFFER_PRIVATE_VALID_(T) RingBuffer_@@T@@_private_valid}
+{#define RINGBUFFER_PRIVATE_VALID(T) _RINGBUFFER_PRIVATE_VALID_(T)}
+{#define RingBuffer_private_valid RINGBUFFER_PRIVATE_VALID(RingBufferItemType)}
+
 (*{doc Initialize ring Target RingBuffer.
 Reset read/write indices and runtime configuration.
 @inout self Target RingBuffer.
-@input buf_size Runtime capacity.
-@input overwrite Full-buffer overwrite mode. }*)
+@input buf_size Runtime capacity (1 or more, and not more than the number of elements of the storage array).
+@input overwrite Full-buffer overwrite mode.
+@error If buf_size is 0 or less (self is not changed). }*)
 function RingBuffer_init
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out self: RingBuffer_t; end
@@ -80,19 +90,40 @@ function RingBuffer_init
 		buf_size: dint;
 		overwrite: bool;
 	end
+	if buf_size <= 0 then
+		eno := false;
+		return;
+	end_if;
 	self.w_idx := 0;
 	self.r_idx := 0;
 	self.buf_size := buf_size;
 	self.overwrite := overwrite;
 end
 
+(*{doc Check the state against the storage array.
+@inout self Target RingBuffer.
+@inout buf Storage array.
+@return true when buf_size is 1 to the number of elements of buf and the indices are in their ranges. }*)
+function RingBuffer_private_valid: bool
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out self: RingBuffer_t; end
+	var_in_out
+		buf: array[*] of RingBufferItemType;
+	end
+	RingBuffer_private_valid := (self.buf_size >= 1)
+		and (self.buf_size <= upper_bound(buf, 1) - lower_bound(buf, 1) + 1)
+		and (self.r_idx >= 0) and (self.r_idx < self.buf_size)
+		and (self.w_idx >= self.r_idx) and (self.w_idx - self.r_idx <= self.buf_size);
+end
+
 (*{doc Enqueue one element.
 Write at current tail position and advance write index.
 @inout self Target RingBuffer.
-@inout buf Storage array.
+@inout buf Storage array (any lower bound).
 @input item Element to enqueue.
 @return true on success; false when full and overwrite is disabled.
-@error ENO is set to false on error. }*)
+@error If buf_size is 0 or less or more than the number of elements of buf,
+	or the indices of self are out of range (self is not initialized). }*)
 function RingBuffer_enqueue: bool
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out self: RingBuffer_t; end
@@ -102,6 +133,10 @@ function RingBuffer_enqueue: bool
 	var_input
 		item: RingBufferItemType;
 	end
+	if not RingBuffer_private_valid(self:=self, buf:=buf) then
+		eno := false;
+		return;
+	end_if;
 	if self.w_idx - self.r_idx = self.buf_size then
 		if self.overwrite then
 			self.r_idx := self.r_idx + 1; // dequeue -> enqueue
@@ -111,8 +146,13 @@ function RingBuffer_enqueue: bool
 		end_if;
 	end_if;
 
-	buf[self.w_idx mod self.buf_size] := item;
+	buf[lower_bound(buf, 1) + (self.w_idx mod self.buf_size)] := item;
 	self.w_idx := self.w_idx + 1;
+	// Keep r_idx in 0..buf_size-1 so that the indices never overflow.
+	if self.r_idx >= self.buf_size then
+		self.r_idx := self.r_idx - self.buf_size;
+		self.w_idx := self.w_idx - self.buf_size;
+	end_if;
 
 	RingBuffer_enqueue := true;
 end
@@ -120,10 +160,11 @@ end
 (*{doc Dequeue one element.
 Read at current head position and advance read index.
 @inout self Target RingBuffer.
-@inout buf Storage array.
+@inout buf Storage array (any lower bound).
 @output item Dequeued element.
 @return true on success; false when empty.
-@error ENO is set to false on error. }*)
+@error If buf_size is 0 or less or more than the number of elements of buf,
+	or the indices of self are out of range (self is not initialized). }*)
 function RingBuffer_dequeue: bool
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out self: RingBuffer_t; end
@@ -133,13 +174,37 @@ function RingBuffer_dequeue: bool
 	var_output
 		item: RingBufferItemType;
 	end
+	if not RingBuffer_private_valid(self:=self, buf:=buf) then
+		eno := false;
+		return;
+	end_if;
 	if self.w_idx = self.r_idx then
 		RingBuffer_dequeue := false;
 		return;
 	end_if;
 
-	item := buf[self.r_idx mod self.buf_size];
+	item := buf[lower_bound(buf, 1) + self.r_idx];
 	self.r_idx := self.r_idx + 1;
+	// Keep r_idx in 0..buf_size-1 so that the indices never overflow.
+	if self.r_idx >= self.buf_size then
+		self.r_idx := self.r_idx - self.buf_size;
+		self.w_idx := self.w_idx - self.buf_size;
+	end_if;
 
 	RingBuffer_dequeue := true;
 end
+
+{#undef RingBuffer_init}
+{#undef RingBuffer_enqueue}
+{#undef RingBuffer_dequeue}
+{#undef RingBuffer_private_valid}
+
+{#undef RINGBUFFER_INIT}
+{#undef RINGBUFFER_ENQUEUE}
+{#undef RINGBUFFER_DEQUEUE}
+{#undef RINGBUFFER_PRIVATE_VALID}
+
+{#undef _RINGBUFFER_INIT_}
+{#undef _RINGBUFFER_ENQUEUE_}
+{#undef _RINGBUFFER_DEQUEUE_}
+{#undef _RINGBUFFER_PRIVATE_VALID_}

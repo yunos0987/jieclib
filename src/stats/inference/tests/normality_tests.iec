@@ -31,8 +31,10 @@ function Stats_jarque_bera
 		skew: lreal;
 		kurt: lreal;
 		jb_stat: lreal;
+		pvalue: lreal;
 	end
-		n := Array_size(data);
+		// A non-regular array gives 0 and is rejected here
+		n := Array_isRegular_lreal(data);
 		if n < 4 then
 			eno := false;
 			return;
@@ -50,8 +52,12 @@ function Stats_jarque_bera
 		jb_stat := dint_to_lreal(n) / 6.0 * (skew * skew + kurt * kurt / 4.0);
 
 		// JB 統計量は漸近的にカイ二乗分布。f=2。に従う
+		pvalue := Stats_p_value_chi_square_right(chi_sq:=jb_stat, df:=2.0, eno=>eno);
+		if not eno then
+			return;
+		end_if;
 		result.statistic := jb_stat;
-		result.pvalue := Stats_p_value_chi_square_right(chi_sq:=jb_stat, df:=2.0);
+		result.pvalue := pvalue;
 		result.df := 2.0;
 		result.ci_lower := 0.0;
 		result.ci_upper := 0.0;
@@ -127,7 +133,7 @@ function Stats_shapiro_wilk
 		w1, w_stat: lreal;
 
 		// p-value
-		y, mu, sigma, z, gamma_val, ln_an: lreal;
+		y, mu, sigma, z, gamma_val, ln_an, cdf_val: lreal;
 
 		// exact FULL coefficients for small n (swilk / SciPy)
 		a_exact_4: array[4] of lreal := [0.68726426, 0.16633649, -0.16633649, -0.68726426];
@@ -137,13 +143,13 @@ function Stats_shapiro_wilk
 	end
 
 		// --- size / buffers ---
-		n := Array_size(data);
+		n := Array_isRegular_lreal(data);
 		if n < 3 then
 			eno := false;
 			return;
 		end_if;
 
-		if (n > Array_size(work1)) or (n > Array_size(work2)) or (n > Array_size(work3)) then
+		if (n > Array_isRegular_lreal(work1)) or (n > Array_isRegular_lreal(work2)) or (n > Array_isRegular_lreal(work3)) then
 			eno := false;
 			return;
 		end_if;
@@ -229,7 +235,10 @@ function Stats_shapiro_wilk
 			summ2 := 0.0;
 			for i := 0 to n2 - 1 do
 				p := (dint_to_lreal(i + 1) - 0.375) / an25;
-				work2[i] := Stats_normal_ppf(p:=p, mu:=0.0, sigma:=1.0);
+				work2[i] := Stats_normal_ppf(p:=p, mu:=0.0, sigma:=1.0, eno=>eno);
+				if not eno then
+					return;
+				end_if;
 				summ2 := summ2 + work2[i] * work2[i];
 			end_for;
 
@@ -363,7 +372,11 @@ function Stats_shapiro_wilk
 						sigma := exp(c4[0] + c4[1] * an + c4[2] * an * an + c4[3] * an * an * an);
 
 						z := (y - mu) / sigma;
-						result.pvalue := 1.0 - Stats_normal_cdf(x:=z, mu:=0.0, sigma:=1.0);
+						cdf_val := Stats_normal_cdf(x:=z, mu:=0.0, sigma:=1.0, eno=>eno);
+						if not eno then
+							return;
+						end_if;
+						result.pvalue := 1.0 - cdf_val;
 					end_if;
 
 				else
@@ -373,7 +386,11 @@ function Stats_shapiro_wilk
 					sigma := exp(c6[0] + c6[1] * ln_an + c6[2] * ln_an * ln_an);
 
 					z := (y - mu) / sigma;
-					result.pvalue := 1.0 - Stats_normal_cdf(x:=z, mu:=0.0, sigma:=1.0);
+					cdf_val := Stats_normal_cdf(x:=z, mu:=0.0, sigma:=1.0, eno=>eno);
+					if not eno then
+						return;
+					end_if;
+					result.pvalue := 1.0 - cdf_val;
 				end_if;
 
 				if result.pvalue < small then result.pvalue := small; end_if;

@@ -1,7 +1,6 @@
 (*
  * Tests of the basic statistics of src/stats/stats.iec (sampleSize, sum,
- * mean, ...), which call the Stats_* functions of descriptive/ (roadmap
- * PR-7).
+ * mean, ...), which call the Stats_* functions of descriptive/.
  * $ cd <JiecLib Project Root>
  * $ jiecc ./test/stats/test_stats_basic.iec -I. -I./src -I./vendor/jiecunit -D_TEST_ -o ./test/stats/test_stats_basic.xml -t omron
  *
@@ -19,10 +18,6 @@
  * environments only.
  *)
 {#include <jiecunit.iec>}
-{#if _JIECUNIT and (_JIECUNIT_VER < 402)}
-	{#error This test requires JiecUnit 4.2 or later.}
-{#endif}
-
 {#include <stats/stats.iec>}
 
 {#ifdef _TEST_}
@@ -60,111 +55,210 @@ END_TEST_S
 TEST_S(test_stats_basic_sum)
 	var
 		BASIC_DATA
+		err_data: array[1..3] of lreal := [1.0, 2.0, 3.0];
+		err_value: lreal;
+		err_ok: bool;
 	end
 	// Fact: sum returns the sum of the elements, 40, as Stats_sum does.
 		// Arrange/Act/Assert
 	EXPECT_NEAR(40.0, sum(data), BASIC_EPS);
 	EXPECT_EQ_LREAL(Stats_sum(data, -1), sum(data));
+
+	// Fact: sum reports an error for an array whose lower bound is not 0.
+		// Arrange/Act
+	err_value := sum(sample:=err_data, eno=>err_ok);
+		// Assert
+	EXPECT_FALSE(err_ok);
 END_TEST_S
 
 TEST_S(test_stats_basic_mean)
 	var
 		BASIC_DATA
+		err_data: array[1..3] of lreal := [1.0, 2.0, 3.0];
+		err_value: lreal;
+		err_ok: bool;
 	end
 	// Fact: mean returns the arithmetic mean, 5, as Stats_mean does.
 		// Arrange/Act/Assert
 	EXPECT_NEAR(5.0, mean(data), BASIC_EPS);
 	EXPECT_EQ_LREAL(Stats_mean(data, -1), mean(data));
+
+	// Fact: mean reports an error for an array whose lower bound is not 0.
+		// Arrange/Act
+	err_value := mean(sample:=err_data, eno=>err_ok);
+		// Assert
+	EXPECT_FALSE(err_ok);
 END_TEST_S
 
 TEST_S(test_stats_basic_variance)
 	var
 		BASIC_DATA
+		err_data: array[1..3] of lreal := [1.0, 2.0, 3.0];
+		err_value: lreal;
+		err_ok: bool;
 	end
 	// Fact: variance returns the population variance (ddof = 0), 4.
 		// Arrange/Act/Assert
 	EXPECT_NEAR(4.0, variance(data), BASIC_EPS);
 	EXPECT_EQ_LREAL(Stats_variance(data, -1), variance(data));
+
+	// Fact: variance reports an error for an array whose lower bound is not 0.
+		// Arrange/Act
+	err_value := variance(sample:=err_data, eno=>err_ok);
+		// Assert
+	EXPECT_FALSE(err_ok);
 END_TEST_S
 
 TEST_S(test_stats_basic_sampleVariance)
 	var
 		BASIC_DATA
+		err_data: array[0..0] of lreal := [1.0];
+		err_value: lreal;
+		err_ok: bool;
 	end
 	// Fact: sampleVariance returns the sample variance (ddof = 1), 32 / 7.
 		// Arrange/Act/Assert
 	EXPECT_NEAR(4.571428571428571, sampleVariance(data), BASIC_EPS);
 	EXPECT_EQ_LREAL(Stats_sample_variance(data, -1), sampleVariance(data));
+
+	// Fact: sampleVariance reports an error for a single element.
+		// Arrange/Act
+	err_value := sampleVariance(sample:=err_data, eno=>err_ok);
+		// Assert
+	EXPECT_FALSE(err_ok);
 END_TEST_S
 
 TEST_S(test_stats_basic_standardDeviation)
 	var
 		BASIC_DATA
+		err_data: array[1..3] of lreal := [1.0, 2.0, 3.0];
+		err_value: lreal;
+		err_ok: bool;
 	end
 	// Fact: standardDeviation returns the standard deviation with ddof = 0, 2.
 		// Arrange/Act/Assert
 	EXPECT_NEAR(2.0, standardDeviation(data), BASIC_EPS);
 	EXPECT_EQ_LREAL(Stats_stddev(data, -1, 0), standardDeviation(data));
+
+	// Fact: standardDeviation reports an error for an array whose lower bound is not 0.
+		// Arrange/Act
+	err_value := standardDeviation(sample:=err_data, eno=>err_ok);
+		// Assert
+	EXPECT_FALSE(err_ok);
 END_TEST_S
 
 TEST_S(test_stats_basic_standardError)
 	var
 		BASIC_DATA
+		err_data: array[0..0] of lreal := [1.0];
+		err_value: lreal;
+		err_ok: bool;
 	end
 	// Fact: standardError returns the standard deviation with ddof = 0 divided by sqrt(n), 2 / sqrt(8).
 		// Arrange/Act/Assert
 	EXPECT_NEAR(0.7071067811865475, standardError(data), BASIC_EPS);
 	EXPECT_EQ_LREAL(Stats_standard_error_mean(data, -1, 0), standardError(data));
+
+	// Fact: standardError reports an error for a single element.
+		// Arrange/Act
+	err_value := standardError(sample:=err_data, eno=>err_ok);
+		// Assert
+	EXPECT_FALSE(err_ok);
 END_TEST_S
 
 TEST_S(test_stats_basic_coefficientOfVariation)
 	var
 		BASIC_DATA
+		err_data: array[0..2] of lreal := [-1.0, 0.0, 1.0];
+		err_value: lreal;
+		err_ok: bool;
 	end
 	// Fact: coefficientOfVariation returns the standard deviation (ddof = 0) divided by the mean, 0.4.
 		// Arrange/Act/Assert
 	EXPECT_NEAR(0.4, coefficientOfVariation(data), BASIC_EPS);
 	EXPECT_EQ_LREAL(Stats_coefficient_of_variation(data, -1, 0), coefficientOfVariation(data));
+
+	// Fact: coefficientOfVariation reports an error when the mean is 0.
+		// Arrange/Act
+	err_value := coefficientOfVariation(sample:=err_data, eno=>err_ok);
+		// Assert
+	EXPECT_FALSE(err_ok);
 END_TEST_S
 
 TEST_S(test_stats_basic_geometricMean)
 	var
 		BASIC_DATA
+		err_data: array[0..2] of lreal := [-1.0, 2.0, 3.0];
+		err_value: lreal;
+		err_ok: bool;
 	end
 	// Fact: geometricMean agrees with statistics.geometric_mean of Python.
 		// Arrange/Act/Assert
 	EXPECT_NEAR(4.603215596046737, geometricMean(data), BASIC_EPS);
 	EXPECT_EQ_LREAL(Stats_geometric_mean(data, -1), geometricMean(data));
+
+	// Fact: geometricMean reports an error for an element that is not positive.
+		// Arrange/Act
+	err_value := geometricMean(sample:=err_data, eno=>err_ok);
+		// Assert
+	EXPECT_FALSE(err_ok);
 END_TEST_S
 
 TEST_S(test_stats_basic_harmonicMean)
 	var
 		BASIC_DATA
+		err_data: array[0..2] of lreal := [0.0, 2.0, 3.0];
+		err_value: lreal;
+		err_ok: bool;
 	end
 	// Fact: harmonicMean agrees with statistics.harmonic_mean of Python.
 		// Arrange/Act/Assert
 	EXPECT_NEAR(4.2017507294706125, harmonicMean(data), BASIC_EPS);
 	EXPECT_EQ_LREAL(Stats_harmonic_mean(data, -1), harmonicMean(data));
+
+	// Fact: harmonicMean reports an error for an element that is 0.
+		// Arrange/Act
+	err_value := harmonicMean(sample:=err_data, eno=>err_ok);
+		// Assert
+	EXPECT_FALSE(err_ok);
 END_TEST_S
 
 TEST_S(test_stats_basic_skewness)
 	var
 		BASIC_DATA
+		err_data: array[0..1] of lreal := [1.0, 2.0];
+		err_value: lreal;
+		err_ok: bool;
 	end
 	// Fact: skewness returns the bias-corrected skewness (scipy.stats.skew with bias=False).
 		// Arrange/Act/Assert
 	EXPECT_NEAR(0.8184875533567997, skewness(data), BASIC_EPS);
 	EXPECT_EQ_LREAL(Stats_skewness(data, -1, false), skewness(data));
+
+	// Fact: skewness reports an error for fewer than 3 elements.
+		// Arrange/Act
+	err_value := skewness(sample:=err_data, eno=>err_ok);
+		// Assert
+	EXPECT_FALSE(err_ok);
 END_TEST_S
 
 TEST_S(test_stats_basic_kurtosis)
 	var
 		BASIC_DATA
+		err_data: array[0..2] of lreal := [1.0, 2.0, 4.0];
+		err_value: lreal;
+		err_ok: bool;
 	end
 	// Fact: kurtosis returns the bias-corrected Fisher kurtosis (scipy.stats.kurtosis with fisher=True, bias=False).
 		// Arrange/Act/Assert
 	EXPECT_NEAR(0.940625, kurtosis(data), BASIC_EPS);
 	EXPECT_EQ_LREAL(Stats_kurtosis(data, -1, true, false), kurtosis(data));
+
+	// Fact: kurtosis reports an error for fewer than 4 elements.
+		// Arrange/Act
+	err_value := kurtosis(sample:=err_data, eno=>err_ok);
+		// Assert
+	EXPECT_FALSE(err_ok);
 END_TEST_S
 
 TEST_S(test_stats_basic_median)
@@ -172,9 +266,20 @@ TEST_S(test_stats_basic_median)
 		BASIC_DATA
 		work1: array[0..7] of lreal;
 		work2: array[0..7] of lreal;
+		err_work: array[0..6] of lreal;
+		err_value: lreal;
+		err_ok: bool;
 	end
 	// Fact: median of an even number of values returns the mean of the two middle values, 4.5.
 		// Arrange/Act/Assert
 	EXPECT_NEAR(4.5, median(data, work1, work2), BASIC_EPS);
 	EXPECT_EQ_LREAL(Stats_median(data:=data, n:=-1, work1:=work1, work2:=work2), median(data, work1, work2));
+
+	// Fact: median reports an error for a work array shorter than the sample.
+		// Arrange/Act
+	err_value := median(sample:=data, work1:=err_work, work2:=work2, eno=>err_ok);
+		// Assert
+	EXPECT_FALSE(err_ok);
+	err_value := median(sample:=data, work1:=work1, work2:=err_work, eno=>err_ok);
+	EXPECT_FALSE(err_ok);
 END_TEST_S

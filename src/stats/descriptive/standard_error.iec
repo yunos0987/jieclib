@@ -33,7 +33,7 @@ function Stats_standard_error_mean: lreal
 	end
 	var_temp
 		actual_n: dint;
-		std_val, var_val: lreal;
+		var_val: lreal;
 	end
 	actual_n := Array_isRegular_lreal(data);
 	if (actual_n = 0) or (n > actual_n) then

@@ -29,9 +29,7 @@ function percentencode: STRING
 		txt: STRING;
 	end
 	var_temp
-		HEX: array[0..15] of string[1 + 1] constant := [
-			'0','1','2','3','4','5','6','7','8','9','A','B','C','D','E','F'
-		];
+		HEX: PRIVATE_ENCODING_HEX_DIGITS;
 		i, l, code: dint;
 		hi, lo: dint;
 		out: STRING;
@@ -88,8 +86,8 @@ function percentdecode: STRING
 				eno := false;
 				return;
 			end_if;
-			h1 := hex_nibble(String_asciiCharCodeAt(txt, i + 1));
-			h2 := hex_nibble(String_asciiCharCodeAt(txt, i + 2));
+			h1 := private_hex_nibble(String_asciiCharCodeAt(txt, i + 1));
+			h2 := private_hex_nibble(String_asciiCharCodeAt(txt, i + 2));
 			if (h1 < 0) or (h2 < 0) then
 				eno := false;
 				return;

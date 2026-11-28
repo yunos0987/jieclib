@@ -7,6 +7,7 @@
 
 {#include <sys.iec>}
 {#include <sys_conv.iec>}
+{#include <hash/hash_private.iec>}
 
 (*{doc Find the range of a byte array that offset and length select (the rule of CRC32_bytes).
 Internal to the library: crc16.iec and checksum.iec use it.
@@ -249,9 +250,7 @@ function CRC16_toHex: string[4 + 1]
 		crc: word;
 	end
 	var_temp
-		HEX: array[0..15] of string[1 + 1] constant := [
-			'0','1','2','3','4','5','6','7','8','9','a','b','c','d','e','f'
-		];
+		HEX: PRIVATE_HASH_HEX_DIGITS;
 		value: dint;
 	end
 	value := word_to_dint(crc);

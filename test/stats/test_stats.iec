@@ -3,10 +3,6 @@
  * $ jiecc ./test/stats/test_stats.iec -I. -I./src -I./vendor/jiecunit -D_TEST_ -o ./test/stats/test_stats.xml -t omron
  *)
 {#include <jiecunit.iec>}
-{#if _JIECUNIT and (_JIECUNIT_VER < 402)}
-	{#error This test requires JiecUnit 4.2 or later.}
-{#endif}
-
 {#ifdef _TEST_}
 DEFINE_CONFIGURATION(
 	_JIEC_TESTNAMES_LIST_(
@@ -53,7 +49,6 @@ DEFINE_CONFIGURATION(
 		test_stats_sample_variance,
 		test_stats_variance_ddof,
 		test_stats_weighted_variance,
-		test_stats_variance_two_pass,
 		test_stats_variance_welford,
 		test_stats_chi_square_pdf,
 		test_stats_chi_square_cdf,

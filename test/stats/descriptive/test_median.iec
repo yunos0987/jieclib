@@ -3,10 +3,6 @@
  * $ jiecc ./test/stats/descriptive/test_median.iec -I./src -I./vendor/jiecunit -D_TEST_ -o ./test/stats/descriptive/test_median.xml -t omron
  *)
 {#include <jiecunit.iec>}
-{#if _JIECUNIT and (_JIECUNIT_VER < 402)}
-	{#error This test requires JiecUnit 4.2 or later.}
-{#endif}
-
 {#include <stats/descriptive/median.iec>}
 
 {#ifdef _TEST_}
@@ -45,6 +41,15 @@ TEST_S(test_stats_median)
 		work1_a2, work2_a2: array[0..7] of lreal;
 		work1_a3, work2_a3: array[0..5] of lreal;
 		work1_a4, work2_a4: array[0..4] of lreal;
+		x_zero_n: array[0..2] of lreal := [1.0, 2.0, 3.0];
+		work1_zero_n, work2_zero_n: array[0..2] of lreal;
+		zero_n_result: lreal;
+		zero_n_eno: bool;
+		work2_short: array[0..1] of lreal := [-1.0, -2.0];
+		even_result: lreal;
+		work_offset: array[1..8] of lreal;
+		work_err: lreal;
+		work_eno: bool;
 	end
 	// odd-length datasets
 	EXPECT_NEAR(3.0, Stats_median(data:=x_1, work1:=work1_1, work2:=work2_1), EPS);
@@ -61,6 +66,60 @@ TEST_S(test_stats_median)
 	EXPECT_NEAR(2.5, Stats_median(data:=x_4, work1:=work1_4, work2:=work2_4), EPS);
 	EXPECT_NEAR(15.0, Stats_median(data:=x_6, work1:=work1_6, work2:=work2_6), EPS);
 	EXPECT_NEAR(9.0, Stats_median(data:=x_a2, work1:=work1_a2, work2:=work2_a2), EPS);
+
+	// Fact: n = 0 (no element to use) is an error.
+		// Act
+	zero_n_result := Stats_median(data:=x_zero_n, n:=0, work1:=work1_zero_n, work2:=work2_zero_n, eno=>zero_n_eno);
+		// Assert
+	EXPECT_FALSE(zero_n_eno);
+
+	// Fact: The median of an even number of elements leaves the data in work1 and the sorted data in work2.
+		// Act
+	even_result := Stats_median(data:=x_a2, work1:=work1_a2, work2:=work2_a2);
+		// Assert: x_a2 is 12, 8, 6, 10, 14, 4, 2, 16
+	EXPECT_NEAR(9.0, even_result, EPS);
+	EXPECT_NEAR(12.0, work1_a2[0], EPS);
+	EXPECT_NEAR(16.0, work1_a2[7], EPS);
+	EXPECT_NEAR(2.0, work2_a2[0], EPS);
+	EXPECT_NEAR(8.0, work2_a2[3], EPS);
+	EXPECT_NEAR(10.0, work2_a2[4], EPS);
+	EXPECT_NEAR(16.0, work2_a2[7], EPS);
+
+	// Fact: A work2 array that is too small is not written.
+		// Act
+	even_result := Stats_median(data:=x_a2, work1:=work1_a2, work2:=work2_short);
+		// Assert
+	EXPECT_NEAR(-1.0, work2_short[0], EPS);
+	EXPECT_NEAR(-2.0, work2_short[1], EPS);
+
+	// Fact: A work2 array shorter than the data is an error, for an even and an odd number of elements.
+		// Act/Assert
+	work_err := Stats_median(data:=x_a2, work1:=work1_a2, work2:=work2_short, eno=>work_eno);
+	EXPECT_FALSE(work_eno);
+	work_err := Stats_median(data:=x_1, work1:=work1_1, work2:=work2_short, eno=>work_eno);
+	EXPECT_FALSE(work_eno);
+
+	// Fact: A work1 array shorter than the data is an error, and it is not written.
+		// Act
+	work_err := Stats_median(data:=x_1, work1:=work2_short, work2:=work2_1, eno=>work_eno);
+		// Assert
+	EXPECT_FALSE(work_eno);
+	EXPECT_NEAR(-1.0, work2_short[0], EPS);
+	EXPECT_NEAR(-2.0, work2_short[1], EPS);
+
+	// Fact: A work array whose lower bound is not 0 is an error.
+		// Act/Assert
+	work_err := Stats_median(data:=x_1, work1:=work_offset, work2:=work2_1, eno=>work_eno);
+	EXPECT_FALSE(work_eno);
+	work_err := Stats_median(data:=x_1, work1:=work1_1, work2:=work_offset, eno=>work_eno);
+	EXPECT_FALSE(work_eno);
+
+	// Fact: With n given, work arrays of n elements are enough.
+		// Act
+	work_err := Stats_median(data:=x_a2, n:=5, work1:=work1_1, work2:=work2_1, eno=>work_eno);
+		// Assert: the first five elements of x_a2 are 12, 8, 6, 10, 14
+	EXPECT_TRUE(work_eno);
+	EXPECT_NEAR(10.0, work_err, EPS);
 END_TEST_S
 
 {#undef EPS}

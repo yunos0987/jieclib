@@ -7,7 +7,6 @@
 
 {#include <sys.iec>}
 {#include <array/array.iec>}
-{#include <array/copy.iec>}
 
 (*{doc 最頻値（単一値。複数出現数が同じなら最小のもの）
 @inout data サンプルデータを含む配列。
@@ -44,7 +43,7 @@ function Stats_mode: lreal
 		tmp: lreal;
 	end
 	actual_n := Array_isRegular_lreal(data);
-	if (actual_n = 0) or (n > actual_n) then
+	if (actual_n = 0) or (n > actual_n) or (n = 0) then
 		eno := false;
 		return;
 	end_if;
@@ -64,7 +63,11 @@ function Stats_mode: lreal
 	for i := 1 to actual_n - 1 do
 		tmp := work[i];
 		j := i - 1;
-		while (j >= 0) and (work[j] > tmp) do
+		// The element is read only after the range check: ST does not guarantee short-circuit evaluation.
+		while j >= 0 do
+			if not (work[j] > tmp) then
+				exit;
+			end_if;
 			work[j + 1] := work[j];
 			j := j - 1;
 		end_while;

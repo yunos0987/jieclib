@@ -3,10 +3,6 @@
  * $ jiecc ./test/stats/sequences/test_rank.iec -I./src -I./vendor/jiecunit -D_TEST_ -o ./test/stats/sequences/test_rank.xml -t omron
  *)
 {#include <jiecunit.iec>}
-{#if _JIECUNIT and (_JIECUNIT_VER < 402)}
-	{#error This test requires JiecUnit 4.2 or later.}
-{#endif}
-
 {#include <stats/sequences/rank.iec>}
 
 {#ifdef _TEST_}
@@ -64,6 +60,7 @@ TEST_S(test_stats_rankdata)
 		idx_large: array[0..4] of dint;
 		idx_small: array[0..4] of dint;
 		idx_mixed: array[0..6] of dint;
+		rank_eno: bool;
 	end
 		// Basic unsorted sample
 		Stats_rankdata(data:=x_basic, rank:=result_basic, work1:=work_basic, work2:=idx_basic, rank_type:=0);
@@ -222,32 +219,33 @@ TEST_S(test_stats_rankdata)
 		EXPECT_NEAR(5.0, result_neg_frac[3], EPS);
 		EXPECT_NEAR(3.0, result_neg_frac[4], EPS);
 
-		// rank_type=3: first occurrence - pairwise ties
+		// Fact: rank_type 3 (first) gives tied values distinct ranks in the order they appear (pairwise ties).
 		Stats_rankdata(data:=x_ties_pair, rank:=result_ties_pair, work1:=work_ties_pair, work2:=idx_ties_pair, rank_type:=3);
 		EXPECT_NEAR(1.0, result_ties_pair[0], EPS);
 		EXPECT_NEAR(2.0, result_ties_pair[1], EPS);
-		EXPECT_NEAR(2.0, result_ties_pair[2], EPS);
+		EXPECT_NEAR(3.0, result_ties_pair[2], EPS);
 		EXPECT_NEAR(4.0, result_ties_pair[3], EPS);
-		EXPECT_NEAR(4.0, result_ties_pair[4], EPS);
+		EXPECT_NEAR(5.0, result_ties_pair[4], EPS);
 
 		// rank_type=3: first - multi-way ties
 		Stats_rankdata(data:=x_ties_many, rank:=result_ties_many, work1:=work_ties_many, work2:=idx_ties_many, rank_type:=3);
 		EXPECT_NEAR(1.0, result_ties_many[0], EPS);
 		EXPECT_NEAR(2.0, result_ties_many[1], EPS);
-		EXPECT_NEAR(2.0, result_ties_many[2], EPS);
+		EXPECT_NEAR(3.0, result_ties_many[2], EPS);
 		EXPECT_NEAR(4.0, result_ties_many[3], EPS);
-		EXPECT_NEAR(4.0, result_ties_many[4], EPS);
-		EXPECT_NEAR(4.0, result_ties_many[5], EPS);
+		EXPECT_NEAR(5.0, result_ties_many[4], EPS);
+		EXPECT_NEAR(6.0, result_ties_many[5], EPS);
 
-		// rank_type=3: first with complex ties
+		// Fact: rank_type 3 (first) orders ties that are not adjacent in the data by their position.
+		// [10, 5, 15, 5, 20, 10, 15] -> scipy.stats.rankdata with method ordinal gives [3, 1, 5, 2, 7, 4, 6]
 		Stats_rankdata(data:=x_mixed, rank:=result_mixed, work1:=work_mixed, work2:=idx_mixed, rank_type:=3);
 		EXPECT_NEAR(3.0, result_mixed[0], EPS);
 		EXPECT_NEAR(1.0, result_mixed[1], EPS);
 		EXPECT_NEAR(5.0, result_mixed[2], EPS);
-		EXPECT_NEAR(1.0, result_mixed[3], EPS);
+		EXPECT_NEAR(2.0, result_mixed[3], EPS);
 		EXPECT_NEAR(7.0, result_mixed[4], EPS);
-		EXPECT_NEAR(3.0, result_mixed[5], EPS);
-		EXPECT_NEAR(5.0, result_mixed[6], EPS);
+		EXPECT_NEAR(4.0, result_mixed[5], EPS);
+		EXPECT_NEAR(6.0, result_mixed[6], EPS);
 
 		// rank_type=3: first - single element
 		Stats_rankdata(data:=x_single, rank:=result_single, work1:=work_single, work2:=idx_single, rank_type:=3);
@@ -256,10 +254,23 @@ TEST_S(test_stats_rankdata)
 		// rank_type=3: first - negative and fractional
 		Stats_rankdata(data:=x_neg_frac, rank:=result_neg_frac, work1:=work_neg_frac, work2:=idx_neg_frac, rank_type:=3);
 		EXPECT_NEAR(1.0, result_neg_frac[0], EPS);
-		EXPECT_NEAR(1.0, result_neg_frac[1], EPS);
+		EXPECT_NEAR(2.0, result_neg_frac[1], EPS);
 		EXPECT_NEAR(4.0, result_neg_frac[2], EPS);
 		EXPECT_NEAR(5.0, result_neg_frac[3], EPS);
 		EXPECT_NEAR(3.0, result_neg_frac[4], EPS);
+
+		// Fact: A rank_type other than 0 to 3 is an error.
+			// Act/Assert
+		Stats_rankdata(data:=x_basic, rank:=result_basic, work1:=work_basic, work2:=idx_basic, rank_type:=4, eno=>rank_eno);
+		EXPECT_FALSE(rank_eno);
+		Stats_rankdata(data:=x_basic, rank:=result_basic, work1:=work_basic, work2:=idx_basic, rank_type:=-1, eno=>rank_eno);
+		EXPECT_FALSE(rank_eno);
+
+		// Fact: n larger than the data array is an error.
+			// Act
+		Stats_rankdata(data:=x_single, n:=3, rank:=result_basic, work1:=work_basic, work2:=idx_basic, eno=>rank_eno);
+			// Assert
+		EXPECT_FALSE(rank_eno);
 END_TEST_S
 
 {#undef EPS}

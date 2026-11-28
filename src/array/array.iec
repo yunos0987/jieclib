@@ -12,19 +12,7 @@
 {#define Array_size_real(self) Array_size(self)}
 {#define Array_size_dint(self) Array_size(self)}
 
-{#if _OMRON}
 {#include "isregular.iec"}
-{#elif _JIECC}
-{#include "isregular.iec"}
-{#else}
-{#warning Array_isRegular_xxx functions are not supported on Keyence and Mitsubishi PLCs.}
-{#define Array_isRegular2d_x_lreal(self) 0}
-{#define Array_isRegular2d_x_dint(self) 0}
-{#define Array_isRegular2d_lreal(self) 0}
-{#define Array_isRegular2d_dint(self) 0}
-{#define Array_isRegular_lreal(self) 0}
-{#define Array_isRegular_dint(self) 0}
-{#endif}
 
 {#include "copy.iec"}
 {#include "sort.iec"}

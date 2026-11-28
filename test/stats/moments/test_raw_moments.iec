@@ -3,10 +3,6 @@
  * $ jiecc ./test/stats/moments/test_raw_moments.iec -I./src -I./vendor/jiecunit -D_TEST_ -o ./test/stats/moments/test_raw_moments.xml -t omron
  *)
 {#include <jiecunit.iec>}
-{#if _JIECUNIT and (_JIECUNIT_VER < 402)}
-	{#error This test requires JiecUnit 4.2 or later.}
-{#endif}
-
 {#include <stats/moments/raw_moments.iec>}
 
 {#ifdef _TEST_}
@@ -32,6 +28,8 @@ TEST_S(test_stats_moment)
 		one_element: array[0..0] of lreal := [7.5];
 		mixed: array[0..5] of lreal := [-3.0, -1.0, 0.0, 1.0, 3.0, 5.0];
 		result: lreal;
+		x_zero_n: array[0..2] of lreal := [1.0, 2.0, 3.0];
+		zero_n_eno: bool;
 	end
 		// ========== k=0: Always 1.0 ==========
 
@@ -154,6 +152,12 @@ TEST_S(test_stats_moment)
 
 		result := Stats_moment(data:=mixed, k:=2);
 		EXPECT_NEAR(7.5, result, 0.001);  // (9+1+0+1+9+25)/6 = 45/6
+
+		// Fact: n = 0 (no element to average) is an error.
+			// Act
+		result := Stats_moment(data:=x_zero_n, n:=0, k:=2, eno=>zero_n_eno);
+			// Assert
+		EXPECT_FALSE(zero_n_eno);
 END_TEST_S
 
 {#undef EPS}

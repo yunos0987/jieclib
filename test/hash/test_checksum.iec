@@ -8,10 +8,6 @@
  * and (-sum(data)) % 256 = 16#23.
  *)
 {#include <jiecunit.iec>}
-{#if _JIECUNIT and (_JIECUNIT_VER < 402)}
-	{#error This test requires JiecUnit 4.2 or later.}
-{#endif}
-
 {#include <hash/checksum.iec>}
 
 {#ifdef _TEST_}

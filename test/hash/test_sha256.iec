@@ -3,10 +3,6 @@
  * $ jiecc ./test/hash/test_sha256.iec -I. -I./src -I./vendor/jiecunit -D_TEST_ -o ./test/hash/test_sha256.xml -t omron
  *)
 {#include <jiecunit.iec>}
-{#if _JIECUNIT and (_JIECUNIT_VER < 402)}
-	{#error This test requires JiecUnit 4.2 or later.}
-{#endif}
-
 {#include <hash/sha256.iec>}
 {#include "helper_random.iec"}
 

@@ -3,10 +3,6 @@
  * $ jiecc ./test/stats/inference/tests/test_nonparametric_tests.iec -I./src -I./vendor/jiecunit -D_TEST_ -o ./test/stats/inference/tests/test_nonparametric_tests.xml -t omron
  *)
 {#include <jiecunit.iec>}
-{#if _JIECUNIT and (_JIECUNIT_VER < 402)}
-	{#error This test requires JiecUnit 4.2 or later.}
-{#endif}
-
 {#include <stats/inference/tests/nonparametric_tests.iec>}
 
 {#ifdef _TEST_}
@@ -247,6 +243,11 @@ TEST_S(test_stats_wilcoxon_signed_rank)
 		stat_tol: lreal := 1.0e-6;
 		pvalue_tol: lreal := 1.0e-4; // CONTRIBUTING: 統計p値の検証はabs_error=1.0e-4
 		result_eno: bool;
+		x_from_0: array[0..4] of lreal := [1.0, 2.0, 3.0, 4.0, 5.0];
+		y_from_0: array[0..4] of lreal := [1.5, 1.8, 3.4, 3.1, 6.0];
+		x_from_1: array[1..5] of lreal := [1.0, 2.0, 3.0, 4.0, 5.0];
+		y_from_1: array[1..5] of lreal := [1.5, 1.8, 3.4, 3.1, 6.0];
+		result_nonreg: Stats_TestResult;
 	end
 		// Case 1: Zero difference - 同じデータ
 		Stats_wilcoxon_signed_rank(
@@ -401,4 +402,17 @@ TEST_S(test_stats_wilcoxon_signed_rank)
 		);
 		EXPECT_NEAR(56.0, result11.statistic, stat_tol);
 		EXPECT_NEAR(0.8202800980995039, result11.pvalue, pvalue_tol);
+
+		// Fact: A sample array whose lower bound is not 0 is an error.
+			// Act/Assert
+		Stats_wilcoxon_signed_rank(x:=x_from_1, y:=y_from_0, diff_work:=wsr_diff_work, abs_diff_work:=wsr_abs_diff_work, ranks_work:=wsr_ranks_work, rank_sort_work:=wsr_rank_sort_work, rank_idx_work:=wsr_rank_idx_work, result:=result_nonreg, eno=>result_eno);
+		EXPECT_FALSE(result_eno);
+		Stats_wilcoxon_signed_rank(x:=x_from_0, y:=y_from_1, diff_work:=wsr_diff_work, abs_diff_work:=wsr_abs_diff_work, ranks_work:=wsr_ranks_work, rank_sort_work:=wsr_rank_sort_work, rank_idx_work:=wsr_rank_idx_work, result:=result_nonreg, eno=>result_eno);
+		EXPECT_FALSE(result_eno);
+
+		// Fact: The same samples in regular arrays are accepted.
+			// Act
+		Stats_wilcoxon_signed_rank(x:=x_from_0, y:=y_from_0, diff_work:=wsr_diff_work, abs_diff_work:=wsr_abs_diff_work, ranks_work:=wsr_ranks_work, rank_sort_work:=wsr_rank_sort_work, rank_idx_work:=wsr_rank_idx_work, result:=result_nonreg, eno=>result_eno);
+			// Assert
+		EXPECT_TRUE(result_eno);
 END_TEST_S

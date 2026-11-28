@@ -1,0 +1,11 @@
+(*{doc Subnormal LREAL literals.}*)
+function Lint_subnormal_literal_bad: lreal
+	var
+		result: lreal;
+	end
+	result := 5e-324;
+	result := 4.9406564584124654e-324;
+	result := -1.0e-310;
+	result := lreal#1.25e-308;
+	Lint_subnormal_literal_bad := result;
+end

@@ -14,6 +14,9 @@ board testing (ICT/ATE), serial communication scrambling, and BIST applications.
 Period: 2^32 - 1 (covers all non-zero 32-bit states). }*)
 
 type
+	(*{doc The state of an LFSR32 generator.
+	Initialize it with LFSR32_init before use. A variable that has not been initialized
+	(state 0) is not an error for the next functions: every output bit is false (0) forever.}*)
 	LFSR32_t: struct
 		state: dword;
 		poly: dword;
@@ -23,8 +26,9 @@ end
 (*{doc Initializes the LFSR32 pseudorandom number generator.
 @inout self The LFSR32 generator state.
 @input seed The initial seed value. Must be non-zero.
-@input poly The tap polynomial. Defaults to 0xB4BCD35C (32-bit maximal-length polynomial).
-@error If seed is 0. }*)
+@input poly The tap polynomial. Must be non-zero. Defaults to 0xB4BCD35C (32-bit maximal-length polynomial).
+@error If seed is 0 (every output would be 0) or poly is 0 (the register would only shift the seed out
+	and every output after the first 32 bits would be 0). The generator state is not changed then. }*)
 function LFSR32_init
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -34,10 +38,10 @@ function LFSR32_init
 	var_input
 		(*{doc The initial seed value. Must be non-zero.}*)
 		seed: dword;
-		(*{doc The tap polynomial. Defaults to 0xB4BCD35C (32-bit maximal-length polynomial).}*)
+		(*{doc The tap polynomial. Must be non-zero. Defaults to 0xB4BCD35C (32-bit maximal-length polynomial).}*)
 		poly: dword := dword#16#B4BCD35C;
 	end
-	if seed = dword#0 then
+	if (seed = dword#0) or (poly = dword#0) then
 		eno := false;
 	else
 		self.state := seed;
@@ -46,6 +50,8 @@ function LFSR32_init
 end
 
 (*{doc Advances the LFSR by one step and returns the output bit as a bool.
+A generator that has not been initialized with LFSR32_init (state 0) returns false forever; this is not reported as an error.
+The other LFSR32 next functions are built on this one, so they only get 0 bits then.
 @inout self The LFSR32 generator state.
 @return The output bit (LSB of the state before the shift). }*)
 function LFSR32_nextBool: bool

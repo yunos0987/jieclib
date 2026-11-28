@@ -3,10 +3,6 @@
  * $ jiecc ./test/stats/descriptive/test_mean.iec -I./src -I./vendor/jiecunit -D_TEST_ -o ./test/stats/descriptive/test_mean.xml -t omron
  *)
 {#include <jiecunit.iec>}
-{#if _JIECUNIT and (_JIECUNIT_VER < 402)}
-	{#error This test requires JiecUnit 4.2 or later.}
-{#endif}
-
 {#include <stats/descriptive/mean.iec>}
 
 {#ifdef _TEST_}
@@ -40,6 +36,8 @@ TEST_S(test_stats_mean)
 		x_fractional: array[0..4] of lreal := [1.1, 2.2, 3.3, 4.4, 5.5];
 		//
 		result: lreal;
+		x_zero_n: array[0..2] of lreal := [1.0, 2.0, 3.0];
+		zero_n_eno: bool;
 	end
 	result := Stats_mean(x_basic, -1);
 	EXPECT_NEAR(4.0, result, EPS);
@@ -65,6 +63,12 @@ TEST_S(test_stats_mean)
 	EXPECT_NEAR(9.625, result, EPS);
 	result := Stats_mean(x_fractional, -1);
 	EXPECT_NEAR(3.3, result, EPS);
+
+	// Fact: n = 0 (no element to average) is an error.
+		// Act
+	result := Stats_mean(data:=x_zero_n, n:=0, eno=>zero_n_eno);
+		// Assert
+	EXPECT_FALSE(zero_n_eno);
 END_TEST_S
 
 TEST_S(test_stats_weighted_mean)
@@ -81,6 +85,10 @@ TEST_S(test_stats_weighted_mean)
 		w_weight_add2: array[0..2] of lreal := [0.5, 0.3, 0.2];
 		//
 		result: lreal;
+		x_zero_w: array[0..2] of lreal := [1.0, 2.0, 3.0];
+		w_zero_sum: array[0..2] of lreal := [1.0, -1.0, 0.0];
+		w_ones: array[0..2] of lreal := [1.0, 1.0, 1.0];
+		zero_w_eno: bool;
 	end
 	result := Stats_weighted_mean(x_data1, -1, w_weight1);
 	EXPECT_NEAR(2.333333, result, 1.0e-6);
@@ -92,6 +100,18 @@ TEST_S(test_stats_weighted_mean)
 	EXPECT_NEAR(300.0, result, EPS);
 	result := Stats_weighted_mean(x_data_add2, -1, w_weight_add2);
 	EXPECT_NEAR(8.5, result, EPS);
+
+	// Fact: Weights that sum to 0 are an error.
+		// Act
+	result := Stats_weighted_mean(data:=x_zero_w, w:=w_zero_sum, eno=>zero_w_eno);
+		// Assert
+	EXPECT_FALSE(zero_w_eno);
+
+	// Fact: n = 0 is an error.
+		// Act
+	result := Stats_weighted_mean(data:=x_zero_w, n:=0, w:=w_ones, eno=>zero_w_eno);
+		// Assert
+	EXPECT_FALSE(zero_w_eno);
 END_TEST_S
 
 TEST_S(test_stats_mean_axis)
@@ -105,6 +125,11 @@ TEST_S(test_stats_mean_axis)
 		x_1x5: array[0..0, 0..4] of lreal := [2.0, 4.0, 6.0, 8.0, 10.0];
 		result_1row: array[0..0] of lreal;
 		result_5col: array[0..4] of lreal;
+		result_long: array[0..4] of lreal;
+		result_short: array[0..0] of lreal;
+		result_eno: bool;
+		x_row_from_1: array[1..2, 0..2] of lreal := [1.0, 2.0, 3.0, 4.0, 5.0, 6.0];
+		x_col_from_1: array[0..1, 1..3] of lreal := [1.0, 2.0, 3.0, 4.0, 5.0, 6.0];
 	end
 	Stats_mean_axis(data:=x_2x3, axis:=1, result:=result_col);
 	EXPECT_NEAR(2.5, result_col[0], EPS);
@@ -129,6 +154,28 @@ TEST_S(test_stats_mean_axis)
 	EXPECT_NEAR(10.0, result_5col[4], EPS);
 	Stats_mean_axis(data:=x_1x5, axis:=2, result:=result_1row);
 	EXPECT_NEAR(6.0, result_1row[0], EPS);
+
+	// Fact: A result array longer than the number of columns is accepted and its head is filled.
+		// Act
+	Stats_mean_axis(data:=x_2x3, axis:=1, result:=result_long, eno=>result_eno);
+		// Assert
+	EXPECT_TRUE(result_eno);
+	EXPECT_NEAR(2.5, result_long[0], EPS);
+	EXPECT_NEAR(4.5, result_long[2], EPS);
+
+	// Fact: A result array shorter than the number of columns or rows is an error.
+		// Act/Assert
+	Stats_mean_axis(data:=x_2x3, axis:=1, result:=result_short, eno=>result_eno);
+	EXPECT_FALSE(result_eno);
+	Stats_mean_axis(data:=x_2x3, axis:=2, result:=result_short, eno=>result_eno);
+	EXPECT_FALSE(result_eno);
+
+	// Fact: A data array with a dimension whose lower bound is not 0 is an error.
+		// Act/Assert
+	Stats_mean_axis(data:=x_row_from_1, axis:=1, result:=result_long, eno=>result_eno);
+	EXPECT_FALSE(result_eno);
+	Stats_mean_axis(data:=x_col_from_1, axis:=2, result:=result_long, eno=>result_eno);
+	EXPECT_FALSE(result_eno);
 END_TEST_S
 
 TEST_S(test_stats_mean_kahan)
@@ -144,6 +191,8 @@ TEST_S(test_stats_mean_kahan)
 		x_kahan_alternating: array[0..5] of lreal := [1.0, -1.0, 2.0, -2.0, 3.0, -3.0];
 		x_kahan_fractional: array[0..3] of lreal := [0.001, 0.002, 0.003, 0.004];
 		result: lreal;
+		x_zero_n: array[0..2] of lreal := [1.0, 2.0, 3.0];
+		zero_n_eno: bool;
 	end
 	result := Stats_mean_kahan(x_kahan_basic, -1);
 	EXPECT_NEAR(4.0, result, EPS);
@@ -165,6 +214,12 @@ TEST_S(test_stats_mean_kahan)
 	EXPECT_NEAR(0.0, result, EPS);
 	result := Stats_mean_kahan(x_kahan_fractional, -1);
 	EXPECT_NEAR(0.0025, result, 1.0e-6);
+
+	// Fact: n = 0 (no element to average) is an error.
+		// Act
+	result := Stats_mean_kahan(data:=x_zero_n, n:=0, eno=>zero_n_eno);
+		// Assert
+	EXPECT_FALSE(zero_n_eno);
 END_TEST_S
 
 TEST_S(test_stats_trimmed_mean)
@@ -193,6 +248,9 @@ TEST_S(test_stats_trimmed_mean)
 		x_trim_two: array[0..1] of lreal := [10.0, 20.0];
 		work_two: array[0..1] of lreal;
 		result: lreal;
+		x_zero_n: array[0..2] of lreal := [1.0, 2.0, 3.0];
+		work_zero_n: array[0..2] of lreal;
+		zero_n_eno: bool;
 	end
 		// Basic case: no trimming
 		result := Stats_trimmed_mean(data:=x_trim_basic, work:=work_basic, proportion:=0.0);
@@ -245,6 +303,12 @@ TEST_S(test_stats_trimmed_mean)
 		// Edge case: two values, no trimming possible
 		result := Stats_trimmed_mean(data:=x_trim_two, work:=work_two, proportion:=0.1);
 		EXPECT_NEAR(15.0, result, EPS);
+
+		// Fact: n = 0 (no element to average) is an error.
+			// Act
+		result := Stats_trimmed_mean(data:=x_zero_n, n:=0, work:=work_zero_n, eno=>zero_n_eno);
+			// Assert
+		EXPECT_FALSE(zero_n_eno);
 END_TEST_S
 
 TEST_S(test_stats_winsorized_mean)
@@ -275,6 +339,9 @@ TEST_S(test_stats_winsorized_mean)
 		x_winsor_mixed_range: array[0..11] of lreal := [-500.0, -100.0, -10.0, -1.0, 0.0, 1.0, 2.0, 3.0, 10.0, 100.0, 500.0, 1000.0];
 		work_mixed_range: array[0..11] of lreal;
 		result: lreal;
+		x_zero_n: array[0..2] of lreal := [1.0, 2.0, 3.0];
+		work_zero_n: array[0..2] of lreal;
+		zero_n_eno: bool;
 	end
 		// Basic case: no winsorizing
 		result := Stats_winsorized_mean(data:=x_winsor_symmetric, work:=work_symmetric, proportion:=0.0);
@@ -336,6 +403,12 @@ TEST_S(test_stats_winsorized_mean)
 		// High winsorizing: 40%
 		result := Stats_winsorized_mean(data:=x_winsor_extreme, work:=work_extreme, proportion:=0.4);
 		EXPECT_NEAR(4.0, result, EPS);
+
+		// Fact: n = 0 (no element to average) is an error.
+			// Act
+		result := Stats_winsorized_mean(data:=x_zero_n, n:=0, work:=work_zero_n, eno=>zero_n_eno);
+			// Assert
+		EXPECT_FALSE(zero_n_eno);
 END_TEST_S
 
 {#undef EPS}

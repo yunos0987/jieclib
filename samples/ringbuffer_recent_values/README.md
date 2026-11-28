@@ -5,7 +5,7 @@
 - マクロ `RingBufferItemType` に要素の型（`lreal`）を指定すると、`RingBuffer_lreal_init`・`RingBuffer_lreal_enqueue`・`RingBuffer_lreal_dequeue` が作られます。状態は `RingBuffer_t` で、要素の配列はプログラムが持ちます。
 - 上書きモード（`RingBuffer_lreal_init` の第 3 引数を真）にすると、満杯のときに最も古い値を捨てて追加します。
 - 保持している値は、`items[(r_idx + k) mod buf_size]`（`k` = 0 から `w_idx - r_idx - 1`。古い順）です。
-- `RingBuffer_t` の `w_idx`・`r_idx` は、取り込むたびに増え続ける dint です（テンプレートの仕様）。約 2^31 回（1 ms ごとに取り込むと約 24 日）で桁あふれするので、長く動かすときは、定期的に `RingBuffer_lreal_init` で初期化し直してください。
+- `RingBuffer_t` の `r_idx` は 0 から `buf_size - 1`、`w_idx` は `r_idx` から `r_idx + buf_size` の範囲に収まります。取り込みを続けても桁あふれしないので、初期化し直す必要はありません。
 
 ## XML の生成
 

@@ -3,9 +3,6 @@
  * $ jiecc ./test/test_sys_conv.iec -I./src -I./vendor/jiecunit -D_TEST_ -o ./test/test_sys_conv.xml -t omron
  *)
 {#include <jiecunit.iec>}
-{#if _JIECUNIT and (_JIECUNIT_VER < 402)}
-	{#error This test requires JiecUnit 4.2 or later.}
-{#endif}
 
 {#include <sys_conv.iec>}
 
@@ -39,22 +36,21 @@ TEST_S(test_dint_to_string)
 END_TEST_S
 
 TEST_S(test_lreal_to_string)
-	//ke: -2.14748364900000E+009
-	//om: -2.14748364900000e+09
-	//EXPECT_EQ_STRING('', lreal_to_string(-2147483649.0));
-	//EXPECT_EQ_STRING('', lreal_to_string(-2147483648.0));
-	//EXPECT_EQ_STRING('', lreal_to_string(-1.0));
-	//EXPECT_EQ_STRING('', lreal_to_string(0.0));
-	//EXPECT_EQ_STRING('', lreal_to_string(1.0));
-	//EXPECT_EQ_STRING('', lreal_to_string(2147483647.0));
-	//EXPECT_EQ_STRING('', lreal_to_string(2147483648.0));
-	//EXPECT_EQ_STRING('', lreal_to_string(4294967295.0));
-	//EXPECT_EQ_STRING('', lreal_to_string(4294967296.0));
-	// om
-	//EXPECT_EQ_STRING('1.00000000000000e+101', lreal_to_string(1.0e+101));
-	//EXPECT_EQ_STRING('1.00000000000000e-101', lreal_to_string(1.0e-101));
-	//EXPECT_EQ_STRING('1.00000000000000e+100', lreal_to_string(0.1e+101));
-	//EXPECT_EQ_STRING('1.00000000000000e-102', lreal_to_string(0.1e-101));
+	// Fact: The text of lreal_to_string reads back as the same value.
+	// The form of the text differs by tool (OMRON: -2.14748364900000e+09,
+	// KEYENCE: -2.14748364900000E+009, jier: -2147483649.0), so the text itself
+	// is not compared. The values are whole numbers of at most 10 digits, which
+	// every form writes without rounding.
+		// Arrange/Act/Assert
+	EXPECT_TRUE(-2147483649.0 = string_to_lreal(lreal_to_string(-2147483649.0)));
+	EXPECT_TRUE(-2147483648.0 = string_to_lreal(lreal_to_string(-2147483648.0)));
+	EXPECT_TRUE(-1.0 = string_to_lreal(lreal_to_string(-1.0)));
+	EXPECT_TRUE(0.0 = string_to_lreal(lreal_to_string(0.0)));
+	EXPECT_TRUE(1.0 = string_to_lreal(lreal_to_string(1.0)));
+	EXPECT_TRUE(2147483647.0 = string_to_lreal(lreal_to_string(2147483647.0)));
+	EXPECT_TRUE(2147483648.0 = string_to_lreal(lreal_to_string(2147483648.0)));
+	EXPECT_TRUE(4294967295.0 = string_to_lreal(lreal_to_string(4294967295.0)));
+	EXPECT_TRUE(4294967296.0 = string_to_lreal(lreal_to_string(4294967296.0)));
 END_TEST_S
 
 TEST_S(test_bool_to_string)
@@ -65,46 +61,59 @@ TEST_S(test_bool_to_string)
 	EXPECT_EQ_STRING('TRUE', bool_to_string(true));
 	EXPECT_EQ_STRING('FALSE', bool_to_string(false));
 {#endif}
-	EXPECT_EQ_BOOL(1=2, 3=4);
 END_TEST_S
 
-// note: Microsecond precision per Keyence specifications.; see TimeToMicroSec function.
-// note: CODESYS does not support negative time values.
 TEST_S(test_time_to_literal)
-	// Fact: time_to_literal (JiecUnit 8.0.0; it replaces time_to_string_sec)
-	// writes a TIME as an IEC 61131-3 duration literal.
-	//EXPECT_EQ_STRING('T#-1s', time_to_literal(time#-1.000000s));
-	EXPECT_EQ_STRING('T#1s', time_to_literal(time#1.000000s));
-	//EXPECT_EQ_STRING('T#-3s', time_to_literal(time#-3s));
-	EXPECT_EQ_STRING('T#3s', time_to_literal(time#3s));
+	var
+		tiny: time;
+	end
+	// Fact: time_to_literal writes a TIME as an IEC 61131-3 duration literal; parts that are 0 are left out.
+		// Arrange/Act/Assert
 	EXPECT_EQ_STRING('T#0s', time_to_literal(time#0s));
+	EXPECT_EQ_STRING('T#1s', time_to_literal(time#1.000000s));
+	EXPECT_EQ_STRING('T#3s', time_to_literal(time#3s));
+	EXPECT_EQ_STRING('T#1m', time_to_literal(time#60s));
+	EXPECT_EQ_STRING('T#1h', time_to_literal(time#3600s));
+	EXPECT_EQ_STRING('T#1d', time_to_literal(time#24h));
+	EXPECT_EQ_STRING('T#1h30m5s250ms', time_to_literal(time#1h30m5s250ms));
+	EXPECT_EQ_STRING('T#1d2h3m4s5ms', time_to_literal(time#1d2h3m4s5ms));
+	EXPECT_EQ_STRING('T#1h5ms', time_to_literal(time#1h5ms));
 
-	//EXPECT_EQ_STRING('T#-123.456ms', time_to_literal(time#-0.123456s));
+	// Fact: A fraction of a second is written in milliseconds, with a decimal point below a millisecond.
+		// Arrange/Act/Assert
 	EXPECT_EQ_STRING('T#123.456ms', time_to_literal(time#0.123456s));
-
-	//EXPECT_EQ_STRING('T#-1s234.567ms', time_to_literal(time#-1.234567s));
 	EXPECT_EQ_STRING('T#1s234.567ms', time_to_literal(time#1.234567s));
-
-	//EXPECT_EQ_STRING('T#-1s200ms', time_to_literal(time#-1.2s));
 	EXPECT_EQ_STRING('T#1s200ms', time_to_literal(time#1.2s));
-
-	//EXPECT_EQ_STRING('T#-1s20ms', time_to_literal(time#-1.02s));
 	EXPECT_EQ_STRING('T#1s20ms', time_to_literal(time#1.02s));
-
-	//EXPECT_EQ_STRING('T#-1s20.3ms', time_to_literal(time#-1.0203s));
 	EXPECT_EQ_STRING('T#1s20.3ms', time_to_literal(time#1.0203s));
-
-	//EXPECT_EQ_STRING('T#-999.999ms', time_to_literal(time#-0.999999s));
 	EXPECT_EQ_STRING('T#999.999ms', time_to_literal(time#0.999999s));
-
-	//EXPECT_EQ_STRING('T#-1s0.001ms', time_to_literal(time#-1.000001s));
 	EXPECT_EQ_STRING('T#1s0.001ms', time_to_literal(time#1.000001s));
+	EXPECT_EQ_STRING('T#0.5ms', time_to_literal(time#0.5ms));
 
-	//EXPECT_EQ_STRING('T#-35m47s483.648ms', time_to_literal(time#-2147483.648ms));
+	// Fact: Nanoseconds are the last digits of the fraction.
+		// Arrange
+	tiny := time#0.000001ms;
+		// Act/Assert
+	EXPECT_EQ_STRING('T#0.000001ms', time_to_literal(tiny));
+	EXPECT_EQ_STRING('T#250.123456ms', time_to_literal(time#250.123456ms));
+
+	// Fact: Durations longer than a DINT of microseconds (about 35m47s) are not cut off.
+		// Arrange/Act/Assert
 	EXPECT_EQ_STRING('T#35m47s483.647ms', time_to_literal(time#2147483.647ms));
-	// note: int64 based
-	//EXPECT_EQ_STRING('T#-106751d23h47m16s854.775808ms', time_to_literal(time#-9223372036854.775808ms));
-	//EXPECT_EQ_STRING('T#106751d23h47m16s854.775807ms', time_to_literal(time#9223372036854.775807ms));
+	EXPECT_EQ_STRING('T#35m47s483.648ms', time_to_literal(time#2147483.648ms));
+	EXPECT_EQ_STRING('T#2h', time_to_literal(time#2h));
+	EXPECT_EQ_STRING('T#100d', time_to_literal(time#100d));
+	EXPECT_EQ_STRING('T#10000d23h59m59s999.999999ms', time_to_literal(jiec_sub_time(time#10001d, tiny)));
+
+	// Fact: A negative duration has the sign after T#.
+	// (The negative value is made by a subtraction, as in the test of JiecUnit.)
+	// note: CODESYS does not support negative time values.
+		// Arrange/Act/Assert
+	EXPECT_EQ_STRING('T#-1s', time_to_literal(jiec_sub_time(time#0s, time#1s)));
+	EXPECT_EQ_STRING('T#-1s234.567ms', time_to_literal(jiec_sub_time(time#0s, time#1.234567s)));
+	EXPECT_EQ_STRING('T#-1h500ms', time_to_literal(jiec_sub_time(time#0s, time#1h500ms)));
+	EXPECT_EQ_STRING('T#-0.001ms', time_to_literal(jiec_sub_time(time#0s, time#0.001ms)));
+	EXPECT_EQ_STRING('T#-35m47s483.648ms', time_to_literal(jiec_sub_time(time#0s, time#2147483.648ms)));
 END_TEST_S
 
 TEST_S(test_jiec_time_quotient)
@@ -120,4 +129,9 @@ TEST_S(test_jiec_time_quotient)
 	EXPECT_TRUE(time#999ms = jiec_time_remainder(time#999ms, time#1s));
 	EXPECT_TRUE(time#0s = jiec_time_remainder(time#1s, time#1s));
 	EXPECT_TRUE(time#12h = jiec_time_remainder(time#36500d12h, time#1d));
+
+	// Fact: jiec_time_remainder returns the value as it is for a unit that is not positive.
+		// Arrange/Act/Assert
+	EXPECT_TRUE(time#5s = jiec_time_remainder(time#5s, time#0s));
+	EXPECT_TRUE(time#5s = jiec_time_remainder(time#5s, jiec_sub_time(time#0s, time#1s)));
 END_TEST_S

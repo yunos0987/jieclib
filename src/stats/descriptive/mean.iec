@@ -9,7 +9,6 @@
 {#include <math/floor.iec>}
 {#include <array/array.iec>}
 {#include <stats/sequences/accumulate.iec>}
-{#include <stats/sequences/sort_select.iec>}
 
 (*{doc 平均計算 (sum / n)
 @inout data サンプルデータを含む配列。
@@ -33,7 +32,7 @@ function Stats_mean: lreal
 		s: lreal;
 	end
 	actual_n := Array_isRegular_lreal(data);
-	if (actual_n = 0) or (n > actual_n) then
+	if (actual_n = 0) or (n > actual_n) or (n = 0) then
 		eno := false;
 		return;
 	end_if;
@@ -74,7 +73,6 @@ function Stats_weighted_mean: lreal
 	var_temp
 		ndata, nw: dint;
 		actual_n: dint;
-		len_x, len_w: dint;
 		i: dint;
 		sum_xw: lreal;
 		sum_w: lreal;
@@ -105,6 +103,11 @@ function Stats_weighted_mean: lreal
 		sum_xw := sum_xw + data[i] * w[i];
 		sum_w := sum_w + w[i];
 	end_for;
+	// The weights must not sum to 0 (this also rejects n = 0).
+	if sum_w = 0.0 then
+		eno := false;
+		return;
+	end_if;
 	Stats_weighted_mean := sum_xw / sum_w;
 end
 
@@ -146,7 +149,7 @@ function Stats_trimmed_mean: lreal
 		cnt: dint;
 	end
 	actual_n := Array_isRegular_lreal(data);
-	if (actual_n = 0) or (n > actual_n) then
+	if (actual_n = 0) or (n > actual_n) or (n = 0) then
 		eno := false;
 		return;
 	end_if;
@@ -218,7 +221,7 @@ function Stats_winsorized_mean: lreal
 		lowv, highv: lreal;
 	end
 	actual_n := Array_isRegular_lreal(data);
-	if (actual_n = 0) or (n > actual_n) then
+	if (actual_n = 0) or (n > actual_n) or (n = 0) then
 		eno := false;
 		return;
 	end_if;
@@ -285,8 +288,12 @@ function Stats_mean_axis
 		i, j: dint;
 		s: lreal;
 	end
-	nrows := Array_size(data);
-	ncols := upper_bound(data, 2) - lower_bound(data, 2) + 1;
+	nrows := Array_isRegular2d_x_lreal(self:=data, dim:=1);
+	ncols := Array_isRegular2d_x_lreal(self:=data, dim:=2);
+	if (nrows = 0) or (ncols = 0) then
+		eno := false;
+		return;
+	end_if;
 
 	nresult := Array_isRegular_lreal(result);
 	if nresult = 0 then
@@ -295,7 +302,7 @@ function Stats_mean_axis
 	end_if;
 
 	if axis = 1 then
-		if nresult > ncols then
+		if nresult < ncols then
 			eno := false;
 			return;
 		end_if;
@@ -308,7 +315,7 @@ function Stats_mean_axis
 			result[j] := s / dint_to_lreal(nrows);
 		end_for;
 	elsif axis = 2 then
-		if nresult > nrows then
+		if nresult < nrows then
 			eno := false;
 			return;
 		end_if;
@@ -348,7 +355,7 @@ function Stats_mean_kahan: lreal
 		s: lreal;
 	end
 	actual_n := Array_isRegular_lreal(data);
-	if (actual_n = 0) or (n > actual_n) then
+	if (actual_n = 0) or (n > actual_n) or (n = 0) then
 		eno := false;
 		return;
 	end_if;
@@ -357,6 +364,9 @@ function Stats_mean_kahan: lreal
 	end_if;
 
 	s := Stats_sum_kahan(x:=data, n:=actual_n, eno=>eno);
+	if not eno then
+		return;
+	end_if;
 	Stats_mean_kahan := s / dint_to_lreal(actual_n);
 end
 

@@ -5,10 +5,6 @@
  * $ jiecc ./test/container/stack/test_stack.iec -I./src -I./vendor/jiecunit -D_TEST_ -o ./test/container/stack/test_stack.xml -t keyence
  *)
 {#include <jiecunit.iec>}
-{#if _JIECUNIT_VER < 402}
-	{#error "This test requires JiecUnit 4.2 or later."}
-{#endif}
-
 {#include "stack_dint.iec"}
 
 {#ifdef _TEST_}

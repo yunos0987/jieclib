@@ -1,5 +1,5 @@
 (*
- * Tests of src/signal/ (roadmap PR-12).
+ * Tests of src/signal/.
  * $ cd <JiecLib Project Root>
  * $ jiecc ./test/signal/test_signal.iec -I. -I./src -I./vendor/jiecunit -D_TEST_ -o ./test/signal/test_signal.xml -t omron
  *
@@ -12,10 +12,6 @@
  * time, and are called several times in one cycle.
  *)
 {#include <jiecunit.iec>}
-{#if _JIECUNIT and (_JIECUNIT_VER < 402)}
-	{#error This test requires JiecUnit 4.2 or later.}
-{#endif}
-
 {#include <signal/signal.iec>}
 
 {#define SignalMovingAverageName n5}

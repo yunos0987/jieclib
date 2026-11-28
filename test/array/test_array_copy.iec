@@ -3,10 +3,6 @@
  * $ jiecc ./test/array/test_array_copy.iec -I./src -I./vendor/jiecunit -D_TEST_ -o ./test/array/test_array_copy.xml -t omron
  *)
 {#include <jiecunit.iec>}
-{#if _JIECUNIT and (_JIECUNIT_VER < 402)}
-	{#error This test requires JiecUnit 4.2 or later.}
-{#endif}
-
 {#include <array/array.iec>}
 
 {#ifdef _TEST_}
@@ -440,4 +436,41 @@ TEST_S(test_array_copy_x_error)
 	copied := Array_copy_x_lreal(src:=x_5, src_index:=3, dst:=y_5, dst_index:=1, n:=1, eno=>result_eno);
 		// Assert
 	EXPECT_FALSE(result_eno);
+
+	// Fact: src_index one past the end of src with n=-1 copies nothing without an error.
+		// Act
+	copied := Array_copy_x_lreal(src:=x_5, src_index:=8, dst:=y_5, dst_index:=2, n:=-1, eno=>result_eno);
+		// Assert
+	EXPECT_TRUE(result_eno);
+	EXPECT_EQ_INT32(0, copied);
+	EXPECT_EQ_LREAL(-1.0, y_5[2]);
+
+	// Fact: src_index beyond one past the end of src returns an error.
+		// Act
+	copied := Array_copy_x_lreal(src:=x_5, src_index:=9, dst:=y_5, dst_index:=2, n:=-1, eno=>result_eno);
+		// Assert
+	EXPECT_FALSE(result_eno);
+	EXPECT_EQ_INT32(0, copied);
+
+	// Fact: dst_index one past the end of dst with n=0 copies nothing without an error.
+		// Act
+	copied := Array_copy_x_lreal(src:=x_5, src_index:=3, dst:=y_5, dst_index:=7, n:=0, eno=>result_eno);
+		// Assert
+	EXPECT_TRUE(result_eno);
+	EXPECT_EQ_INT32(0, copied);
+
+	// Fact: dst_index beyond one past the end of dst returns an error.
+		// Act
+	copied := Array_copy_x_lreal(src:=x_5, src_index:=8, dst:=y_5, dst_index:=8, n:=-1, eno=>result_eno);
+		// Assert
+	EXPECT_FALSE(result_eno);
+	EXPECT_EQ_INT32(0, copied);
+
+	// Fact: A negative n other than -1 returns an error.
+		// Act
+	copied := Array_copy_x_lreal(src:=x_5, src_index:=3, dst:=y_5, dst_index:=2, n:=-2, eno=>result_eno);
+		// Assert
+	EXPECT_FALSE(result_eno);
+	EXPECT_EQ_INT32(0, copied);
+	EXPECT_EQ_LREAL(-1.0, y_5[2]);
 END_TEST_S

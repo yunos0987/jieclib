@@ -10,10 +10,6 @@
  * is 16#CDC5 (the frame ends with C5 CD, the low byte first).
  *)
 {#include <jiecunit.iec>}
-{#if _JIECUNIT and (_JIECUNIT_VER < 402)}
-	{#error This test requires JiecUnit 4.2 or later.}
-{#endif}
-
 {#include <hash/crc16.iec>}
 
 {#ifdef _TEST_}

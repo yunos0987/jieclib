@@ -37,13 +37,15 @@ function Stats_normal_pdf: lreal
 		Stats_normal_pdf := coeff * exp(-0.5 * z * z);
 end
 
-(*{doc 正規分布の累積分布関数 Normal CDF。
-Phi(x) = 0.5 * (1 + erf((x-mu)/(sigma*sqrt(2))))
-@input x 入力値。
-@input mu 平均。
-@input sigma 標準偏差。
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+(*{doc Cumulative distribution function of the normal distribution.
+Phi(x) = 0.5 * erfc(-(x-mu)/(sigma*sqrt(2)))
+It is computed from erfc, so that small values in the lower tail keep their
+relative precision (see Stats_erfc for the precision).
+@input x Input value.
+@input mu Mean.
+@input sigma Standard deviation (sigma > 0).
+@return Probability that a value is at most x.
+@error sigma <= 0.}*)
 function Stats_normal_cdf: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
@@ -62,19 +64,26 @@ function Stats_normal_cdf: lreal
 		return;
 	end_if;
 	z := (x - mu) / (sigma * sqrt(2.0));
-	Stats_normal_cdf := 0.5 * (1.0 + Stats_erf(x:=z));
+	Stats_normal_cdf := 0.5 * Stats_erfc(x:=-z);
 end
 
-(*{doc 正規分布の分位関数。Newton-Raphson 法で求解。
-PPF(p) = mu + sigma * sqrt(2) * erfinv(2p-1)
-ただし、erfinv は誤差関数の逆関数。
-@input p 確率(0..1)。
-@input mu 平均。
-  デフォルト値: 0.0
-@input sigma 標準偏差。
-  デフォルト値: 1.0
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+(*{doc Quantile function (inverse of the cumulative distribution function)
+of the normal distribution.
+The standard normal quantile starts from the rational approximation of
+Acklam (relative error 1.15e-9) and is refined by Halley steps on
+Stats_erfc until the step is below 1e-15 * (1 + |x|) (at most 8 steps;
+usually 1 or 2). For p > 0.5 it uses the symmetry with 1 - p.
+Precision: the absolute error of the standard normal quantile is below
+1e-13 for p from 1e-300 to 1 - 1e-16 (checked against 40-digit reference
+values). Near p = 1 the result is limited by the spacing of p itself.
+p = 0 returns mu - 10 * sigma and p = 1 returns mu + 10 * sigma.
+@input p Probability (0..1).
+@input mu Mean.
+  Default: 0.0
+@input sigma Standard deviation (sigma > 0).
+  Default: 1.0
+@return x such that Stats_normal_cdf(x, mu, sigma) = p.
+@error sigma <= 0, p < 0 or p > 1.}*)
 function Stats_normal_ppf: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
@@ -86,7 +95,8 @@ function Stats_normal_ppf: lreal
 		sigma: lreal := 1.0;
 	end
 	var_temp
-		x, pdf_val, cdf_val, delta, iter: lreal;
+		x, pdf_val, cdf_val, delta: lreal;
+		tail_p, tail_sign, work, work2, ratio: lreal;
 		i: dint;
 	end
 	if (sigma <= 0.0) or (p < 0.0) or (p > 1.0) then
@@ -102,37 +112,73 @@ function Stats_normal_ppf: lreal
 		return;
 	end_if;
 
-	// 初期推定値
-	x := mu + sigma * (p - 0.5) / 0.3989423;
+	// Work in the lower tail: 1 - p is exact for p > 0.5.
+	if p > 0.5 then
+		tail_p := 1.0 - p;
+		tail_sign := -1.0;
+	else
+		tail_p := p;
+		tail_sign := 1.0;
+	end_if;
 
-	// Newton-Raphson 反復。最大 10 回。
-	for i := 0 to 9 do
-		cdf_val := Stats_normal_cdf(x:=x, mu:=mu, sigma:=sigma);
-		pdf_val := Stats_normal_pdf(x:=x, mu:=mu, sigma:=sigma);
-		if pdf_val < 1e-10 then
-			exit;
-		end_if;
-		delta := (cdf_val - p) / pdf_val;
-		x := x - delta;
-		if abs(delta) < 1e-10 then
-			exit;
-		end_if;
-	end_for;
+	// Initial value: rational approximation of P. J. Acklam.
+	if tail_p < 0.02425 then
+		work := sqrt(-2.0 * ln(tail_p));
+		x := (((((-7.784894002430293e-03 * work - 3.223964580411365e-01) * work - 2.400758277161838e+00) * work
+			- 2.549732539343734e+00) * work + 4.374664141464968e+00) * work + 2.938163982698783e+00)
+			/ ((((7.784695709041462e-03 * work + 3.224671290700398e-01) * work + 2.445134137142996e+00) * work
+			+ 3.754408661907416e+00) * work + 1.0);
+	else
+		work := tail_p - 0.5;
+		work2 := work * work;
+		x := (((((-3.969683028665376e+01 * work2 + 2.209460984245205e+02) * work2 - 2.759285104469687e+02) * work2
+			+ 1.383577518672690e+02) * work2 - 3.066479806614716e+01) * work2 + 2.506628277459239e+00) * work
+			/ (((((-5.447609879822406e+01 * work2 + 1.615858368580409e+02) * work2 - 1.556989798598866e+02) * work2
+			+ 6.680131188771972e+01) * work2 - 1.328068155288572e+01) * work2 + 1.0);
+	end_if;
 
-	Stats_normal_ppf := x;
+	// Halley refinement on the standard normal distribution.
+	// Below 1e-300 the density underflows; the initial value is returned.
+	if tail_p >= 1.0e-300 then
+		for i := 1 to 8 do
+			// 1 / sqrt(2 * pi) = 0.3989422804014327
+			pdf_val := 0.3989422804014327 * exp(-0.5 * x * x);
+			if pdf_val <= 0.0 then
+				exit;
+			end_if;
+			cdf_val := 0.5 * Stats_erfc(x:=-x / sqrt(2.0));
+			ratio := (cdf_val - tail_p) / pdf_val;
+			// Halley step; a plain Newton step if its denominator is not near 1.
+			delta := 1.0 + 0.5 * x * ratio;
+			if delta > 0.5 then
+				delta := ratio / delta;
+			else
+				delta := ratio;
+			end_if;
+			x := x - delta;
+			if abs(delta) <= 1.0e-15 * (1.0 + abs(x)) then
+				exit;
+			end_if;
+		end_for;
+	end_if;
+
+	Stats_normal_ppf := mu + sigma * tail_sign * x;
 end
 
-(*{doc 正規分布の平均（期待値）。
-@input mu 平均。
-@input sigma 標準偏差。
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+(*{doc Mean (expected value) of the normal distribution.
+The mean is mu. sigma does not affect the result: it is only checked
+(sigma > 0), and it is accepted so that the function takes the same
+parameters as the other functions of the normal distribution.
+@input mu Mean.
+@input sigma Standard deviation (sigma > 0). It does not affect the result.
+@return mu.
+@error sigma <= 0.}*)
 function Stats_normal_mean: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
-		(*{doc 平均。}*)
+		(*{doc Mean.}*)
 		mu: lreal;
-		(*{doc 標準偏差。}*)
+		(*{doc Standard deviation (sigma > 0). It does not affect the result.}*)
 		sigma: lreal;
 	end
 	if sigma <= 0.0 then
@@ -142,17 +188,20 @@ function Stats_normal_mean: lreal
 	Stats_normal_mean := mu;
 end
 
-(*{doc 正規分布の分散。
-@input mu 平均。
-@input sigma 標準偏差。
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+(*{doc Variance of the normal distribution.
+The variance is sigma * sigma. mu does not affect the result and is not
+checked: it is accepted so that the function takes the same parameters as
+the other functions of the normal distribution.
+@input mu Mean. It does not affect the result.
+@input sigma Standard deviation (sigma > 0).
+@return sigma * sigma.
+@error sigma <= 0.}*)
 function Stats_normal_variance: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
-		(*{doc 平均。}*)
+		(*{doc Mean. It does not affect the result.}*)
 		mu: lreal;
-		(*{doc 標準偏差。}*)
+		(*{doc Standard deviation (sigma > 0).}*)
 		sigma: lreal;
 	end
 	if sigma <= 0.0 then

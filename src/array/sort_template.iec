@@ -371,8 +371,10 @@ function Array_quicksort_n
 		end_while;
 
 		if left_idx < r_ptr then
-			if l_ptr < i_0 + actual_n - 1 then
-				if (r_ptr - left_idx) > (i_0 + actual_n - 1 - l_ptr) then
+			if l_ptr < right_idx then
+				// Push the larger part first, so that the smaller part is sorted next
+				// and the stack depth stays within log2(n).
+				if (r_ptr - left_idx) > (right_idx - l_ptr) then
 					if sp < 63 then
 						sp := sp + 1;
 						stack_lo[sp] := left_idx;

@@ -6,10 +6,6 @@
  * The expected values come from math.trunc of Python.
  *)
 {#include <jiecunit.iec>}
-{#if _JIECUNIT and (_JIECUNIT_VER < 402)}
-	{#error This test requires JiecUnit 4.2 or later.}
-{#endif}
-
 {#include <math/trunc.iec>}
 
 {#ifdef _TEST_}
@@ -21,6 +17,13 @@ DEFINE_CONFIGURATION(
 {#endif}
 
 TEST_S(test_trunc)
+	var
+		subnormal_min: lreal;
+	end
+	// Sysmac Studio rejects a subnormal literal ("the value is out of range"), so the smallest
+	// subnormal 2^-1074 is computed at run time: 2^-1022 (the smallest normal) / 2^52, which is exact.
+	subnormal_min := 2.2250738585072014e-308;
+	subnormal_min := subnormal_min / 4503599627370496.0;
 	// Fact: trunc rounds toward zero.
 		// Arrange/Act/Assert
 	EXPECT_EQ_LREAL(2.0, Math_trunc(value:=2.7));
@@ -33,7 +36,7 @@ TEST_S(test_trunc)
 		// Arrange/Act/Assert
 	EXPECT_EQ_LREAL(0.0, Math_trunc(value:=0.0));
 	EXPECT_EQ_LREAL(0.0, Math_trunc(value:=-0.0));
-	EXPECT_EQ_LREAL(0.0, Math_trunc(value:=5e-324));
+	EXPECT_EQ_LREAL(0.0, Math_trunc(value:=subnormal_min));
 
 	// Fact: Values just below 2^52 are still truncated.
 		// Arrange/Act/Assert

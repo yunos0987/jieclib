@@ -3,10 +3,6 @@
  * $ jiecc ./test/encoding/test_base64url.iec -I. -I./src -I./vendor/jiecunit -D_TEST_ -o ./test/encoding/test_base64url.xml -t omron
  *)
 {#include <jiecunit.iec>}
-{#if _JIECUNIT and (_JIECUNIT_VER < 402)}
-	{#error This test requires JiecUnit 4.2 or later.}
-{#endif}
-
 {#include <encoding/base64url.iec>}
 
 {#ifdef _TEST_}
@@ -116,6 +112,8 @@ TEST_S(test_base64url_decode)
 		ll: dint;
 		ok: bool;
 		x_4096: array[4096] of byte;
+		x_low: array[1..4] of byte;
+		x_small: array[0..2] of byte;
 	end
 	// Fact: base64url_decode correctly decodes an 8-byte sequence.
 		// Act
@@ -203,4 +201,62 @@ TEST_S(test_base64url_decode)
 	EXPECT_EQ_BYTE(byte#16#00, x_4096[10]);
 	EXPECT_EQ_BYTE(byte#16#00, x_4096[11]);
 	EXPECT_EQ_BYTE(byte#16#00, x_4096[12]);
+
+	// Fact: The offset is relative to the lower bound of dat, as in base64url_encode.
+		// Arrange
+	x_low[1] := byte#16#ff;
+	x_low[2] := byte#16#ff;
+	x_low[3] := byte#16#ff;
+	x_low[4] := byte#16#ff;
+		// Act
+	ll := base64url_decode(txt:='AQID', dat:=x_low, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_INT32(3, ll);
+	EXPECT_EQ_BYTE(byte#16#01, x_low[1]);
+	EXPECT_EQ_BYTE(byte#16#02, x_low[2]);
+	EXPECT_EQ_BYTE(byte#16#03, x_low[3]);
+	EXPECT_EQ_BYTE(byte#16#ff, x_low[4]);
+
+	// Fact: A non-zero offset writes from the lower bound plus the offset.
+		// Act
+	ll := base64url_decode(txt:='BAUG', dat:=x_low, offset:=1, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_INT32(3, ll);
+	EXPECT_EQ_BYTE(byte#16#01, x_low[1]);
+	EXPECT_EQ_BYTE(byte#16#04, x_low[2]);
+	EXPECT_EQ_BYTE(byte#16#05, x_low[3]);
+	EXPECT_EQ_BYTE(byte#16#06, x_low[4]);
+
+	// Fact: Output that does not fit in dat is an error and nothing is written outside dat.
+		// Act
+	base64url_decode(txt:='AQIDBA', dat:=x_small, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Act
+	base64url_decode(txt:='AQID', dat:=x_small, offset:=1, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+
+	// Fact: A negative offset is an error.
+		// Act
+	base64url_decode(txt:='AQID', dat:=x_4096, offset:=-1, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+
+	// Fact: When decoding fails part-way, the bytes decoded before the error stay in dat.
+		// Arrange
+	x_low[1] := byte#16#ee;
+	x_low[2] := byte#16#ee;
+	x_low[3] := byte#16#ee;
+	x_low[4] := byte#16#ee;
+		// Act
+	base64url_decode(txt:='AQID+A', dat:=x_low, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+	EXPECT_EQ_BYTE(byte#16#01, x_low[1]);
+	EXPECT_EQ_BYTE(byte#16#02, x_low[2]);
+	EXPECT_EQ_BYTE(byte#16#03, x_low[3]);
+	EXPECT_EQ_BYTE(byte#16#ee, x_low[4]);
 END_TEST_S

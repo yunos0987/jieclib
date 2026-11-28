@@ -15,6 +15,9 @@ Xorshift32 is a simple and fast pseudorandom number generator.
 It is based on the XOR and bit-shifting operations. }*)
 
 type
+	(*{doc The state of a Xorshift32 generator.
+	Initialize it with Xorshift32_init before use. A variable that has not been initialized
+	(state 0) is not an error for the next functions: Xorshift32_next returns 0 forever.}*)
 	Xorshift32_t: struct
 		state: dword;
 	end
@@ -22,7 +25,8 @@ end
 
 (*{doc Initializes the Xorshift32 pseudorandom number generator.
 @inout self The Xorshift32 generator state.
-@input seed The initial seed value. It must be a 32-bit bits value and non-zero. }*)
+@input seed The initial seed value. It must be a 32-bit bits value and non-zero.
+@error If seed is 0 (every output would be 0). The generator state is not changed then. }*)
 function Xorshift32_init
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -33,10 +37,16 @@ function Xorshift32_init
 		(*{doc The initial seed value. It must be a 32-bit bits value and non-zero.}*)
 		seed: dword;
 	end
-	self.state := seed;
+	if seed = dword#0 then
+		eno := false;
+	else
+		self.state := seed;
+	end_if;
 end
 
 (*{doc Generates a pseudo-random number.
+A generator that has not been initialized with Xorshift32_init (state 0) returns 0 forever; this is not reported as an error.
+The other Xorshift32 next functions are built on this one, so they only get 0 from it then.
 @inout self The Xorshift32 generator state.
 @input bits The number of significant bits (1..32). Default: 32.
 @return A pseudo-random number, less than 2^bits.

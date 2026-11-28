@@ -3,10 +3,6 @@
  * $ jiecc ./test/random/test_random.iec -I. -I./src -I./vendor/jiecunit -D_TEST_ -o ./test/random/test_random.xml -t omron
  *)
 {#include <jiecunit.iec>}
-{#if _JIECUNIT and (_JIECUNIT_VER < 402)}
-	{#error This test requires JiecUnit 4.2 or later.}
-{#endif}
-
 {#ifdef _TEST_}
 DEFINE_CONFIGURATION(
 	_JIEC_TESTNAMES_LIST_(
@@ -22,6 +18,7 @@ DEFINE_CONFIGURATION(
 		test_LFSR32_nextByte,
 		test_LFSR32_nextUint32,
 		test_LFSR32_nextIntInRange,
+		test_MersenneTwister_initByArray,
 		test_MersenneTwister_nextUint32,
 		test_MersenneTwister_nextBool,
 		test_MersenneTwister_nextUint64,
@@ -33,6 +30,7 @@ DEFINE_CONFIGURATION(
 		test_MersenneTwister_nextGaussian,
 		test_MersenneTwister_nextExponential,
 		test_MersenneTwister_nextPoisson,
+		test_xorshift32_init,
 		test_xorshift32_nextUint32,
 		test_xorshift32_nextBool,
 		test_xorshift32_nextUint64,

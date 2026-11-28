@@ -47,6 +47,8 @@
 {#define Random_nextUint32        RANDOM_NEXT_UINT32(RandomGeneratorPrefix)}
 
 (*{doc Generates a uniformly distributed integer pseudo-random number in the range [min_val, max_val].
+Any range of DINT is accepted, including the full range -2147483648 to 2147483647
+(the 32-bit output of the generator is then returned as it is, read as a DINT).
 @inout self The generator state.
 @input min_val The minimum value (inclusive).
 @input max_val The maximum value (inclusive).
@@ -65,13 +67,22 @@ function Random_nextIntInRange: dint
 		max_val: dint;
 	end
 	var_temp
-		range: udint;
+		range, min_bits, offset: udint;
 	end
 	if min_val > max_val then
 		eno := false;
 	else
-		range := dint_to_udint(max_val - min_val) + udint#1;
-		Random_nextIntInRange := min_val + dword_to_dint(udint_to_dword(Random_nextUint32(self) mod range));
+		// The width and the result are computed modulo 2^32 on the bit patterns:
+		// max_val - min_val does not fit in a DINT when the range is wider than 2^31.
+		min_bits := dword_to_udint(dint_to_dword(min_val));
+		range := dword_to_udint(dint_to_dword(max_val)) - min_bits + udint#1;
+		offset := Random_nextUint32(self);
+		if range = udint#0 then
+			// 2^32 values (the full DINT range): the output is returned as it is.
+			Random_nextIntInRange := dword_to_dint(udint_to_dword(offset));
+		else
+			Random_nextIntInRange := dword_to_dint(udint_to_dword(min_bits + (offset mod range)));
+		end_if;
 	end_if;
 end
 

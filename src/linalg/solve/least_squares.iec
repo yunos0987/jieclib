@@ -7,7 +7,6 @@
 
 {#include <sys.iec>}
 {#include <array/array.iec>}
-{#include <math/floor.iec>}
 
 (*{doc 最小二乗法。
 過設定方程式 Ax = b を最小二乗法で設き、最小与乗疑解xを求める。
@@ -31,7 +30,7 @@ function Matrix_solve_least_squares
 		x: array[*] of lreal;
 	end
 	var_temp
-		i, j, k, col, row, pivot_row, pivot_count, free_count, rr, cc: dint;
+		i, j, k, col, row, pivot_row, pivot_count, free_count: dint;
 		m, n: dint;
 		a_size, b_size, x_size: dint;
 		a_rows, a_cols: dint;

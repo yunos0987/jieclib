@@ -20,7 +20,11 @@ jobs:
   # as added here). A pull request that changes a lint rule and rewrites the
   # baseline gets the lint-baseline-reset label from the maintainer, with the
   # reason in its body; reviewers check who set the label.
+  # A pull request to main merges a release from develop; its baseline was
+  # checked in the pull requests to develop (a baseline reset there would make
+  # this comparison fail), so it is not checked.
   lint-baseline:
+    if: github.base_ref != 'main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

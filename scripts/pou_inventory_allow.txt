@@ -9,6 +9,3 @@
 string_to_string Identity conversion used by the conversion macros of sys_conv.iec.
 udint_to_udint Identity conversion used by the conversion macros of sys_conv.iec.
 uint_to_uint Identity conversion used by the conversion macros of sys_conv.iec.
-
-# Internal helper with a public-looking name (roadmap D-9).
-hex_nibble Internal helper of hex.iec; to be renamed private_hex_nibble in the next major version (roadmap D-9).

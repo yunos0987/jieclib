@@ -1,0 +1,12 @@
+{#ifndef __HASH_PRIVATE_IEC__}
+{#define __HASH_PRIVATE_IEC__}
+
+// Internal macros shared by the files of src/hash/. This file has no POU and
+// no "$ jiecc" header, so it is not compiled on its own (like sys_config.iec).
+
+// Type and initial value of the table of lower-case hexadecimal digits
+// (value 0..15 -> character). Declare it in var_temp as
+// `HEX: PRIVATE_HASH_HEX_DIGITS;`.
+{#define PRIVATE_HASH_HEX_DIGITS array[0..15] of string[1 + 1] constant := ['0','1','2','3','4','5','6','7','8','9','a','b','c','d','e','f']}
+
+{#endif}
