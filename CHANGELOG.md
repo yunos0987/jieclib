@@ -105,7 +105,7 @@
 - CONTRIBUTING.md に、CI が動く条件（`develop` への直接の push では動かない）を書きました。
 - Sysmac Studio がビルドで拒む 2 つの書き方を、`scripts/lint.py` の規則（どちらもエラー）にしました。`omron-nested-minmax` は `max` / `min` / `limit` の引数の中の関数の呼び出しを、`omron-subnormal-literal` は非正規化数の実数リテラル（0 でなく、絶対値が `2.2250738585072014e-308` より小さい。Sysmac Studio は「値が範囲外です」で拒む）を検出します。テストの同じ箇所も直しました。`test/fft/test_transform.iec`・`test/linalg/decomposition/test_svd.iec` は `max` の中の `abs` を一時変数に入れ、`test/math/`（`fmod`・`sign`・`trunc`）と `test/stats/distributions/`（カイ二乗分布・特殊関数）は、非正規化数の引数・期待値・許容幅を、実行時に 2^-1074（`2.2250738585072014e-308 / 4503599627370496.0`）の整数倍として計算します。値は元のリテラルと同じで、確かめる内容は変わりません。
 - この節の修正は、jier（Jiecc 9.6.0）で確かめました。Sysmac Studio と KV Studio では確かめていません。
-- サブモジュール `vendor/jiecunit` を JiecUnit v8.0.0 から v8.2.0（コミット 3eea582）に更新しました。JiecUnit v8.2.0 の `sys/` の修正（`Console_initialize`・`Console_print` が true を返す、`jiec_time_remainder` が 0 以下の単位で回り続けない）は、JiecLib の `src/sys.iec`・`src/sys_conv.iec` に既にあります。JiecUnit v8.2.0 が `sys/sys_conv.iec` から削除した定義は、JiecLib の `src/sys_conv.iec` には残したままです（JiecLib の `src/` は JiecUnit の `sys/` より先にインクルードパスにあります）。そのうち KEYENCE の変換マクロ（`udint_to_dword` など）は、JiecLib のライブラリが使います。
+- サブモジュール `vendor/jiecunit` を JiecUnit v8.0.0 から v8.2.0（コミット e00f4c3）に更新しました。JiecUnit v8.2.0 の `sys/` の修正（`Console_initialize`・`Console_print` が true を返す、`jiec_time_remainder` が 0 以下の単位で回り続けない）は、JiecLib の `src/sys.iec`・`src/sys_conv.iec` に既にあります。JiecUnit v8.2.0 が `sys/sys_conv.iec` から削除した定義は、JiecLib の `src/sys_conv.iec` には残したままです（JiecLib の `src/` は JiecUnit の `sys/` より先にインクルードパスにあります）。そのうち KEYENCE の変換マクロ（`udint_to_dword` など）は、JiecLib のライブラリが使います。
 - JiecUnit v8.2.0 と Jiecc 9.4.0・9.6.0・9.8.0 で、`python scripts/run_tests.py` のすべての検査が通ることを確認しました。README.md の「必要環境」に書きました。
 
 ## [6.0.0] - 2026-11-15
