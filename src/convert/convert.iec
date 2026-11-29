@@ -1,0 +1,11 @@
+(*
+ * $ cd <JiecLib Project Root>
+ * $ jiecc ./src/convert/convert.iec -I./src -o ./src/convert/convert.xml -t omron
+ *)
+{#ifndef __CONVERT_CONVERT_IEC__}
+{#define __CONVERT_CONVERT_IEC__}
+
+{#include "parse.iec"}
+{#include "format.iec"}
+
+{#endif}

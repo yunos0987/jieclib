@@ -1,0 +1,26 @@
+(*
+ * $ cd <JiecLib Project Root>
+ * $ jiecc ./test/convert/test_convert.iec -I. -I./src -I./vendor/jiecunit -D_TEST_ -o ./test/convert/test_convert.xml -t omron
+ *)
+{#include <jiecunit.iec>}
+{#ifdef _TEST_}
+DEFINE_CONFIGURATION(
+	_JIEC_TESTNAMES_LIST_(
+		test_convert_scanDint,
+		test_convert_scanLint,
+		test_convert_scanLreal,
+		test_convert_stringToDint,
+		test_convert_stringToLint,
+		test_convert_stringToLreal,
+		test_convert_stringToBool,
+		test_convert_hexToDword,
+		test_convert_hexToLword,
+		test_convert_lrealToFixed,
+		test_convert_lrealToGeneral
+	)
+)
+{#undef _TEST_}
+{#endif}
+
+{#include "test_parse.iec"}
+{#include "test_format.iec"}

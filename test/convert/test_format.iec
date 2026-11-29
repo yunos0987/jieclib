@@ -1,0 +1,215 @@
+(*
+ * $ cd <JiecLib Project Root>
+ * $ jiecc ./test/convert/test_format.iec -I. -I./src -I./vendor/jiecunit -D_TEST_ -o ./test/convert/test_format.xml -t omron
+ *)
+{#include <jiecunit.iec>}
+{#include <convert/convert.iec>}
+
+{#ifdef _TEST_}
+DEFINE_CONFIGURATION(
+	_JIEC_TESTNAMES_LIST_(
+		test_convert_lrealToFixed,
+		test_convert_lrealToGeneral
+	)
+)
+{#endif}
+
+TEST_S(test_convert_lrealToFixed)
+	var
+		text: string[40];
+		ok: bool;
+		infinity: lreal;
+	end
+	// Fact: A value is written with exactly the given number of decimals.
+		// Act/Assert
+	text := Convert_lrealToFixed(x := 123.456, decimals := 2, eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_STRING('123.46', text);
+	text := Convert_lrealToFixed(x := 0.0, decimals := 3, eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_STRING('0.000', text);
+	text := Convert_lrealToFixed(x := -0.5, decimals := 3, eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_STRING('-0.500', text);
+	text := Convert_lrealToFixed(x := 0.05, decimals := 15, eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_STRING('0.050000000000000', text);
+
+	// Fact: With 0 decimals, there is no decimal point, and halfway values are rounded away from zero.
+		// Act/Assert
+	text := Convert_lrealToFixed(x := 2.5, decimals := 0, eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_STRING('3', text);
+	text := Convert_lrealToFixed(x := -2.5, decimals := 0, eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_STRING('-3', text);
+	text := Convert_lrealToFixed(x := 2.4999999999999996, decimals := 0, eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_STRING('2', text);
+
+	// Fact: The binary value is rounded, so 1.005 (1.00499999...) becomes 1.00.
+		// Act/Assert
+	text := Convert_lrealToFixed(x := 1.005, decimals := 2, eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_STRING('1.00', text);
+
+	// Fact: The exact product with 10^decimals is rounded, even when the LREAL product is exactly halfway.
+	// The expected texts are Decimal(x).quantize(..., ROUND_HALF_UP) of Python.
+		// Act/Assert
+	text := Convert_lrealToFixed(x := 1.115, decimals := 2, eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_STRING('1.11', text);
+	text := Convert_lrealToFixed(x := 0.015, decimals := 2, eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_STRING('0.01', text);
+	text := Convert_lrealToFixed(x := 0.025, decimals := 2, eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_STRING('0.03', text);
+	text := Convert_lrealToFixed(x := 0.125, decimals := 2, eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_STRING('0.13', text);
+
+	// Fact: A negative value that rounds to 0 has no minus sign.
+		// Act/Assert
+	text := Convert_lrealToFixed(x := -0.0001, decimals := 2, eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_STRING('0.00', text);
+
+	// Fact: Values up to 2^53 - 1 after scaling are written, and larger ones are errors.
+		// Act/Assert
+	text := Convert_lrealToFixed(x := 9007199254740991.0, decimals := 0, eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_STRING('9007199254740991', text);
+	text := Convert_lrealToFixed(x := 1.0e16, decimals := 0, eno => ok);
+	EXPECT_FALSE(ok);
+	text := Convert_lrealToFixed(x := 1.0e5, decimals := 11, eno => ok);
+	EXPECT_FALSE(ok);
+
+	// Fact: A number of decimals outside 0..15 is an error.
+		// Act/Assert
+	text := Convert_lrealToFixed(x := 1.0, decimals := -1, eno => ok);
+	EXPECT_FALSE(ok);
+	text := Convert_lrealToFixed(x := 1.0, decimals := 16, eno => ok);
+	EXPECT_FALSE(ok);
+
+{#ifdef _JIER}
+	// Fact: NaN and infinity are errors (made only on jier, by an overflow).
+		// Arrange
+	infinity := 1.0e308;
+	infinity := infinity * 10.0;
+		// Act/Assert
+	text := Convert_lrealToFixed(x := infinity - infinity, decimals := 2, eno => ok);
+	EXPECT_FALSE(ok);
+	text := Convert_lrealToFixed(x := infinity, decimals := 2, eno => ok);
+	EXPECT_FALSE(ok);
+{#endif}
+END_TEST_S
+
+TEST_S(test_convert_lrealToGeneral)
+	var
+		text: string[32];
+		ok: bool;
+		infinity: lreal;
+		values: array[0..11] of lreal := [0.1, -2.5, 1.0 / 3.0, 123456.789, 6.02214076e23, -1.602176634e-19,
+			1.2345678901234567e308, 2.2250738585072014e-308, 9.87654321e-5, 1.0e15, 299792458.0, 0.3];
+		i: dint;
+		back: lreal;
+	end
+	// Fact: Zero and simple values are written in fixed-point notation without trailing zeros.
+		// Act/Assert
+	text := Convert_lrealToGeneral(x := 0.0, eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_STRING('0', text);
+	text := Convert_lrealToGeneral(x := 1.0, eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_STRING('1', text);
+	text := Convert_lrealToGeneral(x := 100.0, eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_STRING('100', text);
+	text := Convert_lrealToGeneral(x := 0.1, eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_STRING('0.1', text);
+	text := Convert_lrealToGeneral(x := -1234.5, eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_STRING('-1234.5', text);
+	text := Convert_lrealToGeneral(x := 0.0001, eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_STRING('0.0001', text);
+	text := Convert_lrealToGeneral(x := 123456789012345.0, eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_STRING('123456789012345', text);
+
+	// Fact: The value is rounded to 15 significant digits by default.
+		// Act/Assert
+	text := Convert_lrealToGeneral(x := 1.0 / 3.0, eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_STRING('0.333333333333333', text);
+	text := Convert_lrealToGeneral(x := 2.0 / 3.0, eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_STRING('0.666666666666667', text);
+	text := Convert_lrealToGeneral(x := 9.9999999999999982, eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_STRING('10', text);
+
+	// Fact: A decimal exponent below -4, or of digits or more, gives exponential notation without leading zeros.
+		// Act/Assert
+	text := Convert_lrealToGeneral(x := 0.00001, eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_STRING('1e-5', text);
+	text := Convert_lrealToGeneral(x := 1.5e-7, eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_STRING('1.5e-7', text);
+	text := Convert_lrealToGeneral(x := 1.0e15, eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_STRING('1e+15', text);
+	text := Convert_lrealToGeneral(x := -1.0e20, eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_STRING('-1e+20', text);
+	text := Convert_lrealToGeneral(x := 1.7976931348623157e308, eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_STRING('1.79769313486232e+308', text);
+	text := Convert_lrealToGeneral(x := 2.2250738585072014e-308, eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_STRING('2.2250738585072e-308', text);
+
+	// Fact: The number of significant digits can be changed within 1..15.
+		// Act/Assert
+	text := Convert_lrealToGeneral(x := 3.14159, digits := 3, eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_STRING('3.14', text);
+	text := Convert_lrealToGeneral(x := 0.25, digits := 1, eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_STRING('0.3', text);
+	text := Convert_lrealToGeneral(x := 1234.0, digits := 2, eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_STRING('1.2e+3', text);
+	text := Convert_lrealToGeneral(x := 1.0, digits := 15, eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_STRING('1', text);
+	text := Convert_lrealToGeneral(x := 1.0, digits := 0, eno => ok);
+	EXPECT_FALSE(ok);
+	text := Convert_lrealToGeneral(x := 1.0, digits := 16, eno => ok);
+	EXPECT_FALSE(ok);
+
+	// Fact: Converting the text back gives the value within a relative error of 1e-14.
+		// Act/Assert
+	for i := 0 to 11 by 1 do
+		text := Convert_lrealToGeneral(x := values[i], eno => ok);
+		EXPECT_TRUE(ok);
+		back := Convert_stringToLreal(txt := text, eno => ok);
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR_REL(values[i], back, 1.0e-14);
+	end_for;
+
+{#ifdef _JIER}
+	// Fact: NaN and infinity are errors (made only on jier, by an overflow).
+		// Arrange
+	infinity := 1.0e308;
+	infinity := infinity * 10.0;
+		// Act/Assert
+	text := Convert_lrealToGeneral(x := infinity - infinity, eno => ok);
+	EXPECT_FALSE(ok);
+	text := Convert_lrealToGeneral(x := -infinity, eno => ok);
+	EXPECT_FALSE(ok);
+{#endif}
+END_TEST_S
