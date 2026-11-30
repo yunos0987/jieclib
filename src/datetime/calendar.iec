@@ -1,0 +1,757 @@
+(*
+ * $ cd <JiecLib Project Root>
+ * $ jiecc ./src/datetime/calendar.iec -I./src -o ./src/datetime/calendar.xml -t omron
+ *)
+{#ifndef __DATETIME_CALENDAR_IEC__}
+{#define __DATETIME_CALENDAR_IEC__}
+
+{#include <sys.iec>}
+{#include <sys_conv.iec>}
+
+// The range of the datetime library is 1970-01-01T00:00:00 .. 2399-12-31T23:59:59.999999999.
+{#define PRIVATE_DATETIME_FIRST_YEAR 1970}
+{#define PRIVATE_DATETIME_LAST_YEAR 2399}
+// The number of days from 1970-01-01 to 2399-12-31.
+{#define PRIVATE_DATETIME_LAST_DAY 157053}
+// The largest magnitude of a time zone offset in minutes (23 hours 59 minutes).
+{#define PRIVATE_DATETIME_MAX_OFFSET 1439}
+
+(*{doc Internal helper of the datetime library: whether a year is a leap year of the Gregorian calendar.
+@input year The year.
+@return true if year is divisible by 4 and not by 100, or divisible by 400.}*)
+function private_datetime_is_leap: bool
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The year.}*)
+		year: dint;
+	end
+	private_datetime_is_leap := ((year mod 4 = 0) and (year mod 100 <> 0)) or (year mod 400 = 0);
+end
+
+(*{doc Internal helper of the datetime library: the number of days in a month.
+@input year The year.
+@input month The month (1..12).
+@return 28..31; 0 if month is outside 1..12.}*)
+function private_datetime_days_in_month: dint
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The year.}*)
+		year: dint;
+		(*{doc The month (1..12).}*)
+		month: dint;
+	end
+	case month of
+	1, 3, 5, 7, 8, 10, 12:
+		private_datetime_days_in_month := 31;
+	4, 6, 9, 11:
+		private_datetime_days_in_month := 30;
+	2:
+		if private_datetime_is_leap(year := year) then
+			private_datetime_days_in_month := 29;
+		else
+			private_datetime_days_in_month := 28;
+		end_if;
+	else
+		private_datetime_days_in_month := 0;
+	end_case;
+end
+
+(*{doc Internal helper of the datetime library: the number of days from 1970-01-01 to a date.
+Uses only integer arithmetic (days_from_civil of H. Hinnant). The date is not checked.
+@input year The year; must be 1 or more.
+@input month The month (1..12).
+@input day The day of the month (1..31).
+@return The number of days from 1970-01-01 (negative before 1970).}*)
+function private_datetime_days_from_civil: dint
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The year; must be 1 or more.}*)
+		year: dint;
+		(*{doc The month (1..12).}*)
+		month: dint;
+		(*{doc The day of the month (1..31).}*)
+		day: dint;
+	end
+	var_temp
+		year_shifted, era, year_of_era: dint;
+		month_shifted, day_of_year, day_of_era: dint;
+	end
+	// A year starts on March 1 here, so the leap day is the last day of the year.
+	year_shifted := year;
+	if month <= 2 then
+		year_shifted := year_shifted - 1;
+	end_if;
+	era := year_shifted / 400;
+	year_of_era := year_shifted - era * 400;
+	if month > 2 then
+		month_shifted := month - 3;
+	else
+		month_shifted := month + 9;
+	end_if;
+	day_of_year := (153 * month_shifted + 2) / 5 + day - 1;
+	day_of_era := year_of_era * 365 + year_of_era / 4 - year_of_era / 100 + day_of_year;
+	// 719468 is the number of days from 0000-03-01 to 1970-01-01.
+	private_datetime_days_from_civil := era * 146097 + day_of_era - 719468;
+end
+
+(*{doc Internal helper of the datetime library: the date that is a number of days after 1970-01-01.
+Uses only integer arithmetic (civil_from_days of H. Hinnant).
+@input days The number of days from 1970-01-01; must be -719468 (0000-03-01) or more.
+@output year The year.
+@output month The month (1..12).
+@output day The day of the month (1..31).}*)
+function private_datetime_civil_from_days
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The number of days from 1970-01-01; must be -719468 or more.}*)
+		days: dint;
+	end
+	var_output
+		(*{doc The year.}*)
+		year: dint;
+		(*{doc The month (1..12).}*)
+		month: dint;
+		(*{doc The day of the month (1..31).}*)
+		day: dint;
+	end
+	var_temp
+		shifted, era, day_of_era, year_of_era: dint;
+		day_of_year, month_shifted: dint;
+	end
+	// Count from 0000-03-01, so the leap day is the last day of a year.
+	shifted := days + 719468;
+	era := shifted / 146097;
+	day_of_era := shifted - era * 146097;
+	year_of_era := (day_of_era - day_of_era / 1460 + day_of_era / 36524 - day_of_era / 146096) / 365;
+	day_of_year := day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
+	month_shifted := (5 * day_of_year + 2) / 153;
+	day := day_of_year - (153 * month_shifted + 2) / 5 + 1;
+	if month_shifted < 10 then
+		month := month_shifted + 3;
+	else
+		month := month_shifted - 9;
+	end_if;
+	year := year_of_era + era * 400;
+	if month <= 2 then
+		year := year + 1;
+	end_if;
+end
+
+(*{doc Internal helper of the datetime library: whether the parts of a date and time are valid and in the range.
+The range is 1970-01-01T00:00:00 .. 2399-12-31T23:59:59.999999999. A leap second (60) is not valid.
+@input year The year.
+@input month The month.
+@input day The day of the month.
+@input hour_of_day The hour.
+@input minute The minute.
+@input second The second.
+@input nanosecond The nanosecond.
+@return true if every part is valid.}*)
+function private_datetime_is_valid: bool
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The year.}*)
+		year: dint;
+		(*{doc The month.}*)
+		month: dint;
+		(*{doc The day of the month.}*)
+		day: dint;
+		(*{doc The hour.}*)
+		hour_of_day: dint;
+		(*{doc The minute.}*)
+		minute: dint;
+		(*{doc The second.}*)
+		second: dint;
+		(*{doc The nanosecond.}*)
+		nanosecond: dint;
+	end
+	private_datetime_is_valid := false;
+	if (year < PRIVATE_DATETIME_FIRST_YEAR) or (year > PRIVATE_DATETIME_LAST_YEAR) then
+		return;
+	end_if;
+	if (month < 1) or (month > 12) then
+		return;
+	end_if;
+	if (day < 1) or (day > private_datetime_days_in_month(year := year, month := month)) then
+		return;
+	end_if;
+	if (hour_of_day < 0) or (hour_of_day > 23) or (minute < 0) or (minute > 59) or (second < 0) or (second > 59) then
+		return;
+	end_if;
+	if (nanosecond < 0) or (nanosecond > 999999999) then
+		return;
+	end_if;
+	private_datetime_is_valid := true;
+end
+
+{#if not (_OMRON)}
+(*{doc Internal helper of the datetime library (not for OMRON): a duration of count units.
+Uses only the addition of TIME values (ADD_TIME): the PLC tools do not multiply a TIME value by a number.
+The counterpart of jiec_time_quotient.
+@input count The number of units; must not be negative.
+@input unit The unit; must be positive, and count * unit must be in the range of TIME.
+@return count * unit.}*)
+function private_datetime_time_of: time
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The number of units; must not be negative.}*)
+		count: dint;
+		(*{doc The unit; must be positive.}*)
+		unit: time;
+	end
+	var_temp
+		rest: dint;
+		chunk: time;
+		total: time;
+	end
+	// Binary method: add unit * 2^k for each bit k of count.
+	total := time#0s;
+	chunk := unit;
+	rest := count;
+	while rest > 0 do
+		if rest mod 2 = 1 then
+			total := jiec_add_time(total, chunk);
+		end_if;
+		rest := rest / 2;
+		if rest > 0 then
+			chunk := jiec_add_time(chunk, chunk);
+		end_if;
+	end_while;
+	private_datetime_time_of := total;
+end
+
+(*{doc Internal helper of the datetime library (not for OMRON): divide a duration by a unit.
+Uses only the addition, the subtraction and the comparison of TIME values, like jiec_time_quotient, but takes
+a number of steps proportional to the number of bits of the quotient (jiec_time_quotient takes its square).
+@input value The duration; must not be negative.
+@input unit The unit; must be positive, and value must be less than 2^31 units.
+@output quotient The number of whole units in value.
+@output remainder value minus the whole units in it (less than unit).}*)
+function private_datetime_divide_time
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The duration; must not be negative.}*)
+		value: time;
+		(*{doc The unit; must be positive.}*)
+		unit: time;
+	end
+	var_output
+		(*{doc The number of whole units in value.}*)
+		quotient: dint;
+		(*{doc value minus the whole units in it.}*)
+		remainder: time;
+	end
+	var_temp
+		chunks: array[0..30] of time;
+		top, level: dint;
+		rest: time;
+	end
+	// chunks[k] = unit * 2^k, up to the largest one that does not exceed value (the subtraction avoids a
+	// duration above the range of TIME).
+	chunks[0] := unit;
+	top := 0;
+	while (top < 30) and (jiec_sub_time(value, chunks[top]) >= chunks[top]) do
+		chunks[top + 1] := jiec_add_time(chunks[top], chunks[top]);
+		top := top + 1;
+	end_while;
+	quotient := 0;
+	rest := value;
+	for level := top to 0 by -1 do
+		quotient := quotient * 2;
+		if rest >= chunks[level] then
+			rest := jiec_sub_time(rest, chunks[level]);
+			quotient := quotient + 1;
+		end_if;
+	end_for;
+	remainder := rest;
+end
+{#endif}
+
+(*{doc Internal helper of the datetime library: split a DT into its parts.
+This POU and private_datetime_join are the only ones that depend on the target.
+OMRON uses DtToDateStruct; the other targets use SUB_DT_DT and private_datetime_divide_time.
+@input value The date and time.
+@output year The year.
+@output month The month (1..12).
+@output day The day of the month (1..31).
+@output hour_of_day The hour (0..23).
+@output minute The minute (0..59).
+@output second The second (0..59).
+@output nanosecond The nanosecond (0..999999999).
+@error If value is outside 1970-01-01T00:00:00 .. 2399-12-31T23:59:59.999999999.}*)
+function private_datetime_split
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The date and time.}*)
+		value: dt;
+	end
+	var_output
+		(*{doc The year.}*)
+		year: dint;
+		(*{doc The month (1..12).}*)
+		month: dint;
+		(*{doc The day of the month (1..31).}*)
+		day: dint;
+		(*{doc The hour (0..23).}*)
+		hour_of_day: dint;
+		(*{doc The minute (0..59).}*)
+		minute: dint;
+		(*{doc The second (0..59).}*)
+		second: dint;
+		(*{doc The nanosecond (0..999999999).}*)
+		nanosecond: dint;
+	end
+{#if _OMRON}
+	var_temp
+		parts: _sDT;
+		nsec: ulint;
+	end
+	DtToDateStruct(In := value, DateStruct := parts);
+	year := uint_to_dint(parts.Year);
+	month := usint_to_dint(parts.Month);
+	day := usint_to_dint(parts.Day);
+	hour_of_day := usint_to_dint(parts.Hour);
+	minute := usint_to_dint(parts.Min);
+	second := usint_to_dint(parts.Sec);
+	nsec := parts.Nsec;
+	nanosecond := ulint_to_dint(nsec);
+{#else}
+	var_temp
+		elapsed: time;
+		rest_of_day: time;
+		rest_of_second: time;
+		days: dint;
+		seconds_of_day: dint;
+	end
+	if value < dt#1970-01-01-00:00:00 then
+		eno := false;
+		return;
+	end_if;
+	// Count the days first: the seconds from 1970 exceed 2^31 - 1 in 2038.
+	elapsed := sub_dt_dt(value, dt#1970-01-01-00:00:00);
+	private_datetime_divide_time(value := elapsed, unit := time#1d, quotient => days, remainder => rest_of_day);
+	private_datetime_divide_time(value := rest_of_day, unit := time#1s, quotient => seconds_of_day, remainder => rest_of_second);
+	private_datetime_divide_time(value := rest_of_second, unit := time#0.000001ms, quotient => nanosecond, remainder => rest_of_second);
+	private_datetime_civil_from_days(days := days, year => year, month => month, day => day);
+	hour_of_day := seconds_of_day / 3600;
+	minute := (seconds_of_day mod 3600) / 60;
+	second := seconds_of_day mod 60;
+{#endif}
+	if (year < PRIVATE_DATETIME_FIRST_YEAR) or (year > PRIVATE_DATETIME_LAST_YEAR) then
+		eno := false;
+		return;
+	end_if;
+end
+
+(*{doc Internal helper of the datetime library: make a DT from its parts.
+This POU and private_datetime_split are the only ones that depend on the target.
+OMRON uses DateStructToDt; the other targets use ADD_DT_TIME. The parts are not checked
+(check them with private_datetime_is_valid first).
+@input year The year.
+@input month The month (1..12).
+@input day The day of the month (1..31).
+@input hour_of_day The hour (0..23).
+@input minute The minute (0..59).
+@input second The second (0..59).
+@input nanosecond The nanosecond (0..999999999).
+@return The date and time.}*)
+function private_datetime_join: dt
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The year.}*)
+		year: dint;
+		(*{doc The month (1..12).}*)
+		month: dint;
+		(*{doc The day of the month (1..31).}*)
+		day: dint;
+		(*{doc The hour (0..23).}*)
+		hour_of_day: dint;
+		(*{doc The minute (0..59).}*)
+		minute: dint;
+		(*{doc The second (0..59).}*)
+		second: dint;
+		(*{doc The nanosecond (0..999999999).}*)
+		nanosecond: dint;
+	end
+{#if _OMRON}
+	var_temp
+		parts: _sDT;
+	end
+	parts.Year := dint_to_uint(year);
+	parts.Month := dint_to_usint(month);
+	parts.Day := dint_to_usint(day);
+	parts.Hour := dint_to_usint(hour_of_day);
+	parts.Min := dint_to_usint(minute);
+	parts.Sec := dint_to_usint(second);
+	parts.Nsec := dint_to_ulint(nanosecond);
+	private_datetime_join := DateStructToDt(In := parts);
+{#else}
+	var_temp
+		elapsed: time;
+		days: dint;
+	end
+	days := private_datetime_days_from_civil(year := year, month := month, day := day);
+	elapsed := private_datetime_time_of(count := days, unit := time#1d);
+	elapsed := jiec_add_time(elapsed, private_datetime_time_of(count := hour_of_day * 3600 + minute * 60 + second, unit := time#1s));
+	elapsed := jiec_add_time(elapsed, private_datetime_time_of(count := nanosecond, unit := time#0.000001ms));
+	private_datetime_join := add_dt_time(dt#1970-01-01-00:00:00, elapsed);
+{#endif}
+end
+
+(*{doc Internal helper of the datetime library: split a DT into days, seconds and nanoseconds from 1970-01-01.
+@input value The date and time.
+@output days The number of days from 1970-01-01 (0..157053).
+@output seconds_of_day The seconds from the start of the day (0..86399).
+@output nanosecond The nanosecond (0..999999999).
+@error If value is outside the range of the datetime library.}*)
+function private_datetime_to_count
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The date and time.}*)
+		value: dt;
+	end
+	var_output
+		(*{doc The number of days from 1970-01-01.}*)
+		days: dint;
+		(*{doc The seconds from the start of the day.}*)
+		seconds_of_day: dint;
+		(*{doc The nanosecond.}*)
+		nanosecond: dint;
+	end
+	var_temp
+		year, month, day, hour_of_day, minute, second: dint;
+		ok: bool;
+	end
+	private_datetime_split(value := value, year => year, month => month, day => day, hour_of_day => hour_of_day, minute => minute, second => second, nanosecond => nanosecond, eno => ok);
+	if not ok then
+		eno := false;
+		return;
+	end_if;
+	days := private_datetime_days_from_civil(year := year, month := month, day := day);
+	seconds_of_day := hour_of_day * 3600 + minute * 60 + second;
+end
+
+(*{doc Internal helper of the datetime library: make a DT from days, seconds and nanoseconds from 1970-01-01.
+@input days The number of days from 1970-01-01.
+@input seconds_of_day The seconds from the start of the day (0..86399).
+@input nanosecond The nanosecond (0..999999999).
+@return The date and time.
+@error If days is outside 0..157053 (the range of the datetime library), or seconds_of_day or nanosecond is
+	outside its range.}*)
+function private_datetime_from_count: dt
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The number of days from 1970-01-01.}*)
+		days: dint;
+		(*{doc The seconds from the start of the day (0..86399).}*)
+		seconds_of_day: dint;
+		(*{doc The nanosecond (0..999999999).}*)
+		nanosecond: dint;
+	end
+	var_temp
+		year, month, day: dint;
+	end
+	if (days < 0) or (days > PRIVATE_DATETIME_LAST_DAY) then
+		eno := false;
+		return;
+	end_if;
+	if (seconds_of_day < 0) or (seconds_of_day > 86399) or (nanosecond < 0) or (nanosecond > 999999999) then
+		eno := false;
+		return;
+	end_if;
+	private_datetime_civil_from_days(days := days, year => year, month => month, day => day);
+	private_datetime_from_count := private_datetime_join(year := year, month := month, day := day, hour_of_day := seconds_of_day / 3600, minute := (seconds_of_day mod 3600) / 60, second := seconds_of_day mod 60, nanosecond := nanosecond);
+end
+
+(*{doc Whether a year is a leap year of the Gregorian calendar.
+A year is a leap year if it is divisible by 4 and not by 100, or if it is divisible by 400.
+@input year The year (1970..2399).
+@return true if year is a leap year.
+@error If year is outside 1970..2399 (the range of the datetime library).}*)
+function DateTime_isLeapYear: bool
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The year (1970..2399).}*)
+		year: dint;
+	end
+	if (year < PRIVATE_DATETIME_FIRST_YEAR) or (year > PRIVATE_DATETIME_LAST_YEAR) then
+		eno := false;
+		return;
+	end_if;
+	DateTime_isLeapYear := private_datetime_is_leap(year := year);
+end
+
+(*{doc The number of days in a month.
+@input year The year (1970..2399).
+@input month The month (1..12).
+@return 28..31.
+@error If year is outside 1970..2399 (the range of the datetime library) or month is outside 1..12.}*)
+function DateTime_daysInMonth: dint
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The year (1970..2399).}*)
+		year: dint;
+		(*{doc The month (1..12).}*)
+		month: dint;
+	end
+	if (year < PRIVATE_DATETIME_FIRST_YEAR) or (year > PRIVATE_DATETIME_LAST_YEAR) or (month < 1) or (month > 12) then
+		eno := false;
+		return;
+	end_if;
+	DateTime_daysInMonth := private_datetime_days_in_month(year := year, month := month);
+end
+
+(*{doc Make a DT from a date and a time.
+Every part is checked. A leap second (60) is not accepted.
+@input year The year (1970..2399).
+@input month The month (1..12).
+@input day The day of the month (1..28, 29, 30 or 31).
+@input hour_of_day The hour (0..23).
+@input minute The minute (0..59).
+@input second The second (0..59).
+@input nanosecond The nanosecond (0..999999999).
+	Default value: 0
+@return The date and time.
+@error If a part is outside its range, or the date does not exist (2026-02-30).}*)
+function DateTime_make: dt
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The year (1970..2399).}*)
+		year: dint;
+		(*{doc The month (1..12).}*)
+		month: dint;
+		(*{doc The day of the month.}*)
+		day: dint;
+		(*{doc The hour (0..23).}*)
+		hour_of_day: dint;
+		(*{doc The minute (0..59).}*)
+		minute: dint;
+		(*{doc The second (0..59).}*)
+		second: dint;
+		(*{doc The nanosecond (0..999999999).}*)
+		nanosecond: dint := 0;
+	end
+	if not private_datetime_is_valid(year := year, month := month, day := day, hour_of_day := hour_of_day, minute := minute, second := second, nanosecond := nanosecond) then
+		eno := false;
+		return;
+	end_if;
+	DateTime_make := private_datetime_join(year := year, month := month, day := day, hour_of_day := hour_of_day, minute := minute, second := second, nanosecond := nanosecond);
+end
+
+(*{doc Split a DT into a date and a time.
+@input value The date and time.
+@output year The year (1970..2399).
+@output month The month (1..12).
+@output day The day of the month (1..31).
+@output hour_of_day The hour (0..23).
+@output minute The minute (0..59).
+@output second The second (0..59).
+@output nanosecond The nanosecond (0..999999999).
+@error If value is outside 1970-01-01T00:00:00 .. 2399-12-31T23:59:59.999999999.}*)
+function DateTime_split
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The date and time.}*)
+		value: dt;
+	end
+	var_output
+		(*{doc The year (1970..2399).}*)
+		year: dint;
+		(*{doc The month (1..12).}*)
+		month: dint;
+		(*{doc The day of the month (1..31).}*)
+		day: dint;
+		(*{doc The hour (0..23).}*)
+		hour_of_day: dint;
+		(*{doc The minute (0..59).}*)
+		minute: dint;
+		(*{doc The second (0..59).}*)
+		second: dint;
+		(*{doc The nanosecond (0..999999999).}*)
+		nanosecond: dint;
+	end
+	var_temp
+		ok: bool;
+	end
+	private_datetime_split(value := value, year => year, month => month, day => day, hour_of_day => hour_of_day, minute => minute, second => second, nanosecond => nanosecond, eno => ok);
+	if not ok then
+		eno := false;
+		return;
+	end_if;
+end
+
+(*{doc The day of the week of a DT, numbered as in ISO 8601.
+@input value The date and time.
+@return 1 (Monday) .. 7 (Sunday).
+@error If value is outside the range of the datetime library.}*)
+function DateTime_dayOfWeek: dint
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The date and time.}*)
+		value: dt;
+	end
+	var_temp
+		days, seconds_of_day, nanosecond: dint;
+		ok: bool;
+	end
+	private_datetime_to_count(value := value, days => days, seconds_of_day => seconds_of_day, nanosecond => nanosecond, eno => ok);
+	if not ok then
+		eno := false;
+		return;
+	end_if;
+	// 1970-01-01 is a Thursday (4).
+	DateTime_dayOfWeek := (days + 3) mod 7 + 1;
+end
+
+(*{doc The day of the year of a DT.
+@input value The date and time.
+@return 1 (January 1) .. 365, or 366 (December 31 of a leap year).
+@error If value is outside the range of the datetime library.}*)
+function DateTime_dayOfYear: dint
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The date and time.}*)
+		value: dt;
+	end
+	var_temp
+		year, month, day, hour_of_day, minute, second, nanosecond: dint;
+		ok: bool;
+	end
+	private_datetime_split(value := value, year => year, month => month, day => day, hour_of_day => hour_of_day, minute => minute, second => second, nanosecond => nanosecond, eno => ok);
+	if not ok then
+		eno := false;
+		return;
+	end_if;
+	DateTime_dayOfYear := private_datetime_days_from_civil(year := year, month := month, day := day) - private_datetime_days_from_civil(year := year, month := 1, day := 1) + 1;
+end
+
+(*{doc Add a number of days to a DT.
+The time of the day does not change.
+@input value The date and time.
+@input days The number of days to add (negative to subtract).
+@return value + days.
+@error If value or the result is outside the range of the datetime library.}*)
+function DateTime_addDays: dt
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The date and time.}*)
+		value: dt;
+		(*{doc The number of days to add (negative to subtract).}*)
+		days: dint;
+	end
+	var_temp
+		current, seconds_of_day, nanosecond: dint;
+		result: dt;
+		ok: bool;
+	end
+	private_datetime_to_count(value := value, days => current, seconds_of_day => seconds_of_day, nanosecond => nanosecond, eno => ok);
+	if not ok then
+		eno := false;
+		return;
+	end_if;
+	// Compare before adding, so that a large days does not overflow DINT.
+	if (days > PRIVATE_DATETIME_LAST_DAY - current) or (days < -current) then
+		eno := false;
+		return;
+	end_if;
+	result := private_datetime_from_count(days := current + days, seconds_of_day := seconds_of_day, nanosecond := nanosecond, eno => ok);
+	if not ok then
+		eno := false;
+		return;
+	end_if;
+	DateTime_addDays := result;
+end
+
+(*{doc Add a number of months to a DT.
+The day of the month does not change, except that a day after the end of the new month becomes the last day
+of the month (January 31 + 1 month = February 28, or February 29 in a leap year). The time of the day does not
+change.
+@input value The date and time.
+@input months The number of months to add (negative to subtract).
+@return value + months.
+@error If value or the result is outside the range of the datetime library.}*)
+function DateTime_addMonths: dt
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The date and time.}*)
+		value: dt;
+		(*{doc The number of months to add (negative to subtract).}*)
+		months: dint;
+	end
+	var_temp
+		year, month, day, hour_of_day, minute, second, nanosecond: dint;
+		month_count, last_day: dint;
+		ok: bool;
+	end
+	private_datetime_split(value := value, year => year, month => month, day => day, hour_of_day => hour_of_day, minute => minute, second => second, nanosecond => nanosecond, eno => ok);
+	if not ok then
+		eno := false;
+		return;
+	end_if;
+	// The range has 430 years (5160 months); check first, so that a large months does not overflow DINT.
+	if (months > 5160) or (months < -5160) then
+		eno := false;
+		return;
+	end_if;
+	month_count := year * 12 + (month - 1) + months;
+	year := month_count / 12;
+	month := month_count mod 12 + 1;
+	if (year < PRIVATE_DATETIME_FIRST_YEAR) or (year > PRIVATE_DATETIME_LAST_YEAR) then
+		eno := false;
+		return;
+	end_if;
+	last_day := private_datetime_days_in_month(year := year, month := month);
+	if day > last_day then
+		day := last_day;
+	end_if;
+	DateTime_addMonths := private_datetime_join(year := year, month := month, day := day, hour_of_day := hour_of_day, minute := minute, second := second, nanosecond := nanosecond);
+end
+
+(*{doc Convert a local date and time to UTC.
+The result is value - offset_minutes; for example, 2026-12-02T09:30:00 at +09:00 (offset_minutes = 540) is
+2026-12-02T00:30:00 in UTC. There is no table of time zones and no daylight saving time.
+@input value The local date and time.
+@input offset_minutes The offset of the local time from UTC in minutes (-1439..1439; 540 for +09:00).
+@return The date and time in UTC.
+@error If value or the result is outside the range of the datetime library, or offset_minutes is outside
+	-1439..1439.}*)
+function DateTime_toUtc: dt
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The local date and time.}*)
+		value: dt;
+		(*{doc The offset of the local time from UTC in minutes (-1439..1439).}*)
+		offset_minutes: dint;
+	end
+	var_temp
+		days, seconds_of_day, nanosecond: dint;
+		result: dt;
+		ok: bool;
+	end
+	if (offset_minutes < -PRIVATE_DATETIME_MAX_OFFSET) or (offset_minutes > PRIVATE_DATETIME_MAX_OFFSET) then
+		eno := false;
+		return;
+	end_if;
+	private_datetime_to_count(value := value, days => days, seconds_of_day => seconds_of_day, nanosecond => nanosecond, eno => ok);
+	if not ok then
+		eno := false;
+		return;
+	end_if;
+	// The offset is shorter than a day, so the day changes by at most one.
+	seconds_of_day := seconds_of_day - offset_minutes * 60;
+	if seconds_of_day < 0 then
+		seconds_of_day := seconds_of_day + 86400;
+		days := days - 1;
+	elsif seconds_of_day >= 86400 then
+		seconds_of_day := seconds_of_day - 86400;
+		days := days + 1;
+	end_if;
+	result := private_datetime_from_count(days := days, seconds_of_day := seconds_of_day, nanosecond := nanosecond, eno => ok);
+	if not ok then
+		eno := false;
+		return;
+	end_if;
+	DateTime_toUtc := result;
+end
+
+{#endif}

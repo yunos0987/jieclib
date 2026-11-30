@@ -1,0 +1,203 @@
+(*
+ * $ cd <JiecLib Project Root>
+ * $ jiecc ./test/datetime/test_unix.iec -I. -I./src -I./vendor/jiecunit -D_TEST_ -o ./test/datetime/test_unix.xml -t omron
+ *)
+{#include <jiecunit.iec>}
+{#include <datetime/unix.iec>}
+
+{#ifdef _TEST_}
+DEFINE_CONFIGURATION(
+	_JIEC_TESTNAMES_LIST_(
+		test_datetime_toUnixSeconds,
+		test_datetime_fromUnixSeconds,
+		test_datetime_toUnixMillis,
+		test_datetime_fromUnixMillis,
+		test_datetime_diffSeconds
+	)
+)
+{#endif}
+
+// The expected Unix times come from Python:
+//   int((datetime.datetime(y, m, d, hh, mm, ss) - datetime.datetime(1970, 1, 1)).total_seconds())
+//   datetime.datetime(1970, 1, 1) + datetime.timedelta(seconds=s)
+
+// The step in days of the loop over the whole range that converts a DT to Unix time and back.
+// jier takes about 40 ms for one round trip, so it uses every 740 days (213 samples, about 9 s)
+// instead of every 37 days (4245 samples).
+{#ifdef _JIER}
+	{#define TEST_UNIX_STEP 740}
+{#else}
+	{#define TEST_UNIX_STEP 37}
+{#endif}
+
+TEST_S(test_datetime_toUnixSeconds)
+	var
+		seconds: lint;
+		ok: bool;
+	end
+	// Fact: 1970-01-01T00:00:00 is 0.
+		// Act
+	seconds := DateTime_toUnixSeconds(value := dt#1970-01-01-00:00:00, eno => ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LINT(lint#0, seconds);
+
+	// Fact: The Unix times of known moments match Python, including 2^31 seconds (2038-01-19T03:14:08).
+		// Act/Assert
+	EXPECT_EQ_LINT(lint#86401, DateTime_toUnixSeconds(value := dt#1970-01-02-00:00:01));
+	EXPECT_EQ_LINT(lint#951827696, DateTime_toUnixSeconds(value := dt#2000-02-29-12:34:56));
+	EXPECT_EQ_LINT(lint#1000000000, DateTime_toUnixSeconds(value := dt#2001-09-09-01:46:40));
+	EXPECT_EQ_LINT(lint#1796203800, DateTime_toUnixSeconds(value := dt#2026-12-02-09:30:00));
+	EXPECT_EQ_LINT(lint#2147483648, DateTime_toUnixSeconds(value := dt#2038-01-19-03:14:08));
+
+	// Fact: The fraction of a second is dropped, up to the last moment of the range.
+		// Act/Assert
+	EXPECT_EQ_LINT(lint#1796203800, DateTime_toUnixSeconds(value := dt#2026-12-02-09:30:00.999999999));
+	EXPECT_EQ_LINT(lint#13569465599, DateTime_toUnixSeconds(value := dt#2399-12-31-23:59:59.999999999));
+
+	// Fact: A DT after the range is an error.
+		// Act
+	seconds := DateTime_toUnixSeconds(value := dt#2400-01-01-00:00:00, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+END_TEST_S
+
+TEST_S(test_datetime_fromUnixSeconds)
+	var
+		value: dt;
+		seconds, back: lint;
+		days, mismatches: dint;
+		ok: bool;
+	end
+	// Fact: 0 is 1970-01-01T00:00:00.
+		// Act
+	value := DateTime_fromUnixSeconds(seconds := lint#0, eno => ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DT(dt#1970-01-01-00:00:00, value);
+
+	// Fact: Known Unix times give the moments of Python.
+		// Act/Assert
+	EXPECT_EQ_DT(dt#2009-02-13-23:31:30, DateTime_fromUnixSeconds(seconds := lint#1234567890));
+	EXPECT_EQ_DT(dt#2038-01-19-03:14:08, DateTime_fromUnixSeconds(seconds := lint#2147483648));
+	EXPECT_EQ_DT(dt#2399-12-31-23:59:59, DateTime_fromUnixSeconds(seconds := lint#13569465599));
+
+	// Fact: A negative value and a value after the range are errors.
+		// Act
+	value := DateTime_fromUnixSeconds(seconds := lint#-1, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Act
+	value := DateTime_fromUnixSeconds(seconds := lint#13569465600, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+
+	// Fact: Over the whole range, every 37 days at a different time of day, Unix time -> DT -> Unix time gives
+	// the same value.
+		// Arrange
+	mismatches := 0;
+		// Act
+	days := 0;
+	while days <= 157053 do
+		seconds := dint_to_lint(days) * lint#86400 + dint_to_lint((days * 7919) mod 86400);
+		value := DateTime_fromUnixSeconds(seconds := seconds);
+		back := DateTime_toUnixSeconds(value := value);
+		if back <> seconds then
+			mismatches := mismatches + 1;
+		end_if;
+		days := days + TEST_UNIX_STEP;
+	end_while;
+		// Assert
+	EXPECT_EQ_INT32(0, mismatches);
+END_TEST_S
+
+TEST_S(test_datetime_toUnixMillis)
+	var
+		millis: lint;
+		ok: bool;
+	end
+	// Fact: The milliseconds are kept and the fraction of a millisecond is dropped.
+		// Act
+	millis := DateTime_toUnixMillis(value := dt#2026-12-02-09:30:00.123456789, eno => ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LINT(lint#1796203800123, millis);
+
+	// Fact: The first and the last moments of the range are converted.
+		// Act/Assert
+	EXPECT_EQ_LINT(lint#0, DateTime_toUnixMillis(value := dt#1970-01-01-00:00:00.000999999));
+	EXPECT_EQ_LINT(lint#13569465599999, DateTime_toUnixMillis(value := dt#2399-12-31-23:59:59.999999999));
+
+	// Fact: A DT after the range is an error.
+		// Act
+	millis := DateTime_toUnixMillis(value := dt#2400-01-01-00:00:00, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+END_TEST_S
+
+TEST_S(test_datetime_fromUnixMillis)
+	var
+		value: dt;
+		ok: bool;
+	end
+	// Fact: The milliseconds become the fraction of a second.
+		// Act
+	value := DateTime_fromUnixMillis(millis := lint#1796203800123, eno => ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DT(dt#2026-12-02-09:30:00.123, value);
+
+	// Fact: The first and the last milliseconds of the range are converted.
+		// Act/Assert
+	EXPECT_EQ_DT(dt#1970-01-01-00:00:00, DateTime_fromUnixMillis(millis := lint#0));
+	EXPECT_EQ_DT(dt#2399-12-31-23:59:59.999, DateTime_fromUnixMillis(millis := lint#13569465599999));
+
+	// Fact: A negative value and a value after the range are errors.
+		// Act
+	value := DateTime_fromUnixMillis(millis := lint#-1, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Act
+	value := DateTime_fromUnixMillis(millis := lint#13569465600000, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+END_TEST_S
+
+TEST_S(test_datetime_diffSeconds)
+	var
+		seconds: lint;
+		ok: bool;
+	end
+	// Fact: The difference is value_a - value_b in seconds.
+		// Act
+	seconds := DateTime_diffSeconds(value_a := dt#2026-12-02-09:30:00, value_b := dt#1970-01-01-00:00:00, eno => ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LINT(lint#1796203800, seconds);
+
+	// Fact: Swapping the values changes the sign.
+		// Act/Assert
+	EXPECT_EQ_LINT(lint#-1796203800, DateTime_diffSeconds(value_a := dt#1970-01-01-00:00:00, value_b := dt#2026-12-02-09:30:00));
+
+	// Fact: The whole range is 13569465599 seconds long, and longer than 2^31 seconds.
+		// Act/Assert
+	EXPECT_EQ_LINT(lint#13569465599, DateTime_diffSeconds(value_a := dt#2399-12-31-23:59:59.999999999, value_b := dt#1970-01-01-00:00:00));
+
+	// Fact: The fraction of a second is dropped toward zero.
+		// Act/Assert
+	EXPECT_EQ_LINT(lint#0, DateTime_diffSeconds(value_a := dt#2026-01-01-00:00:01.2, value_b := dt#2026-01-01-00:00:00.5));
+	EXPECT_EQ_LINT(lint#0, DateTime_diffSeconds(value_a := dt#2026-01-01-00:00:00.5, value_b := dt#2026-01-01-00:00:01.2));
+	EXPECT_EQ_LINT(lint#1, DateTime_diffSeconds(value_a := dt#2026-01-01-00:00:02.2, value_b := dt#2026-01-01-00:00:00.5));
+	EXPECT_EQ_LINT(lint#-1, DateTime_diffSeconds(value_a := dt#2026-01-01-00:00:00.5, value_b := dt#2026-01-01-00:00:02.2));
+	EXPECT_EQ_LINT(lint#2, DateTime_diffSeconds(value_a := dt#2026-01-01-00:00:02.5, value_b := dt#2026-01-01-00:00:00.2));
+
+	// Fact: A DT after the range is an error, as either value.
+		// Act
+	seconds := DateTime_diffSeconds(value_a := dt#2400-01-01-00:00:00, value_b := dt#2026-01-01-00:00:00, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Act
+	seconds := DateTime_diffSeconds(value_a := dt#2026-01-01-00:00:00, value_b := dt#2400-01-01-00:00:00, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+END_TEST_S
