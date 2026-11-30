@@ -1,0 +1,91 @@
+(*
+ * $ cd <JiecLib Project Root>
+ * $ jiecc ./test/bytes/test_swap.iec -I. -I./src -I./vendor/jiecunit -D_TEST_ -o ./test/bytes/test_swap.xml -t omron
+ *)
+{#include <jiecunit.iec>}
+{#include <bytes/swap.iec>}
+
+{#ifdef _TEST_}
+DEFINE_CONFIGURATION(
+	_JIEC_TESTNAMES_LIST_(
+		test_Bytes_swapWord,
+		test_Bytes_swapDword,
+		test_Bytes_swapLword
+	)
+)
+{#endif}
+
+TEST_S(test_Bytes_swapWord)
+	var
+		value: word;
+		swapped: word;
+	end
+	// Fact: The bytes of word#16#1234 come out in the reverse order.
+		// Arrange
+	value := word#16#1234;
+		// Act
+	swapped := Bytes_swapWord(value);
+		// Assert
+	EXPECT_EQ_WORD(word#16#3412, swapped);
+
+	// Fact: Swapping twice gives the original value.
+		// Act/Assert
+	EXPECT_EQ_WORD(value, Bytes_swapWord(Bytes_swapWord(value)));
+
+	// Fact: The low byte moves to the top, and the top bit moves to the low byte.
+		// Act/Assert
+	EXPECT_EQ_WORD(word#16#FF00, Bytes_swapWord(word#16#00FF));
+	EXPECT_EQ_WORD(word#16#FFFF, Bytes_swapWord(word#16#FFFF));
+	EXPECT_EQ_WORD(word#16#0000, Bytes_swapWord(word#16#0000));
+	EXPECT_EQ_WORD(word#16#5AA5, Bytes_swapWord(word#16#A55A));
+END_TEST_S
+
+TEST_S(test_Bytes_swapDword)
+	var
+		value: dword;
+		swapped: dword;
+	end
+	// Fact: The bytes of dword#16#11223344 come out in the reverse order.
+		// Arrange
+	value := dword#16#11223344;
+		// Act
+	swapped := Bytes_swapDword(value);
+		// Assert
+	EXPECT_EQ_DWORD(dword#16#44332211, swapped);
+
+	// Fact: Swapping twice gives the original value.
+		// Act/Assert
+	EXPECT_EQ_DWORD(value, Bytes_swapDword(Bytes_swapDword(value)));
+
+	// Fact: The low byte moves to the top, and the top bit moves to the low byte.
+		// Act/Assert
+	EXPECT_EQ_DWORD(dword#16#FF000000, Bytes_swapDword(dword#16#000000FF));
+	EXPECT_EQ_DWORD(dword#16#01000080, Bytes_swapDword(dword#16#80000001));
+	EXPECT_EQ_DWORD(dword#16#FFFFFFFF, Bytes_swapDword(dword#16#FFFFFFFF));
+	EXPECT_EQ_DWORD(dword#16#00000000, Bytes_swapDword(dword#16#00000000));
+END_TEST_S
+
+TEST_S(test_Bytes_swapLword)
+	var
+		value: lword;
+		swapped: lword;
+	end
+	// Fact: The bytes of lword#16#1122334455667788 come out in the reverse order.
+		// Arrange
+	value := lword#16#1122334455667788;
+		// Act
+	swapped := Bytes_swapLword(value);
+		// Assert
+	EXPECT_EQ_LWORD(lword#16#8877665544332211, swapped);
+
+	// Fact: Swapping twice gives the original value.
+		// Act/Assert
+	EXPECT_EQ_LWORD(value, Bytes_swapLword(Bytes_swapLword(value)));
+
+	// Fact: The low byte moves to the top, and the top bit moves to the low byte.
+		// Act/Assert
+	EXPECT_EQ_LWORD(lword#16#FF00000000000000, Bytes_swapLword(lword#16#00000000000000FF));
+	EXPECT_EQ_LWORD(lword#16#0100000000000080, Bytes_swapLword(lword#16#8000000000000001));
+	EXPECT_EQ_LWORD(lword#16#FFFFFFFFFFFFFFFF, Bytes_swapLword(lword#16#FFFFFFFFFFFFFFFF));
+	EXPECT_EQ_LWORD(lword#16#0000000000000000, Bytes_swapLword(lword#16#0000000000000000));
+END_TEST_S

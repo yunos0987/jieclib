@@ -1,0 +1,554 @@
+(*
+ * Read and write 32-bit and 64-bit values in Modbus registers (16 bits each)
+ * in the four common orders: ABCD, CDAB (swap_words), BADC (swap_bytes)
+ * and DCBA (both).
+ * $ cd <JiecLib Project Root>
+ * $ jiecc ./src/bytes/register.iec -I./src -o ./src/bytes/register.xml -t omron
+ *)
+{#ifndef __BYTES_REGISTER_IEC__}
+{#define __BYTES_REGISTER_IEC__}
+
+{#include <sys.iec>}
+{#include <bytes/swap.iec>}
+{#include <bytes/pack.iec>}
+
+(*{doc Internal helper of the bytes library: read count registers as one number.
+@inout regs Register array to read.
+@input index Position of the first register, counted from the lower bound of regs.
+@input count Number of registers (1 to 4).
+@input swap_words TRUE when the first register holds the least significant word.
+@input swap_bytes TRUE when the low byte of each register is the more significant byte.
+@return The registers as an unsigned number in the low count words.
+@error If index < 0 or the count registers from index do not fit in regs.}*)
+function private_bytes_read_regs: lword
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc Register array to read.}*)
+		regs: array[*] of word;
+	end
+	var_input
+		(*{doc Position of the first register, counted from the lower bound of regs.}*)
+		index: dint;
+		(*{doc Number of registers.}*)
+		count: dint;
+		(*{doc TRUE when the first register holds the least significant word.}*)
+		swap_words: bool;
+		(*{doc TRUE when the low byte of each register is the more significant byte.}*)
+		swap_bytes: bool;
+	end
+	var_temp
+		i0, i1: dint;
+		start, pos, idx: dint;
+		reg: word;
+		acc: lword;
+	end
+	i0 := lower_bound(regs, 1);
+	i1 := upper_bound(regs, 1);
+	// Written without i0 + index so that a large index cannot overflow.
+	if (index < 0) or (index > i1 - i0 + 1 - count) then
+		eno := false;
+		return;
+	end_if;
+	start := i0 + index;
+	acc := lword#16#0000000000000000;
+	for idx := 0 to count - 1 by 1 do
+		if swap_words then
+			pos := start + count - 1 - idx;
+		else
+			pos := start + idx;
+		end_if;
+		reg := regs[pos];
+		if swap_bytes then
+			reg := Bytes_swapWord(reg);
+		end_if;
+		acc := shl(acc, 16) or word_to_lword(reg);
+	end_for;
+	private_bytes_read_regs := acc;
+end
+
+(*{doc Internal helper of the bytes library: write the low count words of bits into registers.
+@inout regs Register array to write.
+@input index Position of the first register, counted from the lower bound of regs.
+@input count Number of registers (1 to 4).
+@input bits Value to write; its low count words are written.
+@input swap_words TRUE when the first register holds the least significant word.
+@input swap_bytes TRUE when the low byte of each register is the more significant byte.
+@return index + count.
+@error If index < 0 or the count registers from index do not fit in regs. regs is not changed.}*)
+function private_bytes_write_regs: dint
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc Register array to write.}*)
+		regs: array[*] of word;
+	end
+	var_input
+		(*{doc Position of the first register, counted from the lower bound of regs.}*)
+		index: dint;
+		(*{doc Number of registers.}*)
+		count: dint;
+		(*{doc Value to write.}*)
+		bits: lword;
+		(*{doc TRUE when the first register holds the least significant word.}*)
+		swap_words: bool;
+		(*{doc TRUE when the low byte of each register is the more significant byte.}*)
+		swap_bytes: bool;
+	end
+	var_temp
+		i0, i1: dint;
+		start, pos, idx: dint;
+		reg: word;
+	end
+	i0 := lower_bound(regs, 1);
+	i1 := upper_bound(regs, 1);
+	if (index < 0) or (index > i1 - i0 + 1 - count) then
+		eno := false;
+		return;
+	end_if;
+	start := i0 + index;
+	for idx := 0 to count - 1 by 1 do
+		// idx counts from the least significant word.
+		if swap_words then
+			pos := start + idx;
+		else
+			pos := start + count - 1 - idx;
+		end_if;
+		reg := lword_to_word(shr(bits, idx * 16) and lword#16#000000000000FFFF);
+		if swap_bytes then
+			reg := Bytes_swapWord(reg);
+		end_if;
+		regs[pos] := reg;
+	end_for;
+	private_bytes_write_regs := index + count;
+end
+
+(*{doc Read a DINT from 2 Modbus registers.
+Each register holds 16 bits. By default the first register holds the most significant word and
+the high byte of each register is the more significant byte (ABCD for 32 bits).
+swap_words reverses the order of the registers (CDAB), swap_bytes swaps the two bytes of each
+register (BADC), and both together give DCBA.
+@inout regs Register array to read.
+@input index Position of the first register, counted from the lower bound of regs.
+	Default value: 0
+@input swap_words TRUE when the first register holds the least significant word.
+	Default value: FALSE
+@input swap_bytes TRUE when the low byte of each register is the more significant byte.
+	Default value: FALSE
+@return Value read.
+@error If index < 0 or the 2 registers from index do not fit in regs.}*)
+function Bytes_getRegDint: dint
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc Register array to read.}*)
+		regs: array[*] of word;
+	end
+	var_input
+		(*{doc Position of the first register, counted from the lower bound of regs.}*)
+		index: dint := 0;
+		(*{doc TRUE when the first register holds the least significant word.}*)
+		swap_words: bool := false;
+		(*{doc TRUE when the low byte of each register is the more significant byte.}*)
+		swap_bytes: bool := false;
+	end
+	var_temp
+		bits: lword;
+		ok: bool;
+	end
+	bits := private_bytes_read_regs(regs:=regs, index:=index, count:=2, swap_words:=swap_words, swap_bytes:=swap_bytes, eno=>ok);
+	if not ok then
+		eno := false;
+		return;
+	end_if;
+	Bytes_getRegDint := private_bytes_dword_to_dint(lword_to_dword(bits));
+end
+
+(*{doc Read a UDINT from 2 Modbus registers.
+Each register holds 16 bits. By default the first register holds the most significant word and
+the high byte of each register is the more significant byte (ABCD for 32 bits).
+swap_words reverses the order of the registers (CDAB), swap_bytes swaps the two bytes of each
+register (BADC), and both together give DCBA.
+@inout regs Register array to read.
+@input index Position of the first register, counted from the lower bound of regs.
+	Default value: 0
+@input swap_words TRUE when the first register holds the least significant word.
+	Default value: FALSE
+@input swap_bytes TRUE when the low byte of each register is the more significant byte.
+	Default value: FALSE
+@return Value read.
+@error If index < 0 or the 2 registers from index do not fit in regs.}*)
+function Bytes_getRegUdint: udint
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc Register array to read.}*)
+		regs: array[*] of word;
+	end
+	var_input
+		(*{doc Position of the first register, counted from the lower bound of regs.}*)
+		index: dint := 0;
+		(*{doc TRUE when the first register holds the least significant word.}*)
+		swap_words: bool := false;
+		(*{doc TRUE when the low byte of each register is the more significant byte.}*)
+		swap_bytes: bool := false;
+	end
+	var_temp
+		bits: lword;
+		ok: bool;
+	end
+	bits := private_bytes_read_regs(regs:=regs, index:=index, count:=2, swap_words:=swap_words, swap_bytes:=swap_bytes, eno=>ok);
+	if not ok then
+		eno := false;
+		return;
+	end_if;
+	Bytes_getRegUdint := dword_to_udint(lword_to_dword(bits));
+end
+
+(*{doc Read a REAL from 2 Modbus registers.
+Each register holds 16 bits. By default the first register holds the most significant word and
+the high byte of each register is the more significant byte (ABCD for 32 bits).
+swap_words reverses the order of the registers (CDAB), swap_bytes swaps the two bytes of each
+register (BADC), and both together give DCBA.
+The value is built from the IEEE 754 binary32 bits with arithmetic, so the result is the same on every target.
+@inout regs Register array to read.
+@input index Position of the first register, counted from the lower bound of regs.
+	Default value: 0
+@input swap_words TRUE when the first register holds the least significant word.
+	Default value: FALSE
+@input swap_bytes TRUE when the low byte of each register is the more significant byte.
+	Default value: FALSE
+@return Value read.
+@error If index < 0 or the 2 registers from index do not fit in regs, or if the exponent bits are all 1 (an infinity or a NaN).}*)
+function Bytes_getRegReal: real
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc Register array to read.}*)
+		regs: array[*] of word;
+	end
+	var_input
+		(*{doc Position of the first register, counted from the lower bound of regs.}*)
+		index: dint := 0;
+		(*{doc TRUE when the first register holds the least significant word.}*)
+		swap_words: bool := false;
+		(*{doc TRUE when the low byte of each register is the more significant byte.}*)
+		swap_bytes: bool := false;
+	end
+	var_temp
+		bits: lword;
+		result: real;
+		ok: bool;
+	end
+	bits := private_bytes_read_regs(regs:=regs, index:=index, count:=2, swap_words:=swap_words, swap_bytes:=swap_bytes, eno=>ok);
+	if not ok then
+		eno := false;
+		return;
+	end_if;
+	result := private_bytes_dword_to_real(bits:=lword_to_dword(bits), eno=>ok);
+	if not ok then
+		eno := false;
+		return;
+	end_if;
+	Bytes_getRegReal := result;
+end
+
+(*{doc Read an LINT from 4 Modbus registers.
+Each register holds 16 bits. By default the first register holds the most significant word and
+the high byte of each register is the more significant byte (ABCD for 32 bits).
+swap_words reverses the order of the registers (CDAB), swap_bytes swaps the two bytes of each
+register (BADC), and both together give DCBA.
+For 64 bits, the default is ABCDEFGH (first register AB), and swap_words reverses all 4 registers (GHEFCDAB),
+not only the two halves.
+@inout regs Register array to read.
+@input index Position of the first register, counted from the lower bound of regs.
+	Default value: 0
+@input swap_words TRUE when the first register holds the least significant word.
+	Default value: FALSE
+@input swap_bytes TRUE when the low byte of each register is the more significant byte.
+	Default value: FALSE
+@return Value read.
+@error If index < 0 or the 4 registers from index do not fit in regs.}*)
+function Bytes_getRegLint: lint
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc Register array to read.}*)
+		regs: array[*] of word;
+	end
+	var_input
+		(*{doc Position of the first register, counted from the lower bound of regs.}*)
+		index: dint := 0;
+		(*{doc TRUE when the first register holds the least significant word.}*)
+		swap_words: bool := false;
+		(*{doc TRUE when the low byte of each register is the more significant byte.}*)
+		swap_bytes: bool := false;
+	end
+	var_temp
+		bits: lword;
+		ok: bool;
+	end
+	bits := private_bytes_read_regs(regs:=regs, index:=index, count:=4, swap_words:=swap_words, swap_bytes:=swap_bytes, eno=>ok);
+	if not ok then
+		eno := false;
+		return;
+	end_if;
+	Bytes_getRegLint := private_bytes_lword_to_lint(bits);
+end
+
+(*{doc Read an LREAL from 4 Modbus registers.
+Each register holds 16 bits. By default the first register holds the most significant word and
+the high byte of each register is the more significant byte (ABCD for 32 bits).
+swap_words reverses the order of the registers (CDAB), swap_bytes swaps the two bytes of each
+register (BADC), and both together give DCBA.
+For 64 bits, the default is ABCDEFGH (first register AB), and swap_words reverses all 4 registers (GHEFCDAB),
+not only the two halves.
+The value is built from the IEEE 754 binary64 bits with arithmetic, so the result is the same on every target.
+@inout regs Register array to read.
+@input index Position of the first register, counted from the lower bound of regs.
+	Default value: 0
+@input swap_words TRUE when the first register holds the least significant word.
+	Default value: FALSE
+@input swap_bytes TRUE when the low byte of each register is the more significant byte.
+	Default value: FALSE
+@return Value read.
+@error If index < 0 or the 4 registers from index do not fit in regs, or if the exponent bits are all 1 (an infinity or a NaN).}*)
+function Bytes_getRegLreal: lreal
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc Register array to read.}*)
+		regs: array[*] of word;
+	end
+	var_input
+		(*{doc Position of the first register, counted from the lower bound of regs.}*)
+		index: dint := 0;
+		(*{doc TRUE when the first register holds the least significant word.}*)
+		swap_words: bool := false;
+		(*{doc TRUE when the low byte of each register is the more significant byte.}*)
+		swap_bytes: bool := false;
+	end
+	var_temp
+		bits: lword;
+		result: lreal;
+		ok: bool;
+	end
+	bits := private_bytes_read_regs(regs:=regs, index:=index, count:=4, swap_words:=swap_words, swap_bytes:=swap_bytes, eno=>ok);
+	if not ok then
+		eno := false;
+		return;
+	end_if;
+	result := private_bytes_lword_to_lreal(bits:=bits, eno=>ok);
+	if not ok then
+		eno := false;
+		return;
+	end_if;
+	Bytes_getRegLreal := result;
+end
+
+(*{doc Write a DINT into 2 Modbus registers.
+The order of the registers and of the bytes in each register is the same as in Bytes_getRegDint.
+The return value is the index just after the written registers, so that the next value can be packed after it.
+@inout regs Register array to write.
+@input index Position of the first register, counted from the lower bound of regs.
+	Default value: 0
+@input value Value to write.
+@input swap_words TRUE when the first register holds the least significant word.
+	Default value: FALSE
+@input swap_bytes TRUE when the low byte of each register is the more significant byte.
+	Default value: FALSE
+@return index + 2.
+@error If index < 0 or the 2 registers from index do not fit in regs. regs is not changed.}*)
+function Bytes_putRegDint: dint
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc Register array to write.}*)
+		regs: array[*] of word;
+	end
+	var_input
+		(*{doc Position of the first register, counted from the lower bound of regs.}*)
+		index: dint := 0;
+		(*{doc Value to write.}*)
+		value: dint;
+		(*{doc TRUE when the first register holds the least significant word.}*)
+		swap_words: bool := false;
+		(*{doc TRUE when the low byte of each register is the more significant byte.}*)
+		swap_bytes: bool := false;
+	end
+	var_temp
+		next_index: dint;
+		ok: bool;
+	end
+	next_index := private_bytes_write_regs(regs:=regs, index:=index, count:=2, bits:=dword_to_lword(private_bytes_dint_to_dword(value)), swap_words:=swap_words, swap_bytes:=swap_bytes, eno=>ok);
+	if not ok then
+		eno := false;
+		return;
+	end_if;
+	Bytes_putRegDint := next_index;
+end
+
+(*{doc Write a UDINT into 2 Modbus registers.
+The order of the registers and of the bytes in each register is the same as in Bytes_getRegUdint.
+The return value is the index just after the written registers, so that the next value can be packed after it.
+@inout regs Register array to write.
+@input index Position of the first register, counted from the lower bound of regs.
+	Default value: 0
+@input value Value to write.
+@input swap_words TRUE when the first register holds the least significant word.
+	Default value: FALSE
+@input swap_bytes TRUE when the low byte of each register is the more significant byte.
+	Default value: FALSE
+@return index + 2.
+@error If index < 0 or the 2 registers from index do not fit in regs. regs is not changed.}*)
+function Bytes_putRegUdint: dint
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc Register array to write.}*)
+		regs: array[*] of word;
+	end
+	var_input
+		(*{doc Position of the first register, counted from the lower bound of regs.}*)
+		index: dint := 0;
+		(*{doc Value to write.}*)
+		value: udint;
+		(*{doc TRUE when the first register holds the least significant word.}*)
+		swap_words: bool := false;
+		(*{doc TRUE when the low byte of each register is the more significant byte.}*)
+		swap_bytes: bool := false;
+	end
+	var_temp
+		next_index: dint;
+		ok: bool;
+	end
+	next_index := private_bytes_write_regs(regs:=regs, index:=index, count:=2, bits:=dword_to_lword(udint_to_dword(value)), swap_words:=swap_words, swap_bytes:=swap_bytes, eno=>ok);
+	if not ok then
+		eno := false;
+		return;
+	end_if;
+	Bytes_putRegUdint := next_index;
+end
+
+(*{doc Write a REAL into 2 Modbus registers.
+The order of the registers and of the bytes in each register is the same as in Bytes_getRegReal.
+The return value is the index just after the written registers, so that the next value can be packed after it.
+The IEEE 754 binary32 bits are built with arithmetic, so the result is the same on every target.
+-0.0 is written as +0.0 (it cannot be told from +0.0 by comparison), a NaN as 16#7FC00000, and an infinity as
+16#7F800000 or 16#FF800000. A NaN or an infinity cannot be read back (the get functions make it an error).
+@inout regs Register array to write.
+@input index Position of the first register, counted from the lower bound of regs.
+	Default value: 0
+@input value Value to write.
+@input swap_words TRUE when the first register holds the least significant word.
+	Default value: FALSE
+@input swap_bytes TRUE when the low byte of each register is the more significant byte.
+	Default value: FALSE
+@return index + 2.
+@error If index < 0 or the 2 registers from index do not fit in regs. regs is not changed.}*)
+function Bytes_putRegReal: dint
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc Register array to write.}*)
+		regs: array[*] of word;
+	end
+	var_input
+		(*{doc Position of the first register, counted from the lower bound of regs.}*)
+		index: dint := 0;
+		(*{doc Value to write.}*)
+		value: real;
+		(*{doc TRUE when the first register holds the least significant word.}*)
+		swap_words: bool := false;
+		(*{doc TRUE when the low byte of each register is the more significant byte.}*)
+		swap_bytes: bool := false;
+	end
+	var_temp
+		next_index: dint;
+		ok: bool;
+	end
+	next_index := private_bytes_write_regs(regs:=regs, index:=index, count:=2, bits:=dword_to_lword(private_bytes_real_to_dword(value)), swap_words:=swap_words, swap_bytes:=swap_bytes, eno=>ok);
+	if not ok then
+		eno := false;
+		return;
+	end_if;
+	Bytes_putRegReal := next_index;
+end
+
+(*{doc Write an LINT into 4 Modbus registers.
+The order of the registers and of the bytes in each register is the same as in Bytes_getRegLint.
+The return value is the index just after the written registers, so that the next value can be packed after it.
+@inout regs Register array to write.
+@input index Position of the first register, counted from the lower bound of regs.
+	Default value: 0
+@input value Value to write.
+@input swap_words TRUE when the first register holds the least significant word.
+	Default value: FALSE
+@input swap_bytes TRUE when the low byte of each register is the more significant byte.
+	Default value: FALSE
+@return index + 4.
+@error If index < 0 or the 4 registers from index do not fit in regs. regs is not changed.}*)
+function Bytes_putRegLint: dint
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc Register array to write.}*)
+		regs: array[*] of word;
+	end
+	var_input
+		(*{doc Position of the first register, counted from the lower bound of regs.}*)
+		index: dint := 0;
+		(*{doc Value to write.}*)
+		value: lint;
+		(*{doc TRUE when the first register holds the least significant word.}*)
+		swap_words: bool := false;
+		(*{doc TRUE when the low byte of each register is the more significant byte.}*)
+		swap_bytes: bool := false;
+	end
+	var_temp
+		next_index: dint;
+		ok: bool;
+	end
+	next_index := private_bytes_write_regs(regs:=regs, index:=index, count:=4, bits:=private_bytes_lint_to_lword(value), swap_words:=swap_words, swap_bytes:=swap_bytes, eno=>ok);
+	if not ok then
+		eno := false;
+		return;
+	end_if;
+	Bytes_putRegLint := next_index;
+end
+
+(*{doc Write an LREAL into 4 Modbus registers.
+The order of the registers and of the bytes in each register is the same as in Bytes_getRegLreal.
+The return value is the index just after the written registers, so that the next value can be packed after it.
+The IEEE 754 binary64 bits are built with arithmetic, so the result is the same on every target.
+-0.0 is written as +0.0 (it cannot be told from +0.0 by comparison), a NaN as 16#7FF8000000000000, and an
+infinity as 16#7FF0000000000000 or 16#FFF0000000000000. A NaN or an infinity cannot be read back (the get
+functions make it an error).
+@inout regs Register array to write.
+@input index Position of the first register, counted from the lower bound of regs.
+	Default value: 0
+@input value Value to write.
+@input swap_words TRUE when the first register holds the least significant word.
+	Default value: FALSE
+@input swap_bytes TRUE when the low byte of each register is the more significant byte.
+	Default value: FALSE
+@return index + 4.
+@error If index < 0 or the 4 registers from index do not fit in regs. regs is not changed.}*)
+function Bytes_putRegLreal: dint
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc Register array to write.}*)
+		regs: array[*] of word;
+	end
+	var_input
+		(*{doc Position of the first register, counted from the lower bound of regs.}*)
+		index: dint := 0;
+		(*{doc Value to write.}*)
+		value: lreal;
+		(*{doc TRUE when the first register holds the least significant word.}*)
+		swap_words: bool := false;
+		(*{doc TRUE when the low byte of each register is the more significant byte.}*)
+		swap_bytes: bool := false;
+	end
+	var_temp
+		next_index: dint;
+		ok: bool;
+	end
+	next_index := private_bytes_write_regs(regs:=regs, index:=index, count:=4, bits:=private_bytes_lreal_to_lword(value), swap_words:=swap_words, swap_bytes:=swap_bytes, eno=>ok);
+	if not ok then
+		eno := false;
+		return;
+	end_if;
+	Bytes_putRegLreal := next_index;
+end
+
+{#endif}

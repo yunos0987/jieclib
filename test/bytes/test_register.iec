@@ -1,0 +1,951 @@
+(*
+ * $ cd <JiecLib Project Root>
+ * $ jiecc ./test/bytes/test_register.iec -I. -I./src -I./vendor/jiecunit -D_TEST_ -o ./test/bytes/test_register.xml -t omron
+ *)
+{#include <jiecunit.iec>}
+{#include <bytes/register.iec>}
+
+{#ifdef _TEST_}
+DEFINE_CONFIGURATION(
+	_JIEC_TESTNAMES_LIST_(
+		test_Bytes_getRegDint,
+		test_Bytes_getRegUdint,
+		test_Bytes_getRegReal,
+		test_Bytes_getRegLint,
+		test_Bytes_getRegLreal,
+		test_Bytes_putRegDint,
+		test_Bytes_putRegUdint,
+		test_Bytes_putRegReal,
+		test_Bytes_putRegLint,
+		test_Bytes_putRegLreal
+	)
+)
+{#endif}
+
+// The expected registers were computed with Python struct.pack (for example
+// struct.pack('>f', 123.456) is 42 F6 E9 79, so ABCD is 16#42F6 16#E979,
+// CDAB 16#E979 16#42F6, BADC 16#F642 16#79E9 and DCBA 16#79E9 16#F642).
+// REAL values are written as LREAL literals that equal the REAL exactly.
+
+TEST_S(test_Bytes_getRegDint)
+	var
+		regs: array[0..3] of word;
+		regs_one: array[1..2] of word;
+		value: dint;
+		ok: bool;
+	end
+	// Fact: ABCD (the default) reads dint#287454020 and dint#-2.
+		// Arrange
+	regs[0] := word#16#1122;
+	regs[1] := word#16#3344;
+		// Act
+	value := Bytes_getRegDint(regs:=regs, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(dint#287454020, value);
+	regs[0] := word#16#FFFF;
+	regs[1] := word#16#FFFE;
+	value := Bytes_getRegDint(regs:=regs, index:=0, swap_words:=false, swap_bytes:=false, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(dint#-2, value);
+
+	// Fact: CDAB (swap_words) reads dint#287454020 and dint#-2.
+		// Arrange
+	regs[0] := word#16#3344;
+	regs[1] := word#16#1122;
+		// Act
+	value := Bytes_getRegDint(regs:=regs, index:=0, swap_words:=true, swap_bytes:=false, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(dint#287454020, value);
+	regs[0] := word#16#FFFE;
+	regs[1] := word#16#FFFF;
+	value := Bytes_getRegDint(regs:=regs, index:=0, swap_words:=true, swap_bytes:=false, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(dint#-2, value);
+
+	// Fact: BADC (swap_bytes) reads dint#287454020 and dint#-2.
+		// Arrange
+	regs[0] := word#16#2211;
+	regs[1] := word#16#4433;
+		// Act
+	value := Bytes_getRegDint(regs:=regs, index:=0, swap_words:=false, swap_bytes:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(dint#287454020, value);
+	regs[0] := word#16#FFFF;
+	regs[1] := word#16#FEFF;
+	value := Bytes_getRegDint(regs:=regs, index:=0, swap_words:=false, swap_bytes:=true, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(dint#-2, value);
+
+	// Fact: DCBA (swap_words and swap_bytes) reads dint#287454020 and dint#-2.
+		// Arrange
+	regs[0] := word#16#4433;
+	regs[1] := word#16#2211;
+		// Act
+	value := Bytes_getRegDint(regs:=regs, index:=0, swap_words:=true, swap_bytes:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(dint#287454020, value);
+	regs[0] := word#16#FEFF;
+	regs[1] := word#16#FFFF;
+	value := Bytes_getRegDint(regs:=regs, index:=0, swap_words:=true, swap_bytes:=true, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(dint#-2, value);
+
+	// Fact: The index counts from the lower bound of regs, and the last index that fits is read.
+		// Arrange
+	regs[2] := word#16#1122;
+	regs[3] := word#16#3344;
+	regs_one[1] := word#16#FFFF;
+	regs_one[2] := word#16#FFFE;
+		// Act/Assert
+	value := Bytes_getRegDint(regs:=regs, index:=2, swap_words:=false, swap_bytes:=false, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(dint#287454020, value);
+	value := Bytes_getRegDint(regs:=regs_one, index:=0, swap_words:=false, swap_bytes:=false, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(dint#-2, value);
+
+	// Fact: A negative index, or an index at which the value runs past the end, is an error.
+		// Act/Assert
+	value := Bytes_getRegDint(regs:=regs, index:=-1, swap_words:=true, swap_bytes:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+	value := Bytes_getRegDint(regs:=regs, index:=3, swap_words:=true, swap_bytes:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+	value := Bytes_getRegDint(regs:=regs_one, index:=1, swap_words:=true, swap_bytes:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+	value := Bytes_getRegDint(regs:=regs, index:=2147483647, swap_words:=true, swap_bytes:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+END_TEST_S
+
+TEST_S(test_Bytes_getRegUdint)
+	var
+		regs: array[0..3] of word;
+		regs_one: array[1..2] of word;
+		value: udint;
+		ok: bool;
+	end
+	// Fact: ABCD (the default) reads udint#287454020 and udint#4275878552.
+		// Arrange
+	regs[0] := word#16#1122;
+	regs[1] := word#16#3344;
+		// Act
+	value := Bytes_getRegUdint(regs:=regs, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_UDINT(udint#287454020, value);
+	regs[0] := word#16#FEDC;
+	regs[1] := word#16#BA98;
+	value := Bytes_getRegUdint(regs:=regs, index:=0, swap_words:=false, swap_bytes:=false, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_UDINT(udint#4275878552, value);
+
+	// Fact: CDAB (swap_words) reads udint#287454020 and udint#4275878552.
+		// Arrange
+	regs[0] := word#16#3344;
+	regs[1] := word#16#1122;
+		// Act
+	value := Bytes_getRegUdint(regs:=regs, index:=0, swap_words:=true, swap_bytes:=false, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_UDINT(udint#287454020, value);
+	regs[0] := word#16#BA98;
+	regs[1] := word#16#FEDC;
+	value := Bytes_getRegUdint(regs:=regs, index:=0, swap_words:=true, swap_bytes:=false, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_UDINT(udint#4275878552, value);
+
+	// Fact: BADC (swap_bytes) reads udint#287454020 and udint#4275878552.
+		// Arrange
+	regs[0] := word#16#2211;
+	regs[1] := word#16#4433;
+		// Act
+	value := Bytes_getRegUdint(regs:=regs, index:=0, swap_words:=false, swap_bytes:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_UDINT(udint#287454020, value);
+	regs[0] := word#16#DCFE;
+	regs[1] := word#16#98BA;
+	value := Bytes_getRegUdint(regs:=regs, index:=0, swap_words:=false, swap_bytes:=true, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_UDINT(udint#4275878552, value);
+
+	// Fact: DCBA (swap_words and swap_bytes) reads udint#287454020 and udint#4275878552.
+		// Arrange
+	regs[0] := word#16#4433;
+	regs[1] := word#16#2211;
+		// Act
+	value := Bytes_getRegUdint(regs:=regs, index:=0, swap_words:=true, swap_bytes:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_UDINT(udint#287454020, value);
+	regs[0] := word#16#98BA;
+	regs[1] := word#16#DCFE;
+	value := Bytes_getRegUdint(regs:=regs, index:=0, swap_words:=true, swap_bytes:=true, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_UDINT(udint#4275878552, value);
+
+	// Fact: The index counts from the lower bound of regs, and the last index that fits is read.
+		// Arrange
+	regs[2] := word#16#1122;
+	regs[3] := word#16#3344;
+	regs_one[1] := word#16#FEDC;
+	regs_one[2] := word#16#BA98;
+		// Act/Assert
+	value := Bytes_getRegUdint(regs:=regs, index:=2, swap_words:=false, swap_bytes:=false, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_UDINT(udint#287454020, value);
+	value := Bytes_getRegUdint(regs:=regs_one, index:=0, swap_words:=false, swap_bytes:=false, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_UDINT(udint#4275878552, value);
+
+	// Fact: A negative index, or an index at which the value runs past the end, is an error.
+		// Act/Assert
+	value := Bytes_getRegUdint(regs:=regs, index:=-1, swap_words:=true, swap_bytes:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+	value := Bytes_getRegUdint(regs:=regs, index:=3, swap_words:=true, swap_bytes:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+	value := Bytes_getRegUdint(regs:=regs_one, index:=1, swap_words:=true, swap_bytes:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+	value := Bytes_getRegUdint(regs:=regs, index:=2147483647, swap_words:=true, swap_bytes:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+END_TEST_S
+
+TEST_S(test_Bytes_getRegReal)
+	var
+		regs: array[0..3] of word;
+		regs_one: array[1..2] of word;
+		value: real;
+		ok: bool;
+	end
+	// Fact: ABCD (the default) reads 1.0 and 123.45600128173828.
+		// Arrange
+	regs[0] := word#16#3F80;
+	regs[1] := word#16#0000;
+		// Act
+	value := Bytes_getRegReal(regs:=regs, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LREAL(1.0, real_to_lreal(value));
+	regs[0] := word#16#42F6;
+	regs[1] := word#16#E979;
+	value := Bytes_getRegReal(regs:=regs, index:=0, swap_words:=false, swap_bytes:=false, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LREAL(123.45600128173828, real_to_lreal(value));
+
+	// Fact: CDAB (swap_words) reads 1.0 and 123.45600128173828.
+		// Arrange
+	regs[0] := word#16#0000;
+	regs[1] := word#16#3F80;
+		// Act
+	value := Bytes_getRegReal(regs:=regs, index:=0, swap_words:=true, swap_bytes:=false, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LREAL(1.0, real_to_lreal(value));
+	regs[0] := word#16#E979;
+	regs[1] := word#16#42F6;
+	value := Bytes_getRegReal(regs:=regs, index:=0, swap_words:=true, swap_bytes:=false, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LREAL(123.45600128173828, real_to_lreal(value));
+
+	// Fact: BADC (swap_bytes) reads 1.0 and 123.45600128173828.
+		// Arrange
+	regs[0] := word#16#803F;
+	regs[1] := word#16#0000;
+		// Act
+	value := Bytes_getRegReal(regs:=regs, index:=0, swap_words:=false, swap_bytes:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LREAL(1.0, real_to_lreal(value));
+	regs[0] := word#16#F642;
+	regs[1] := word#16#79E9;
+	value := Bytes_getRegReal(regs:=regs, index:=0, swap_words:=false, swap_bytes:=true, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LREAL(123.45600128173828, real_to_lreal(value));
+
+	// Fact: DCBA (swap_words and swap_bytes) reads 1.0 and 123.45600128173828.
+		// Arrange
+	regs[0] := word#16#0000;
+	regs[1] := word#16#803F;
+		// Act
+	value := Bytes_getRegReal(regs:=regs, index:=0, swap_words:=true, swap_bytes:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LREAL(1.0, real_to_lreal(value));
+	regs[0] := word#16#79E9;
+	regs[1] := word#16#F642;
+	value := Bytes_getRegReal(regs:=regs, index:=0, swap_words:=true, swap_bytes:=true, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LREAL(123.45600128173828, real_to_lreal(value));
+
+	// Fact: The index counts from the lower bound of regs, and the last index that fits is read.
+		// Arrange
+	regs[2] := word#16#3F80;
+	regs[3] := word#16#0000;
+	regs_one[1] := word#16#42F6;
+	regs_one[2] := word#16#E979;
+		// Act/Assert
+	value := Bytes_getRegReal(regs:=regs, index:=2, swap_words:=false, swap_bytes:=false, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LREAL(1.0, real_to_lreal(value));
+	value := Bytes_getRegReal(regs:=regs_one, index:=0, swap_words:=false, swap_bytes:=false, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LREAL(123.45600128173828, real_to_lreal(value));
+
+	// Fact: A negative index, or an index at which the value runs past the end, is an error.
+		// Act/Assert
+	value := Bytes_getRegReal(regs:=regs, index:=-1, swap_words:=true, swap_bytes:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+	value := Bytes_getRegReal(regs:=regs, index:=3, swap_words:=true, swap_bytes:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+	value := Bytes_getRegReal(regs:=regs_one, index:=1, swap_words:=true, swap_bytes:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+	value := Bytes_getRegReal(regs:=regs, index:=2147483647, swap_words:=true, swap_bytes:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+
+	// Fact: An infinity or a NaN (the exponent bits are all 1) is an error.
+		// Arrange
+	regs[0] := word#16#7F80;
+	regs[1] := word#16#0000;
+		// Act/Assert
+	value := Bytes_getRegReal(regs:=regs, index:=0, swap_words:=false, swap_bytes:=false, eno=>ok);
+	EXPECT_FALSE(ok);
+END_TEST_S
+
+TEST_S(test_Bytes_getRegLint)
+	var
+		regs: array[0..5] of word;
+		regs_one: array[1..4] of word;
+		value: lint;
+		ok: bool;
+	end
+	// Fact: ABCD (the default) reads lint#1234605616436508552 and lint#-2.
+		// Arrange
+	regs[0] := word#16#1122;
+	regs[1] := word#16#3344;
+	regs[2] := word#16#5566;
+	regs[3] := word#16#7788;
+		// Act
+	value := Bytes_getRegLint(regs:=regs, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LINT(lint#1234605616436508552, value);
+	regs[0] := word#16#FFFF;
+	regs[1] := word#16#FFFF;
+	regs[2] := word#16#FFFF;
+	regs[3] := word#16#FFFE;
+	value := Bytes_getRegLint(regs:=regs, index:=0, swap_words:=false, swap_bytes:=false, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LINT(lint#-2, value);
+
+	// Fact: CDAB (swap_words) reads lint#1234605616436508552 and lint#-2.
+		// Arrange
+	regs[0] := word#16#7788;
+	regs[1] := word#16#5566;
+	regs[2] := word#16#3344;
+	regs[3] := word#16#1122;
+		// Act
+	value := Bytes_getRegLint(regs:=regs, index:=0, swap_words:=true, swap_bytes:=false, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LINT(lint#1234605616436508552, value);
+	regs[0] := word#16#FFFE;
+	regs[1] := word#16#FFFF;
+	regs[2] := word#16#FFFF;
+	regs[3] := word#16#FFFF;
+	value := Bytes_getRegLint(regs:=regs, index:=0, swap_words:=true, swap_bytes:=false, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LINT(lint#-2, value);
+
+	// Fact: BADC (swap_bytes) reads lint#1234605616436508552 and lint#-2.
+		// Arrange
+	regs[0] := word#16#2211;
+	regs[1] := word#16#4433;
+	regs[2] := word#16#6655;
+	regs[3] := word#16#8877;
+		// Act
+	value := Bytes_getRegLint(regs:=regs, index:=0, swap_words:=false, swap_bytes:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LINT(lint#1234605616436508552, value);
+	regs[0] := word#16#FFFF;
+	regs[1] := word#16#FFFF;
+	regs[2] := word#16#FFFF;
+	regs[3] := word#16#FEFF;
+	value := Bytes_getRegLint(regs:=regs, index:=0, swap_words:=false, swap_bytes:=true, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LINT(lint#-2, value);
+
+	// Fact: DCBA (swap_words and swap_bytes) reads lint#1234605616436508552 and lint#-2.
+		// Arrange
+	regs[0] := word#16#8877;
+	regs[1] := word#16#6655;
+	regs[2] := word#16#4433;
+	regs[3] := word#16#2211;
+		// Act
+	value := Bytes_getRegLint(regs:=regs, index:=0, swap_words:=true, swap_bytes:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LINT(lint#1234605616436508552, value);
+	regs[0] := word#16#FEFF;
+	regs[1] := word#16#FFFF;
+	regs[2] := word#16#FFFF;
+	regs[3] := word#16#FFFF;
+	value := Bytes_getRegLint(regs:=regs, index:=0, swap_words:=true, swap_bytes:=true, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LINT(lint#-2, value);
+
+	// Fact: The index counts from the lower bound of regs, and the last index that fits is read.
+		// Arrange
+	regs[2] := word#16#1122;
+	regs[3] := word#16#3344;
+	regs[4] := word#16#5566;
+	regs[5] := word#16#7788;
+	regs_one[1] := word#16#FFFF;
+	regs_one[2] := word#16#FFFF;
+	regs_one[3] := word#16#FFFF;
+	regs_one[4] := word#16#FFFE;
+		// Act/Assert
+	value := Bytes_getRegLint(regs:=regs, index:=2, swap_words:=false, swap_bytes:=false, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LINT(lint#1234605616436508552, value);
+	value := Bytes_getRegLint(regs:=regs_one, index:=0, swap_words:=false, swap_bytes:=false, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LINT(lint#-2, value);
+
+	// Fact: A negative index, or an index at which the value runs past the end, is an error.
+		// Act/Assert
+	value := Bytes_getRegLint(regs:=regs, index:=-1, swap_words:=true, swap_bytes:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+	value := Bytes_getRegLint(regs:=regs, index:=3, swap_words:=true, swap_bytes:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+	value := Bytes_getRegLint(regs:=regs_one, index:=1, swap_words:=true, swap_bytes:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+	value := Bytes_getRegLint(regs:=regs, index:=2147483647, swap_words:=true, swap_bytes:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+END_TEST_S
+
+TEST_S(test_Bytes_getRegLreal)
+	var
+		regs: array[0..5] of word;
+		regs_one: array[1..4] of word;
+		value: lreal;
+		ok: bool;
+	end
+	// Fact: ABCD (the default) reads 1.0 and 123.456.
+		// Arrange
+	regs[0] := word#16#3FF0;
+	regs[1] := word#16#0000;
+	regs[2] := word#16#0000;
+	regs[3] := word#16#0000;
+		// Act
+	value := Bytes_getRegLreal(regs:=regs, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LREAL(1.0, value);
+	regs[0] := word#16#405E;
+	regs[1] := word#16#DD2F;
+	regs[2] := word#16#1A9F;
+	regs[3] := word#16#BE77;
+	value := Bytes_getRegLreal(regs:=regs, index:=0, swap_words:=false, swap_bytes:=false, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LREAL(123.456, value);
+
+	// Fact: CDAB (swap_words) reads 1.0 and 123.456.
+		// Arrange
+	regs[0] := word#16#0000;
+	regs[1] := word#16#0000;
+	regs[2] := word#16#0000;
+	regs[3] := word#16#3FF0;
+		// Act
+	value := Bytes_getRegLreal(regs:=regs, index:=0, swap_words:=true, swap_bytes:=false, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LREAL(1.0, value);
+	regs[0] := word#16#BE77;
+	regs[1] := word#16#1A9F;
+	regs[2] := word#16#DD2F;
+	regs[3] := word#16#405E;
+	value := Bytes_getRegLreal(regs:=regs, index:=0, swap_words:=true, swap_bytes:=false, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LREAL(123.456, value);
+
+	// Fact: BADC (swap_bytes) reads 1.0 and 123.456.
+		// Arrange
+	regs[0] := word#16#F03F;
+	regs[1] := word#16#0000;
+	regs[2] := word#16#0000;
+	regs[3] := word#16#0000;
+		// Act
+	value := Bytes_getRegLreal(regs:=regs, index:=0, swap_words:=false, swap_bytes:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LREAL(1.0, value);
+	regs[0] := word#16#5E40;
+	regs[1] := word#16#2FDD;
+	regs[2] := word#16#9F1A;
+	regs[3] := word#16#77BE;
+	value := Bytes_getRegLreal(regs:=regs, index:=0, swap_words:=false, swap_bytes:=true, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LREAL(123.456, value);
+
+	// Fact: DCBA (swap_words and swap_bytes) reads 1.0 and 123.456.
+		// Arrange
+	regs[0] := word#16#0000;
+	regs[1] := word#16#0000;
+	regs[2] := word#16#0000;
+	regs[3] := word#16#F03F;
+		// Act
+	value := Bytes_getRegLreal(regs:=regs, index:=0, swap_words:=true, swap_bytes:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LREAL(1.0, value);
+	regs[0] := word#16#77BE;
+	regs[1] := word#16#9F1A;
+	regs[2] := word#16#2FDD;
+	regs[3] := word#16#5E40;
+	value := Bytes_getRegLreal(regs:=regs, index:=0, swap_words:=true, swap_bytes:=true, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LREAL(123.456, value);
+
+	// Fact: The index counts from the lower bound of regs, and the last index that fits is read.
+		// Arrange
+	regs[2] := word#16#3FF0;
+	regs[3] := word#16#0000;
+	regs[4] := word#16#0000;
+	regs[5] := word#16#0000;
+	regs_one[1] := word#16#405E;
+	regs_one[2] := word#16#DD2F;
+	regs_one[3] := word#16#1A9F;
+	regs_one[4] := word#16#BE77;
+		// Act/Assert
+	value := Bytes_getRegLreal(regs:=regs, index:=2, swap_words:=false, swap_bytes:=false, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LREAL(1.0, value);
+	value := Bytes_getRegLreal(regs:=regs_one, index:=0, swap_words:=false, swap_bytes:=false, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LREAL(123.456, value);
+
+	// Fact: A negative index, or an index at which the value runs past the end, is an error.
+		// Act/Assert
+	value := Bytes_getRegLreal(regs:=regs, index:=-1, swap_words:=true, swap_bytes:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+	value := Bytes_getRegLreal(regs:=regs, index:=3, swap_words:=true, swap_bytes:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+	value := Bytes_getRegLreal(regs:=regs_one, index:=1, swap_words:=true, swap_bytes:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+	value := Bytes_getRegLreal(regs:=regs, index:=2147483647, swap_words:=true, swap_bytes:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+
+	// Fact: An infinity or a NaN (the exponent bits are all 1) is an error.
+		// Arrange
+	regs[0] := word#16#7FF8;
+	regs[1] := word#16#0000;
+	regs[2] := word#16#0000;
+	regs[3] := word#16#0000;
+		// Act/Assert
+	value := Bytes_getRegLreal(regs:=regs, index:=0, swap_words:=false, swap_bytes:=false, eno=>ok);
+	EXPECT_FALSE(ok);
+END_TEST_S
+
+TEST_S(test_Bytes_putRegDint)
+	var
+		regs: array[0..3] of word;
+		regs_one: array[1..2] of word;
+		packed_regs: array[0..3] of word;
+		guard: array[0..2] of word := [word#16#5A5A, word#16#5A5A, word#16#5A5A];
+		expected_guard: array[0..2] of word := [word#16#5A5A, word#16#5A5A, word#16#5A5A];
+		next_index: dint;
+		ok: bool;
+	end
+	// Fact: ABCD (the default) writes dint#-2 and returns index + 2.
+		// Act
+	next_index := Bytes_putRegDint(regs:=regs, value:=dint#-2, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(2, next_index);
+	EXPECT_EQ_WORD(word#16#FFFF, regs[0]);
+	EXPECT_EQ_WORD(word#16#FFFE, regs[1]);
+
+	// Fact: CDAB (swap_words) writes dint#-2 and returns index + 2.
+		// Act
+	next_index := Bytes_putRegDint(regs:=regs, index:=0, value:=dint#-2, swap_words:=true, swap_bytes:=false, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(2, next_index);
+	EXPECT_EQ_WORD(word#16#FFFE, regs[0]);
+	EXPECT_EQ_WORD(word#16#FFFF, regs[1]);
+
+	// Fact: BADC (swap_bytes) writes dint#-2 and returns index + 2.
+		// Act
+	next_index := Bytes_putRegDint(regs:=regs, index:=0, value:=dint#-2, swap_words:=false, swap_bytes:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(2, next_index);
+	EXPECT_EQ_WORD(word#16#FFFF, regs[0]);
+	EXPECT_EQ_WORD(word#16#FEFF, regs[1]);
+
+	// Fact: DCBA (swap_words and swap_bytes) writes dint#-2 and returns index + 2.
+		// Act
+	next_index := Bytes_putRegDint(regs:=regs, index:=0, value:=dint#-2, swap_words:=true, swap_bytes:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(2, next_index);
+	EXPECT_EQ_WORD(word#16#FEFF, regs[0]);
+	EXPECT_EQ_WORD(word#16#FFFF, regs[1]);
+
+	// Fact: The return value is the index of the next value, and Bytes_getRegDint reads the values back.
+		// Act
+	next_index := Bytes_putRegDint(regs:=packed_regs, index:=0, value:=dint#287454020, swap_words:=true, swap_bytes:=false);
+	next_index := Bytes_putRegDint(regs:=packed_regs, index:=next_index, value:=dint#-2, swap_words:=true, swap_bytes:=false, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(4, next_index);
+	EXPECT_EQ_DINT(dint#287454020, Bytes_getRegDint(regs:=packed_regs, index:=0, swap_words:=true, swap_bytes:=false));
+	EXPECT_EQ_DINT(dint#-2, Bytes_getRegDint(regs:=packed_regs, index:=2, swap_words:=true, swap_bytes:=false));
+
+	// Fact: The index counts from the lower bound of regs (array[1..2]).
+		// Act
+	next_index := Bytes_putRegDint(regs:=regs_one, index:=0, value:=dint#287454020, swap_words:=false, swap_bytes:=false, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(2, next_index);
+	EXPECT_EQ_WORD(word#16#1122, regs_one[1]);
+	EXPECT_EQ_WORD(word#16#3344, regs_one[2]);
+
+	// Fact: A negative index, or an index at which the value runs past the end, is an error and regs is not changed.
+		// Act/Assert
+	next_index := Bytes_putRegDint(regs:=guard, index:=-1, value:=dint#287454020, swap_words:=false, swap_bytes:=false, eno=>ok);
+	EXPECT_FALSE(ok);
+	next_index := Bytes_putRegDint(regs:=guard, index:=2, value:=dint#287454020, swap_words:=false, swap_bytes:=false, eno=>ok);
+	EXPECT_FALSE(ok);
+	next_index := Bytes_putRegDint(regs:=guard, index:=2147483647, value:=dint#287454020, swap_words:=false, swap_bytes:=false, eno=>ok);
+	EXPECT_FALSE(ok);
+	EXPECT_EQ_ARRAY_WORD(expected_guard, guard, 3);
+END_TEST_S
+
+TEST_S(test_Bytes_putRegUdint)
+	var
+		regs: array[0..3] of word;
+		regs_one: array[1..2] of word;
+		packed_regs: array[0..3] of word;
+		guard: array[0..2] of word := [word#16#5A5A, word#16#5A5A, word#16#5A5A];
+		expected_guard: array[0..2] of word := [word#16#5A5A, word#16#5A5A, word#16#5A5A];
+		next_index: dint;
+		ok: bool;
+	end
+	// Fact: ABCD (the default) writes udint#4275878552 and returns index + 2.
+		// Act
+	next_index := Bytes_putRegUdint(regs:=regs, value:=udint#4275878552, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(2, next_index);
+	EXPECT_EQ_WORD(word#16#FEDC, regs[0]);
+	EXPECT_EQ_WORD(word#16#BA98, regs[1]);
+
+	// Fact: CDAB (swap_words) writes udint#4275878552 and returns index + 2.
+		// Act
+	next_index := Bytes_putRegUdint(regs:=regs, index:=0, value:=udint#4275878552, swap_words:=true, swap_bytes:=false, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(2, next_index);
+	EXPECT_EQ_WORD(word#16#BA98, regs[0]);
+	EXPECT_EQ_WORD(word#16#FEDC, regs[1]);
+
+	// Fact: BADC (swap_bytes) writes udint#4275878552 and returns index + 2.
+		// Act
+	next_index := Bytes_putRegUdint(regs:=regs, index:=0, value:=udint#4275878552, swap_words:=false, swap_bytes:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(2, next_index);
+	EXPECT_EQ_WORD(word#16#DCFE, regs[0]);
+	EXPECT_EQ_WORD(word#16#98BA, regs[1]);
+
+	// Fact: DCBA (swap_words and swap_bytes) writes udint#4275878552 and returns index + 2.
+		// Act
+	next_index := Bytes_putRegUdint(regs:=regs, index:=0, value:=udint#4275878552, swap_words:=true, swap_bytes:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(2, next_index);
+	EXPECT_EQ_WORD(word#16#98BA, regs[0]);
+	EXPECT_EQ_WORD(word#16#DCFE, regs[1]);
+
+	// Fact: The return value is the index of the next value, and Bytes_getRegUdint reads the values back.
+		// Act
+	next_index := Bytes_putRegUdint(regs:=packed_regs, index:=0, value:=udint#287454020, swap_words:=true, swap_bytes:=false);
+	next_index := Bytes_putRegUdint(regs:=packed_regs, index:=next_index, value:=udint#4275878552, swap_words:=true, swap_bytes:=false, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(4, next_index);
+	EXPECT_EQ_UDINT(udint#287454020, Bytes_getRegUdint(regs:=packed_regs, index:=0, swap_words:=true, swap_bytes:=false));
+	EXPECT_EQ_UDINT(udint#4275878552, Bytes_getRegUdint(regs:=packed_regs, index:=2, swap_words:=true, swap_bytes:=false));
+
+	// Fact: The index counts from the lower bound of regs (array[1..2]).
+		// Act
+	next_index := Bytes_putRegUdint(regs:=regs_one, index:=0, value:=udint#287454020, swap_words:=false, swap_bytes:=false, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(2, next_index);
+	EXPECT_EQ_WORD(word#16#1122, regs_one[1]);
+	EXPECT_EQ_WORD(word#16#3344, regs_one[2]);
+
+	// Fact: A negative index, or an index at which the value runs past the end, is an error and regs is not changed.
+		// Act/Assert
+	next_index := Bytes_putRegUdint(regs:=guard, index:=-1, value:=udint#287454020, swap_words:=false, swap_bytes:=false, eno=>ok);
+	EXPECT_FALSE(ok);
+	next_index := Bytes_putRegUdint(regs:=guard, index:=2, value:=udint#287454020, swap_words:=false, swap_bytes:=false, eno=>ok);
+	EXPECT_FALSE(ok);
+	next_index := Bytes_putRegUdint(regs:=guard, index:=2147483647, value:=udint#287454020, swap_words:=false, swap_bytes:=false, eno=>ok);
+	EXPECT_FALSE(ok);
+	EXPECT_EQ_ARRAY_WORD(expected_guard, guard, 3);
+END_TEST_S
+
+TEST_S(test_Bytes_putRegReal)
+	var
+		regs: array[0..3] of word;
+		regs_one: array[1..2] of word;
+		packed_regs: array[0..3] of word;
+		guard: array[0..2] of word := [word#16#5A5A, word#16#5A5A, word#16#5A5A];
+		expected_guard: array[0..2] of word := [word#16#5A5A, word#16#5A5A, word#16#5A5A];
+		next_index: dint;
+		ok: bool;
+	end
+	// Fact: ABCD (the default) writes 123.45600128173828 and returns index + 2.
+		// Act
+	next_index := Bytes_putRegReal(regs:=regs, value:=lreal_to_real(123.45600128173828), eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(2, next_index);
+	EXPECT_EQ_WORD(word#16#42F6, regs[0]);
+	EXPECT_EQ_WORD(word#16#E979, regs[1]);
+
+	// Fact: CDAB (swap_words) writes 123.45600128173828 and returns index + 2.
+		// Act
+	next_index := Bytes_putRegReal(regs:=regs, index:=0, value:=lreal_to_real(123.45600128173828), swap_words:=true, swap_bytes:=false, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(2, next_index);
+	EXPECT_EQ_WORD(word#16#E979, regs[0]);
+	EXPECT_EQ_WORD(word#16#42F6, regs[1]);
+
+	// Fact: BADC (swap_bytes) writes 123.45600128173828 and returns index + 2.
+		// Act
+	next_index := Bytes_putRegReal(regs:=regs, index:=0, value:=lreal_to_real(123.45600128173828), swap_words:=false, swap_bytes:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(2, next_index);
+	EXPECT_EQ_WORD(word#16#F642, regs[0]);
+	EXPECT_EQ_WORD(word#16#79E9, regs[1]);
+
+	// Fact: DCBA (swap_words and swap_bytes) writes 123.45600128173828 and returns index + 2.
+		// Act
+	next_index := Bytes_putRegReal(regs:=regs, index:=0, value:=lreal_to_real(123.45600128173828), swap_words:=true, swap_bytes:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(2, next_index);
+	EXPECT_EQ_WORD(word#16#79E9, regs[0]);
+	EXPECT_EQ_WORD(word#16#F642, regs[1]);
+
+	// Fact: The return value is the index of the next value, and Bytes_getRegReal reads the values back.
+		// Act
+	next_index := Bytes_putRegReal(regs:=packed_regs, index:=0, value:=lreal_to_real(1.0), swap_words:=true, swap_bytes:=false);
+	next_index := Bytes_putRegReal(regs:=packed_regs, index:=next_index, value:=lreal_to_real(123.45600128173828), swap_words:=true, swap_bytes:=false, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(4, next_index);
+	EXPECT_EQ_LREAL(1.0, real_to_lreal(Bytes_getRegReal(regs:=packed_regs, index:=0, swap_words:=true, swap_bytes:=false)));
+	EXPECT_EQ_LREAL(123.45600128173828, real_to_lreal(Bytes_getRegReal(regs:=packed_regs, index:=2, swap_words:=true, swap_bytes:=false)));
+
+	// Fact: The index counts from the lower bound of regs (array[1..2]).
+		// Act
+	next_index := Bytes_putRegReal(regs:=regs_one, index:=0, value:=lreal_to_real(1.0), swap_words:=false, swap_bytes:=false, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(2, next_index);
+	EXPECT_EQ_WORD(word#16#3F80, regs_one[1]);
+	EXPECT_EQ_WORD(word#16#0000, regs_one[2]);
+
+	// Fact: A negative index, or an index at which the value runs past the end, is an error and regs is not changed.
+		// Act/Assert
+	next_index := Bytes_putRegReal(regs:=guard, index:=-1, value:=lreal_to_real(1.0), swap_words:=false, swap_bytes:=false, eno=>ok);
+	EXPECT_FALSE(ok);
+	next_index := Bytes_putRegReal(regs:=guard, index:=2, value:=lreal_to_real(1.0), swap_words:=false, swap_bytes:=false, eno=>ok);
+	EXPECT_FALSE(ok);
+	next_index := Bytes_putRegReal(regs:=guard, index:=2147483647, value:=lreal_to_real(1.0), swap_words:=false, swap_bytes:=false, eno=>ok);
+	EXPECT_FALSE(ok);
+	EXPECT_EQ_ARRAY_WORD(expected_guard, guard, 3);
+END_TEST_S
+
+TEST_S(test_Bytes_putRegLint)
+	var
+		regs: array[0..5] of word;
+		regs_one: array[1..4] of word;
+		packed_regs: array[0..7] of word;
+		guard: array[0..4] of word := [word#16#5A5A, word#16#5A5A, word#16#5A5A, word#16#5A5A, word#16#5A5A];
+		expected_guard: array[0..4] of word := [word#16#5A5A, word#16#5A5A, word#16#5A5A, word#16#5A5A, word#16#5A5A];
+		next_index: dint;
+		ok: bool;
+	end
+	// Fact: ABCD (the default) writes lint#-2 and returns index + 4.
+		// Act
+	next_index := Bytes_putRegLint(regs:=regs, value:=lint#-2, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(4, next_index);
+	EXPECT_EQ_WORD(word#16#FFFF, regs[0]);
+	EXPECT_EQ_WORD(word#16#FFFF, regs[1]);
+	EXPECT_EQ_WORD(word#16#FFFF, regs[2]);
+	EXPECT_EQ_WORD(word#16#FFFE, regs[3]);
+
+	// Fact: CDAB (swap_words) writes lint#-2 and returns index + 4.
+		// Act
+	next_index := Bytes_putRegLint(regs:=regs, index:=0, value:=lint#-2, swap_words:=true, swap_bytes:=false, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(4, next_index);
+	EXPECT_EQ_WORD(word#16#FFFE, regs[0]);
+	EXPECT_EQ_WORD(word#16#FFFF, regs[1]);
+	EXPECT_EQ_WORD(word#16#FFFF, regs[2]);
+	EXPECT_EQ_WORD(word#16#FFFF, regs[3]);
+
+	// Fact: BADC (swap_bytes) writes lint#-2 and returns index + 4.
+		// Act
+	next_index := Bytes_putRegLint(regs:=regs, index:=0, value:=lint#-2, swap_words:=false, swap_bytes:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(4, next_index);
+	EXPECT_EQ_WORD(word#16#FFFF, regs[0]);
+	EXPECT_EQ_WORD(word#16#FFFF, regs[1]);
+	EXPECT_EQ_WORD(word#16#FFFF, regs[2]);
+	EXPECT_EQ_WORD(word#16#FEFF, regs[3]);
+
+	// Fact: DCBA (swap_words and swap_bytes) writes lint#-2 and returns index + 4.
+		// Act
+	next_index := Bytes_putRegLint(regs:=regs, index:=0, value:=lint#-2, swap_words:=true, swap_bytes:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(4, next_index);
+	EXPECT_EQ_WORD(word#16#FEFF, regs[0]);
+	EXPECT_EQ_WORD(word#16#FFFF, regs[1]);
+	EXPECT_EQ_WORD(word#16#FFFF, regs[2]);
+	EXPECT_EQ_WORD(word#16#FFFF, regs[3]);
+
+	// Fact: The return value is the index of the next value, and Bytes_getRegLint reads the values back.
+		// Act
+	next_index := Bytes_putRegLint(regs:=packed_regs, index:=0, value:=lint#1234605616436508552, swap_words:=true, swap_bytes:=false);
+	next_index := Bytes_putRegLint(regs:=packed_regs, index:=next_index, value:=lint#-2, swap_words:=true, swap_bytes:=false, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(8, next_index);
+	EXPECT_EQ_LINT(lint#1234605616436508552, Bytes_getRegLint(regs:=packed_regs, index:=0, swap_words:=true, swap_bytes:=false));
+	EXPECT_EQ_LINT(lint#-2, Bytes_getRegLint(regs:=packed_regs, index:=4, swap_words:=true, swap_bytes:=false));
+
+	// Fact: The index counts from the lower bound of regs (array[1..4]).
+		// Act
+	next_index := Bytes_putRegLint(regs:=regs_one, index:=0, value:=lint#1234605616436508552, swap_words:=false, swap_bytes:=false, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(4, next_index);
+	EXPECT_EQ_WORD(word#16#1122, regs_one[1]);
+	EXPECT_EQ_WORD(word#16#3344, regs_one[2]);
+	EXPECT_EQ_WORD(word#16#5566, regs_one[3]);
+	EXPECT_EQ_WORD(word#16#7788, regs_one[4]);
+
+	// Fact: A negative index, or an index at which the value runs past the end, is an error and regs is not changed.
+		// Act/Assert
+	next_index := Bytes_putRegLint(regs:=guard, index:=-1, value:=lint#1234605616436508552, swap_words:=false, swap_bytes:=false, eno=>ok);
+	EXPECT_FALSE(ok);
+	next_index := Bytes_putRegLint(regs:=guard, index:=2, value:=lint#1234605616436508552, swap_words:=false, swap_bytes:=false, eno=>ok);
+	EXPECT_FALSE(ok);
+	next_index := Bytes_putRegLint(regs:=guard, index:=2147483647, value:=lint#1234605616436508552, swap_words:=false, swap_bytes:=false, eno=>ok);
+	EXPECT_FALSE(ok);
+	EXPECT_EQ_ARRAY_WORD(expected_guard, guard, 5);
+END_TEST_S
+
+TEST_S(test_Bytes_putRegLreal)
+	var
+		regs: array[0..5] of word;
+		regs_one: array[1..4] of word;
+		packed_regs: array[0..7] of word;
+		guard: array[0..4] of word := [word#16#5A5A, word#16#5A5A, word#16#5A5A, word#16#5A5A, word#16#5A5A];
+		expected_guard: array[0..4] of word := [word#16#5A5A, word#16#5A5A, word#16#5A5A, word#16#5A5A, word#16#5A5A];
+		next_index: dint;
+		ok: bool;
+	end
+	// Fact: ABCD (the default) writes 123.456 and returns index + 4.
+		// Act
+	next_index := Bytes_putRegLreal(regs:=regs, value:=123.456, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(4, next_index);
+	EXPECT_EQ_WORD(word#16#405E, regs[0]);
+	EXPECT_EQ_WORD(word#16#DD2F, regs[1]);
+	EXPECT_EQ_WORD(word#16#1A9F, regs[2]);
+	EXPECT_EQ_WORD(word#16#BE77, regs[3]);
+
+	// Fact: CDAB (swap_words) writes 123.456 and returns index + 4.
+		// Act
+	next_index := Bytes_putRegLreal(regs:=regs, index:=0, value:=123.456, swap_words:=true, swap_bytes:=false, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(4, next_index);
+	EXPECT_EQ_WORD(word#16#BE77, regs[0]);
+	EXPECT_EQ_WORD(word#16#1A9F, regs[1]);
+	EXPECT_EQ_WORD(word#16#DD2F, regs[2]);
+	EXPECT_EQ_WORD(word#16#405E, regs[3]);
+
+	// Fact: BADC (swap_bytes) writes 123.456 and returns index + 4.
+		// Act
+	next_index := Bytes_putRegLreal(regs:=regs, index:=0, value:=123.456, swap_words:=false, swap_bytes:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(4, next_index);
+	EXPECT_EQ_WORD(word#16#5E40, regs[0]);
+	EXPECT_EQ_WORD(word#16#2FDD, regs[1]);
+	EXPECT_EQ_WORD(word#16#9F1A, regs[2]);
+	EXPECT_EQ_WORD(word#16#77BE, regs[3]);
+
+	// Fact: DCBA (swap_words and swap_bytes) writes 123.456 and returns index + 4.
+		// Act
+	next_index := Bytes_putRegLreal(regs:=regs, index:=0, value:=123.456, swap_words:=true, swap_bytes:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(4, next_index);
+	EXPECT_EQ_WORD(word#16#77BE, regs[0]);
+	EXPECT_EQ_WORD(word#16#9F1A, regs[1]);
+	EXPECT_EQ_WORD(word#16#2FDD, regs[2]);
+	EXPECT_EQ_WORD(word#16#5E40, regs[3]);
+
+	// Fact: The return value is the index of the next value, and Bytes_getRegLreal reads the values back.
+		// Act
+	next_index := Bytes_putRegLreal(regs:=packed_regs, index:=0, value:=1.0, swap_words:=true, swap_bytes:=false);
+	next_index := Bytes_putRegLreal(regs:=packed_regs, index:=next_index, value:=123.456, swap_words:=true, swap_bytes:=false, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(8, next_index);
+	EXPECT_EQ_LREAL(1.0, Bytes_getRegLreal(regs:=packed_regs, index:=0, swap_words:=true, swap_bytes:=false));
+	EXPECT_EQ_LREAL(123.456, Bytes_getRegLreal(regs:=packed_regs, index:=4, swap_words:=true, swap_bytes:=false));
+
+	// Fact: The index counts from the lower bound of regs (array[1..4]).
+		// Act
+	next_index := Bytes_putRegLreal(regs:=regs_one, index:=0, value:=1.0, swap_words:=false, swap_bytes:=false, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(4, next_index);
+	EXPECT_EQ_WORD(word#16#3FF0, regs_one[1]);
+	EXPECT_EQ_WORD(word#16#0000, regs_one[2]);
+	EXPECT_EQ_WORD(word#16#0000, regs_one[3]);
+	EXPECT_EQ_WORD(word#16#0000, regs_one[4]);
+
+	// Fact: A negative index, or an index at which the value runs past the end, is an error and regs is not changed.
+		// Act/Assert
+	next_index := Bytes_putRegLreal(regs:=guard, index:=-1, value:=1.0, swap_words:=false, swap_bytes:=false, eno=>ok);
+	EXPECT_FALSE(ok);
+	next_index := Bytes_putRegLreal(regs:=guard, index:=2, value:=1.0, swap_words:=false, swap_bytes:=false, eno=>ok);
+	EXPECT_FALSE(ok);
+	next_index := Bytes_putRegLreal(regs:=guard, index:=2147483647, value:=1.0, swap_words:=false, swap_bytes:=false, eno=>ok);
+	EXPECT_FALSE(ok);
+	EXPECT_EQ_ARRAY_WORD(expected_guard, guard, 5);
+END_TEST_S

@@ -1,0 +1,288 @@
+(*
+ * Internal helpers of the bytes library: IEEE 754 binary32 (REAL) and
+ * binary64 (LREAL) to and from their bit strings.
+ * $ cd <JiecLib Project Root>
+ * $ jiecc ./src/bytes/ieee754.iec -I./src -o ./src/bytes/ieee754.xml -t omron
+ *
+ * The bits are built with arithmetic only (sign, exponent and significand).
+ * real_to_dword, dword_to_real, lreal_to_lword and lword_to_lreal are not
+ * used: jier copies the bits, but other environments may convert the value
+ * as a number, so the result would depend on the target.
+ * Multiplying by a power of two is exact as long as the result is a
+ * representable number, so every step below is exact.
+ *)
+{#ifndef __BYTES_IEEE754_IEC__}
+{#define __BYTES_IEEE754_IEC__}
+
+{#include <sys.iec>}
+
+// 2^64 and 2^-64 (both exact LREAL values).
+{#define PRIVATE_BYTES_TWO_POW_64 18446744073709551616.0}
+{#define PRIVATE_BYTES_TWO_POW_M64 5.421010862427522e-20}
+// The largest finite REAL and LREAL (exact LREAL values).
+{#define PRIVATE_BYTES_REAL_MAX 3.4028234663852886e38}
+{#define PRIVATE_BYTES_LREAL_MAX 1.7976931348623157e308}
+
+(*{doc Internal helper of the bytes library: multiply by an integer power of two.
+The product is exact when it is a representable LREAL (normal or subnormal).
+@input mantissa Value to scale.
+@input exponent Power of two (any DINT; the loop runs about abs(exponent) / 64 + 64 times).
+@return mantissa * 2^exponent.}*)
+function private_bytes_ldexp: lreal
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc Value to scale.}*)
+		mantissa: lreal;
+		(*{doc Power of two.}*)
+		exponent: dint;
+	end
+	var_temp
+		result: lreal;
+		rest: dint;
+	end
+	result := mantissa;
+	rest := exponent;
+	while rest >= 64 do
+		result := result * PRIVATE_BYTES_TWO_POW_64;
+		rest := rest - 64;
+	end_while;
+	while rest <= -64 do
+		result := result * PRIVATE_BYTES_TWO_POW_M64;
+		rest := rest + 64;
+	end_while;
+	while rest > 0 do
+		result := result * 2.0;
+		rest := rest - 1;
+	end_while;
+	while rest < 0 do
+		result := result * 0.5;
+		rest := rest + 1;
+	end_while;
+	private_bytes_ldexp := result;
+end
+
+(*{doc Internal helper of the bytes library: split a positive finite LREAL into a significand and a power of two.
+magnitude = significand * 2^exponent, where 1 <= significand < 2.
+The magnitude is first scaled by 2^64 and then by 2; each step is exact.
+@input magnitude Positive finite value (subnormal values are allowed).
+@output exponent Power of two.
+@return Significand in [1, 2).}*)
+function private_bytes_frexp: lreal
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc Positive finite value.}*)
+		magnitude: lreal;
+	end
+	var_output
+		(*{doc Power of two.}*)
+		exponent: dint;
+	end
+	var_temp
+		significand: lreal;
+		expo: dint;
+		count: dint;
+	end
+	significand := magnitude;
+	expo := 0;
+	// The loops are bounded so that an unexpected value (such as a NaN on an
+	// environment whose comparisons of a NaN are true) cannot hang the task.
+	count := 0;
+	while (significand >= PRIVATE_BYTES_TWO_POW_64) and (count < 20) do
+		significand := significand * PRIVATE_BYTES_TWO_POW_M64;
+		expo := expo + 64;
+		count := count + 1;
+	end_while;
+	count := 0;
+	while (significand < PRIVATE_BYTES_TWO_POW_M64) and (count < 20) do
+		significand := significand * PRIVATE_BYTES_TWO_POW_64;
+		expo := expo - 64;
+		count := count + 1;
+	end_while;
+	count := 0;
+	while (significand >= 2.0) and (count < 70) do
+		significand := significand * 0.5;
+		expo := expo + 1;
+		count := count + 1;
+	end_while;
+	count := 0;
+	while (significand < 1.0) and (count < 70) do
+		significand := significand * 2.0;
+		expo := expo - 1;
+		count := count + 1;
+	end_while;
+	exponent := expo;
+	private_bytes_frexp := significand;
+end
+
+(*{doc Internal helper of the bytes library: the IEEE 754 binary32 bits of a REAL.
+The bits are built with arithmetic, so the result is the same on every target.
+-0.0 cannot be told from +0.0 by comparison, so it is encoded as +0.0 (16#00000000).
+A NaN is encoded as 16#7FC00000; an infinity as 16#7F800000 or 16#FF800000.
+@input value Value to encode.
+@return Bits of value.}*)
+function private_bytes_real_to_dword: dword
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc Value to encode.}*)
+		value: real;
+	end
+	var_temp
+		mag: lreal;
+		significand: lreal;
+		expo: dint;
+		sign_bit: dword;
+		mant: udint;
+	end
+	if value <> value then
+		private_bytes_real_to_dword := dword#16#7FC00000;
+		return;
+	end_if;
+	mag := real_to_lreal(value);
+	sign_bit := dword#16#00000000;
+	if mag < 0.0 then
+		sign_bit := dword#16#80000000;
+		mag := -mag;
+	end_if;
+	if mag = 0.0 then
+		private_bytes_real_to_dword := dword#16#00000000;
+		return;
+	end_if;
+	if mag > PRIVATE_BYTES_REAL_MAX then
+		private_bytes_real_to_dword := sign_bit or dword#16#7F800000;
+		return;
+	end_if;
+	significand := private_bytes_frexp(magnitude:=mag, exponent=>expo);
+	if expo < -126 then
+		// Subnormal: the exponent field is 0 and mag = mant * 2^-149.
+		mant := lreal_to_udint(private_bytes_ldexp(significand, expo + 149));
+		private_bytes_real_to_dword := sign_bit or udint_to_dword(mant);
+	else
+		// Normal: mag = (1 + mant * 2^-23) * 2^expo, an exact integer mant < 2^23.
+		mant := lreal_to_udint((significand - 1.0) * 8388608.0);
+		private_bytes_real_to_dword := sign_bit or shl(dint_to_dword(expo + 127), 23) or udint_to_dword(mant);
+	end_if;
+end
+
+(*{doc Internal helper of the bytes library: the REAL of IEEE 754 binary32 bits.
+The value is built with arithmetic, so the result is the same on every target.
+The sign bit with a zero value gives +0.0 (its sign is not kept).
+@input bits Bits to decode.
+@return Value of bits.
+@error If the exponent bits are all 1 (an infinity or a NaN). Making them with arithmetic could raise an exception on some PLCs.}*)
+function private_bytes_dword_to_real: real
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc Bits to decode.}*)
+		bits: dword;
+	end
+	var_temp
+		expo_bits: dint;
+		mant: udint;
+		mag: lreal;
+	end
+	expo_bits := dword_to_dint(shr(bits, 23) and dword#16#000000FF);
+	mant := dword_to_udint(bits and dword#16#007FFFFF);
+	if expo_bits = 255 then
+		eno := false;
+		return;
+	end_if;
+	if expo_bits = 0 then
+		mag := private_bytes_ldexp(udint_to_lreal(mant), -149);
+	else
+		mag := private_bytes_ldexp(udint_to_lreal(mant + udint#16#00800000), expo_bits - 150);
+	end_if;
+	if ((bits and dword#16#80000000) <> dword#16#00000000) and (mag <> 0.0) then
+		mag := -mag;
+	end_if;
+	private_bytes_dword_to_real := lreal_to_real(mag);
+end
+
+(*{doc Internal helper of the bytes library: the IEEE 754 binary64 bits of an LREAL.
+The bits are built with arithmetic, so the result is the same on every target.
+-0.0 cannot be told from +0.0 by comparison, so it is encoded as +0.0 (16#0000000000000000).
+A NaN is encoded as 16#7FF8000000000000; an infinity as 16#7FF0000000000000 or 16#FFF0000000000000.
+@input value Value to encode.
+@return Bits of value.}*)
+function private_bytes_lreal_to_lword: lword
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc Value to encode.}*)
+		value: lreal;
+	end
+	var_temp
+		mag: lreal;
+		significand: lreal;
+		expo: dint;
+		sign_bit: lword;
+		mant: ulint;
+	end
+	if value <> value then
+		private_bytes_lreal_to_lword := lword#16#7FF8000000000000;
+		return;
+	end_if;
+	mag := value;
+	sign_bit := lword#16#0000000000000000;
+	if mag < 0.0 then
+		sign_bit := lword#16#8000000000000000;
+		mag := -mag;
+	end_if;
+	if mag = 0.0 then
+		private_bytes_lreal_to_lword := lword#16#0000000000000000;
+		return;
+	end_if;
+	if mag > PRIVATE_BYTES_LREAL_MAX then
+		private_bytes_lreal_to_lword := sign_bit or lword#16#7FF0000000000000;
+		return;
+	end_if;
+	significand := private_bytes_frexp(magnitude:=mag, exponent=>expo);
+	if expo < -1022 then
+		// Subnormal: the exponent field is 0 and mag = mant * 2^-1074.
+		mant := lreal_to_ulint(private_bytes_ldexp(significand, expo + 1074));
+		private_bytes_lreal_to_lword := sign_bit or ulint_to_lword(mant);
+	else
+		// Normal: mag = (1 + mant * 2^-52) * 2^expo, an exact integer mant < 2^52.
+		mant := lreal_to_ulint((significand - 1.0) * 4503599627370496.0);
+		private_bytes_lreal_to_lword := sign_bit or shl(dint_to_lword(expo + 1023), 52) or ulint_to_lword(mant);
+	end_if;
+end
+
+(*{doc Internal helper of the bytes library: the LREAL of IEEE 754 binary64 bits.
+The value is built with arithmetic, so the result is the same on every target.
+The sign bit with a zero value gives +0.0 (its sign is not kept).
+@input bits Bits to decode.
+@return Value of bits.
+@error If the exponent bits are all 1 (an infinity or a NaN). Making them with arithmetic could raise an exception on some PLCs.}*)
+function private_bytes_lword_to_lreal: lreal
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc Bits to decode.}*)
+		bits: lword;
+	end
+	var_temp
+		expo_bits: dint;
+		mant: ulint;
+		mag: lreal;
+	end
+	expo_bits := lword_to_dint(shr(bits, 52) and lword#16#00000000000007FF);
+	mant := lword_to_ulint(bits and lword#16#000FFFFFFFFFFFFF);
+	if expo_bits = 2047 then
+		eno := false;
+		return;
+	end_if;
+	if expo_bits = 0 then
+		mag := private_bytes_ldexp(ulint_to_lreal(mant), -1074);
+	else
+		mag := private_bytes_ldexp(ulint_to_lreal(mant + ulint#16#0010000000000000), expo_bits - 1075);
+	end_if;
+	if ((bits and lword#16#8000000000000000) <> lword#16#0000000000000000) and (mag <> 0.0) then
+		mag := -mag;
+	end_if;
+	private_bytes_lword_to_lreal := mag;
+end
+
+{#undef PRIVATE_BYTES_TWO_POW_64}
+{#undef PRIVATE_BYTES_TWO_POW_M64}
+{#undef PRIVATE_BYTES_REAL_MAX}
+{#undef PRIVATE_BYTES_LREAL_MAX}
+
+{#endif}

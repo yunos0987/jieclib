@@ -1,0 +1,60 @@
+(*
+ * Byte order reversal of WORD, DWORD and LWORD.
+ * $ cd <JiecLib Project Root>
+ * $ jiecc ./src/bytes/swap.iec -I./src -o ./src/bytes/swap.xml -t omron
+ *)
+{#ifndef __BYTES_SWAP_IEC__}
+{#define __BYTES_SWAP_IEC__}
+
+{#include <sys.iec>}
+
+(*{doc Reverse the byte order of a WORD.
+For example, 16#1234 becomes 16#3412.
+@input value Value to reverse.
+@return value with its two bytes swapped.}*)
+function Bytes_swapWord: word
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc Value to reverse.}*)
+		value: word;
+	end
+	Bytes_swapWord := shl(value, 8) or shr(value, 8);
+end
+
+(*{doc Reverse the byte order of a DWORD.
+For example, 16#11223344 becomes 16#44332211.
+@input value Value to reverse.
+@return value with its four bytes in the reverse order.}*)
+function Bytes_swapDword: dword
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc Value to reverse.}*)
+		value: dword;
+	end
+	Bytes_swapDword := shl(value, 24)
+		or (shl(value, 8) and dword#16#00FF0000)
+		or (shr(value, 8) and dword#16#0000FF00)
+		or shr(value, 24);
+end
+
+(*{doc Reverse the byte order of an LWORD.
+For example, 16#1122334455667788 becomes 16#8877665544332211.
+@input value Value to reverse.
+@return value with its eight bytes in the reverse order.}*)
+function Bytes_swapLword: lword
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc Value to reverse.}*)
+		value: lword;
+	end
+	Bytes_swapLword := shl(value, 56)
+		or (shl(value, 40) and lword#16#00FF000000000000)
+		or (shl(value, 24) and lword#16#0000FF0000000000)
+		or (shl(value, 8) and lword#16#000000FF00000000)
+		or (shr(value, 8) and lword#16#00000000FF000000)
+		or (shr(value, 24) and lword#16#0000000000FF0000)
+		or (shr(value, 40) and lword#16#000000000000FF00)
+		or shr(value, 56);
+end
+
+{#endif}
