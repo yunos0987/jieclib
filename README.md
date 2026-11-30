@@ -9,13 +9,17 @@
 - [JiecLibに含まれるライブラリ](#jieclibに含まれるライブラリ)
   - [array](#array)
   - [bitset](#bitset)
+  - [bytes](#bytes)
   - [compress](#compress)
   - [container](#container)
   - [control](#control)
+  - [convert](#convert)
+  - [datetime](#datetime)
   - [encoding](#encoding)
   - [fft](#fft)
   - [hash](#hash)
   - [interp](#interp)
+  - [json](#json)
   - [linalg](#linalg)
   - [math](#math)
   - [random](#random)
@@ -48,13 +52,17 @@ JiecLibは、<a href="https://www.graviness.com/iec_61131-3/">IEC 61131-3 ST言�
 |---|---|
 | [array](./src/array) | omron |
 | [bitset](./src/bitset) | omron |
+| [bytes](./src/bytes) | omron |
 | [compress](./src/compress) | omron |
 | [container](./src/container) | keyence, omron |
 | [control](./src/control) | omron |
+| [convert](./src/convert) | omron |
+| [datetime](./src/datetime) | omron |
 | [encoding](./src/encoding) | omron |
 | [fft](./src/fft) | omron |
 | [hash](./src/hash) | omron |
 | [interp](./src/interp) | omron |
+| [json](./src/json) | omron |
 | [linalg](./src/linalg) | omron |
 | [math](./src/math) | omron |
 | [random](./src/random) | keyence, omron |
@@ -178,6 +186,22 @@ IEC 61131-10 XML生成コマンド: `jiecc ./src/bitset/bitset.iec -I./src -o ./
 | `bitset_ffc` | 最下位の 0-bit の位置を返す（ない場合は -1） |
 | `bitset_extract` | ビットフィールド [pos, pos+width-1] を右詰めで抽出する |
 | `bitset_insert` | 右詰め値をビットフィールド [pos, pos+width-1] に埋め込む |
+
+### [bytes](./src/bytes)
+
+バイト列への詰め込み・取り出しと、エンディアンの入れ替えのライブラリです（[bytes.iec](./src/bytes/bytes.iec)）。通信の生データ（ソケット、Modbus のレジスタなど）と、PLC の変数の型との変換に使います。範囲外の読み書きは `eno := false` で知らせます。
+
+| POU | 説明 |
+|---|---|
+| `Bytes_swapWord`・`Bytes_swapDword`・`Bytes_swapLword` | バイトの順を逆にする |
+| `Bytes_get<T>`（T は `Word`・`Dword`・`Lword`・`Int`・`Uint`・`Dint`・`Udint`・`Lint`・`Ulint`・`Real`・`Lreal`） | バイト配列の `offset`（配列の下限からの位置）から値を読む。`big_endian`（既定 TRUE）で順序を選ぶ |
+| `Bytes_put<T>`（同じ 11 個） | バイト配列の `offset` に値を書き、書き終えた次の `offset` を返す（続けて詰め込める） |
+| `Bytes_getReg<T>`（T は `Dint`・`Udint`・`Real`・`Lint`・`Lreal`） | Modbus のレジスタ（WORD の配列）の 2 個（64 ビットは 4 個）から値を読む。既定は上位のワードが先（ABCD）。`swap_words` でワードの順を逆に（CDAB）、`swap_bytes` で各ワードのバイトの順を逆に（BADC）、両方で DCBA |
+| `Bytes_putReg<T>`（同じ 5 個） | レジスタに値を書き、書き終えた次の `index` を返す |
+
+* REAL・LREAL とビット列の変換は、標準の `real_to_dword` などを使わず、四則演算で IEEE 754 の形を組み立てます（ターゲットによって、ビットをそのまま移すか、数値として変換するかが違うため）。負の整数も、2 の補数を演算で組み立てます。
+* -0.0 は +0.0 として書きます。NaN・無限大は書けます（NaN は `16#7FC00000` など）が、読み取りでは、指数がすべて 1 のビット列（無限大・NaN）をエラーにします（演算で作ると例外になる PLC があるため）。
+* IEC 61131-10 XML生成コマンド: `jiecc ./src/bytes/bytes.iec -I./src -o ./src/bytes/bytes.xml -t omron`
 
 ### [compress](./src/compress)
 
@@ -512,6 +536,46 @@ FIFO形式のリングバッファです。`overwrite=true` で初期化する�
 * 使い方は、[samples/pid_loop](./samples/pid_loop) を参照してください。
 * NJ/NX には、オートチューニング付きの 2 自由度 PID（`PIDAT`・`PIDAT_HeatCool`）と、多段のプログラムパターン（`AC_StepProgram`）があります。omron でしか使わない場合は、標準命令も検討してください。これらの POU は、簡素で、ベンダーをまたいで同じ書き方で使え、テストで振る舞いを確かめられます。
 
+### [convert](./src/convert)
+
+文字列と数値の変換のライブラリです（[convert.iec](./src/convert/convert.iec)）。どのターゲットでも同じ規則・同じエラー検出で変換します。不正な文字列や範囲外の値は `eno := false` で知らせます。
+
+| POU | 説明 |
+|---|---|
+| `Convert_stringToDint`・`Convert_stringToLint` | 10 進の整数の文字列を変換する。前後の空白・タブ、先頭の `+`、数字の間の `_`（IEC 61131-3 のリテラルと同じ規則。`1_000`）を許す |
+| `Convert_stringToLreal` | 10 進の実数の文字列（`-1.5e-3`、`.5`、`5.` など）を変換する。`nan`・`inf` は受け付けない |
+| `Convert_stringToBool` | `true`・`false`・`1`・`0`（大文字・小文字を区別しない） |
+| `Convert_hexToDword`・`Convert_hexToLword` | 16 進の文字列（接頭辞 `0x`・`16#` は任意。`16#FF_FF` も可）を変換する |
+| `Convert_scanDint`・`Convert_scanLint`・`Convert_scanLreal` | 文字列の途中（`pos`）から数を読み、`pos` を読み終えた次の位置に進める（電文の解析に使う） |
+| `Convert_lrealToFixed` | 小数点以下の桁数を決めた固定小数点の文字列にする（ちょうど半分は 0 から遠い方へ丸める） |
+| `Convert_lrealToGeneral` | C の `%g` に近い短い文字列にする（有効数字は 1〜15 桁で、既定 15 桁。`0.1`・`1.5e-7`・`1e+20`）。出力は JSON の数値の文法に合う |
+
+* `Convert_stringToLreal` は、有効数字 15 桁以内で、最後の桁の 10 進の指数が -22〜22 なら正しく丸めます。それ以外は最後の桁が 1 ずれることがあります（相対誤差は 1e-15 程度）。
+* `Convert_lrealToFixed` は、LREAL の 2 進の値そのものを丸めます（`1.005` は 1.00499999… なので、小数 2 桁で `1.00`）。`Convert_lrealToGeneral` は、10 のべき乗を掛けてから丸めるので、最後の桁が 2 進の値と 1 ずれることがあり、ちょうど半分は切り上げます（`0.25` の 1 桁は `0.3`）。
+* IEC 61131-10 XML生成コマンド: `jiecc ./src/convert/convert.iec -I./src -o ./src/convert/convert.xml -t omron`
+
+### [datetime](./src/datetime)
+
+日付と時刻（DT）のライブラリです（[datetime.iec](./src/datetime/datetime.iec)）。年月日・時分秒との変換、日・月の加算、Unix 時刻、ISO 8601（RFC 3339）の文字列との変換を行います。扱う範囲は 1970-01-01T00:00:00〜2399-12-31T23:59:59.999999999 で、範囲外の入力・結果は `eno := false` で知らせます。
+
+| POU | 説明 |
+|---|---|
+| `DateTime_isLeapYear`・`DateTime_daysInMonth` | 閏年か、月の日数（年は 1970〜2399） |
+| `DateTime_make` | 年・月・日・時・分・秒・ナノ秒から DT を作る（存在しない日付、うるう秒の 60 はエラー） |
+| `DateTime_split` | DT を年・月・日・時・分・秒・ナノ秒に分ける（出力は `year`・`month`・`day`・`hour_of_day`・`minute`・`second`・`nanosecond`） |
+| `DateTime_dayOfWeek`・`DateTime_dayOfYear` | 曜日（ISO 8601 の番号。月曜 1〜日曜 7）、年内の日（1〜366） |
+| `DateTime_addDays`・`DateTime_addMonths` | 日・月を足す（負で引く）。月の加算で、新しい月にない日は月末にする（1 月 31 日 + 1 か月 = 2 月 28 日か 29 日） |
+| `DateTime_toUtc` | 現地時刻を UTC にする（時差を分で渡す。+09:00 は 540。範囲は -1439〜1439。タイムゾーンの表・夏時間は持たない） |
+| `DateTime_toUnixSeconds`・`DateTime_fromUnixSeconds`・`DateTime_toUnixMillis`・`DateTime_fromUnixMillis` | Unix 時刻（秒・ミリ秒。LINT）との変換。秒未満は切り捨てる |
+| `DateTime_diffSeconds` | 2 つの DT の差（秒。秒未満は 0 の方向へ切り捨てる） |
+| `DateTime_toIso8601` | `2026-12-02T09:30:00+09:00` の形の文字列にする。小数秒は 0・3・6・9 桁（切り捨て）。時差 0 は `Z`（`use_z` で `+00:00` にもできる）。時刻は変換しない |
+| `DateTime_fromIso8601` | `YYYY-MM-DD`・`YYYY-MM-DDThh:mm`・`…:ss`・`…:ss.f`（小数 1〜9 桁）に、時差（`Z`・`+hh:mm`・`-hh:mm`・`+hhmm`）が続く文字列を読む。`T` の代わりに空白も可。時刻は書かれたまま返し、時差は出力 `offset_minutes`・`has_offset` で返す |
+
+* 暦の計算は整数だけで行い、DT との変換だけをターゲットごとに分けています。OMRON は `DtToDateStruct`・`DateStructToDt`（`_sDT`）を使い、jier は TIME の加減算で計算します。
+* 1970 年より前と 2400 年以後は扱いません（OMRON の DT の範囲は 1970-01-01〜2554-07-21）。うるう秒は扱いません。
+* `DateTime_fromIso8601` は大文字の `T`・`Z` だけを受け付け、前後の空白はエラーにします。
+* IEC 61131-10 XML生成コマンド: `jiecc ./src/datetime/datetime.iec -I./src -o ./src/datetime/datetime.xml -t omron`
+
 ### [encoding](./src/encoding)
 
 エンコーディング関連ライブラリです。
@@ -674,6 +738,38 @@ limit := Interp_linear1d(x_table:=temps, y_table:=limits, x_value:=current_temp)
 
 * IEC 61131-10 XML生成コマンド: `jiecc ./src/interp/interp.iec -I./src -o ./src/interp/interp.xml -t omron`
 * NJ/NX の `ScaleTrans` は 2 点の直線変換です。この関数は多点の折れ線で、ほかのベンダーでも同じ書き方で使えます。
+
+### [json](./src/json)
+
+JSON（RFC 8259）の組み立てと読み取りのライブラリです（[json.iec](./src/json/json.iec)）。MQTT・HTTP で送る JSON を作り、受け取った JSON から値を取り出します。JSON の文字列は、STRING（OMRON は 1,986 バイト）に収まる大きさに限ります。
+
+組み立て（`JsonWriter_t` を `var_in_out` で渡します）:
+
+| POU | 説明 |
+|---|---|
+| `Json_writerInit` | 空にする |
+| `Json_beginObject`・`Json_endObject`・`Json_beginArray`・`Json_endArray` | オブジェクト・配列を開く・閉じる |
+| `Json_addString`・`Json_addDint`・`Json_addLint`・`Json_addLreal`・`Json_addBool`・`Json_addNull` | 値を書く。オブジェクトの中では `key` が要り、配列の中と最上位では `key` を空にする |
+| `Json_writerText` | できた JSON の文字列を返す（失敗していた、または閉じていない入れ子があればエラー） |
+
+一度失敗すると（STRING に収まらない、キーが文脈に合わない、深さが `JSON_MAX_DEPTH`（既定 16）を超える、NaN・無限大を書こうとしたなど）、以後の呼び出しはすべて失敗し、文字列は変わりません。最後に `Json_writerText` の `eno` を確かめれば、途中の失敗も分かります。
+
+読み取り（パス `a.b[2].c` で値を 1 つ探します。木は作りません）:
+
+| POU | 説明 |
+|---|---|
+| `Json_exists` | パスの値があるか（無いときは FALSE を返し、エラーにしない） |
+| `Json_getString`・`Json_getDint`・`Json_getLint`・`Json_getLreal`・`Json_getBool` | 値を取り出す。型が違えばエラー。整数の取り出しで小数点・指数があればエラー |
+| `Json_isNull` | 値が null か |
+| `Json_count` | 配列の要素数、オブジェクトのメンバー数 |
+| `Json_getRaw` | 値の JSON の文字列そのもの（入れ子の一部を、別の呼び出しに渡す） |
+| `Json_validate` | 文字列の全体が正しい JSON か |
+
+* パスは `''`（全体）、`name`、`a.b`、`items[2]`、`items[2].id`、`[0]` の形です。キーに `.`・`[`・`]` を含むものは指定できません。同じキーが 2 つあれば、先のものを使います。
+* 取り出しの関数は、値までの途中だけを読んで確かめます。全体を確かめるときは `Json_validate` を使います。
+* 文字列の UTF-8 の文字は、そのまま書き、そのまま読みます（正しい UTF-8 かは確かめません）。`\uXXXX` は U+0001〜U+007F だけを読みます（途中のキーにそれ以外があっても、そのキーを飛ばして探します）。
+* 空のキー（`""`）は、書けず、パスで指定できません。
+* IEC 61131-10 XML生成コマンド: `jiecc ./src/json/json.iec -I./src -o ./src/json/json.xml -t omron`
 
 ### [linalg](./src/linalg)
 
