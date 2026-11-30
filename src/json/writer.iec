@@ -1,0 +1,514 @@
+(*
+ * $ cd <JiecLib Project Root>
+ * $ jiecc ./src/json/writer.iec -I./src -o ./src/json/writer.xml -t omron
+ *)
+{#ifndef __JSON_WRITER_IEC__}
+{#define __JSON_WRITER_IEC__}
+
+{#include <sys.iec>}
+{#include <string_lib/string_lib.iec>}
+{#include <convert/convert.iec>}
+{#include "json_private.iec"}
+
+{#define STRING string[STRING_MAX_SIZE]}
+
+(*{doc The state of a JSON writer.
+Initialize it with Json_writerInit, add values with Json_beginObject, Json_addDint and so on, and get the text with
+Json_writerText. Once a call fails (failed = TRUE), every later call fails and the text is not changed, so a single
+check of Json_writerText is enough to detect any failure. Do not change the members directly.}*)
+type
+	JsonWriter_t: struct
+		(*{doc The JSON text written so far.}*)
+		text: STRING;
+		(*{doc The number of open objects and arrays.}*)
+		depth: dint;
+		(*{doc For each depth, TRUE if the open container is an array.}*)
+		in_array: array[0..JSON_MAX_DEPTH] of bool;
+		(*{doc For each depth, TRUE if the container already has an item.}*)
+		has_item: array[0..JSON_MAX_DEPTH] of bool;
+		(*{doc TRUE when the outermost value is complete.}*)
+		complete: bool;
+		(*{doc TRUE after a call failed.}*)
+		failed: bool;
+	end
+end
+
+(*{doc Internal helper of the JSON writer: the text to write before a value (a comma and the key).
+@inout w The writer.
+@input key The key; it must be empty in an array and at the top level, and not empty in an object.
+@return The text before the value.
+@error If the writer has failed, the key does not suit the context, or the top-level value is already complete.}*)
+function private_json_writer_prefix: STRING
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc The writer.}*)
+		w: JsonWriter_t;
+	end
+	var_input
+		(*{doc The key.}*)
+		key: STRING;
+	end
+	var_temp
+		escaped: STRING;
+		prefix: STRING;
+		ok: bool;
+	end
+	prefix := '';
+	if w.failed then
+		eno := false;
+		return;
+	end_if;
+	if w.depth = 0 then
+		if (key <> '') or w.complete then
+			eno := false;
+			return;
+		end_if;
+	elsif w.in_array[w.depth] then
+		if key <> '' then
+			eno := false;
+			return;
+		end_if;
+		if w.has_item[w.depth] then
+			prefix := ',';
+		end_if;
+	else
+		if key = '' then
+			eno := false;
+			return;
+		end_if;
+		escaped := private_json_escape(txt := key, eno => ok);
+		if not ok then
+			eno := false;
+			return;
+		end_if;
+		if private_json_length(escaped) + 4 > STRING_MAX_SIZE then
+			eno := false;
+			return;
+		end_if;
+		prefix := concat('"', escaped, '":');
+		if w.has_item[w.depth] then
+			prefix := concat(',', prefix);
+		end_if;
+	end_if;
+	private_json_writer_prefix := prefix;
+end
+
+(*{doc Internal helper of the JSON writer: write a value, or open a container, as one step.
+Nothing is written unless the whole step succeeds; on failure, the writer is marked as failed.
+@inout w The writer.
+@input key The key (see private_json_writer_prefix).
+@input value_text The text of the value, or the opening bracket.
+@input opens 0 for a value, 1 to open an object, 2 to open an array.
+@error If the writer has failed, the key does not suit the context, the text does not fit in a STRING, or the
+	nesting would exceed JSON_MAX_DEPTH.}*)
+function private_json_writer_put
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc The writer.}*)
+		w: JsonWriter_t;
+	end
+	var_input
+		(*{doc The key.}*)
+		key: STRING;
+		(*{doc The text of the value, or the opening bracket.}*)
+		value_text: STRING;
+		(*{doc 0 for a value, 1 to open an object, 2 to open an array.}*)
+		opens: dint;
+	end
+	var_temp
+		prefix: STRING;
+		ok: bool;
+	end
+	prefix := private_json_writer_prefix(w := w, key := key, eno => ok);
+	if not ok then
+		w.failed := true;
+		eno := false;
+		return;
+	end_if;
+	if (private_json_length(w.text) + private_json_length(prefix) + private_json_length(value_text) > STRING_MAX_SIZE)
+			or ((opens <> 0) and (w.depth >= JSON_MAX_DEPTH)) then
+		w.failed := true;
+		eno := false;
+		return;
+	end_if;
+	w.text := concat(w.text, prefix, value_text);
+	w.has_item[w.depth] := true;
+	if opens = 0 then
+		if w.depth = 0 then
+			w.complete := true;
+		end_if;
+	else
+		w.depth := w.depth + 1;
+		w.in_array[w.depth] := opens = 2;
+		w.has_item[w.depth] := false;
+	end_if;
+end
+
+(*{doc Internal helper of the JSON writer: close the innermost object or array.
+@inout w The writer.
+@input is_array TRUE to close an array, FALSE to close an object.
+@error If the writer has failed, no container is open, the open container is of the other kind, or the text does
+	not fit in a STRING.}*)
+function private_json_writer_close
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc The writer.}*)
+		w: JsonWriter_t;
+	end
+	var_input
+		(*{doc TRUE to close an array, FALSE to close an object.}*)
+		is_array: bool;
+	end
+	if w.failed then
+		eno := false;
+		return;
+	end_if;
+	if (w.depth = 0) or (w.in_array[w.depth] <> is_array) or (private_json_length(w.text) + 1 > STRING_MAX_SIZE) then
+		w.failed := true;
+		eno := false;
+		return;
+	end_if;
+	if is_array then
+		w.text := concat(w.text, ']');
+	else
+		w.text := concat(w.text, '}');
+	end_if;
+	w.depth := w.depth - 1;
+	if w.depth = 0 then
+		w.complete := true;
+	end_if;
+end
+
+(*{doc Internal helper of the JSON writer: the decimal text of a LINT.
+@input value The value.
+@return The text.}*)
+function private_json_lint_text: string[24]
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The value.}*)
+		value: lint;
+	end
+	if value >= lint#0 then
+		private_json_lint_text := private_convert_ulint_text(lint_to_ulint(value));
+	elsif value = lint#-9223372036854775807 - lint#1 then
+		private_json_lint_text := '-9223372036854775808';
+	else
+		private_json_lint_text := concat('-', private_convert_ulint_text(lint_to_ulint(-value)));
+	end_if;
+end
+
+(*{doc Initialize a JSON writer (make it empty).
+@inout w The writer.}*)
+function Json_writerInit
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc The writer.}*)
+		w: JsonWriter_t;
+	end
+	w.text := '';
+	w.depth := 0;
+	w.in_array[0] := false;
+	w.has_item[0] := false;
+	w.complete := false;
+	w.failed := false;
+end
+
+(*{doc Open an object.
+@inout w The writer.
+@input key The key of the object in the enclosing object.
+	It must be empty at the top level and in an array, and not empty in an object.
+	Default value: empty
+@error If the writer has failed, the key does not suit the context, the text does not fit in a STRING, or the
+	nesting would exceed JSON_MAX_DEPTH (16 by default). The writer is then marked as failed.}*)
+function Json_beginObject
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc The writer.}*)
+		w: JsonWriter_t;
+	end
+	var_input
+		(*{doc The key of the object in the enclosing object.}*)
+		key: STRING := '';
+	end
+	var_temp
+		ok: bool;
+	end
+	private_json_writer_put(w := w, key := key, value_text := '{', opens := 1, eno => ok);
+	if not ok then
+		eno := false;
+	end_if;
+end
+
+(*{doc Close the innermost object.
+@inout w The writer.
+@error If the writer has failed, the innermost open container is not an object, or the text does not fit in a
+	STRING. The writer is then marked as failed.}*)
+function Json_endObject
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc The writer.}*)
+		w: JsonWriter_t;
+	end
+	var_temp
+		ok: bool;
+	end
+	private_json_writer_close(w := w, is_array := false, eno => ok);
+	if not ok then
+		eno := false;
+	end_if;
+end
+
+(*{doc Open an array.
+@inout w The writer.
+@input key The key of the array in the enclosing object.
+	It must be empty at the top level and in an array, and not empty in an object.
+	Default value: empty
+@error If the writer has failed, the key does not suit the context, the text does not fit in a STRING, or the
+	nesting would exceed JSON_MAX_DEPTH (16 by default). The writer is then marked as failed.}*)
+function Json_beginArray
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc The writer.}*)
+		w: JsonWriter_t;
+	end
+	var_input
+		(*{doc The key of the array in the enclosing object.}*)
+		key: STRING := '';
+	end
+	var_temp
+		ok: bool;
+	end
+	private_json_writer_put(w := w, key := key, value_text := '[', opens := 2, eno => ok);
+	if not ok then
+		eno := false;
+	end_if;
+end
+
+(*{doc Close the innermost array.
+@inout w The writer.
+@error If the writer has failed, the innermost open container is not an array, or the text does not fit in a
+	STRING. The writer is then marked as failed.}*)
+function Json_endArray
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc The writer.}*)
+		w: JsonWriter_t;
+	end
+	var_temp
+		ok: bool;
+	end
+	private_json_writer_close(w := w, is_array := true, eno => ok);
+	if not ok then
+		eno := false;
+	end_if;
+end
+
+(*{doc Write a string value.
+The quotation mark, the backslash and the control characters are escaped. Non-ASCII characters (UTF-8) are
+written as they are.
+@inout w The writer.
+@input key The key in the enclosing object (empty at the top level and in an array).
+	Default value: empty
+@input value The string.
+@error If the writer has failed, the key does not suit the context, or the text does not fit in a STRING.
+	The writer is then marked as failed.}*)
+function Json_addString
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc The writer.}*)
+		w: JsonWriter_t;
+	end
+	var_input
+		(*{doc The key in the enclosing object.}*)
+		key: STRING := '';
+		(*{doc The string.}*)
+		value: STRING;
+	end
+	var_temp
+		escaped: STRING;
+		ok: bool;
+	end
+	escaped := private_json_escape(txt := value, eno => ok);
+	if (not ok) or (private_json_length(escaped) + 2 > STRING_MAX_SIZE) then
+		w.failed := true;
+		eno := false;
+		return;
+	end_if;
+	private_json_writer_put(w := w, key := key, value_text := concat('"', escaped, '"'), opens := 0, eno => ok);
+	if not ok then
+		eno := false;
+	end_if;
+end
+
+(*{doc Write a DINT value.
+@inout w The writer.
+@input key The key in the enclosing object (empty at the top level and in an array).
+	Default value: empty
+@input value The value.
+@error If the writer has failed, the key does not suit the context, or the text does not fit in a STRING.
+	The writer is then marked as failed.}*)
+function Json_addDint
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc The writer.}*)
+		w: JsonWriter_t;
+	end
+	var_input
+		(*{doc The key in the enclosing object.}*)
+		key: STRING := '';
+		(*{doc The value.}*)
+		value: dint;
+	end
+	var_temp
+		ok: bool;
+	end
+	private_json_writer_put(w := w, key := key, value_text := private_json_lint_text(dint_to_lint(value)), opens := 0, eno => ok);
+	if not ok then
+		eno := false;
+	end_if;
+end
+
+(*{doc Write a LINT value.
+Note that many JSON readers keep numbers as double precision values, which are exact only up to 2^53.
+@inout w The writer.
+@input key The key in the enclosing object (empty at the top level and in an array).
+	Default value: empty
+@input value The value.
+@error If the writer has failed, the key does not suit the context, or the text does not fit in a STRING.
+	The writer is then marked as failed.}*)
+function Json_addLint
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc The writer.}*)
+		w: JsonWriter_t;
+	end
+	var_input
+		(*{doc The key in the enclosing object.}*)
+		key: STRING := '';
+		(*{doc The value.}*)
+		value: lint;
+	end
+	var_temp
+		ok: bool;
+	end
+	private_json_writer_put(w := w, key := key, value_text := private_json_lint_text(value), opens := 0, eno => ok);
+	if not ok then
+		eno := false;
+	end_if;
+end
+
+(*{doc Write an LREAL value.
+The number is written by Convert_lrealToGeneral (for example 0.1, 1.5e-7, 1e+20).
+@inout w The writer.
+@input key The key in the enclosing object (empty at the top level and in an array).
+	Default value: empty
+@input value The value.
+@input digits The number of significant digits (1..15).
+	Default value: 15
+@error If the writer has failed, the key does not suit the context, value is NaN or infinite (JSON cannot represent
+	them), digits is outside 1..15, or the text does not fit in a STRING. The writer is then marked as failed.}*)
+function Json_addLreal
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc The writer.}*)
+		w: JsonWriter_t;
+	end
+	var_input
+		(*{doc The key in the enclosing object.}*)
+		key: STRING := '';
+		(*{doc The value.}*)
+		value: lreal;
+		(*{doc The number of significant digits (1..15).}*)
+		digits: dint := 15;
+	end
+	var_temp
+		number_text: string[32];
+		ok: bool;
+	end
+	number_text := Convert_lrealToGeneral(x := value, digits := digits, eno => ok);
+	if not ok then
+		w.failed := true;
+		eno := false;
+		return;
+	end_if;
+	private_json_writer_put(w := w, key := key, value_text := number_text, opens := 0, eno => ok);
+	if not ok then
+		eno := false;
+	end_if;
+end
+
+(*{doc Write a BOOL value (true or false).
+@inout w The writer.
+@input key The key in the enclosing object (empty at the top level and in an array).
+	Default value: empty
+@input value The value.
+@error If the writer has failed, the key does not suit the context, or the text does not fit in a STRING.
+	The writer is then marked as failed.}*)
+function Json_addBool
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc The writer.}*)
+		w: JsonWriter_t;
+	end
+	var_input
+		(*{doc The key in the enclosing object.}*)
+		key: STRING := '';
+		(*{doc The value.}*)
+		value: bool;
+	end
+	var_temp
+		ok: bool;
+	end
+	if value then
+		private_json_writer_put(w := w, key := key, value_text := 'true', opens := 0, eno => ok);
+	else
+		private_json_writer_put(w := w, key := key, value_text := 'false', opens := 0, eno => ok);
+	end_if;
+	if not ok then
+		eno := false;
+	end_if;
+end
+
+(*{doc Write null.
+@inout w The writer.
+@input key The key in the enclosing object (empty at the top level and in an array).
+	Default value: empty
+@error If the writer has failed, the key does not suit the context, or the text does not fit in a STRING.
+	The writer is then marked as failed.}*)
+function Json_addNull
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc The writer.}*)
+		w: JsonWriter_t;
+	end
+	var_input
+		(*{doc The key in the enclosing object.}*)
+		key: STRING := '';
+	end
+	var_temp
+		ok: bool;
+	end
+	private_json_writer_put(w := w, key := key, value_text := 'null', opens := 0, eno => ok);
+	if not ok then
+		eno := false;
+	end_if;
+end
+
+(*{doc Get the JSON text of a writer.
+@inout w The writer.
+@return The JSON text.
+@error If the writer has failed, nothing was written, or an object or an array is still open.}*)
+function Json_writerText: STRING
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc The writer.}*)
+		w: JsonWriter_t;
+	end
+	if w.failed or (w.depth <> 0) or not w.complete then
+		eno := false;
+		return;
+	end_if;
+	Json_writerText := w.text;
+end
+
+{#endif}

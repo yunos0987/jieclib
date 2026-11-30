@@ -1,0 +1,419 @@
+(*
+ * $ cd <JiecLib Project Root>
+ * $ jiecc ./test/json/test_reader.iec -I. -I./src -I./vendor/jiecunit -D_TEST_ -o ./test/json/test_reader.xml -t omron
+ *)
+{#include <jiecunit.iec>}
+{#include <json/json.iec>}
+
+{#ifdef _TEST_}
+DEFINE_CONFIGURATION(
+	_JIEC_TESTNAMES_LIST_(
+		test_json_exists,
+		test_json_getString,
+		test_json_getNumbers,
+		test_json_getBool_isNull,
+		test_json_count,
+		test_json_getRaw,
+		test_json_validate,
+		test_json_round_trip
+	)
+)
+{#endif}
+
+// The document used by the tests below (14 members).
+function test_json_document: STRING
+	var_temp
+		doc: STRING;
+	end
+	doc := '{ "name": "line \"A\"", "count": -42, "big": 9007199254740993,$N';
+	doc := concat(doc, '$T"temp": 2.15e1, "ok": true, "off": false, "note": null,$N');
+	doc := concat(doc, '$T"values": [1, 0.1, {"id": "x"}], "empty": [ ], "obj": {},$N');
+	doc := concat(doc, '$T"dup": 1, "dup": 2, "esc\u0041": 5, "utf": "あ\u0041" }');
+	test_json_document := doc;
+end
+
+TEST_S(test_json_exists)
+	var
+		doc: STRING;
+		found, ok: bool;
+	end
+	doc := test_json_document();
+	// Fact: Paths to existing values, including the whole text, are found.
+		// Act/Assert
+	found := Json_exists(txt := doc, path := '', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_TRUE(found);
+	found := Json_exists(txt := doc, path := 'name', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_TRUE(found);
+	found := Json_exists(txt := doc, path := 'values[2].id', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_TRUE(found);
+
+	// Fact: Missing keys, indexes out of range and containers of the other kind are not found, without an error.
+		// Act/Assert
+	found := Json_exists(txt := doc, path := 'missing', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_FALSE(found);
+	found := Json_exists(txt := doc, path := 'values[3]', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_FALSE(found);
+	found := Json_exists(txt := doc, path := 'empty[0]', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_FALSE(found);
+	found := Json_exists(txt := doc, path := 'name[0]', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_FALSE(found);
+	found := Json_exists(txt := doc, path := 'values.x', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_FALSE(found);
+	found := Json_exists(txt := '', path := '', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_FALSE(found);
+
+	// Fact: Malformed paths are errors.
+		// Act/Assert
+	found := Json_exists(txt := doc, path := '.name', eno => ok);
+	EXPECT_FALSE(ok);
+	found := Json_exists(txt := doc, path := 'obj..a', eno => ok);
+	EXPECT_FALSE(ok);
+	found := Json_exists(txt := doc, path := 'values[', eno => ok);
+	EXPECT_FALSE(ok);
+	found := Json_exists(txt := doc, path := 'values[x]', eno => ok);
+	EXPECT_FALSE(ok);
+	found := Json_exists(txt := doc, path := 'values[2]id', eno => ok);
+	EXPECT_FALSE(ok);
+	found := Json_exists(txt := doc, path := 'values.[0]', eno => ok);
+	EXPECT_FALSE(ok);
+	found := Json_exists(txt := doc, path := 'name]', eno => ok);
+	EXPECT_FALSE(ok);
+	found := Json_exists(txt := doc, path := 'name.', eno => ok);
+	EXPECT_FALSE(ok);
+
+	// Fact: Invalid JSON on the way to the value is an error.
+		// Act/Assert
+	found := Json_exists(txt := '{"x": [1,, 2], "a": 1}', path := 'a', eno => ok);
+	EXPECT_FALSE(ok);
+
+	// Fact: The value itself is checked too.
+		// Act/Assert
+	found := Json_exists(txt := 'garbage', path := '', eno => ok);
+	EXPECT_FALSE(ok);
+	found := Json_exists(txt := '{"a": xx}', path := 'a', eno => ok);
+	EXPECT_FALSE(ok);
+
+	// Fact: A key before the value with an escape that cannot be decoded (U+00E9, U+0000) is skipped, not an error.
+		// Act/Assert
+	found := Json_exists(txt := '{"caf\u00e9": 1, "a\u0000": 2, "a": 3}', path := 'a', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_TRUE(found);
+	found := Json_exists(txt := '{"caf\u00e9": 1}', path := 'caf', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_FALSE(found);
+END_TEST_S
+
+TEST_S(test_json_getString)
+	var
+		doc: STRING;
+		value: STRING;
+		ok: bool;
+	end
+	doc := test_json_document();
+	// Fact: String values are decoded.
+		// Act/Assert
+	value := Json_getString(txt := doc, path := 'name', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_STRING('line "A"', value);
+	value := Json_getString(txt := doc, path := 'values[2].id', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_STRING('x', value);
+
+	// Fact: Non-ASCII characters are returned as they are, and A is decoded.
+		// Act/Assert
+	value := Json_getString(txt := doc, path := 'utf', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_STRING('あA', value);
+
+	// Fact: Escaped control characters are decoded.
+		// Act/Assert
+	value := Json_getString(txt := '["a\tb\nc\\d\/e\u001F"]', path := '[0]', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_STRING('a$09b$0Ac\d/e$1F', value);
+
+	// Fact: A value that is not a string, a missing value, and \u beyond U+007F are errors.
+		// Act/Assert
+	value := Json_getString(txt := doc, path := 'count', eno => ok);
+	EXPECT_FALSE(ok);
+	value := Json_getString(txt := doc, path := 'missing', eno => ok);
+	EXPECT_FALSE(ok);
+	value := Json_getString(txt := '{"a": "\u00e9"}', path := 'a', eno => ok);
+	EXPECT_FALSE(ok);
+	value := Json_getString(txt := '{"a": "x', path := 'a', eno => ok);
+	EXPECT_FALSE(ok);
+END_TEST_S
+
+TEST_S(test_json_getNumbers)
+	var
+		doc: STRING;
+		value_dint: dint;
+		value_lint: lint;
+		value_lreal: lreal;
+		ok: bool;
+	end
+	doc := test_json_document();
+	// Fact: Integers are read as DINT and LINT.
+		// Act/Assert
+	value_dint := Json_getDint(txt := doc, path := 'count', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_INT32(-42, value_dint);
+	value_lint := Json_getLint(txt := doc, path := 'big', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LINT(lint#9007199254740993, value_lint);
+
+	// Fact: The first of duplicated keys is used, and escaped keys are compared after decoding.
+		// Act/Assert
+	value_dint := Json_getDint(txt := doc, path := 'dup', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_INT32(1, value_dint);
+	value_dint := Json_getDint(txt := doc, path := 'escA', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_INT32(5, value_dint);
+
+	// Fact: A number with a fraction or an exponent, or outside the range, is not an integer.
+		// Act/Assert
+	value_dint := Json_getDint(txt := doc, path := 'temp', eno => ok);
+	EXPECT_FALSE(ok);
+	value_dint := Json_getDint(txt := doc, path := 'big', eno => ok);
+	EXPECT_FALSE(ok);
+	value_lint := Json_getLint(txt := '[1e2]', path := '[0]', eno => ok);
+	EXPECT_FALSE(ok);
+
+	// Fact: Any number is read as LREAL.
+		// Act/Assert
+	value_lreal := Json_getLreal(txt := doc, path := 'temp', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LREAL(21.5, value_lreal);
+	value_lreal := Json_getLreal(txt := doc, path := 'count', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LREAL(-42.0, value_lreal);
+	value_lreal := Json_getLreal(txt := doc, path := 'values[1]', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LREAL(0.1, value_lreal);
+
+	// Fact: Numbers that JSON does not allow, and values that are not numbers, are errors.
+		// Act/Assert
+	value_dint := Json_getDint(txt := '{"a": 01}', path := 'a', eno => ok);
+	EXPECT_FALSE(ok);
+	value_dint := Json_getDint(txt := '{"a": 1_000}', path := 'a', eno => ok);
+	EXPECT_FALSE(ok);
+	value_dint := Json_getDint(txt := '{"a": +1}', path := 'a', eno => ok);
+	EXPECT_FALSE(ok);
+	value_lreal := Json_getLreal(txt := '{"a": .5}', path := 'a', eno => ok);
+	EXPECT_FALSE(ok);
+	value_lreal := Json_getLreal(txt := '{"a": 1.}', path := 'a', eno => ok);
+	EXPECT_FALSE(ok);
+	value_lreal := Json_getLreal(txt := doc, path := 'name', eno => ok);
+	EXPECT_FALSE(ok);
+	value_lreal := Json_getLreal(txt := '[1e999]', path := '[0]', eno => ok);
+	EXPECT_FALSE(ok);
+
+	// Fact: Paths can start with an index, and indexes can follow each other.
+		// Act/Assert
+	value_dint := Json_getDint(txt := '[10, [20, 30]]', path := '[1][1]', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_INT32(30, value_dint);
+END_TEST_S
+
+TEST_S(test_json_getBool_isNull)
+	var
+		doc: STRING;
+		value, ok: bool;
+	end
+	doc := test_json_document();
+	// Fact: true and false are read.
+		// Act/Assert
+	value := Json_getBool(txt := doc, path := 'ok', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_TRUE(value);
+	value := Json_getBool(txt := doc, path := 'off', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_FALSE(value);
+
+	// Fact: Other values are not booleans.
+		// Act/Assert
+	value := Json_getBool(txt := doc, path := 'note', eno => ok);
+	EXPECT_FALSE(ok);
+	value := Json_getBool(txt := doc, path := 'count', eno => ok);
+	EXPECT_FALSE(ok);
+
+	// Fact: null is told from other values, and a missing value is an error.
+		// Act/Assert
+	value := Json_isNull(txt := doc, path := 'note', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_TRUE(value);
+	value := Json_isNull(txt := doc, path := 'ok', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_FALSE(value);
+	value := Json_isNull(txt := doc, path := 'missing', eno => ok);
+	EXPECT_FALSE(ok);
+
+	// Fact: An invalid value is an error, not a value other than null.
+		// Act/Assert
+	value := Json_isNull(txt := '{"a": nul}', path := 'a', eno => ok);
+	EXPECT_FALSE(ok);
+END_TEST_S
+
+TEST_S(test_json_count)
+	var
+		doc: STRING;
+		count: dint;
+		ok: bool;
+	end
+	doc := test_json_document();
+	// Fact: The elements of arrays and the members of objects are counted.
+		// Act/Assert
+	count := Json_count(txt := doc, path := 'values', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_INT32(3, count);
+	count := Json_count(txt := doc, path := '', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_INT32(14, count);
+	count := Json_count(txt := doc, path := 'values[2]', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_INT32(1, count);
+
+	// Fact: Empty arrays and objects have no element.
+		// Act/Assert
+	count := Json_count(txt := doc, path := 'empty', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_INT32(0, count);
+	count := Json_count(txt := doc, path := 'obj', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_INT32(0, count);
+
+	// Fact: A value that is neither an array nor an object, and an invalid container, are errors.
+		// Act/Assert
+	count := Json_count(txt := doc, path := 'name', eno => ok);
+	EXPECT_FALSE(ok);
+	count := Json_count(txt := '[1, 2,]', path := '', eno => ok);
+	EXPECT_FALSE(ok);
+END_TEST_S
+
+TEST_S(test_json_getRaw)
+	var
+		doc: STRING;
+		raw: STRING;
+		value: STRING;
+		ok: bool;
+	end
+	doc := test_json_document();
+	// Fact: The JSON text of a value is returned as it is.
+		// Act/Assert
+	raw := Json_getRaw(txt := doc, path := 'values', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_STRING('[1, 0.1, {"id": "x"}]', raw);
+	raw := Json_getRaw(txt := doc, path := 'name', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_STRING('"line \"A\""', raw);
+	raw := Json_getRaw(txt := ' [1] ', path := '', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_STRING('[1]', raw);
+
+	// Fact: The returned text can be read again.
+		// Arrange
+	raw := Json_getRaw(txt := doc, path := 'values[2]', eno => ok);
+	EXPECT_TRUE(ok);
+		// Act
+	value := Json_getString(txt := raw, path := 'id', eno => ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_STRING('x', value);
+
+	// Fact: An invalid value is an error.
+		// Act/Assert
+	raw := Json_getRaw(txt := '{"a": [1, }', path := 'a', eno => ok);
+	EXPECT_FALSE(ok);
+END_TEST_S
+
+TEST_S(test_json_validate)
+	var
+		nested: STRING;
+		i: dint;
+	end
+	// Fact: Valid JSON texts of every kind are accepted.
+		// Act/Assert
+	EXPECT_TRUE(Json_validate(test_json_document()));
+	EXPECT_TRUE(Json_validate('{}'));
+	EXPECT_TRUE(Json_validate(' [ ] '));
+	EXPECT_TRUE(Json_validate('"x"'));
+	EXPECT_TRUE(Json_validate('0'));
+	EXPECT_TRUE(Json_validate('-0.5e+10'));
+	EXPECT_TRUE(Json_validate('true'));
+	EXPECT_TRUE(Json_validate('false'));
+	EXPECT_TRUE(Json_validate('null'));
+	EXPECT_TRUE(Json_validate('{"a":[1,{"b":null}],"c":"\u00e9\/"}'));
+
+	// Fact: Texts that break the grammar of RFC 8259 are rejected.
+		// Act/Assert
+	EXPECT_FALSE(Json_validate(''));
+	EXPECT_FALSE(Json_validate('   '));
+	EXPECT_FALSE(Json_validate('{'));
+	EXPECT_FALSE(Json_validate('{"a":1,}'));
+	EXPECT_FALSE(Json_validate('[1,]'));
+	EXPECT_FALSE(Json_validate('[1 2]'));
+	EXPECT_FALSE(Json_validate('[1}'));
+	EXPECT_FALSE(Json_validate('01'));
+	EXPECT_FALSE(Json_validate('+1'));
+	EXPECT_FALSE(Json_validate('.5'));
+	EXPECT_FALSE(Json_validate('1.'));
+	EXPECT_FALSE(Json_validate('1e'));
+	EXPECT_FALSE(Json_validate('1_000'));
+	EXPECT_FALSE(Json_validate('NaN'));
+	EXPECT_FALSE(Json_validate('{$27a$27:1}'));
+	EXPECT_FALSE(Json_validate('{"a"}'));
+	EXPECT_FALSE(Json_validate('{a:1}'));
+	EXPECT_FALSE(Json_validate('"abc'));
+	EXPECT_FALSE(Json_validate('"a$0Ab"'));
+	EXPECT_FALSE(Json_validate('"\x"'));
+	EXPECT_FALSE(Json_validate('"\u12G4"'));
+	EXPECT_FALSE(Json_validate('[1] 2'));
+	EXPECT_FALSE(Json_validate('tru'));
+	EXPECT_FALSE(Json_validate('nulls'));
+
+	// Fact: Containers can be nested JSON_MAX_DEPTH deep, and one more level is rejected.
+		// Arrange
+	nested := '';
+	for i := 1 to JSON_MAX_DEPTH by 1 do
+		nested := concat('[', nested, ']');
+	end_for;
+		// Act/Assert
+	EXPECT_TRUE(Json_validate(nested));
+	EXPECT_FALSE(Json_validate(concat('[', nested, ']')));
+END_TEST_S
+
+TEST_S(test_json_round_trip)
+	var
+		w: JsonWriter_t;
+		text: STRING;
+		ok: bool;
+	end
+	// Fact: A text made by the writer is valid and its values are read back.
+		// Arrange
+	Json_writerInit(w := w);
+	Json_beginObject(w := w);
+	Json_addString(w := w, key := 'unit', value := 'mm "x"');
+	Json_beginArray(w := w, key := 'data');
+	Json_addLreal(w := w, value := 1.25);
+	Json_addLreal(w := w, value := -6.02214076e23);
+	Json_endArray(w := w);
+	Json_endObject(w := w);
+		// Act
+	text := Json_writerText(w := w, eno => ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_TRUE(Json_validate(text));
+	EXPECT_EQ_STRING('mm "x"', Json_getString(txt := text, path := 'unit'));
+	EXPECT_EQ_LREAL(1.25, Json_getLreal(txt := text, path := 'data[0]'));
+	EXPECT_NEAR_REL(-6.02214076e23, Json_getLreal(txt := text, path := 'data[1]'), 1.0e-15);
+	EXPECT_EQ_INT32(2, Json_count(txt := text, path := 'data'));
+END_TEST_S
