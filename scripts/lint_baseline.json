@@ -1049,7 +1049,6 @@
   ],
   "test-fact": [
     "test/encoding/test_base64.iec: test_base64encode",
-    "test/encoding/test_hex.iec: test_hexdecode",
     "test/encoding/test_hex.iec: test_hexencode",
     "test/encoding/test_percent.iec: test_percentdecode",
     "test/encoding/test_percent.iec: test_percentencode",

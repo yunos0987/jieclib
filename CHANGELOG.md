@@ -10,6 +10,7 @@
 - `Stats_quantile`・`Stats_quantiles`（`src/stats/sequences/quantile.iec`）、`Stats_rankdata`（`src/stats/sequences/rank.iec`）、`Stats_select_kth`（`src/stats/sequences/sort_select.iec`）で、`n` が -1 より小さいときをエラーにしました。これまでは、-1 と同じく全要素を使っていました（doc では、全要素は -1 だけでした）。`src/stats/descriptive/` の関数（`Stats_mean` など）の `n` は変えていません。
 - `src/linalg/` の `Matrix_inverse`・`Matrix_solve_gaussian`・`Matrix_lu_decompose`・`Matrix_cholesky_decompose`・`Matrix_qr_decompose`・`Matrix_determinant`・`Matrix_solve_iterative` で、特異（0 に近いピボット・対角要素・列のノルム）の判定を、絶対値の 1e-15 から、行列の要素の絶対値の最大（QR は、その列のもとのノルム）の n × 2.22e-16 倍（丸め誤差の大きさ）にしました。これまでは、要素の小さい正則な行列（`diag(2e-16, 4e-16)` など）を特異としてエラー（行列式は 0）にし、要素の大きい、丸め誤差の範囲で特異な行列（`[[1e10, 1e10], [1e10, 1.0000000000000002e10]]` など）を、エラーにせず誤差だらけの結果を返していました。要素の大きさの比が約 1e15 を超える行列（`diag(1e10, 1e-10)` など）も、新たに特異になります。
 - `Matrix_eigenvector_compute`（`src/linalg/eigenvalue/eigenvector.iec`）で、0 とみなすピボットを、絶対値の 1e-12 以下から、a − λI の要素の絶対値の最大の 1e-10 倍以下にしました。これまでは、要素の小さい行列で誤った固有ベクトルを `eno = true` で返し（`diag(2e-13, 1e-13)` と λ = 2e-13 で 2 番目の単位ベクトル）、要素の大きい行列では、`Matrix_eigenvalue_compute` で求めた固有値をエラーにしていました（要素が 1e6 程度の 4 × 4 の行列で、4 つのうち 2 つ）。
+- `rle_encode`（`src/compress/rle.iec`）で、`length` が -1 より小さいとき、`offset` が `dat` の末尾より後ろのとき（`length` が既定の -1 や 0 のときも）をエラーにしました。これまでは、エラーにせず 0 を返していました（doc では範囲外はエラーでした）。`offset` が `dat` の末尾ちょうどで `length` が -1 のときは、空の入力として 0 を返します。
 - `Matrix_solve_least_squares`（`src/linalg/solve/least_squares.iec`）を、正規行列 aᵀa を Jacobi 法で対角化して解を組み立てる方法（最小ノルム解 pinv(a) b）に作り直しました。これまでは、階数の判定が絶対値の 1e-15 で、階数が落ちたときは対角に 1e-7 を足して解いていたので、要素の小さい行列で誤った解を `eno = true` で返していました（a = [[1e-8], [2e-8]]、b = [1e-8, 2e-8] で、解 1 に対して約 5e-9）。aᵀa の固有値が最大の 10 × (m + n) × 2.22e-16 倍以下の方向は 0 とみなします（小さい行列では、特異値が最大の約 1e-7 倍以下）。a・b の NaN・無限大と、解のあふれをエラーにし、「法方程式が不整合」のエラーはなくしました（起きないためです）。列より行の少ない a も、最小ノルム解を返します。
 
 ### 追加 / Added
@@ -22,6 +23,7 @@
 
 ### 修正 / Fixed
 
+- `rle_encode`・`rle_decode`・`huffman_encode`・`huffman_decode`（`src/compress/`）、`hexdecode`（`src/encoding/hex.iec`）、`bitset_extract`・`bitset_insert`（`src/bitset/bitset.iec`）の範囲の検査を、`i0 + offset + length` や `pos + width` を作らない形にしました（`offset > i1 - i0 + 1 - length` など。`src/bytes/` と同じ書き方です）。これまでは、DINT の最大に近い `offset`・`length`・`dst_offset`・`pos`・`width`（`2147483647` など）で和があふれて負になり、検査を通って配列の範囲の外を読み書きしていました（bitset の 2 つは、`width` が大きいと約 21 億回のループになりました）。
 - `src/vector/dot.iec` の `Vector_angle_from_cross_product`、`src/linalg/` の `Matrix_eigenvalue_compute`・SVD・行列のノルム（`svd.iec`・`eigenvalue.iec`・`properties.iec`）で、NaN・無限大の判定の上限を `1.7e308` から LREAL の最大値（`1.7976931348623157e308`）にしました。これまでは、1.7e308 より大きい有限の値（入力と結果）もエラーにしていました。
 - `src/random/int_in_range_template.iec` の `<接頭辞>_nextIntInRange` で、負の DINT を `dint_to_dword` に、最上位ビットの立った DWORD を `dword_to_dint` に渡すのをやめ、LINT の数値の演算で計算するようにしました。ビットをそのまま移さず、数値として変換するターゲットでも、範囲の中の値を返します。jier での結果は変わりません。
 

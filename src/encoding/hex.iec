@@ -131,7 +131,8 @@ function hexdecode: dint
 	need_count := l / 2;
 	i0 := lower_bound(dat, 1);
 	i1 := upper_bound(dat, 1);
-	if (offset < 0) or ((i0 + offset + need_count - 1) > i1) then
+	// Written without i0 + offset so that a large offset cannot overflow.
+	if (offset < 0) or (need_count > i1 - i0 + 1 - offset) then
 		eno := false;
 		return;
 	end_if;

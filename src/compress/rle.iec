@@ -20,8 +20,10 @@ Output packet format:
 @in_out dst Destination byte array for compressed output.
 @input dst_offset Start offset in dst.
   Default value: 0
-@return Number of bytes written to dst.
-@error If offset/length is out of dat bounds, or dst is too small.}*)
+@return Number of bytes written to dst. It is 0 for an empty input (length is 0, or length is -1 with
+  offset at the end of dat); dst is then not checked.
+@error If offset is negative or past the end of dat, length is below -1, the length bytes from offset
+  do not fit in dat, dst_offset is outside dst, or dst is too small.}*)
 function rle_encode: dint
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -48,8 +50,13 @@ function rle_encode: dint
 	i0_out := lower_bound(dst, 1);
 	i1_out := upper_bound(dst, 1);
 
-	// Validate input range
-	if (offset < 0) then
+	// Validate input range.
+	// Written without i0_in + offset so that a large offset or length cannot overflow.
+	if (offset < 0) or (length < -1) or (offset > i1_in - i0_in + 1) then
+		eno := false;
+		return;
+	end_if;
+	if length > i1_in - i0_in + 1 - offset then
 		eno := false;
 		return;
 	end_if;
@@ -57,19 +64,16 @@ function rle_encode: dint
 	if length = -1 then
 		end_in := i1_in;
 	else
-		if length = 0 then
-			rle_encode := 0;
-			return;
-		end_if;
 		end_in := in_idx + length - 1;
 	end_if;
-	if (in_idx < i0_in) or (end_in > i1_in) then
-		eno := false;
+	// An empty input (length = 0, or length = -1 with offset at the end of dat).
+	if end_in < in_idx then
+		rle_encode := 0;
 		return;
 	end_if;
 
 	// Validate output range
-	if (dst_offset < 0) or (i0_out + dst_offset > i1_out) then
+	if (dst_offset < 0) or (dst_offset > i1_out - i0_out) then
 		eno := false;
 		return;
 	end_if;
@@ -141,7 +145,8 @@ end
 @input dst_offset Start offset in dst.
   Default value: 0
 @return Number of bytes written to dst.
-@error If the compressed data is malformed, or dst is too small.}*)
+@error If offset or length is negative, the length bytes from offset do not fit in dat, dst_offset is outside dst,
+  the compressed data is malformed (it ends inside a packet), or dst is too small.}*)
 function rle_decode: dint
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -171,11 +176,12 @@ function rle_decode: dint
 		eno := false;
 		return;
 	end_if;
-	if (offset < 0) or (i0_in + offset + length - 1 > i1_in) then
+	// Written without i0_in + offset so that a large offset or length cannot overflow.
+	if (offset < 0) or (offset > i1_in - i0_in + 1 - length) then
 		eno := false;
 		return;
 	end_if;
-	if (dst_offset < 0) or (i0_out + dst_offset > i1_out) then
+	if (dst_offset < 0) or (dst_offset > i1_out - i0_out) then
 		eno := false;
 		return;
 	end_if;

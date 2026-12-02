@@ -9,7 +9,8 @@
 DEFINE_CONFIGURATION(
 	_JIEC_TESTNAMES_LIST_(
 		test_huffman_encode,
-		test_huffman_decode
+		test_huffman_decode,
+		test_huffman_bounds
 	)
 )
 {#endif}
@@ -234,4 +235,48 @@ TEST_S(test_huffman_decode)
 		// Assert
 	EXPECT_TRUE(ok);
 	EXPECT_EQ_INT32(8, nn_decoded);
+END_TEST_S
+
+TEST_S(test_huffman_bounds)
+	var
+		src: array[0..7] of byte := [1, 1, 1, 2, 2, 3, 4, 5];
+		encoded: array[0..511] of byte;
+		decoded: array[0..15] of byte;
+		nn_enc, nn: dint;
+		ok: bool;
+	end
+	// Fact: huffman_encode rejects a dst_offset near the largest DINT (i0 + dst_offset + 259 overflowed and passed the check).
+		// Act / Assert
+	nn := huffman_encode(dat:=src, dst:=encoded, dst_offset:=2147483647, eno=>ok);
+	EXPECT_FALSE(ok);
+	nn := huffman_encode(dat:=src, dst:=encoded, dst_offset:=2147483600, eno=>ok);
+	EXPECT_FALSE(ok);
+
+	// Fact: huffman_encode rejects a dst_offset that leaves fewer than the 260 bytes of the header.
+		// Act / Assert: 512 - 253 = 259 bytes are left.
+	nn := huffman_encode(dat:=src, dst:=encoded, dst_offset:=253, eno=>ok);
+	EXPECT_FALSE(ok);
+
+	// Fact: huffman_decode rejects an offset, length or dst_offset near the largest DINT.
+		// Arrange
+	nn_enc := huffman_encode(dat:=src, dst:=encoded, eno=>ok);
+	EXPECT_TRUE(ok);
+		// Act / Assert
+	nn := huffman_decode(dat:=encoded, dst:=decoded, offset:=2147483647, length:=nn_enc, eno=>ok);
+	EXPECT_FALSE(ok);
+	nn := huffman_decode(dat:=encoded, dst:=decoded, offset:=1, length:=2147483647, eno=>ok);
+	EXPECT_FALSE(ok);
+	nn := huffman_decode(dat:=encoded, dst:=decoded, length:=nn_enc, dst_offset:=2147483647, eno=>ok);
+	EXPECT_FALSE(ok);
+	nn := huffman_decode(dat:=encoded, dst:=decoded, length:=nn_enc, dst_offset:=16, eno=>ok);
+	EXPECT_FALSE(ok);
+
+	// Fact: huffman_decode still decodes from a dst_offset inside dst.
+		// Act
+	nn := huffman_decode(dat:=encoded, dst:=decoded, length:=nn_enc, dst_offset:=8, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_INT32(8, nn);
+	EXPECT_EQ_BYTE(byte#16#01, decoded[8]);
+	EXPECT_EQ_BYTE(byte#16#05, decoded[15]);
 END_TEST_S
