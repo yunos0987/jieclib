@@ -246,9 +246,12 @@ ln(Gamma(x)) = ln(pi) - ln(sin(pi * x)) - ln(Gamma(1 - x)); where
 sin(pi * x) is below 1e-15 (x below 3.2e-16), it uses
 ln(Gamma(x)) = -ln(x) - ln(Gamma(1 - x)) instead, because sin(pi * x) equals
 pi * x to the precision of LREAL there, and pi * x would lose digits when it
-is a subnormal LREAL. The result is finite for every positive LREAL, including
-the subnormal ones (lgamma(4.9e-324) = 744.44). lgamma(1) and lgamma(2) are
-exactly 0.
+is a subnormal LREAL. The result is finite for every positive LREAL up to
+2.5599e305, including the subnormal ones (lgamma(4.9e-324) = 744.44).
+lgamma(1) and lgamma(2) are exactly 0. Above 2.5599e305 the result is an
+error, because ln(Gamma(x)) is larger than the largest LREAL from about
+2.55998e305. Above 1e300, (z + 0.5) * (ln(base) - 1) - 7 is computed instead
+of (z + 0.5) * ln(base) - base, which would overflow first.
 Precision (measured on jier against 130-digit reference values, for x from
 4.9e-324 to 1e300): the relative error is below 1e-15 for x below 0.5 and
 above 10, and the absolute error is below 1e-14 from 0.5 to 10 (where
@@ -257,7 +260,7 @@ checked on jier only; they depend on the support of subnormal LREAL values on
 the target (with subnormal values flushed to 0, ln(x) is not finite).
 @input x Input value (x > 0).
 @return ln(Gamma(x)). 0 on an error.
-@error x <= 0.}*)
+@error x <= 0, or x > 2.5599e305 (the result does not fit in an LREAL).}*)
 function Stats_lgamma: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
@@ -270,7 +273,7 @@ function Stats_lgamma: lreal
 		g, c0, c1, c2, c3, c4, c5, c6: lreal;
 		coef7, coef8: lreal;
 	end
-		if x <= 0.0 then
+		if (x <= 0.0) or (x > 2.5599e305) then
 			eno := false;
 			Stats_lgamma := 0.0;
 			return;
@@ -326,6 +329,12 @@ function Stats_lgamma: lreal
 			+ coef7/(z+7.0) + coef8/(z+8.0);
 		base := z + g + 0.5;
 
+		if x > 1.0e300 then
+			// base = (z + 0.5) + 7, so (z + 0.5) * ln(base) - base = (z + 0.5) * (ln(base) - 1) - 7.
+			// (z + 0.5) * ln(base) alone overflows from x = 2.5563e305.
+			Stats_lgamma := ln(sqrt(2.0 * pi)) + (z + 0.5) * (ln(base) - 1.0) - 7.0 + ln(sum_val);
+			return;
+		end_if;
 		Stats_lgamma := ln(sqrt(2.0 * pi)) + (z + 0.5) * ln(base) - base + ln(sum_val);
 end
 
