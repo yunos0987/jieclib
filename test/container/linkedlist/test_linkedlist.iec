@@ -17,6 +17,7 @@ DEFINE_CONFIGURATION(
 		test_linkedlist_dint_pop,
 		test_linkedlist_dint_popleft,
 		test_linkedlist_dint_insert,
+		test_linkedlist_dint_insert_middle,
 		test_linkedlist_dint_get,
 		test_linkedlist_dint_set,
 		test_linkedlist_dint_remove,
@@ -316,6 +317,70 @@ TEST_S(test_linkedlist_dint_insert)
 	EXPECT_FALSE(LinkedList_dint_insert(xs_insert_capacity, LinkedList_dint_len(xs_insert_capacity), 99));
 		// Assert
 	EXPECT_EQ_INT32(8, LinkedList_dint_len(xs_insert_capacity));
+END_TEST_S
+
+TEST_S(test_linkedlist_dint_insert_middle)
+	var
+		result_eno: bool;
+		xs: LinkedList_dint_t;
+		expected: array[0..6] of dint := [10, 15, 20, 30, 35, 40, 50];
+		idx: dint;
+		value: dint;
+	end
+	// Fact: insert into the first half walks from the head, and into the second half walks from the tail;
+	// both keep the next and prev links of the neighbors.
+		// Arrange
+	LinkedList_dint_init(xs);
+	ASSERT_TRUE(LinkedList_dint_append(xs, 10));
+	ASSERT_TRUE(LinkedList_dint_append(xs, 20));
+	ASSERT_TRUE(LinkedList_dint_append(xs, 30));
+	ASSERT_TRUE(LinkedList_dint_append(xs, 40));
+	ASSERT_TRUE(LinkedList_dint_append(xs, 50));
+		// Act: index 1 of 5 (1 * 2 < 5: from the head), then index 4 of 6 (from the tail).
+	ASSERT_TRUE(LinkedList_dint_insert(xs, 1, 15));
+	ASSERT_TRUE(LinkedList_dint_insert(xs, 4, 35));
+		// Assert: the order from the head.
+	EXPECT_EQ_INT32(7, LinkedList_dint_len(xs));
+	for idx := 0 to 6 by 1 do
+		LinkedList_dint_get(self:=xs, index:=idx, item:=value, eno=>result_eno);
+		EXPECT_TRUE(result_eno);
+		EXPECT_EQ_INT32(expected[idx], value);
+	end_for;
+		// Assert: the order from the tail (pop follows the prev links).
+	for idx := 6 to 0 by -1 do
+		EXPECT_TRUE(LinkedList_dint_pop(self:=xs, item=>value));
+		EXPECT_EQ_INT32(expected[idx], value);
+	end_for;
+	EXPECT_EQ_INT32(0, LinkedList_dint_len(xs));
+
+	// Fact: insert reuses the node of a removed element, and the list stays consistent.
+		// Arrange: [10, 20, 30, 40], then remove 20 (its node goes to the free list).
+	LinkedList_dint_init(xs);
+	ASSERT_TRUE(LinkedList_dint_append(xs, 10));
+	ASSERT_TRUE(LinkedList_dint_append(xs, 20));
+	ASSERT_TRUE(LinkedList_dint_append(xs, 30));
+	ASSERT_TRUE(LinkedList_dint_append(xs, 40));
+	ASSERT_TRUE(LinkedList_dint_remove(self:=xs, index:=1, item=>value));
+	EXPECT_EQ_INT32(20, value);
+		// Act: insert at index 2 of 3 (from the tail), then at index 1 of 4 (from the head).
+	ASSERT_TRUE(LinkedList_dint_insert(xs, 2, 35));
+	ASSERT_TRUE(LinkedList_dint_insert(xs, 1, 15));
+		// Assert: [10, 15, 30, 35, 40] from the head and from the tail.
+	EXPECT_EQ_INT32(5, LinkedList_dint_len(xs));
+	LinkedList_dint_get(self:=xs, index:=1, item:=value, eno=>result_eno);
+	EXPECT_EQ_INT32(15, value);
+	LinkedList_dint_get(self:=xs, index:=3, item:=value, eno=>result_eno);
+	EXPECT_EQ_INT32(35, value);
+	EXPECT_TRUE(LinkedList_dint_popleft(self:=xs, item=>value));
+	EXPECT_EQ_INT32(10, value);
+	EXPECT_TRUE(LinkedList_dint_popleft(self:=xs, item=>value));
+	EXPECT_EQ_INT32(15, value);
+	EXPECT_TRUE(LinkedList_dint_pop(self:=xs, item=>value));
+	EXPECT_EQ_INT32(40, value);
+	EXPECT_TRUE(LinkedList_dint_pop(self:=xs, item=>value));
+	EXPECT_EQ_INT32(35, value);
+	EXPECT_TRUE(LinkedList_dint_pop(self:=xs, item=>value));
+	EXPECT_EQ_INT32(30, value);
 END_TEST_S
 
 TEST_S(test_linkedlist_dint_get)
