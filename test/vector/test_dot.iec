@@ -391,6 +391,8 @@ TEST_S(test_vector_angle_from_cross_product)
 		b_huge: array[0..2] of lreal := [-1.0e160, 1.0e160, 0.0];
 		a_tiny: array[0..2] of lreal := [1.0e-200, 0.0, 0.0];
 		b_tiny: array[0..2] of lreal := [1.0e-200, 1.0e-200, 0.0];
+		a_max: array[0..2] of lreal := [1.7976931348623157e308, 0.0, 0.0];
+		b_max: array[0..2] of lreal := [0.0, 1.75e308, 0.0];
 		a_zero: array[0..2] of lreal := [0.0, 0.0, 0.0];
 		a_bad: array[0..2] of lreal := [1.0, 0.0, 0.0];
 		b_bad: array[0..2] of lreal := [0.0, 1.0, 0.0];
@@ -461,6 +463,13 @@ TEST_S(test_vector_angle_from_cross_product)
 		// Assert
 	EXPECT_TRUE(ok);
 	EXPECT_NEAR(0.7853981633974483, result, EPS);
+
+	// Fact: Components up to the largest LREAL are finite, not errors: (max, 0, 0) and (0, 1.75e308, 0) make pi / 2.
+		// Act
+	result := Vector_angle_from_cross_product(a:=a_max, b:=b_max, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(1.5707963267948966, result, EPS);
 
 	// Fact: A zero vector has no angle, so eno is false.
 		// Arrange: a_zero is the zero vector.

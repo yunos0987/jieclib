@@ -78,6 +78,8 @@ TEST_S(test_matrix_eigenvalue_compute)
 		eigen_rotated: array[0..2] of lreal;
 		a_limit: array[0..1, 0..1] of lreal := [1.7e308, 1.7e308, 1.7e308, 1.7e308];
 		eigen_limit: array[0..1] of lreal;
+		a_large: array[0..1, 0..1] of lreal := [1.75e308, 0.0, 0.0, 1.0];
+		eigen_large: array[0..1] of lreal;
 		a_bad: array[0..1, 0..1] of lreal;
 		eigen_bad: array[0..1] of lreal;
 		big_val, inf_val, nan_val: lreal;
@@ -314,6 +316,15 @@ TEST_S(test_matrix_eigenvalue_compute)
 	Matrix_eigenvalue_compute(a:=a_limit, eigenvalues:=eigen_limit, eno=>ok);
 		// Assert
 	EXPECT_FALSE(ok);
+
+	// Fact: A finite eigenvalue above 1.7e308 is not an error: diag(1.75e308, 1) has the eigenvalues 1 and 1.75e308.
+		// Act
+	Matrix_eigenvalue_compute(a:=a_large, eigenvalues:=eigen_large, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	// The matrix is divided by its largest element and multiplied back, so the values are close, not exact.
+	EXPECT_NEAR(1.0, eigen_large[0], 1.0e-15);
+	EXPECT_NEAR(1.75e308, eigen_large[1], 1.75e293);
 
 	// Fact: A matrix with a NaN or an infinity is rejected.
 	// Only on jier: an overflow to make an infinity (and a NaN from it) cannot be made in the same way on every PLC tool.

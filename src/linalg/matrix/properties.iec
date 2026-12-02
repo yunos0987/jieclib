@@ -205,7 +205,7 @@ function Matrix_norm_spectral: lreal
 		for j := 0 to a_cols - 1 by 1 do
 			// A NaN (the only value that differs from itself) or an infinity. Both tests are written out,
 			// because the environments do not agree on abs() and the comparisons of a NaN.
-			if (a[i, j] <> a[i, j]) or (not ((a[i, j] <= 1.7e308) and (a[i, j] >= -1.7e308))) then
+			if (a[i, j] <> a[i, j]) or (not ((a[i, j] <= 1.7976931348623157e308) and (a[i, j] >= -1.7976931348623157e308))) then
 				eno := false;
 				return;
 			end_if;
@@ -310,7 +310,7 @@ function Matrix_norm_spectral: lreal
 	end_for;
 	lambda_max := sqrt(lambda_max) * scale;
 	// The norm can be up to sqrt(rows * columns) times the largest element, and overflows near the largest LREAL.
-	if not (lambda_max <= 1.7e308) then
+	if not (lambda_max <= 1.7976931348623157e308) then
 		eno := false;
 		return;
 	end_if;

@@ -182,11 +182,11 @@ function Vector_angle_from_cross_product: lreal
 	for idx := 0 to 2 by 1 do
 		// A NaN (the only value that differs from itself) or an infinity. Both tests are written out,
 		// because the environments do not agree on abs() and the comparisons of a NaN.
-		if (a[idx] <> a[idx]) or (not ((a[idx] <= 1.7e308) and (a[idx] >= -1.7e308))) then
+		if (a[idx] <> a[idx]) or (not ((a[idx] <= 1.7976931348623157e308) and (a[idx] >= -1.7976931348623157e308))) then
 			eno := false;
 			return;
 		end_if;
-		if (b[idx] <> b[idx]) or (not ((b[idx] <= 1.7e308) and (b[idx] >= -1.7e308))) then
+		if (b[idx] <> b[idx]) or (not ((b[idx] <= 1.7976931348623157e308) and (b[idx] >= -1.7976931348623157e308))) then
 			eno := false;
 			return;
 		end_if;
