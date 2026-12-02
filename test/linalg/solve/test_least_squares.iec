@@ -8,7 +8,8 @@
 {#ifdef _TEST_}
 DEFINE_CONFIGURATION(
 	_JIEC_TESTNAMES_LIST_(
-		test_matrix_solve_least_squares
+		test_matrix_solve_least_squares,
+		test_matrix_solve_least_squares_scale
 	)
 )
 {#endif}
@@ -88,6 +89,119 @@ TEST_S(test_matrix_solve_least_squares)
 	EXPECT_NEAR(3.0, x11[1], 1e-6);
 	EXPECT_NEAR(2.0, x11[2], 1e-6);
 	EXPECT_NEAR(1.0, x11[3], 1e-6);
+END_TEST_S
+
+TEST_S(test_matrix_solve_least_squares_scale)
+	var
+		small: array[0..1, 0..0] of lreal := [1.0e-8, 2.0e-8];
+		b_small: array[0..1] of lreal := [1.0e-8, 2.0e-8];
+		x1: array[0..0] of lreal;
+		big: array[0..2, 0..1] of lreal := [1.0e8, 1.0e8, 2.0e8, 1.0e8, 3.0e8, 1.0e8];
+		b_big: array[0..2] of lreal := [2.0, 3.0, 4.0];
+		x2: array[0..1] of lreal;
+		dep_small: array[0..2, 0..1] of lreal := [1.0e-9, 2.0e-9, 2.0e-9, 4.0e-9, 3.0e-9, 6.0e-9];
+		b_dep: array[0..2] of lreal := [3.0e-9, 6.0e-9, 9.0e-9];
+		x3: array[0..1] of lreal;
+		wide: array[0..0, 0..1] of lreal := [1.0, 1.0];
+		b_wide: array[0..0] of lreal := [2.0];
+		x4: array[0..1] of lreal;
+		zero: array[0..2, 0..1] of lreal;
+		b_zero: array[0..2] of lreal := [1.0, 2.0, 3.0];
+		x5: array[0..1] of lreal := [7.0, 7.0];
+		a_copy: array[0..2, 0..1] of lreal;
+		b_copy: array[0..2] of lreal;
+		x6: array[0..2] of lreal;
+		b_short: array[0..1] of lreal;
+		cols11: array[0..10, 0..10] of lreal;
+		b11: array[0..10] of lreal;
+		x11: array[0..10] of lreal;
+		a_bad: array[0..1, 0..1] of lreal;
+		b_bad: array[0..1] of lreal;
+		x_bad: array[0..1] of lreal;
+		big_val, inf_val, nan_val: lreal;
+		ok: bool;
+	end
+	// Fact: The rank is decided relative to the size of a, so a matrix of small elements gives the right solution.
+		// Act
+	Matrix_solve_least_squares(a:=small, b:=b_small, x:=x1, eno=>ok);
+		// Assert: an absolute threshold took the column as 0, and a fixed regularization of 1e-7 returned about 5e-9.
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(1.0, x1[0], 1.0e-12);
+
+	// Fact: A matrix of large elements gives the right solution (a * 1e8 has the solution of a divided by 1e8).
+		// Act
+	Matrix_solve_least_squares(a:=big, b:=b_big, x:=x2, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(1.0e-8, x2[0], 1.0e-20);
+	EXPECT_NEAR(1.0e-8, x2[1], 1.0e-20);
+
+	// Fact: For linearly dependent columns of small elements, the minimum norm solution is returned.
+		// Act: x1 + 2 * x2 = 3 has the shortest solution (0.6, 1.2).
+	Matrix_solve_least_squares(a:=dep_small, b:=b_dep, x:=x3, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(0.6, x3[0], 1.0e-12);
+	EXPECT_NEAR(1.2, x3[1], 1.0e-12);
+
+	// Fact: For fewer rows than columns, the minimum norm solution is returned.
+		// Act: x1 + x2 = 2 has the shortest solution (1, 1).
+	Matrix_solve_least_squares(a:=wide, b:=b_wide, x:=x4, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(1.0, x4[0], 1.0e-12);
+	EXPECT_NEAR(1.0, x4[1], 1.0e-12);
+
+	// Fact: For the zero matrix, the solution is 0 (the shortest of all x).
+		// Act
+	Matrix_solve_least_squares(a:=zero, b:=b_zero, x:=x5, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(0.0, x5[0], 0.0);
+	EXPECT_NEAR(0.0, x5[1], 0.0);
+
+	// Fact: a and b are not changed.
+		// Arrange
+	a_copy := big;
+	b_copy := b_big;
+		// Act
+	Matrix_solve_least_squares(a:=a_copy, b:=b_copy, x:=x2, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(1.0e8, a_copy[0, 0], 0.0);
+	EXPECT_NEAR(2.0e8, a_copy[1, 0], 0.0);
+	EXPECT_NEAR(1.0e8, a_copy[2, 1], 0.0);
+	EXPECT_NEAR(3.0, b_copy[1], 0.0);
+
+	// Fact: Sizes that do not match, and more than 10 columns, are errors.
+		// Act / Assert
+	Matrix_solve_least_squares(a:=big, b:=b_big, x:=x6, eno=>ok);
+	EXPECT_FALSE(ok);
+	Matrix_solve_least_squares(a:=big, b:=b_short, x:=x2, eno=>ok);
+	EXPECT_FALSE(ok);
+	Matrix_solve_least_squares(a:=cols11, b:=b11, x:=x11, eno=>ok);
+	EXPECT_FALSE(ok);
+
+	// Fact: A NaN or an infinity in a or b is an error.
+	// Only on jier: an overflow to make an infinity (and a NaN from it) cannot be made in the same way on every PLC tool.
+{#ifdef _JIER}
+		// Arrange
+	big_val := 1.0e308;
+	inf_val := big_val * 10.0;
+	nan_val := inf_val - inf_val;
+	a_bad[0, 0] := 1.0;
+	a_bad[0, 1] := nan_val;
+	a_bad[1, 1] := 1.0;
+	b_bad[0] := 1.0;
+	b_bad[1] := 1.0;
+		// Act / Assert
+	Matrix_solve_least_squares(a:=a_bad, b:=b_bad, x:=x_bad, eno=>ok);
+	EXPECT_FALSE(ok);
+	a_bad[0, 1] := 0.0;
+	b_bad[1] := -inf_val;
+	Matrix_solve_least_squares(a:=a_bad, b:=b_bad, x:=x_bad, eno=>ok);
+	EXPECT_FALSE(ok);
+{#endif}
 END_TEST_S
 
 {#undef EPS}

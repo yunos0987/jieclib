@@ -4,11 +4,13 @@
  *)
 {#include <jiecunit.iec>}
 {#include <linalg/eigenvalue/eigenvector.iec>}
+{#include <linalg/eigenvalue/eigenvalue.iec>}
 
 {#ifdef _TEST_}
 DEFINE_CONFIGURATION(
 	_JIEC_TESTNAMES_LIST_(
-		test_matrix_eigenvector_compute
+		test_matrix_eigenvector_compute,
+		test_matrix_eigenvector_scale
 	)
 )
 {#endif}
@@ -66,6 +68,97 @@ TEST_S(test_matrix_eigenvector_compute)
 	EXPECT_NEAR(0.70710678, abs(ev9[0]), 1e-6);
 	Matrix_eigenvector_compute(a:=a10, eigenvalue:=2.0, eigenvector:=ev10);
 	EXPECT_NEAR(0.70710678, abs(ev10[0]), 1e-6);
+	Matrix_eigenvector_compute(a:=a11, eigenvalue:=3.0, eigenvector:=ev11);
+	EXPECT_NEAR(0.0, abs(ev11[0]), EPS);
+	EXPECT_NEAR(1.0, abs(ev11[1]), EPS);
+	EXPECT_NEAR(0.0, abs(ev11[2]), EPS);
+	EXPECT_NEAR(0.0, abs(ev11[3]), EPS);
+END_TEST_S
+
+// The largest absolute element of a * v - lambda * v, for the residual of an eigenvector.
+function Eigenvector_residual_for_test: lreal
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		a: array[*, *] of lreal;
+		v: array[*] of lreal;
+	end
+	var_input
+		lambda: lreal;
+	end
+	var_temp
+		i, j, n: dint;
+		sum_val, res: lreal;
+	end
+	n := upper_bound(v, 1) + 1;
+	res := 0.0;
+	for i := 0 to n - 1 by 1 do
+		sum_val := -lambda * v[i];
+		for j := 0 to n - 1 by 1 do
+			sum_val := sum_val + a[i, j] * v[j];
+		end_for;
+		if abs(sum_val) > res then
+			res := abs(sum_val);
+		end_if;
+	end_for;
+	Eigenvector_residual_for_test := res;
+end
+
+TEST_S(test_matrix_eigenvector_scale)
+	var
+		small: array[0..1, 0..1] of lreal := [2.0e-13, 0.0, 0.0, 1.0e-13];
+		v_small: array[0..1] of lreal;
+		big: array[0..3, 0..3] of lreal := [2.0e6, 1.0e6, 0.0, 0.0, 1.0e6, 3.0e6, 1.0e6, 0.0, 0.0, 1.0e6, 3.0e6, 1.0e6, 0.0, 0.0, 1.0e6, 2.0e6];
+		work: array[0..3, 0..3] of lreal;
+		lambdas: array[0..3] of lreal;
+		v_big: array[0..3] of lreal;
+		diag12: array[0..1, 0..1] of lreal := [1.0, 0.0, 0.0, 2.0];
+		v2: array[0..1] of lreal;
+		rect: array[0..1, 0..2] of lreal;
+		v3: array[0..2] of lreal;
+		v4: array[0..3] of lreal;
+		i: dint;
+		norm_val: lreal;
+		ok: bool;
+	end
+	// Fact: The pivots are compared with the size of the matrix, so a matrix of small elements gives the right vector.
+		// Act: the eigenvalue 2e-13 belongs to the first unit vector.
+	Matrix_eigenvector_compute(a:=small, eigenvalue:=2.0e-13, eigenvector:=v_small, eno=>ok);
+		// Assert: an absolute threshold of 1e-12 took every pivot as 0 and returned the second unit vector.
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(1.0, abs(v_small[0]), 1.0e-12);
+	EXPECT_NEAR(0.0, v_small[1], 1.0e-12);
+
+	// Fact: Every eigenvalue computed by Matrix_eigenvalue_compute for a matrix of large elements gives its eigenvector.
+		// Arrange
+	work := big;
+	Matrix_eigenvalue_compute(a:=work, eigenvalues:=lambdas, eno=>ok);
+	EXPECT_TRUE(ok);
+	for i := 0 to 3 by 1 do
+			// Act: a is overwritten, so a copy is passed.
+		work := big;
+		Matrix_eigenvector_compute(a:=work, eigenvalue:=lambdas[i], eigenvector:=v_big, eno=>ok);
+			// Assert: the length is 1, and a * v = lambda * v within the rounding errors of elements of 1e6.
+		EXPECT_TRUE(ok);
+		norm_val := sqrt(v_big[0] * v_big[0] + v_big[1] * v_big[1] + v_big[2] * v_big[2] + v_big[3] * v_big[3]);
+		EXPECT_NEAR(1.0, norm_val, 1.0e-12);
+		EXPECT_NEAR(0.0, Eigenvector_residual_for_test(big, v_big, lambdas[i]), 1.0e-6);
+	end_for;
+
+	// Fact: A value that is not an eigenvalue is an error.
+		// Act
+	Matrix_eigenvector_compute(a:=diag12, eigenvalue:=5.0, eigenvector:=v2, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+
+	// Fact: A matrix that is not square, or an eigenvector of another size, is an error.
+		// Act / Assert
+	Matrix_eigenvector_compute(a:=rect, eigenvalue:=0.0, eigenvector:=v3, eno=>ok);
+	EXPECT_FALSE(ok);
+	work := big;
+	Matrix_eigenvector_compute(a:=work, eigenvalue:=lambdas[0], eigenvector:=v3, eno=>ok);
+	EXPECT_FALSE(ok);
+	Matrix_eigenvector_compute(a:=diag12, eigenvalue:=1.0, eigenvector:=v4, eno=>ok);
+	EXPECT_FALSE(ok);
 END_TEST_S
 
 {#undef EPS}

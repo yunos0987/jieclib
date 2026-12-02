@@ -8,25 +8,29 @@
 {#include <sys.iec>}
 {#include <array/array.iec>}
 
-(*{doc QR分解。
-行列をQR分解し、正規直交行列Qと上三角行列Rを得る。
-@in_out a 入力行列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@in_out q 結果の正規直交行列Q。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@in_out r 結果の上三角行列R。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@error 入力行列が正規2次元配列でない場合、aが正方行列でない場合、q/rの行列サイズがaと一致しない場合、または分解途中で列ノルムが0に近くなる場合。}*)
+(*{doc QR decomposition of a square matrix: a = q * r (modified Gram-Schmidt).
+q is orthogonal (its columns are orthonormal) and r is upper triangular with a positive diagonal.
+A column of a is linearly dependent on the columns before it when what remains of it after the
+orthogonalization has a norm of at most n * 2.22e-16 times its original norm (n: the number of rows;
+this is the level of the rounding errors, so the test does not depend on the size of a).
+@in_out a Input matrix. It is not changed.
+  It must be a regular array (every dimension starts at 0 and has 1 or more elements) and square.
+@in_out q Resulting orthogonal matrix Q.
+  It must be a regular array of the same size as a.
+@in_out r Resulting upper triangular matrix R.
+  It must be a regular array of the same size as a.
+@error If an array is not regular, a is not square, the size of q or r does not match a,
+  or a column of a is 0 or linearly dependent on the columns before it (a is singular).}*)
 function Matrix_qr_decompose
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc 入力行列。}*)
+		(*{doc Input matrix (square).}*)
 		a: array[*, *] of lreal;
 	end
 	var_in_out
-		(*{doc 結果の正規直交行列Q。}*)
+		(*{doc Resulting orthogonal matrix Q.}*)
 		q: array[*, *] of lreal;
-		(*{doc 結果の上三角行列R。}*)
+		(*{doc Resulting upper triangular matrix R.}*)
 		r: array[*, *] of lreal;
 	end
 	var_temp
@@ -36,7 +40,7 @@ function Matrix_qr_decompose
 		a_rows, a_cols: dint;
 		q_rows, q_cols: dint;
 		r_rows, r_cols: dint;
-		dot_val, norm_val: lreal;
+		dot_val, norm_val, col_norm: lreal;
 	end
 	a_size := Array_isRegular2d_lreal(a);
 	q_size := Array_isRegular2d_lreal(q);
@@ -74,6 +78,12 @@ function Matrix_qr_decompose
 	end_for;
 
 	for j := 0 to n - 1 by 1 do
+		// The norm of the column before the orthogonalization, to compare what remains of it with.
+		col_norm := 0.0;
+		for k := 0 to n - 1 by 1 do
+			col_norm := col_norm + q[k, j] * q[k, j];
+		end_for;
+		col_norm := sqrt(col_norm);
 		for i := 0 to j - 1 by 1 do
 			dot_val := 0.0;
 			for k := 0 to n - 1 by 1 do
@@ -89,7 +99,7 @@ function Matrix_qr_decompose
 			norm_val := norm_val + q[k, j] * q[k, j];
 		end_for;
 		norm_val := sqrt(norm_val);
-		if norm_val < 1e-15 then
+		if norm_val <= dint_to_lreal(n) * 2.220446049250313e-16 * col_norm then
 			eno := false;
 			return;
 		end_if;

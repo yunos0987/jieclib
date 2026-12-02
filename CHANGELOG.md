@@ -8,6 +8,9 @@
 
 - `Stats_lgamma`（`src/stats/distributions/core/special_functions.iec`）で、x が 2.5599e305 より大きいときをエラー（`eno = false`、結果 0）にしました。ln Γ(x) が約 2.55998e305 から LREAL に収まらないためです。これまでは、doc に「すべての正の LREAL で有限」とありましたが、無限大を `eno = true` で返していました。x が 1e300 を超えるときは、途中の値があふれない式で計算するので、2.5599e305 までは有限の値を返します（1e300 以下の結果は変わりません）。
 - `Stats_quantile`・`Stats_quantiles`（`src/stats/sequences/quantile.iec`）、`Stats_rankdata`（`src/stats/sequences/rank.iec`）、`Stats_select_kth`（`src/stats/sequences/sort_select.iec`）で、`n` が -1 より小さいときをエラーにしました。これまでは、-1 と同じく全要素を使っていました（doc では、全要素は -1 だけでした）。`src/stats/descriptive/` の関数（`Stats_mean` など）の `n` は変えていません。
+- `src/linalg/` の `Matrix_inverse`・`Matrix_solve_gaussian`・`Matrix_lu_decompose`・`Matrix_cholesky_decompose`・`Matrix_qr_decompose`・`Matrix_determinant`・`Matrix_solve_iterative` で、特異（0 に近いピボット・対角要素・列のノルム）の判定を、絶対値の 1e-15 から、行列の要素の絶対値の最大（QR は、その列のもとのノルム）の n × 2.22e-16 倍（丸め誤差の大きさ）にしました。これまでは、要素の小さい正則な行列（`diag(2e-16, 4e-16)` など）を特異としてエラー（行列式は 0）にし、要素の大きい、丸め誤差の範囲で特異な行列（`[[1e10, 1e10], [1e10, 1.0000000000000002e10]]` など）を、エラーにせず誤差だらけの結果を返していました。要素の大きさの比が約 1e15 を超える行列（`diag(1e10, 1e-10)` など）も、新たに特異になります。
+- `Matrix_eigenvector_compute`（`src/linalg/eigenvalue/eigenvector.iec`）で、0 とみなすピボットを、絶対値の 1e-12 以下から、a − λI の要素の絶対値の最大の 1e-10 倍以下にしました。これまでは、要素の小さい行列で誤った固有ベクトルを `eno = true` で返し（`diag(2e-13, 1e-13)` と λ = 2e-13 で 2 番目の単位ベクトル）、要素の大きい行列では、`Matrix_eigenvalue_compute` で求めた固有値をエラーにしていました（要素が 1e6 程度の 4 × 4 の行列で、4 つのうち 2 つ）。
+- `Matrix_solve_least_squares`（`src/linalg/solve/least_squares.iec`）を、正規行列 aᵀa を Jacobi 法で対角化して解を組み立てる方法（最小ノルム解 pinv(a) b）に作り直しました。これまでは、階数の判定が絶対値の 1e-15 で、階数が落ちたときは対角に 1e-7 を足して解いていたので、要素の小さい行列で誤った解を `eno = true` で返していました（a = [[1e-8], [2e-8]]、b = [1e-8, 2e-8] で、解 1 に対して約 5e-9）。aᵀa の固有値が最大の 10 × (m + n) × 2.22e-16 倍以下の方向は 0 とみなします（小さい行列では、特異値が最大の約 1e-7 倍以下）。a・b の NaN・無限大と、解のあふれをエラーにし、「法方程式が不整合」のエラーはなくしました（起きないためです）。列より行の少ない a も、最小ノルム解を返します。
 
 ### 追加 / Added
 
@@ -24,6 +27,7 @@
 
 ### その他 / Other
 
+- `src/linalg/` の上の関数の doc を英語で書き直しました。崩れていた日本語（「設き、逆速を求める」「反複接触法」など）を直し、引数の配列を書き換えるかどうか（`Matrix_inverse`・`Matrix_solve_gaussian`・`Matrix_determinant`・`Matrix_eigenvector_compute` は `a` を書き換えます）と、0 とみなす判定の基準を書きました。
 - README.md の構成を揃えました。ライブラリの節は、どれも説明・XML の生成コマンド・POU の表・補足の順にし、表の見出しを `POU`（ファイルごとに分けるライブラリは `ファイル`・`POU`・`説明`）にしました。ファイルごとに取り込むライブラリ（compress・encoding・hash・math・random）と container のテストの生成コマンドは、`<ファイル>`・`<コンテナ>` を置き換える 1 行にしました。取り込み方の節を、Releases の zip・Jiecc で XML を作る・テンプレートの 3 つに分け、zip を使うときは Jiecc が要らないことと、`sys` の説明を足しました。hash・random の節に、利用例（`samples/modbus_crc`・`samples/random_process_variation`）へのリンクを足しました。
 - README.md に、載せていなかった POU を足しました（array の `_n` のソート、random の `init`・`initByArray`・`next`、stats の `cv.iec`・`mad.iec`・`standard_error.iec`・`sums.iec` などのファイルの POU）。stats の表は、ファイル名ではなく POU の名前を書きました。container の表の名前が、生成される POU の名前の末尾であることを書きました。hash の「すべての関数に文字列版とバイト配列版がある」という誤りを直しました（CRC-16・チェックサムはバイト配列だけです）。
 - CONTRIBUTING.md の「ドキュメント」に、README.md のライブラリの節の書き方を足しました。samples の README.md と CONTRIBUTING.md の、句点の後の余分な空白を消しました。リリースの zip の `IMPORT_NOTES.txt`（`scripts/package_release.py`）が指す README.md の節の名前を、新しい見出しに合わせました。

@@ -8,7 +8,8 @@
 {#ifdef _TEST_}
 DEFINE_CONFIGURATION(
 	_JIEC_TESTNAMES_LIST_(
-		test_matrix_solve_iterative
+		test_matrix_solve_iterative,
+		test_matrix_solve_iterative_scale
 	)
 )
 {#endif}
@@ -112,6 +113,31 @@ TEST_S(test_matrix_solve_iterative)
 	EXPECT_NEAR(1.32258065, x11[1], 1e-6);
 	EXPECT_NEAR(1.32258065, x11[2], 1e-6);
 	EXPECT_NEAR(1.25806452, x11[3], 1e-6);
+END_TEST_S
+
+TEST_S(test_matrix_solve_iterative_scale)
+	var
+		small: array[0..1, 0..1] of lreal := [2.0e-16, 1.0e-16, 1.0e-16, 2.0e-16];
+		b_small: array[0..1] of lreal := [4.0e-16, 5.0e-16];
+		x_small: array[0..1] of lreal := [0.0, 0.0];
+		hollow: array[0..1, 0..1] of lreal := [0.0, 1.0, 1.0, 1.0];
+		b_hollow: array[0..1] of lreal := [1.0, 1.0];
+		x_hollow: array[0..1] of lreal;
+		ok: bool;
+	end
+	// Fact: The diagonal is compared with the size of the matrix, so a system of small elements is solved.
+		// Act: [[2, 1], [1, 2]] * x = [4, 5] has the solution (1, 2).
+	Matrix_solve_iterative(a:=small, b:=b_small, x:=x_small, tolerance:=1.0e-12, eno=>ok);
+		// Assert: an absolute threshold of 1e-15 rejected the diagonal.
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(1.0, x_small[0], 1.0e-10);
+	EXPECT_NEAR(2.0, x_small[1], 1.0e-10);
+
+	// Fact: A zero on the diagonal is an error.
+		// Act
+	Matrix_solve_iterative(a:=hollow, b:=b_hollow, x:=x_hollow, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
 END_TEST_S
 
 {#undef EPS}

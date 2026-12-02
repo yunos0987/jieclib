@@ -10,17 +10,18 @@
 {#include <array/array.iec>}
 
 // Determinant
-(*{doc 行列の行列式を計算する。
-det(a)
-@in_out a 入力行列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-  正方行列でなければいけない。
-@return 行列式の値。
-@error 入力配列が正規配列でない場合、または行列が正方でない場合。}*)
+(*{doc Determinant of a square matrix: det(a).
+Gaussian elimination with partial pivoting is used.
+The result is 0.0 when a pivot is at most n * 2.22e-16 times the largest absolute element of a
+(n: the number of rows; a is then singular to working precision, and the test does not depend on the size of a).
+@in_out a Input matrix. It is overwritten.
+  It must be a regular array (every dimension starts at 0 and has 1 or more elements) and square.
+@return The determinant.
+@error If a is not a regular array, or a is not square.}*)
 function Matrix_determinant: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc 入力行列。}*)
+		(*{doc Input matrix (square). It is overwritten.}*)
 		a: array[*, *] of lreal;
 	end
 	var_temp
@@ -30,6 +31,7 @@ function Matrix_determinant: lreal
 		a_size: dint;
 		det_val, factor, max_val, tmp: lreal;
 		sign: lreal;
+		scale, tol, abs_elem: lreal;
 	end
 	a_size := Array_isRegular2d_lreal(a);
 	if (a_size = 0) then
@@ -45,6 +47,19 @@ function Matrix_determinant: lreal
 	end_if;
 
 	n := a_rows;
+	// A pivot is compared with the largest element, not with a fixed number: the rounding errors
+	// of the elimination are relative to the size of the matrix.
+	scale := 0.0;
+	for i := 0 to n - 1 by 1 do
+		for j := 0 to n - 1 by 1 do
+			// Sysmac Studio rejects a function call as an argument of max / min
+			// ("the combination of input parameter types is invalid"), so the inner call is separate.
+			abs_elem := abs(a[i, j]);
+			scale := max(scale, abs_elem);
+		end_for;
+	end_for;
+	tol := dint_to_lreal(n) * 2.220446049250313e-16 * scale;
+
 	det_val := 1.0;
 	sign := 1.0;
 	for i := 0 to n - 1 by 1 do
@@ -56,7 +71,7 @@ function Matrix_determinant: lreal
 				pivot_row := k;
 			end_if;
 		end_for;
-		if max_val < 1e-15 then
+		if max_val <= tol then
 			Matrix_determinant := 0.0;
 			return;
 		end_if;

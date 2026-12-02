@@ -8,7 +8,8 @@
 {#ifdef _TEST_}
 DEFINE_CONFIGURATION(
 	_JIEC_TESTNAMES_LIST_(
-		test_matrix_cholesky_decompose
+		test_matrix_cholesky_decompose,
+		test_matrix_cholesky_decompose_scale
 	)
 )
 {#endif}
@@ -99,6 +100,30 @@ TEST_S(test_matrix_cholesky_decompose)
 	EXPECT_NEAR(2.17944947, l12[1, 1], 1e-7);
 	EXPECT_NEAR(2.40613252, l12[2, 2], 1e-7);
 	EXPECT_NEAR(2.61290504, l12[3, 3], 1e-7);
+END_TEST_S
+
+TEST_S(test_matrix_cholesky_decompose_scale)
+	var
+		small: array[0..1, 0..1] of lreal := [4.0e-32, 2.0e-32, 2.0e-32, 3.0e-32];
+		l_small: array[0..1, 0..1] of lreal;
+		near: array[0..1, 0..1] of lreal := [1.0e10, 1.0e10, 1.0e10, 1.0000000000000002e10];
+		l_near: array[0..1, 0..1] of lreal;
+		ok: bool;
+	end
+	// Fact: The diagonal is compared with the size of the matrix, so a matrix of small elements is decomposed.
+		// Act
+	Matrix_cholesky_decompose(a:=small, l:=l_small, eno=>ok);
+		// Assert: l = [[2, 0], [1, sqrt(2)]] * 1e-16; an absolute threshold of 1e-15 rejected l[0, 0].
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(2.0e-16, l_small[0, 0], 1.0e-28);
+	EXPECT_NEAR(1.0e-16, l_small[1, 0], 1.0e-28);
+	EXPECT_NEAR(1.4142135623730951e-16, l_small[1, 1], 1.0e-28);
+
+	// Fact: A matrix of large elements that is singular to working precision is not positive definite.
+		// Act
+	Matrix_cholesky_decompose(a:=near, l:=l_near, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
 END_TEST_S
 
 {#undef EPS}
