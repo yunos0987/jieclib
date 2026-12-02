@@ -132,6 +132,8 @@ TEST_S(test_stats_select_kth)
 
 		data_neg: array[0..4] of lreal := [-1.0, -5.0, 0.0, -3.0, -2.0];
 		work_neg: array[0..4] of lreal;
+		select_value: lreal;
+		select_eno: bool;
 
 		data_identical: array[0..3] of lreal := [7.0, 7.0, 7.0, 7.0];
 		work_identical: array[0..3] of lreal;
@@ -181,6 +183,12 @@ TEST_S(test_stats_select_kth)
 		EXPECT_NEAR(7.0, Stats_select_kth(data:=data_identical, work:=work_identical, k:=1), EPS);
 		EXPECT_NEAR(7.0, Stats_select_kth(data:=data_identical, work:=work_identical, k:=2), EPS);
 		EXPECT_NEAR(7.0, Stats_select_kth(data:=data_identical, work:=work_identical, k:=3), EPS);
+
+		// Fact: Only -1 means all the elements; n below -1 is an error.
+			// Act
+		select_value := Stats_select_kth(data:=data_unsorted, n:=-2, work:=work_unsorted, k:=0, eno=>select_eno);
+			// Assert
+		EXPECT_FALSE(select_eno);
 END_TEST_S
 
 {#undef EPS}

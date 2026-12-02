@@ -210,6 +210,13 @@ TEST_S(test_stats_quantile_types)
 		type_result := Stats_quantile(data:=x, n:=0, work:=work, p:=0.5, eno=>type_eno);
 			// Assert
 		EXPECT_FALSE(type_eno);
+
+		// Fact: Only -1 means all the elements; n below -1 is an error.
+			// Act/Assert
+		type_result := Stats_quantile(data:=x, n:=-2, work:=work, p:=0.5, eno=>type_eno);
+		EXPECT_FALSE(type_eno);
+		type_result := Stats_quantile(data:=x, n:=-5, work:=work, p:=0.5, eno=>type_eno);
+		EXPECT_FALSE(type_eno);
 END_TEST_S
 
 TEST_S(test_stats_quantiles)
@@ -315,6 +322,8 @@ TEST_S(test_stats_quantiles)
 		// Fact: n = 0, a work array that is too small and a result array with fewer than 3 elements are errors.
 			// Act/Assert
 		Stats_quantiles(data:=x_1, n:=0, work:=work_1, result:=result_n, eno=>invalid_eno);
+		EXPECT_FALSE(invalid_eno);
+		Stats_quantiles(data:=x_1, n:=-5, work:=work_1, result:=result_n, eno=>invalid_eno);
 		EXPECT_FALSE(invalid_eno);
 		Stats_quantiles(data:=x_1, work:=work_4, result:=result_n, eno=>invalid_eno);
 		EXPECT_FALSE(invalid_eno);
