@@ -4,6 +4,16 @@
 
 ## [Unreleased]
 
+### 互換性に影響する変更 / Breaking changes
+
+- `Stats_lgamma`（`src/stats/distributions/core/special_functions.iec`）で、x が 2.5599e305 より大きいときをエラー（`eno = false`、結果 0）にしました。ln Γ(x) が約 2.55998e305 から LREAL に収まらないためです。これまでは、doc に「すべての正の LREAL で有限」とありましたが、無限大を `eno = true` で返していました。x が 1e300 を超えるときは、途中の値があふれない式で計算するので、2.5599e305 までは有限の値を返します（1e300 以下の結果は変わりません）。
+- `Stats_quantile`・`Stats_quantiles`（`src/stats/sequences/quantile.iec`）、`Stats_rankdata`（`src/stats/sequences/rank.iec`）、`Stats_select_kth`（`src/stats/sequences/sort_select.iec`）で、`n` が -1 より小さいときをエラーにしました。これまでは、-1 と同じく全要素を使っていました（doc では、全要素は -1 だけでした）。`src/stats/descriptive/` の関数（`Stats_mean` など）の `n` は変えていません。
+
+### 修正 / Fixed
+
+- `src/vector/dot.iec` の `Vector_angle_from_cross_product`、`src/linalg/` の `Matrix_eigenvalue_compute`・SVD・行列のノルム（`svd.iec`・`eigenvalue.iec`・`properties.iec`）で、NaN・無限大の判定の上限を `1.7e308` から LREAL の最大値（`1.7976931348623157e308`）にしました。これまでは、1.7e308 より大きい有限の値（入力と結果）もエラーにしていました。
+- `src/random/int_in_range_template.iec` の `<接頭辞>_nextIntInRange` で、負の DINT を `dint_to_dword` に、最上位ビットの立った DWORD を `dword_to_dint` に渡すのをやめ、LINT の数値の演算で計算するようにしました。ビットをそのまま移さず、数値として変換するターゲットでも、範囲の中の値を返します。jier での結果は変わりません。
+
 ### 追加 / Added
 
 - 文字列と数値の変換のライブラリ `src/convert/` を追加しました。10 進の整数・実数の文字列の変換（`Convert_stringToDint`・`Convert_stringToLint`・`Convert_stringToLreal`）、真偽値（`Convert_stringToBool`）、16 進（`Convert_hexToDword`・`Convert_hexToLword`）、文字列の途中から読む `Convert_scanDint`・`Convert_scanLint`・`Convert_scanLreal`、実数の文字列化（固定小数点の `Convert_lrealToFixed`、`%g` に近い `Convert_lrealToGeneral`）です。不正な文字列・範囲外の値は、どのターゲットでも `eno = false` にします。数字の間の `_` は、IEC 61131-3 のリテラルと同じ規則で許します。テスト（`test/convert/test_parse.iec`・`test/convert/test_format.iec`）は jier で実行できます。
