@@ -221,9 +221,15 @@ function private_json_locate: bool
 			end_while;
 		end_if;
 		pos := i;
+		if pos >= private_json_length(txt) then
+			// The text ends where the value of the segment should be (as in '{"a":' or '[1,'):
+			// it is not valid JSON, and the value is not just missing.
+			eno := false;
+			return;
+		end_if;
 	end_while;
 	if pos >= private_json_length(txt) then
-		// The text is empty (or only white space).
+		// The text is empty (or only white space), and the path is '' (a segment ends above).
 		return;
 	end_if;
 	start := pos;

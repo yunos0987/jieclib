@@ -95,6 +95,19 @@ TEST_S(test_json_exists)
 	found := Json_exists(txt := '{"x": [1,, 2], "a": 1}', path := 'a', eno => ok);
 	EXPECT_FALSE(ok);
 
+	// Fact: A text that ends where the value of a segment should be is an error, not a missing value.
+		// Act/Assert: these returned FALSE with eno = TRUE.
+	found := Json_exists(txt := '{"a":', path := 'a', eno => ok);
+	EXPECT_FALSE(ok);
+	found := Json_exists(txt := '{"a": ', path := 'a.b', eno => ok);
+	EXPECT_FALSE(ok);
+	found := Json_exists(txt := '[1,', path := '[1]', eno => ok);
+	EXPECT_FALSE(ok);
+	found := Json_exists(txt := '[', path := '[0]', eno => ok);
+	EXPECT_FALSE(ok);
+	found := Json_exists(txt := '{"a": [', path := 'a[0]', eno => ok);
+	EXPECT_FALSE(ok);
+
 	// Fact: The value itself is checked too.
 		// Act/Assert
 	found := Json_exists(txt := 'garbage', path := '', eno => ok);
