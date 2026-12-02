@@ -10,7 +10,8 @@
 DEFINE_CONFIGURATION(
 	_JIEC_TESTNAMES_LIST_(
 		test_SHA256_string,
-		test_SHA256_bytes
+		test_SHA256_bytes,
+		test_SHA256_padding_boundaries
 	)
 )
 {#endif}
@@ -113,5 +114,42 @@ TEST_S(test_SHA256_bytes)
 	SHA256_bytes(dat:=d4, offset:=6, length:=1, work:=work, eno=>o);
 	EXPECT_FALSE(o);
 	SHA256_bytes(dat:=d1, work:=d0, eno=>o);
+	EXPECT_FALSE(o);
+END_TEST_S
+
+TEST_S(test_SHA256_padding_boundaries)
+	var
+		r: string[64 + 1];
+		o: bool;
+		work: array[0..8191] of byte;
+		work_exact: array[0..135] of byte;
+		work_short: array[0..134] of byte;
+	end
+	// Fact: The digests are right for the lengths around the padding boundaries of a 64-byte block
+	// (the length field still fits in the last block, or a new block is needed); the text is a, b, c, ... repeated.
+		// Act/Assert: the expected values are from Python hashlib.
+	r := SHA256_string(txt:='abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabc', work:=work);
+	EXPECT_EQ_STRING('595615dbe4f0f407ae397d08b4c2cb870cb9b0e11937416f950c5160acf9c005', r);
+	r := SHA256_string(txt:='abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcd', work:=work);
+	EXPECT_EQ_STRING('784f623b787495078e93ff28a25b581df0584055a7e71d8cd90c454716b92f51', r);
+	r := SHA256_string(txt:='abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcde', work:=work);
+	EXPECT_EQ_STRING('808f0738aa4401bdee842e5a15a7baad5809f976d8eb6f9bd2683cebd2e8d671', r);
+	r := SHA256_string(txt:='abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijk', work:=work);
+	EXPECT_EQ_STRING('5ca3e1ef5207490eac01a795e5cc94d59582a5118bf9534665c8668d87aa647c', r);
+	r := SHA256_string(txt:='abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijkl', work:=work);
+	EXPECT_EQ_STRING('2fcd5a0d60e4c941381fcc4e00a4bf8be422c3ddfafb93c809e8d1e2bfffae8e', r);
+	r := SHA256_string(txt:='abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklm', work:=work);
+	EXPECT_EQ_STRING('1b3cd1877ab2f2f19f7be001722554f336cb799df0329de0bb4c118dc6abc06d', r);
+	r := SHA256_string(txt:='abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmno', work:=work);
+	EXPECT_EQ_STRING('faef67da856d6fd9c8d12f9ed0a4fefd3cf0ce085ab43e2907418d457e3c354b', r);
+	r := SHA256_string(txt:='abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnop', work:=work);
+	EXPECT_EQ_STRING('c9512b08619c19fbb503c7da6b46ef20301e5f7a7a5f43989182398536f5c5c8', r);
+
+	// Fact: The work array may be exactly the length + 72 bytes, and one byte less is an error.
+		// Act/Assert
+	r := SHA256_string(txt:='abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijkl', work:=work_exact, eno=>o);
+	EXPECT_TRUE(o);
+	EXPECT_EQ_STRING('2fcd5a0d60e4c941381fcc4e00a4bf8be422c3ddfafb93c809e8d1e2bfffae8e', r);
+	r := SHA256_string(txt:='abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijkl', work:=work_short, eno=>o);
 	EXPECT_FALSE(o);
 END_TEST_S

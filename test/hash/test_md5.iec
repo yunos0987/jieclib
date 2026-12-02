@@ -10,7 +10,8 @@
 DEFINE_CONFIGURATION(
 	_JIEC_TESTNAMES_LIST_(
 		test_MD5_string,
-		test_MD5_bytes
+		test_MD5_bytes,
+		test_MD5_padding_boundaries
 	)
 )
 {#endif}
@@ -132,5 +133,42 @@ TEST_S(test_MD5_bytes)
 	MD5_bytes(dat:=d5, offset:=6, length:=1, work:=work, eno=>o);
 	EXPECT_FALSE(o);
 	MD5_bytes(dat:=d1, work:=d0, eno=>o);
+	EXPECT_FALSE(o);
+END_TEST_S
+
+TEST_S(test_MD5_padding_boundaries)
+	var
+		r: string[32 + 1];
+		o: bool;
+		work: array[0..8191] of byte;
+		work_exact: array[0..135] of byte;
+		work_short: array[0..134] of byte;
+	end
+	// Fact: The digests are right for the lengths around the padding boundaries of a 64-byte block
+	// (the length field still fits in the last block, or a new block is needed); the text is a, b, c, ... repeated.
+		// Act/Assert: the expected values are from Python hashlib.
+	r := MD5_string(txt:='abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabc', work:=work);
+	EXPECT_EQ_STRING('0d7ae056b2f015cd7dc67494efd658f1', r);
+	r := MD5_string(txt:='abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcd', work:=work);
+	EXPECT_EQ_STRING('31fcfb5165169eb55898e7e4cf34d19a', r);
+	r := MD5_string(txt:='abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcde', work:=work);
+	EXPECT_EQ_STRING('fd62afaf3aa1e2a52882cb464f5ccc4d', r);
+	r := MD5_string(txt:='abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijk', work:=work);
+	EXPECT_EQ_STRING('1b30c0670c15e7da3c2ba7bce77ebe99', r);
+	r := MD5_string(txt:='abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijkl', work:=work);
+	EXPECT_EQ_STRING('a2eaf6295c32adc403865fd96a2f182b', r);
+	r := MD5_string(txt:='abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklm', work:=work);
+	EXPECT_EQ_STRING('eba2cce0ca8df47e62414a736b3105a2', r);
+	r := MD5_string(txt:='abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmno', work:=work);
+	EXPECT_EQ_STRING('b05187e08da41fa3ef16bd56afaafd99', r);
+	r := MD5_string(txt:='abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnop', work:=work);
+	EXPECT_EQ_STRING('62af9b597a9f55e16ab2b897387fc052', r);
+
+	// Fact: The work array may be exactly the length + 72 bytes, and one byte less is an error.
+		// Act/Assert
+	r := MD5_string(txt:='abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijkl', work:=work_exact, eno=>o);
+	EXPECT_TRUE(o);
+	EXPECT_EQ_STRING('a2eaf6295c32adc403865fd96a2f182b', r);
+	r := MD5_string(txt:='abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijkl', work:=work_short, eno=>o);
 	EXPECT_FALSE(o);
 END_TEST_S
