@@ -4,6 +4,14 @@
 
 ## [Unreleased]
 
+### 追加 / Added
+
+- 文字列と数値の変換のライブラリ `src/convert/` を追加しました。10 進の整数・実数の文字列の変換（`Convert_stringToDint`・`Convert_stringToLint`・`Convert_stringToLreal`）、真偽値（`Convert_stringToBool`）、16 進（`Convert_hexToDword`・`Convert_hexToLword`）、文字列の途中から読む `Convert_scanDint`・`Convert_scanLint`・`Convert_scanLreal`、実数の文字列化（固定小数点の `Convert_lrealToFixed`、`%g` に近い `Convert_lrealToGeneral`）です。不正な文字列・範囲外の値は、どのターゲットでも `eno = false` にします。数字の間の `_` は、IEC 61131-3 のリテラルと同じ規則で許します。テスト（`test/convert/test_parse.iec`・`test/convert/test_format.iec`）は jier で実行できます。
+- バイト列のライブラリ `src/bytes/` を追加しました。エンディアンの入れ替え（`Bytes_swapWord`・`Bytes_swapDword`・`Bytes_swapLword`）、バイト配列からの読み書き（`Bytes_get<型>`・`Bytes_put<型>`。WORD〜LWORD、INT〜ULINT、REAL・LREAL）、Modbus のレジスタの 4 つの語順（ABCD・CDAB・BADC・DCBA）での読み書き（`Bytes_getReg<型>`・`Bytes_putReg<型>`。DINT・UDINT・REAL・LINT・LREAL）です。REAL・LREAL のビット列は、`real_to_dword` などに頼らず演算で組み立てるので、ターゲットによらず同じ結果になります。テスト（`test/bytes/test_swap.iec`・`test/bytes/test_pack.iec`・`test/bytes/test_register.iec`・`test/bytes/test_ieee754.iec`）は jier で実行できます。
+- JSON のライブラリ `src/json/` を追加しました。組み立て（`JsonWriter_t` と `Json_writerInit`・`Json_beginObject`・`Json_endObject`・`Json_beginArray`・`Json_endArray`・`Json_add<型>`・`Json_writerText`。途中の失敗は最後の `Json_writerText` の `eno` で分かります）と、パス（`a.b[2].c`）で値を 1 つ取り出す読み取り（`Json_exists`・`Json_get<型>`・`Json_isNull`・`Json_count`・`Json_getRaw`）、全体の検査（`Json_validate`）です。文字列の UTF-8 の文字はそのまま通します。テスト（`test/json/test_writer.iec`・`test/json/test_reader.iec`）は jier で実行できます。
+- 日付と時刻のライブラリ `src/datetime/` を追加しました。年月日・時分秒との変換（`DateTime_make`・`DateTime_split`）、閏年・月の日数・曜日・年内の日（`DateTime_isLeapYear`・`DateTime_daysInMonth`・`DateTime_dayOfWeek`・`DateTime_dayOfYear`）、日・月の加算（`DateTime_addDays`・`DateTime_addMonths`）、UTC への変換（`DateTime_toUtc`）、Unix 時刻（`DateTime_toUnixSeconds`・`DateTime_fromUnixSeconds`・`DateTime_toUnixMillis`・`DateTime_fromUnixMillis`）、差（`DateTime_diffSeconds`）、ISO 8601 の文字列との変換（`DateTime_toIso8601`・`DateTime_fromIso8601`）です。範囲は 1970-01-01〜2399-12-31 で、範囲外はエラーにします。暦は整数だけで計算し、DT との変換だけをターゲットごとに分けています（OMRON は `DtToDateStruct`・`DateStructToDt`）。テスト（`test/datetime/test_calendar.iec`・`test/datetime/test_unix.iec`・`test/datetime/test_iso8601.iec`）は jier で実行できます。
+- これらのライブラリは、jier でだけ確かめました。OMRON の実機・Sysmac Studio での確認はまだです。特に datetime の OMRON の分岐（`_sDT` の `Nsec` の型、`DtToDateStruct`・`DateStructToDt` の引数名）は、jier では通らないので確かめていません。
+
 ## [7.0.0] - 2026-11-28
 
 ### 互換性に影響する変更 / Breaking changes
@@ -80,14 +88,6 @@
 - `scripts/run_tests.py --output-dir` が、コンパイルの前に古い XML を消すようにしました。jiecc が XML を書かなかったときに、前回の XML が残っていて成功に見えることがありました。
 - 添字の範囲の検査と配列の要素の参照を、1 つの `and` / `or` の式に書いていた箇所を、検査の後で参照する形に直しました。ST は `and` / `or` の右側を評価しないことを保証しないので、両側を評価する PLC では範囲の外の要素を読んでいました。対象は `rle_encode`（`src/compress/rle.iec`）、`Stats_mode`（`src/stats/descriptive/mode.iec`）、`Stats_rankdata`（`src/stats/sequences/rank.iec`）、コンテナのテンプレート `linkedlist`・`linkedhashmap`・`linkedhashset` です。結果は変わりません。
 - Sysmac Studio で `Matrix_norm_spectral`・`Matrix_svd_decompose`・`Matrix_eigenvalue_compute`・`Vector_angle_from_cross_product`・`String_lastIndexOf` がビルドできなかった不具合を直しました。`max` / `min` の引数に関数の呼び出し（`max(scale, abs(a[i, j]))`、`max(0, min(position, l))` など）を書いていたため、「入力パラメータの型の組み合わせが不正です」になっていました。内側の呼び出しを一時変数に入れてから渡します。結果は変わりません。
-
-### 追加 / Added
-
-- 文字列と数値の変換のライブラリ `src/convert/` を追加しました。10 進の整数・実数の文字列の変換（`Convert_stringToDint`・`Convert_stringToLint`・`Convert_stringToLreal`）、真偽値（`Convert_stringToBool`）、16 進（`Convert_hexToDword`・`Convert_hexToLword`）、文字列の途中から読む `Convert_scanDint`・`Convert_scanLint`・`Convert_scanLreal`、実数の文字列化（固定小数点の `Convert_lrealToFixed`、`%g` に近い `Convert_lrealToGeneral`）です。不正な文字列・範囲外の値は、どのターゲットでも `eno = false` にします。数字の間の `_` は、IEC 61131-3 のリテラルと同じ規則で許します。テスト（`test/convert/test_parse.iec`・`test/convert/test_format.iec`）は jier で実行できます。
-- バイト列のライブラリ `src/bytes/` を追加しました。エンディアンの入れ替え（`Bytes_swapWord`・`Bytes_swapDword`・`Bytes_swapLword`）、バイト配列からの読み書き（`Bytes_get<型>`・`Bytes_put<型>`。WORD〜LWORD、INT〜ULINT、REAL・LREAL）、Modbus のレジスタの 4 つの語順（ABCD・CDAB・BADC・DCBA）での読み書き（`Bytes_getReg<型>`・`Bytes_putReg<型>`。DINT・UDINT・REAL・LINT・LREAL）です。REAL・LREAL のビット列は、`real_to_dword` などに頼らず演算で組み立てるので、ターゲットによらず同じ結果になります。テスト（`test/bytes/test_swap.iec`・`test/bytes/test_pack.iec`・`test/bytes/test_register.iec`・`test/bytes/test_ieee754.iec`）は jier で実行できます。
-- JSON のライブラリ `src/json/` を追加しました。組み立て（`JsonWriter_t` と `Json_writerInit`・`Json_beginObject`・`Json_endObject`・`Json_beginArray`・`Json_endArray`・`Json_add<型>`・`Json_writerText`。途中の失敗は最後の `Json_writerText` の `eno` で分かります）と、パス（`a.b[2].c`）で値を 1 つ取り出す読み取り（`Json_exists`・`Json_get<型>`・`Json_isNull`・`Json_count`・`Json_getRaw`）、全体の検査（`Json_validate`）です。文字列の UTF-8 の文字はそのまま通します。テスト（`test/json/test_writer.iec`・`test/json/test_reader.iec`）は jier で実行できます。
-- 日付と時刻のライブラリ `src/datetime/` を追加しました。年月日・時分秒との変換（`DateTime_make`・`DateTime_split`）、閏年・月の日数・曜日・年内の日（`DateTime_isLeapYear`・`DateTime_daysInMonth`・`DateTime_dayOfWeek`・`DateTime_dayOfYear`）、日・月の加算（`DateTime_addDays`・`DateTime_addMonths`）、UTC への変換（`DateTime_toUtc`）、Unix 時刻（`DateTime_toUnixSeconds`・`DateTime_fromUnixSeconds`・`DateTime_toUnixMillis`・`DateTime_fromUnixMillis`）、差（`DateTime_diffSeconds`）、ISO 8601 の文字列との変換（`DateTime_toIso8601`・`DateTime_fromIso8601`）です。範囲は 1970-01-01〜2399-12-31 で、範囲外はエラーにします。暦は整数だけで計算し、DT との変換だけをターゲットごとに分けています（OMRON は `DtToDateStruct`・`DateStructToDt`）。テスト（`test/datetime/test_calendar.iec`・`test/datetime/test_unix.iec`・`test/datetime/test_iso8601.iec`）は jier で実行できます。
-- これらのライブラリは、jier でだけ確かめました。OMRON の実機・Sysmac Studio での確認はまだです。特に datetime の OMRON の分岐（`_sDT` の `Nsec` の型、`DtToDateStruct`・`DateStructToDt` の引数名）は、jier では通らないので確かめていません。
 
 ### その他 / Other
 
