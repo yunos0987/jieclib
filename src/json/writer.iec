@@ -399,6 +399,8 @@ end
 
 (*{doc Write an LREAL value.
 The number is written by Convert_lrealToGeneral (for example 0.1, 1.5e-7, 1e+20).
+A value very near the largest LREAL cannot be read back by Json_getLreal: 1.7976931348623157e308 is written as
+1.79769313486232e+308, which is larger than the largest LREAL.
 @inout w The writer.
 @input key The key in the enclosing object (empty at the top level and in an array).
 	Default value: empty
