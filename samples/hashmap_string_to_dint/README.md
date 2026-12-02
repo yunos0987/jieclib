@@ -21,4 +21,4 @@ $ jiecc ./samples/hashmap_string_to_dint/hashmap_string_to_dint.iec -I./src -o .
 
 1. 生成した `hashmap_string_to_dint.xml` を、[ ツール | IEC 61131-10 XML | インポート ] で取り込みます。
 2. タスク設定で、プログラム `HashMapSample` をプライマリ定周期タスクに割り付けます。
-3. ビルドして、シミュレータで実行します。 変数 `part_name` に部品の名前を入れ、`passed` を 1 周期だけ真にすると、数が増えます。`shown_name` に名前を入れると、`shown_count` にその数が出ます。
+3. ビルドして、シミュレータで実行します。変数 `part_name` に部品の名前を入れ、`passed` を 1 周期だけ真にすると、数が増えます。`shown_name` に名前を入れると、`shown_count` にその数が出ます。

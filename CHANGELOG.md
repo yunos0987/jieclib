@@ -9,11 +9,6 @@
 - `Stats_lgamma`（`src/stats/distributions/core/special_functions.iec`）で、x が 2.5599e305 より大きいときをエラー（`eno = false`、結果 0）にしました。ln Γ(x) が約 2.55998e305 から LREAL に収まらないためです。これまでは、doc に「すべての正の LREAL で有限」とありましたが、無限大を `eno = true` で返していました。x が 1e300 を超えるときは、途中の値があふれない式で計算するので、2.5599e305 までは有限の値を返します（1e300 以下の結果は変わりません）。
 - `Stats_quantile`・`Stats_quantiles`（`src/stats/sequences/quantile.iec`）、`Stats_rankdata`（`src/stats/sequences/rank.iec`）、`Stats_select_kth`（`src/stats/sequences/sort_select.iec`）で、`n` が -1 より小さいときをエラーにしました。これまでは、-1 と同じく全要素を使っていました（doc では、全要素は -1 だけでした）。`src/stats/descriptive/` の関数（`Stats_mean` など）の `n` は変えていません。
 
-### 修正 / Fixed
-
-- `src/vector/dot.iec` の `Vector_angle_from_cross_product`、`src/linalg/` の `Matrix_eigenvalue_compute`・SVD・行列のノルム（`svd.iec`・`eigenvalue.iec`・`properties.iec`）で、NaN・無限大の判定の上限を `1.7e308` から LREAL の最大値（`1.7976931348623157e308`）にしました。これまでは、1.7e308 より大きい有限の値（入力と結果）もエラーにしていました。
-- `src/random/int_in_range_template.iec` の `<接頭辞>_nextIntInRange` で、負の DINT を `dint_to_dword` に、最上位ビットの立った DWORD を `dword_to_dint` に渡すのをやめ、LINT の数値の演算で計算するようにしました。ビットをそのまま移さず、数値として変換するターゲットでも、範囲の中の値を返します。jier での結果は変わりません。
-
 ### 追加 / Added
 
 - 文字列と数値の変換のライブラリ `src/convert/` を追加しました。10 進の整数・実数の文字列の変換（`Convert_stringToDint`・`Convert_stringToLint`・`Convert_stringToLreal`）、真偽値（`Convert_stringToBool`）、16 進（`Convert_hexToDword`・`Convert_hexToLword`）、文字列の途中から読む `Convert_scanDint`・`Convert_scanLint`・`Convert_scanLreal`、実数の文字列化（固定小数点の `Convert_lrealToFixed`、`%g` に近い `Convert_lrealToGeneral`）です。不正な文字列・範囲外の値は、どのターゲットでも `eno = false` にします。数字の間の `_` は、IEC 61131-3 のリテラルと同じ規則で許します。テスト（`test/convert/test_parse.iec`・`test/convert/test_format.iec`）は jier で実行できます。
@@ -21,6 +16,17 @@
 - JSON のライブラリ `src/json/` を追加しました。組み立て（`JsonWriter_t` と `Json_writerInit`・`Json_beginObject`・`Json_endObject`・`Json_beginArray`・`Json_endArray`・`Json_add<型>`・`Json_writerText`。途中の失敗は最後の `Json_writerText` の `eno` で分かります）と、パス（`a.b[2].c`）で値を 1 つ取り出す読み取り（`Json_exists`・`Json_get<型>`・`Json_isNull`・`Json_count`・`Json_getRaw`）、全体の検査（`Json_validate`）です。文字列の UTF-8 の文字はそのまま通します。テスト（`test/json/test_writer.iec`・`test/json/test_reader.iec`）は jier で実行できます。
 - 日付と時刻のライブラリ `src/datetime/` を追加しました。年月日・時分秒との変換（`DateTime_make`・`DateTime_split`）、閏年・月の日数・曜日・年内の日（`DateTime_isLeapYear`・`DateTime_daysInMonth`・`DateTime_dayOfWeek`・`DateTime_dayOfYear`）、日・月の加算（`DateTime_addDays`・`DateTime_addMonths`）、UTC への変換（`DateTime_toUtc`）、Unix 時刻（`DateTime_toUnixSeconds`・`DateTime_fromUnixSeconds`・`DateTime_toUnixMillis`・`DateTime_fromUnixMillis`）、差（`DateTime_diffSeconds`）、ISO 8601 の文字列との変換（`DateTime_toIso8601`・`DateTime_fromIso8601`）です。範囲は 1970-01-01〜2399-12-31 で、範囲外はエラーにします。暦は整数だけで計算し、DT との変換だけをターゲットごとに分けています（OMRON は `DtToDateStruct`・`DateStructToDt`）。テスト（`test/datetime/test_calendar.iec`・`test/datetime/test_unix.iec`・`test/datetime/test_iso8601.iec`）は jier で実行できます。
 - これらのライブラリは、jier でだけ確かめました。OMRON の実機・Sysmac Studio での確認はまだです。特に datetime の OMRON の分岐（`_sDT` の `Nsec` の型、`DtToDateStruct`・`DateStructToDt` の引数名）は、jier では通らないので確かめていません。
+
+### 修正 / Fixed
+
+- `src/vector/dot.iec` の `Vector_angle_from_cross_product`、`src/linalg/` の `Matrix_eigenvalue_compute`・SVD・行列のノルム（`svd.iec`・`eigenvalue.iec`・`properties.iec`）で、NaN・無限大の判定の上限を `1.7e308` から LREAL の最大値（`1.7976931348623157e308`）にしました。これまでは、1.7e308 より大きい有限の値（入力と結果）もエラーにしていました。
+- `src/random/int_in_range_template.iec` の `<接頭辞>_nextIntInRange` で、負の DINT を `dint_to_dword` に、最上位ビットの立った DWORD を `dword_to_dint` に渡すのをやめ、LINT の数値の演算で計算するようにしました。ビットをそのまま移さず、数値として変換するターゲットでも、範囲の中の値を返します。jier での結果は変わりません。
+
+### その他 / Other
+
+- README.md の構成を揃えました。ライブラリの節は、どれも説明・XML の生成コマンド・POU の表・補足の順にし、表の見出しを `POU`（ファイルごとに分けるライブラリは `ファイル`・`POU`・`説明`）にしました。ファイルごとに取り込むライブラリ（compress・encoding・hash・math・random）と container のテストの生成コマンドは、`<ファイル>`・`<コンテナ>` を置き換える 1 行にしました。取り込み方の節を、Releases の zip・Jiecc で XML を作る・テンプレートの 3 つに分け、zip を使うときは Jiecc が要らないことと、`sys` の説明を足しました。hash・random の節に、利用例（`samples/modbus_crc`・`samples/random_process_variation`）へのリンクを足しました。
+- README.md に、載せていなかった POU を足しました（array の `_n` のソート、random の `init`・`initByArray`・`next`、stats の `cv.iec`・`mad.iec`・`standard_error.iec`・`sums.iec` などのファイルの POU）。stats の表は、ファイル名ではなく POU の名前を書きました。container の表の名前が、生成される POU の名前の末尾であることを書きました。hash の「すべての関数に文字列版とバイト配列版がある」という誤りを直しました（CRC-16・チェックサムはバイト配列だけです）。
+- CONTRIBUTING.md の「ドキュメント」に、README.md のライブラリの節の書き方を足しました。samples の README.md と CONTRIBUTING.md の、句点の後の余分な空白を消しました。リリースの zip の `IMPORT_NOTES.txt`（`scripts/package_release.py`）が指す README.md の節の名前を、新しい見出しに合わせました。
 
 ## [7.0.0] - 2026-11-28
 

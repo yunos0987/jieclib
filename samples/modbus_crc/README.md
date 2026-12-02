@@ -18,4 +18,4 @@ $ jiecc ./samples/modbus_crc/modbus_crc.iec -I./src -o ./samples/modbus_crc/modb
 
 1. 生成した `modbus_crc.xml` を、[ ツール | IEC 61131-10 XML | インポート ] で取り込みます。
 2. タスク設定で、プログラム `ModbusCrcSample` をプライマリ定周期タスクに割り付けます。
-3. ビルドして、シミュレータで実行します。 `request` に送る電文ができます。受信した電文を `response` に、バイト数を `response_length` に入れると、`response_ok` に CRC の確認の結果が出ます。
+3. ビルドして、シミュレータで実行します。`request` に送る電文ができます。受信した電文を `response` に、バイト数を `response_length` に入れると、`response_ok` に CRC の確認の結果が出ます。

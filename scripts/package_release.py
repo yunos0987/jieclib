@@ -49,7 +49,7 @@ Notes on importing
 - The templates (container, signal, ...) are not in these files: they need
   macros that only you can choose. Make them with Jiecc, as samples/ shows.
 
-日本語の説明は README.md の「Sysmac StudioでJiecLib内のライブラリを取り込む方法」にあります。
+日本語の説明は README.md の「Sysmac Studio でライブラリを取り込む方法」にあります。
 '''
 
 
