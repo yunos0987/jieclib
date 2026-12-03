@@ -119,6 +119,10 @@ TEST_S(test_matrix_solve_least_squares_scale)
 		b_bad: array[0..1] of lreal;
 		x_bad: array[0..1] of lreal;
 		big_val, inf_val, nan_val: lreal;
+		rank1: array[0..11, 0..9] of lreal;
+		b_rank1: array[0..11] of lreal;
+		x_rank1: array[0..9] of lreal;
+		row, col: dint;
 		ok: bool;
 	end
 	// Fact: The rank is decided relative to the size of a, so a matrix of small elements gives the right solution.
@@ -143,6 +147,22 @@ TEST_S(test_matrix_solve_least_squares_scale)
 	EXPECT_TRUE(ok);
 	EXPECT_NEAR(0.6, x3[0], 1.0e-12);
 	EXPECT_NEAR(1.2, x3[1], 1.0e-12);
+
+	// Fact: For 10 columns of rank 1, the Jacobi iteration converges and the minimum norm solution is returned.
+		// Arrange: column j is (j + 1) * u with u_i = 0.1 * (i + 1), and b = u.
+	for row := 0 to 11 by 1 do
+		for col := 0 to 9 by 1 do
+			rank1[row, col] := dint_to_lreal((col + 1) * (row + 1)) * 0.1;
+		end_for;
+		b_rank1[row] := dint_to_lreal(row + 1) * 0.1;
+	end_for;
+		// Act
+	Matrix_solve_least_squares(a:=rank1, b:=b_rank1, x:=x_rank1, eno=>ok);
+		// Assert: x_j = (j + 1) / (1^2 + 2^2 + ... + 10^2) = (j + 1) / 385.
+	EXPECT_TRUE(ok);
+	for col := 0 to 9 by 1 do
+		EXPECT_NEAR(dint_to_lreal(col + 1) / 385.0, x_rank1[col], 1.0e-12);
+	end_for;
 
 	// Fact: For fewer rows than columns, the minimum norm solution is returned.
 		// Act: x1 + x2 = 2 has the shortest solution (1, 1).
