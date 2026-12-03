@@ -49,174 +49,48 @@ function private_SHA512_hexword_be: string[8 + 1]
 	private_SHA512_hexword_be := jiec_concat(private_SHA512_hexbyte(b0), private_SHA512_hexbyte(b1), private_SHA512_hexbyte(b2), private_SHA512_hexbyte(b3));
 end
 
-(*{doc 64bit加算の下位32bitを計算する。
-@input xl 第1項の下位32bit。
-@input yl 第2項の下位32bit。
-@return 加算結果の下位32bit。}*)
-function private_SHA512_add2_lo: dword
+(*{doc Add up to five 64-bit values modulo 2^64.
+The lower and upper 32-bit halves are added separately in ULINT (each sum is below 2^35),
+so the result does not depend on how the target handles an overflowing addition.
+@input x1 The first term.
+@input x2 The second term.
+@input x3 The third term.
+	Default value: 0
+@input x4 The fourth term.
+	Default value: 0
+@input x5 The fifth term.
+	Default value: 0
+@return (x1 + x2 + x3 + x4 + x5) mod 2^64.}*)
+function private_SHA512_add: lword
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
-		(*{doc 第1項の下位32bit。}*)
-		xl: dword;
-		(*{doc 第2項の下位32bit。}*)
-		yl: dword;
+		(*{doc The first term.}*)
+		x1: lword;
+		(*{doc The second term.}*)
+		x2: lword;
+		(*{doc The third term.}*)
+		x3: lword := lword#16#0;
+		(*{doc The fourth term.}*)
+		x4: lword := lword#16#0;
+		(*{doc The fifth term.}*)
+		x5: lword := lword#16#0;
 	end
 	var_temp
-		s: ulint;
+		lo, hi: ulint;
 	end
-	s := dword_to_ulint(xl) + dword_to_ulint(yl);
-	private_SHA512_add2_lo := ulint_to_dword(s);
+	lo := lword_to_ulint(x1 and lword#16#FFFFFFFF) + lword_to_ulint(x2 and lword#16#FFFFFFFF)
+		+ lword_to_ulint(x3 and lword#16#FFFFFFFF) + lword_to_ulint(x4 and lword#16#FFFFFFFF)
+		+ lword_to_ulint(x5 and lword#16#FFFFFFFF);
+	hi := lword_to_ulint(shr(x1, 32)) + lword_to_ulint(shr(x2, 32)) + lword_to_ulint(shr(x3, 32))
+		+ lword_to_ulint(shr(x4, 32)) + lword_to_ulint(shr(x5, 32)) + lo / ulint#16#100000000;
+	private_SHA512_add := shl(ulint_to_lword(hi), 32) or (ulint_to_lword(lo) and lword#16#FFFFFFFF);
 end
 
-(*{doc 64bit加算の上位32bitを計算する。
-@input xh 第1項の上位32bit。
-@input xl 第1項の下位32bit。
-@input yh 第2項の上位32bit。
-@input yl 第2項の下位32bit。
-@return 加算結果の上位32bit。}*)
-function private_SHA512_add2_hi: dword
-	_PROLOGUE_OF_FUNCTION_()
-	var_input
-		(*{doc 第1項の上位32bit。}*)
-		xh: dword;
-		(*{doc 第1項の下位32bit。}*)
-		xl: dword;
-		(*{doc 第2項の上位32bit。}*)
-		yh: dword;
-		(*{doc 第2項の下位32bit。}*)
-		yl: dword;
-	end
-	var_temp
-		s: ulint;
-		carry: ulint;
-	end
-	s := dword_to_ulint(xl) + dword_to_ulint(yl);
-	if s >= ulint#16#100000000 then
-		carry := ulint#1;
-	else
-		carry := ulint#0;
-	end_if;
-	s := dword_to_ulint(xh) + dword_to_ulint(yh) + carry;
-	private_SHA512_add2_hi := ulint_to_dword(s);
-end
-
-(*{doc 64bit値（上位/下位）を右ローテートした結果の上位32bitを得る。
-@input xh 入力値の上位32bit。
-@input xl 入力値の下位32bit。
-@input n ローテートビット数（0..63）。
-@return ローテート結果の上位32bit。}*)
-function private_SHA512_rotr_hi: dword
-	_PROLOGUE_OF_FUNCTION_()
-	var_input
-		(*{doc 入力値の上位32bit。}*)
-		xh: dword;
-		(*{doc 入力値の下位32bit。}*)
-		xl: dword;
-		(*{doc ローテートビット数（0..63）。}*)
-		n: dint;
-	end
-	var_temp
-		m: dint;
-	end
-	if n = 0 then
-		private_SHA512_rotr_hi := xh;
-		return;
-	end_if;
-	if n < 32 then
-		private_SHA512_rotr_hi := shr(xh, n) or shl(xl, 32 - n);
-	elsif n = 32 then
-		private_SHA512_rotr_hi := xl;
-	else
-		m := n - 32;
-		private_SHA512_rotr_hi := shr(xl, m) or shl(xh, 32 - m);
-	end_if;
-end
-
-(*{doc 64bit値（上位/下位）を右ローテートした結果の下位32bitを得る。
-@input xh 入力値の上位32bit。
-@input xl 入力値の下位32bit。
-@input n ローテートビット数（0..63）。
-@return ローテート結果の下位32bit。}*)
-function private_SHA512_rotr_lo: dword
-	_PROLOGUE_OF_FUNCTION_()
-	var_input
-		(*{doc 入力値の上位32bit。}*)
-		xh: dword;
-		(*{doc 入力値の下位32bit。}*)
-		xl: dword;
-		(*{doc ローテートビット数（0..63）。}*)
-		n: dint;
-	end
-	var_temp
-		m: dint;
-	end
-	if n = 0 then
-		private_SHA512_rotr_lo := xl;
-		return;
-	end_if;
-	if n < 32 then
-		private_SHA512_rotr_lo := shr(xl, n) or shl(xh, 32 - n);
-	elsif n = 32 then
-		private_SHA512_rotr_lo := xh;
-	else
-		m := n - 32;
-		private_SHA512_rotr_lo := shr(xh, m) or shl(xl, 32 - m);
-	end_if;
-end
-
-(*{doc 64bit値（上位/下位）を論理右シフトした結果の上位32bitを得る。
-@input xh 入力値の上位32bit。
-@input xl 入力値の下位32bit。
-@input n シフトビット数（0..63）。
-@return シフト結果の上位32bit。}*)
-function private_SHA512_shr_hi: dword
-	_PROLOGUE_OF_FUNCTION_()
-	var_input
-		(*{doc 入力値の上位32bit。}*)
-		xh: dword;
-		(*{doc 入力値の下位32bit。}*)
-		xl: dword;
-		(*{doc シフトビット数（0..63）。}*)
-		n: dint;
-	end
-	if n = 0 then
-		private_SHA512_shr_hi := xh;
-	elsif n < 32 then
-		private_SHA512_shr_hi := shr(xh, n);
-	else
-		private_SHA512_shr_hi := dword#16#00000000;
-	end_if;
-end
-
-(*{doc 64bit値（上位/下位）を論理右シフトした結果の下位32bitを得る。
-@input xh 入力値の上位32bit。
-@input xl 入力値の下位32bit。
-@input n シフトビット数（0..63）。
-@return シフト結果の下位32bit。}*)
-function private_SHA512_shr_lo: dword
-	_PROLOGUE_OF_FUNCTION_()
-	var_input
-		(*{doc 入力値の上位32bit。}*)
-		xh: dword;
-		(*{doc 入力値の下位32bit。}*)
-		xl: dword;
-		(*{doc シフトビット数（0..63）。}*)
-		n: dint;
-	end
-	var_temp
-		m: dint;
-	end
-	if n = 0 then
-		private_SHA512_shr_lo := xl;
-	elsif n < 32 then
-		private_SHA512_shr_lo := shr(xl, n) or shl(xh, 32 - n);
-	elsif n = 32 then
-		private_SHA512_shr_lo := xh;
-	else
-		m := n - 32;
-		private_SHA512_shr_lo := shr(xh, m);
-	end_if;
-end
+// The lower and upper 32-bit halves of a 64-bit value as ULINT, for the additions written out in SHA512_bytes.
+{#define _SHA512_LO_(x) lword_to_ulint((x) and lword#16#FFFFFFFF)}
+{#define _SHA512_HI_(x) lword_to_ulint(shr((x), 32))}
+// The 64-bit value from the two sums: hi_sum * 2^32 + lo_sum, modulo 2^64.
+{#define _SHA512_JOIN_(hi_sum, lo_sum) (shl(ulint_to_lword(hi_sum), 32) or (ulint_to_lword(lo_sum) and lword#16#FFFFFFFF))}
 
 (*{doc バイト配列のSHA-512ダイジェスト（128文字16進小文字）を得る。
 @in_out dat 入力バイト配列。
@@ -246,32 +120,29 @@ function SHA512_bytes: string[128 + 1]
 		work: array[*] of byte;
 	end
 	var_temp
-		K_hi: array[0..79] of dword constant := [
-			dword#16#428A2F98,dword#16#71374491,dword#16#B5C0FBCF,dword#16#E9B5DBA5,dword#16#3956C25B,dword#16#59F111F1,dword#16#923F82A4,dword#16#AB1C5ED5,
-			dword#16#D807AA98,dword#16#12835B01,dword#16#243185BE,dword#16#550C7DC3,dword#16#72BE5D74,dword#16#80DEB1FE,dword#16#9BDC06A7,dword#16#C19BF174,
-			dword#16#E49B69C1,dword#16#EFBE4786,dword#16#0FC19DC6,dword#16#240CA1CC,dword#16#2DE92C6F,dword#16#4A7484AA,dword#16#5CB0A9DC,dword#16#76F988DA,
-			dword#16#983E5152,dword#16#A831C66D,dword#16#B00327C8,dword#16#BF597FC7,dword#16#C6E00BF3,dword#16#D5A79147,dword#16#06CA6351,dword#16#14292967,
-			dword#16#27B70A85,dword#16#2E1B2138,dword#16#4D2C6DFC,dword#16#53380D13,dword#16#650A7354,dword#16#766A0ABB,dword#16#81C2C92E,dword#16#92722C85,
-			dword#16#A2BFE8A1,dword#16#A81A664B,dword#16#C24B8B70,dword#16#C76C51A3,dword#16#D192E819,dword#16#D6990624,dword#16#F40E3585,dword#16#106AA070,
-			dword#16#19A4C116,dword#16#1E376C08,dword#16#2748774C,dword#16#34B0BCB5,dword#16#391C0CB3,dword#16#4ED8AA4A,dword#16#5B9CCA4F,dword#16#682E6FF3,
-			dword#16#748F82EE,dword#16#78A5636F,dword#16#84C87814,dword#16#8CC70208,dword#16#90BEFFFA,dword#16#A4506CEB,dword#16#BEF9A3F7,dword#16#C67178F2,
-			dword#16#CA273ECE,dword#16#D186B8C7,dword#16#EADA7DD6,dword#16#F57D4F7F,dword#16#06F067AA,dword#16#0A637DC5,dword#16#113F9804,dword#16#1B710B35,
-			dword#16#28DB77F5,dword#16#32CAAB7B,dword#16#3C9EBE0A,dword#16#431D67C4,dword#16#4CC5D4BE,dword#16#597F299C,dword#16#5FCB6FAB,dword#16#6C44198C
+		K: array[0..79] of lword constant := [
+			lword#16#428A2F98D728AE22, lword#16#7137449123EF65CD, lword#16#B5C0FBCFEC4D3B2F, lword#16#E9B5DBA58189DBBC,
+			lword#16#3956C25BF348B538, lword#16#59F111F1B605D019, lword#16#923F82A4AF194F9B, lword#16#AB1C5ED5DA6D8118,
+			lword#16#D807AA98A3030242, lword#16#12835B0145706FBE, lword#16#243185BE4EE4B28C, lword#16#550C7DC3D5FFB4E2,
+			lword#16#72BE5D74F27B896F, lword#16#80DEB1FE3B1696B1, lword#16#9BDC06A725C71235, lword#16#C19BF174CF692694,
+			lword#16#E49B69C19EF14AD2, lword#16#EFBE4786384F25E3, lword#16#0FC19DC68B8CD5B5, lword#16#240CA1CC77AC9C65,
+			lword#16#2DE92C6F592B0275, lword#16#4A7484AA6EA6E483, lword#16#5CB0A9DCBD41FBD4, lword#16#76F988DA831153B5,
+			lword#16#983E5152EE66DFAB, lword#16#A831C66D2DB43210, lword#16#B00327C898FB213F, lword#16#BF597FC7BEEF0EE4,
+			lword#16#C6E00BF33DA88FC2, lword#16#D5A79147930AA725, lword#16#06CA6351E003826F, lword#16#142929670A0E6E70,
+			lword#16#27B70A8546D22FFC, lword#16#2E1B21385C26C926, lword#16#4D2C6DFC5AC42AED, lword#16#53380D139D95B3DF,
+			lword#16#650A73548BAF63DE, lword#16#766A0ABB3C77B2A8, lword#16#81C2C92E47EDAEE6, lword#16#92722C851482353B,
+			lword#16#A2BFE8A14CF10364, lword#16#A81A664BBC423001, lword#16#C24B8B70D0F89791, lword#16#C76C51A30654BE30,
+			lword#16#D192E819D6EF5218, lword#16#D69906245565A910, lword#16#F40E35855771202A, lword#16#106AA07032BBD1B8,
+			lword#16#19A4C116B8D2D0C8, lword#16#1E376C085141AB53, lword#16#2748774CDF8EEB99, lword#16#34B0BCB5E19B48A8,
+			lword#16#391C0CB3C5C95A63, lword#16#4ED8AA4AE3418ACB, lword#16#5B9CCA4F7763E373, lword#16#682E6FF3D6B2B8A3,
+			lword#16#748F82EE5DEFB2FC, lword#16#78A5636F43172F60, lword#16#84C87814A1F0AB72, lword#16#8CC702081A6439EC,
+			lword#16#90BEFFFA23631E28, lword#16#A4506CEBDE82BDE9, lword#16#BEF9A3F7B2C67915, lword#16#C67178F2E372532B,
+			lword#16#CA273ECEEA26619C, lword#16#D186B8C721C0C207, lword#16#EADA7DD6CDE0EB1E, lword#16#F57D4F7FEE6ED178,
+			lword#16#06F067AA72176FBA, lword#16#0A637DC5A2C898A6, lword#16#113F9804BEF90DAE, lword#16#1B710B35131C471B,
+			lword#16#28DB77F523047D84, lword#16#32CAAB7B40C72493, lword#16#3C9EBE0A15C9BEBC, lword#16#431D67C49C100D4C,
+			lword#16#4CC5D4BECB3E42B6, lword#16#597F299CFC657E2A, lword#16#5FCB6FAB3AD6FAEC, lword#16#6C44198C4A475817
 		];
-		K_lo: array[0..79] of dword constant := [
-			dword#16#D728AE22,dword#16#23EF65CD,dword#16#EC4D3B2F,dword#16#8189DBBC,dword#16#F348B538,dword#16#B605D019,dword#16#AF194F9B,dword#16#DA6D8118,
-			dword#16#A3030242,dword#16#45706FBE,dword#16#4EE4B28C,dword#16#D5FFB4E2,dword#16#F27B896F,dword#16#3B1696B1,dword#16#25C71235,dword#16#CF692694,
-			dword#16#9EF14AD2,dword#16#384F25E3,dword#16#8B8CD5B5,dword#16#77AC9C65,dword#16#592B0275,dword#16#6EA6E483,dword#16#BD41FBD4,dword#16#831153B5,
-			dword#16#EE66DFAB,dword#16#2DB43210,dword#16#98FB213F,dword#16#BEEF0EE4,dword#16#3DA88FC2,dword#16#930AA725,dword#16#E003826F,dword#16#0A0E6E70,
-			dword#16#46D22FFC,dword#16#5C26C926,dword#16#5AC42AED,dword#16#9D95B3DF,dword#16#8BAF63DE,dword#16#3C77B2A8,dword#16#47EDAEE6,dword#16#1482353B,
-			dword#16#4CF10364,dword#16#BC423001,dword#16#D0F89791,dword#16#0654BE30,dword#16#D6EF5218,dword#16#5565A910,dword#16#5771202A,dword#16#32BBD1B8,
-			dword#16#B8D2D0C8,dword#16#5141AB53,dword#16#DF8EEB99,dword#16#E19B48A8,dword#16#C5C95A63,dword#16#E3418ACB,dword#16#7763E373,dword#16#D6B2B8A3,
-			dword#16#5DEFB2FC,dword#16#43172F60,dword#16#A1F0AB72,dword#16#1A6439EC,dword#16#23631E28,dword#16#DE82BDE9,dword#16#B2C67915,dword#16#E372532B,
-			dword#16#EA26619C,dword#16#21C0C207,dword#16#CDE0EB1E,dword#16#EE6ED178,dword#16#72176FBA,dword#16#A2C898A6,dword#16#BEF90DAE,dword#16#131C471B,
-			dword#16#23047D84,dword#16#40C72493,dword#16#15C9BEBC,dword#16#9C100D4C,dword#16#CB3E42B6,dword#16#FC657E2A,dword#16#3AD6FAEC,dword#16#4A475817
-		];
-		W_hi: array[0..79] of dword;
-		W_lo: array[0..79] of dword;
+		W: array[0..79] of lword;
 		i0, i1: dint;
 		w0, w1: dint;
 		startindex, endindex: dint;
@@ -280,13 +151,10 @@ function SHA512_bytes: string[128 + 1]
 		i, t, blk, j: dint;
 		bit_len_lo: ulint;
 		tmp_bit_len: ulint;
-		h0h,h0l,h1h,h1l,h2h,h2l,h3h,h3l,h4h,h4l,h5h,h5l,h6h,h6l,h7h,h7l: dword;
-		ah,al,bh,bl,ch,cl,dh,dl,eh,el,fh,fl,gh,gl,hh,hl: dword;
-		r1h,r1l,r2h,r2l,r3h,r3l: dword;
-		s0h,s0l,s1h,s1l: dword;
-		t1h,t1l,t2h,t2l: dword;
-		tmph,tmpl: dword;
-		chh,chl,majh,majl: dword;
+		h0, h1, h2, h3, h4, h5, h6, h7: lword;
+		a, b, c, d, e, f, g, h: lword;
+		x, sig0, sig1, S_0, S_1, ch, maj, temp1, temp2: lword;
+		lo, hi: ulint;
 	end
 	i0 := lower_bound(dat, 1);
 	i1 := upper_bound(dat, 1);
@@ -346,135 +214,102 @@ function SHA512_bytes: string[128 + 1]
 
 	num_blocks := total_len / 128;
 
-	h0h := dword#16#6A09E667; h0l := dword#16#F3BCC908;
-	h1h := dword#16#BB67AE85; h1l := dword#16#84CAA73B;
-	h2h := dword#16#3C6EF372; h2l := dword#16#FE94F82B;
-	h3h := dword#16#A54FF53A; h3l := dword#16#5F1D36F1;
-	h4h := dword#16#510E527F; h4l := dword#16#ADE682D1;
-	h5h := dword#16#9B05688C; h5l := dword#16#2B3E6C1F;
-	h6h := dword#16#1F83D9AB; h6l := dword#16#FB41BD6B;
-	h7h := dword#16#5BE0CD19; h7l := dword#16#137E2179;
+	h0 := lword#16#6A09E667F3BCC908;
+	h1 := lword#16#BB67AE8584CAA73B;
+	h2 := lword#16#3C6EF372FE94F82B;
+	h3 := lword#16#A54FF53A5F1D36F1;
+	h4 := lword#16#510E527FADE682D1;
+	h5 := lword#16#9B05688C2B3E6C1F;
+	h6 := lword#16#1F83D9ABFB41BD6B;
+	h7 := lword#16#5BE0CD19137E2179;
 
+	// The rotations are written as shr(x, n) or shl(x, 64 - n); shl and shr on LWORD drop the bits shifted out.
+	// The additions in the loops are written out as in private_SHA512_add: a function call costs more
+	// than the arithmetic (on jier, a call takes longer than the three rotations of S_1).
 	for blk := 0 to num_blocks - 1 by 1 do
 		for t := 0 to 15 by 1 do
 			j := w0 + blk * 128 + t * 8;
-			W_hi[t] :=
-				shl(udint_to_dword(byte_to_udint(work[j])), 24) or
-				shl(udint_to_dword(byte_to_udint(work[j + 1])), 16) or
-				shl(udint_to_dword(byte_to_udint(work[j + 2])), 8) or
-				udint_to_dword(byte_to_udint(work[j + 3]));
-			W_lo[t] :=
-				shl(udint_to_dword(byte_to_udint(work[j + 4])), 24) or
-				shl(udint_to_dword(byte_to_udint(work[j + 5])), 16) or
-				shl(udint_to_dword(byte_to_udint(work[j + 6])), 8) or
-				udint_to_dword(byte_to_udint(work[j + 7]));
+			W[t] :=
+				shl(byte_to_lword(work[j]), 56) or
+				shl(byte_to_lword(work[j + 1]), 48) or
+				shl(byte_to_lword(work[j + 2]), 40) or
+				shl(byte_to_lword(work[j + 3]), 32) or
+				shl(byte_to_lword(work[j + 4]), 24) or
+				shl(byte_to_lword(work[j + 5]), 16) or
+				shl(byte_to_lword(work[j + 6]), 8) or
+				byte_to_lword(work[j + 7]);
 		end_for;
 
 		for t := 16 to 79 by 1 do
-			r1h := private_SHA512_rotr_hi(W_hi[t - 15], W_lo[t - 15], 1);
-			r1l := private_SHA512_rotr_lo(W_hi[t - 15], W_lo[t - 15], 1);
-			r2h := private_SHA512_rotr_hi(W_hi[t - 15], W_lo[t - 15], 8);
-			r2l := private_SHA512_rotr_lo(W_hi[t - 15], W_lo[t - 15], 8);
-			r3h := private_SHA512_shr_hi(W_hi[t - 15], W_lo[t - 15], 7);
-			r3l := private_SHA512_shr_lo(W_hi[t - 15], W_lo[t - 15], 7);
-			s0h := r1h xor r2h xor r3h;
-			s0l := r1l xor r2l xor r3l;
-
-			r1h := private_SHA512_rotr_hi(W_hi[t - 2], W_lo[t - 2], 19);
-			r1l := private_SHA512_rotr_lo(W_hi[t - 2], W_lo[t - 2], 19);
-			r2h := private_SHA512_rotr_hi(W_hi[t - 2], W_lo[t - 2], 61);
-			r2l := private_SHA512_rotr_lo(W_hi[t - 2], W_lo[t - 2], 61);
-			r3h := private_SHA512_shr_hi(W_hi[t - 2], W_lo[t - 2], 6);
-			r3l := private_SHA512_shr_lo(W_hi[t - 2], W_lo[t - 2], 6);
-			s1h := r1h xor r2h xor r3h;
-			s1l := r1l xor r2l xor r3l;
-
-			tmpl := private_SHA512_add2_lo(W_lo[t - 16], s0l);
-			tmph := private_SHA512_add2_hi(W_hi[t - 16], W_lo[t - 16], s0h, s0l);
-			t1l := private_SHA512_add2_lo(tmpl, W_lo[t - 7]);
-			t1h := private_SHA512_add2_hi(tmph, tmpl, W_hi[t - 7], W_lo[t - 7]);
-			W_lo[t] := private_SHA512_add2_lo(t1l, s1l);
-			W_hi[t] := private_SHA512_add2_hi(t1h, t1l, s1h, s1l);
+			x := W[t - 15];
+			sig0 := (shr(x, 1) or shl(x, 63)) xor (shr(x, 8) or shl(x, 56)) xor shr(x, 7);
+			x := W[t - 2];
+			sig1 := (shr(x, 19) or shl(x, 45)) xor (shr(x, 61) or shl(x, 3)) xor shr(x, 6);
+			lo := _SHA512_LO_(W[t - 16]) + _SHA512_LO_(sig0) + _SHA512_LO_(W[t - 7]) + _SHA512_LO_(sig1);
+			hi := _SHA512_HI_(W[t - 16]) + _SHA512_HI_(sig0) + _SHA512_HI_(W[t - 7]) + _SHA512_HI_(sig1) + lo / ulint#16#100000000;
+			W[t] := _SHA512_JOIN_(hi, lo);
 		end_for;
 
-		ah := h0h; al := h0l;
-		bh := h1h; bl := h1l;
-		ch := h2h; cl := h2l;
-		dh := h3h; dl := h3l;
-		eh := h4h; el := h4l;
-		fh := h5h; fl := h5l;
-		gh := h6h; gl := h6l;
-		hh := h7h; hl := h7l;
+		a := h0;
+		b := h1;
+		c := h2;
+		d := h3;
+		e := h4;
+		f := h5;
+		g := h6;
+		h := h7;
 
 		for t := 0 to 79 by 1 do
-			r1h := private_SHA512_rotr_hi(eh, el, 14);
-			r1l := private_SHA512_rotr_lo(eh, el, 14);
-			r2h := private_SHA512_rotr_hi(eh, el, 18);
-			r2l := private_SHA512_rotr_lo(eh, el, 18);
-			r3h := private_SHA512_rotr_hi(eh, el, 41);
-			r3l := private_SHA512_rotr_lo(eh, el, 41);
-			s1h := r1h xor r2h xor r3h;
-			s1l := r1l xor r2l xor r3l;
+			S_1 := (shr(e, 14) or shl(e, 50)) xor (shr(e, 18) or shl(e, 46)) xor (shr(e, 41) or shl(e, 23));
+			ch := (e and f) xor ((not e) and g);
+			lo := _SHA512_LO_(h) + _SHA512_LO_(S_1) + _SHA512_LO_(ch) + _SHA512_LO_(K[t]) + _SHA512_LO_(W[t]);
+			hi := _SHA512_HI_(h) + _SHA512_HI_(S_1) + _SHA512_HI_(ch) + _SHA512_HI_(K[t]) + _SHA512_HI_(W[t]) + lo / ulint#16#100000000;
+			temp1 := _SHA512_JOIN_(hi, lo);
+			S_0 := (shr(a, 28) or shl(a, 36)) xor (shr(a, 34) or shl(a, 30)) xor (shr(a, 39) or shl(a, 25));
+			maj := (a and b) xor (a and c) xor (b and c);
+			lo := _SHA512_LO_(S_0) + _SHA512_LO_(maj);
+			hi := _SHA512_HI_(S_0) + _SHA512_HI_(maj) + lo / ulint#16#100000000;
+			temp2 := _SHA512_JOIN_(hi, lo);
 
-			chh := (eh and fh) xor ((not eh) and gh);
-			chl := (el and fl) xor ((not el) and gl);
-
-			tmpl := private_SHA512_add2_lo(hl, s1l);
-			tmph := private_SHA512_add2_hi(hh, hl, s1h, s1l);
-			t1l := private_SHA512_add2_lo(tmpl, chl);
-			t1h := private_SHA512_add2_hi(tmph, tmpl, chh, chl);
-			tmpl := private_SHA512_add2_lo(t1l, K_lo[t]);
-			tmph := private_SHA512_add2_hi(t1h, t1l, K_hi[t], K_lo[t]);
-			t1l := private_SHA512_add2_lo(tmpl, W_lo[t]);
-			t1h := private_SHA512_add2_hi(tmph, tmpl, W_hi[t], W_lo[t]);
-
-			r1h := private_SHA512_rotr_hi(ah, al, 28);
-			r1l := private_SHA512_rotr_lo(ah, al, 28);
-			r2h := private_SHA512_rotr_hi(ah, al, 34);
-			r2l := private_SHA512_rotr_lo(ah, al, 34);
-			r3h := private_SHA512_rotr_hi(ah, al, 39);
-			r3l := private_SHA512_rotr_lo(ah, al, 39);
-			s0h := r1h xor r2h xor r3h;
-			s0l := r1l xor r2l xor r3l;
-
-			majh := (ah and bh) xor (ah and ch) xor (bh and ch);
-			majl := (al and bl) xor (al and cl) xor (bl and cl);
-			t2l := private_SHA512_add2_lo(s0l, majl);
-			t2h := private_SHA512_add2_hi(s0h, s0l, majh, majl);
-
-			hh := gh; hl := gl;
-			gh := fh; gl := fl;
-			fh := eh; fl := el;
-			el := private_SHA512_add2_lo(dl, t1l);
-			eh := private_SHA512_add2_hi(dh, dl, t1h, t1l);
-			dh := ch; dl := cl;
-			ch := bh; cl := bl;
-			bh := ah; bl := al;
-			al := private_SHA512_add2_lo(t1l, t2l);
-			ah := private_SHA512_add2_hi(t1h, t1l, t2h, t2l);
+			h := g;
+			g := f;
+			f := e;
+			lo := _SHA512_LO_(d) + _SHA512_LO_(temp1);
+			hi := _SHA512_HI_(d) + _SHA512_HI_(temp1) + lo / ulint#16#100000000;
+			e := _SHA512_JOIN_(hi, lo);
+			d := c;
+			c := b;
+			b := a;
+			lo := _SHA512_LO_(temp1) + _SHA512_LO_(temp2);
+			hi := _SHA512_HI_(temp1) + _SHA512_HI_(temp2) + lo / ulint#16#100000000;
+			a := _SHA512_JOIN_(hi, lo);
 		end_for;
 
-		tmph := h0h; tmpl := h0l; h0l := private_SHA512_add2_lo(tmpl, al); h0h := private_SHA512_add2_hi(tmph, tmpl, ah, al);
-		tmph := h1h; tmpl := h1l; h1l := private_SHA512_add2_lo(tmpl, bl); h1h := private_SHA512_add2_hi(tmph, tmpl, bh, bl);
-		tmph := h2h; tmpl := h2l; h2l := private_SHA512_add2_lo(tmpl, cl); h2h := private_SHA512_add2_hi(tmph, tmpl, ch, cl);
-		tmph := h3h; tmpl := h3l; h3l := private_SHA512_add2_lo(tmpl, dl); h3h := private_SHA512_add2_hi(tmph, tmpl, dh, dl);
-		tmph := h4h; tmpl := h4l; h4l := private_SHA512_add2_lo(tmpl, el); h4h := private_SHA512_add2_hi(tmph, tmpl, eh, el);
-		tmph := h5h; tmpl := h5l; h5l := private_SHA512_add2_lo(tmpl, fl); h5h := private_SHA512_add2_hi(tmph, tmpl, fh, fl);
-		tmph := h6h; tmpl := h6l; h6l := private_SHA512_add2_lo(tmpl, gl); h6h := private_SHA512_add2_hi(tmph, tmpl, gh, gl);
-		tmph := h7h; tmpl := h7l; h7l := private_SHA512_add2_lo(tmpl, hl); h7h := private_SHA512_add2_hi(tmph, tmpl, hh, hl);
+		h0 := private_SHA512_add(x1:=h0, x2:=a);
+		h1 := private_SHA512_add(x1:=h1, x2:=b);
+		h2 := private_SHA512_add(x1:=h2, x2:=c);
+		h3 := private_SHA512_add(x1:=h3, x2:=d);
+		h4 := private_SHA512_add(x1:=h4, x2:=e);
+		h5 := private_SHA512_add(x1:=h5, x2:=f);
+		h6 := private_SHA512_add(x1:=h6, x2:=g);
+		h7 := private_SHA512_add(x1:=h7, x2:=h);
 	end_for;
 
 	SHA512_bytes := jiec_concat(
-		private_SHA512_hexword_be(h0h), private_SHA512_hexword_be(h0l),
-		private_SHA512_hexword_be(h1h), private_SHA512_hexword_be(h1l),
-		private_SHA512_hexword_be(h2h), private_SHA512_hexword_be(h2l),
-		private_SHA512_hexword_be(h3h), private_SHA512_hexword_be(h3l),
-		private_SHA512_hexword_be(h4h), private_SHA512_hexword_be(h4l),
-		private_SHA512_hexword_be(h5h), private_SHA512_hexword_be(h5l),
-		private_SHA512_hexword_be(h6h), private_SHA512_hexword_be(h6l),
-		private_SHA512_hexword_be(h7h), private_SHA512_hexword_be(h7l)
+		private_SHA512_hexword_be(lword_to_dword(shr(h0, 32))), private_SHA512_hexword_be(lword_to_dword(h0)),
+		private_SHA512_hexword_be(lword_to_dword(shr(h1, 32))), private_SHA512_hexword_be(lword_to_dword(h1)),
+		private_SHA512_hexword_be(lword_to_dword(shr(h2, 32))), private_SHA512_hexword_be(lword_to_dword(h2)),
+		private_SHA512_hexword_be(lword_to_dword(shr(h3, 32))), private_SHA512_hexword_be(lword_to_dword(h3)),
+		private_SHA512_hexword_be(lword_to_dword(shr(h4, 32))), private_SHA512_hexword_be(lword_to_dword(h4)),
+		private_SHA512_hexword_be(lword_to_dword(shr(h5, 32))), private_SHA512_hexword_be(lword_to_dword(h5)),
+		private_SHA512_hexword_be(lword_to_dword(shr(h6, 32))), private_SHA512_hexword_be(lword_to_dword(h6)),
+		private_SHA512_hexword_be(lword_to_dword(shr(h7, 32))), private_SHA512_hexword_be(lword_to_dword(h7))
 	);
 end
+
+{#undef _SHA512_LO_}
+{#undef _SHA512_HI_}
+{#undef _SHA512_JOIN_}
 
 (*{doc 文字列のSHA-512ダイジェスト（128文字16進小文字）を得る。
 @input txt 入力文字列（ASCII想定）。
