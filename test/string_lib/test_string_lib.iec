@@ -16,6 +16,7 @@ DEFINE_CONFIGURATION(
 		test_String_empty,
 		test_String_concat,
 		test_String_asciiCharCodeAt,
+		test_String_asciiCharCodeAt_all_codes,
 		test_String_fromAsciiCharCode,
 		test_String_lower_upper,
 		test_String_equals,
@@ -122,6 +123,32 @@ TEST_S(test_String_asciiCharCodeAt)
 	// note:
 	//EXPECT_EQ_INT32(16#e29c8aefb88f, String_asciiCharCodeAt('✊️', 0));
 	//EXPECT_EQ_INT32(-1, String_asciiCharCodeAt('✊️', 1));
+END_TEST_S
+
+TEST_S(test_String_asciiCharCodeAt_all_codes)
+	var
+		k, mismatches: dint;
+		s: string[3 + 1];
+	end
+	// Fact: Every code 1..127 is found, also between other characters.
+		// Arrange/Act
+	mismatches := 0;
+	for k := 1 to 127 by 1 do
+		s := concat('x', String_fromAsciiCharCode(k), 'y');
+		if String_asciiCharCodeAt(s, 1) <> k then
+			mismatches := mismatches + 1;
+		end_if;
+	end_for;
+		// Assert
+	EXPECT_EQ_INT32(0, mismatches);
+{#ifdef _JIER}
+	// Fact: A character that is not ASCII gives -1 (the UTF-8 bytes of U+3042 here; the literal is
+	// checked on jier only). The position of z is not checked: mid counts characters on jier, but
+	// may count bytes on a target.
+		// Act/Assert
+	EXPECT_EQ_INT32(16#61, String_asciiCharCodeAt('a$E3$81$82z', 0));
+	EXPECT_EQ_INT32(-1, String_asciiCharCodeAt('a$E3$81$82z', 1));
+{#endif}
 END_TEST_S
 
 TEST_S(test_String_fromAsciiCharCode)

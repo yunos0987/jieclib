@@ -32,6 +32,7 @@
 ### その他 / Other
 
 - `SHA512_bytes`・`SHA512_string`（`src/hash/sha512.iec`）の計算を、64 ビットの値を DWORD 2 つに分けて小さな関数で回す形から、LWORD で回す形に書き直しました。1 ブロック（128 バイト）あたりの関数の呼び出しが約 3,400 回から 8 回になり、jier では 1 ブロックの計算が約 0.7 秒から約 0.1 秒になりました。足し算は、これまでと同じく上位・下位の 32 ビットを ULINT で別々に足すので、あふれた足し算の扱いにはよりません。ダイジェストは変わりません。
+- `String_asciiCharCodeAt`（`src/string_lib/equivalence.iec`）で、文字を ASCII の表から `mid` で 1 つずつ（最大 127 回）比べて探すのをやめ、`find` 1 回で探すようにしました（見つけた文字をもう一度比べて確かめます）。jier では 1 文字あたり約 8 ms から約 0.25 ms になりました。結果は変わりません。この関数は、hash・encoding の文字列版の関数や `String_lower`・`String_upper` などが使います。
 - `src/linalg/` の上の関数の doc を英語で書き直しました。崩れていた日本語（「設き、逆速を求める」「反複接触法」など）を直し、引数の配列を書き換えるかどうか（`Matrix_inverse`・`Matrix_solve_gaussian`・`Matrix_determinant`・`Matrix_eigenvector_compute` は `a` を書き換えます）と、0 とみなす判定の基準を書きました。
 - README.md の構成を揃えました。ライブラリの節は、どれも説明・XML の生成コマンド・POU の表・補足の順にし、表の見出しを `POU`（ファイルごとに分けるライブラリは `ファイル`・`POU`・`説明`）にしました。ファイルごとに取り込むライブラリ（compress・encoding・hash・math・random）と container のテストの生成コマンドは、`<ファイル>`・`<コンテナ>` を置き換える 1 行にしました。取り込み方の節を、Releases の zip・Jiecc で XML を作る・テンプレートの 3 つに分け、zip を使うときは Jiecc が要らないことと、`sys` の説明を足しました。hash・random の節に、利用例（`samples/modbus_crc`・`samples/random_process_variation`）へのリンクを足しました。
 - README.md に、載せていなかった POU を足しました（array の `_n` のソート、random の `init`・`initByArray`・`next`、stats の `cv.iec`・`mad.iec`・`standard_error.iec`・`sums.iec` などのファイルの POU）。stats の表は、ファイル名ではなく POU の名前を書きました。container の表の名前が、生成される POU の名前の末尾であることを書きました。hash の「すべての関数に文字列版とバイト配列版がある」という誤りを直しました（CRC-16・チェックサムはバイト配列だけです）。
