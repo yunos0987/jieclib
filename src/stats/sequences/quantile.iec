@@ -180,7 +180,9 @@ function Stats_quantile: lreal
 		eno := false;
 		return;
 	end_if;
-	if (p < 0.0) or (p > 1.0) then
+	// A NaN p (the only value that differs from itself) is rejected too: it would reach lreal_to_dint.
+	// Both tests are written out, because the environments do not agree on the comparisons of a NaN.
+	if (p <> p) or (not ((p >= 0.0) and (p <= 1.0))) then
 		eno := false;
 		return;
 	end_if;

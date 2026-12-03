@@ -53,6 +53,7 @@
 If n is -1, copy all remaining elements of src from src_index.
 An index may be one past the upper bound of its array when nothing is copied
 (n is 0, or n is -1 with src_index one past the upper bound of src).
+src and dst may be the same array, also with overlapping ranges (the elements are copied as by memmove).
 @inout src Source array.
 @input src_index Starting index in src.
 @inout dst Destination array.
@@ -122,11 +123,19 @@ function Array_copy_x: dint
 		end_if;
 	end_if;
 
-	dst_i := dst_index;
-	for src_i := src_index to src_index + actual_n - 1 by 1 do
-		dst[dst_i] := src[src_i];
-		dst_i := dst_i + 1;
-	end_for;
+	if dst_index > src_index then
+		// Copied from the end, so that the same array passed as src and dst with overlapping ranges
+		// (dst after src) is copied as memmove does. For two arrays the direction does not matter.
+		for src_i := actual_n - 1 to 0 by -1 do
+			dst[dst_index + src_i] := src[src_index + src_i];
+		end_for;
+	else
+		dst_i := dst_index;
+		for src_i := src_index to src_index + actual_n - 1 by 1 do
+			dst[dst_i] := src[src_i];
+			dst_i := dst_i + 1;
+		end_for;
+	end_if;
 
 	Array_copy_x := actual_n;
 end

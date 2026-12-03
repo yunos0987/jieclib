@@ -1191,7 +1191,6 @@
     "test/stats/sequences/test_accumulate.iec: test_stats_sum_kahan",
     "test/stats/sequences/test_accumulate.iec: test_stats_welford_finalize",
     "test/stats/sequences/test_accumulate.iec: test_stats_welford_update",
-    "test/stats/sequences/test_quantile.iec: test_stats_quantile",
     "test/stats/sequences/test_sort_select.iec: test_stats_sorted_copy",
     "test/string_lib/test_string_lib.iec: test_String_asciiCharCodeAt",
     "test/string_lib/test_string_lib.iec: test_String_at",

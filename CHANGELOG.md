@@ -24,6 +24,8 @@
 ### 修正 / Fixed
 
 - `rle_encode`・`rle_decode`・`huffman_encode`・`huffman_decode`（`src/compress/`）、`hexdecode`（`src/encoding/hex.iec`）、`bitset_extract`・`bitset_insert`（`src/bitset/bitset.iec`）の範囲の検査を、`i0 + offset + length` や `pos + width` を作らない形にしました（`offset > i1 - i0 + 1 - length` など。`src/bytes/` と同じ書き方です）。これまでは、DINT の最大に近い `offset`・`length`・`dst_offset`・`pos`・`width`（`2147483647` など）で和があふれて負になり、検査を通って配列の範囲の外を読み書きしていました（bitset の 2 つは、`width` が大きいと約 21 億回のループになりました）。
+- `Stats_quantile`・`Stats_quantiles`（`src/stats/sequences/quantile.iec`）で、`p` が NaN のときをエラーにしました。これまでは、範囲（0〜1）の検査を通って、`lreal_to_dint` に NaN を渡していました（結果はターゲットによります）。
+- `Array_copy_x_<型>`（`src/array/copy_template.iec`）で、`src` と `dst` に同じ配列を渡し、`dst_index` が `src_index` より後ろで範囲が重なるときに、後ろから写すようにしました（memmove と同じ結果）。これまでは前から写したので、写す前の値が上書きされていました（[1, 2, 3, 4, 5, 6] の 0 から 4 個を 2 へ写すと、[1, 2, 1, 2, 3, 4] ではなく [1, 2, 1, 2, 1, 2]）。
 - `src/vector/dot.iec` の `Vector_angle_from_cross_product`、`src/linalg/` の `Matrix_eigenvalue_compute`・SVD・行列のノルム（`svd.iec`・`eigenvalue.iec`・`properties.iec`）で、NaN・無限大の判定の上限を `1.7e308` から LREAL の最大値（`1.7976931348623157e308`）にしました。これまでは、1.7e308 より大きい有限の値（入力と結果）もエラーにしていました。
 - `src/random/int_in_range_template.iec` の `<接頭辞>_nextIntInRange` で、負の DINT を `dint_to_dword` に、最上位ビットの立った DWORD を `dword_to_dint` に渡すのをやめ、LINT の数値の演算で計算するようにしました。ビットをそのまま移さず、数値として変換するターゲットでも、範囲の中の値を返します。jier での結果は変わりません。
 
