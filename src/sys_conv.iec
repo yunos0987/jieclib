@@ -158,7 +158,6 @@ function jiec_time_remainder: time
 	var_temp
 		remaining: time;
 		chunk: time;
-		chunk_count: dint;
 	end
 	remaining := value;
 	if unit <= time#0s then
@@ -167,14 +166,12 @@ function jiec_time_remainder: time
 		return;
 	end_if;
 	while remaining >= unit do
+		// Take the largest unit * 2^k that fits (the subtraction avoids a
+		// duration above the range of TIME). No count of the units is kept,
+		// so k is not limited by the range of DINT.
 		chunk := unit;
-		chunk_count := 1;
-		while chunk_count < 1073741824 do
-			if jiec_sub_time(remaining, chunk) < chunk then
-				exit;
-			end_if;
+		while jiec_sub_time(remaining, chunk) >= chunk do
 			chunk := jiec_add_time(chunk, chunk);
-			chunk_count := chunk_count * 2;
 		end_while;
 		remaining := jiec_sub_time(remaining, chunk);
 	end_while;
@@ -219,18 +216,27 @@ function time_to_literal: string[64]
 	end
 	literal := 'T#';
 	remaining := in;
+	days := 0;
 	if in < time#0s then
 		literal := 'T#-';
-		remaining := jiec_sub_time(time#0s, in);
+		// The negation of the minimum TIME is above the range of TIME: take a
+		// day out first when there is one, and count it in days.
+		remaining := jiec_add_time(in, time#1d);
+		if remaining <= time#0s then
+			days := 1;
+			remaining := jiec_sub_time(time#0s, remaining);
+		else
+			remaining := jiec_sub_time(time#0s, in);
+		end_if;
 	end_if;
-	if remaining = time#0s then
+	if (remaining = time#0s) and (days = 0) then
 		time_to_literal := 'T#0s';
 		return;
 	end_if;
 
 	// (The PLC tools do not multiply or divide a TIME value by a number, so
 	// the value is split with jiec_time_quotient / jiec_time_remainder.)
-	days := jiec_time_quotient(remaining, time#1d);
+	days := days + jiec_time_quotient(remaining, time#1d);
 	if days > 0 then
 		remaining := jiec_time_remainder(remaining, time#1d);
 		literal := jiec_concat(literal, dint_to_string(days), 'd');

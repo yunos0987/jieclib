@@ -247,9 +247,13 @@ end
 
 (*{doc Quote a string the way it is written as an ST literal.
 Encloses the string in quote characters, and escapes every quote character and
-every dollar sign in it with a dollar sign. If the result does not fit in
-STRING_MAX_SIZE characters, the quoted part is cut off and followed by three
-dots after the closing quote character.
+every dollar sign in it with a dollar sign. A carriage return, a line feed, a
+tab and a form feed are written as a dollar sign followed by R, L, T and P
+respectively, so the result is a valid ST literal. The result is at most
+STRING_MAX_SIZE - 1 characters long (the size of a STRING includes the
+terminator on OMRON). If the whole result does not fit, the quoted part is cut
+off before an escape sequence or a character, never inside an escape sequence,
+and followed by three dots after the closing quote character.
 @input source_text The string to quote.
 @return The quoted string.}*)
 function jiec_quote: string[STRING_MAX_SIZE]
@@ -263,9 +267,11 @@ function jiec_quote: string[STRING_MAX_SIZE]
 		size: dint;
 		piece: string[8]; // a character (multi-byte ones too) or its two-character escape
 		quoted: string[STRING_MAX_SIZE];
+		cut_size: dint; // the length of the longest part of quoted that leaves room for the three dots
 		cut: bool;
 	end
 	quoted := '$'';
+	cut_size := 1;
 	cut := false;
 	size := len(source_text);
 	for index := 1 to size do
@@ -274,18 +280,31 @@ function jiec_quote: string[STRING_MAX_SIZE]
 			piece := '$$$'';
 		elsif piece = '$$' then
 			piece := '$$$$';
+		elsif piece = '$R' then
+			piece := '$$R';
+		elsif piece = '$L' then
+			piece := '$$L';
+		elsif piece = '$T' then
+			piece := '$$T';
+		elsif piece = '$P' then
+			piece := '$$P';
 		end_if;
-		// Keep room for the closing quote, the three dots and the terminator
-		// (the size of a STRING includes it on OMRON).
-		if len(quoted) + len(piece) > STRING_MAX_SIZE - 5 then
+		// Keep room for the closing quote and the terminator (the size of a
+		// STRING includes it on OMRON).
+		if len(quoted) + len(piece) > STRING_MAX_SIZE - 2 then
 			cut := true;
 			exit;
 		end_if;
 		quoted := concat(quoted, piece);
+		// Keep room for the closing quote, the three dots and the terminator.
+		if len(quoted) <= STRING_MAX_SIZE - 5 then
+			cut_size := len(quoted);
+		end_if;
 	end_for;
-	quoted := concat(quoted, '$'');
 	if cut then
-		quoted := concat(quoted, '...');
+		quoted := concat(left(quoted, _jiec_to_strpos(cut_size)), '$'...');
+	else
+		quoted := concat(quoted, '$'');
 	end_if;
 	jiec_quote := quoted;
 end

@@ -13,9 +13,12 @@ DEFINE_CONFIGURATION(
 		test_lreal_to_string,
 		test_bool_to_string,
 		test_time_to_literal,
+		test_time_to_literal_min,
 		test_jiec_time_quotient,
+		test_jiec_time_remainder_ns,
 		test_jiec_concat,
-		test_jiec_quote
+		test_jiec_quote,
+		test_jiec_quote_fit
 	)
 )
 {#undef _TEST_}
@@ -81,4 +84,51 @@ TEST_S(test_jiec_quote)
 	EXPECT_EQ_INT(STRING_MAX_SIZE - 1, len(quoted));
 	EXPECT_EQ_STRING('$'...', right(quoted, 4));
 	EXPECT_EQ_STRING('$'x', left(quoted, 2));
+END_TEST_S
+
+TEST_S(test_jiec_quote_fit)
+	var
+		long_text: string[STRING_MAX_SIZE];
+		quoted: string[STRING_MAX_SIZE];
+		index: dint;
+	end
+	// Fact: jiec_quote writes a carriage return, a line feed, a tab and a form feed as dollar escapes.
+		// Arrange/Act/Assert
+	EXPECT_EQ_STRING('$'a$$Rb$$Lc$$Td$$Pe$'', jiec_quote('a$Rb$Lc$Td$Pe'));
+	EXPECT_EQ_STRING('$'$$R$$L$'', jiec_quote('$R$L'));
+
+	// Fact: jiec_quote does not cut off a string whose quoted form fits exactly.
+		// Arrange
+	long_text := '';
+	for index := 1 to STRING_MAX_SIZE - 3 do
+		long_text := concat(long_text, 'x');
+	end_for;
+		// Act
+	quoted := jiec_quote(long_text);
+		// Assert
+	// (One less than STRING_MAX_SIZE: on OMRON the size of a STRING includes the terminator.)
+	EXPECT_EQ_INT(STRING_MAX_SIZE - 1, len(quoted));
+	EXPECT_EQ_STRING('x$'', right(quoted, 2));
+
+	// Fact: jiec_quote cuts off a string one character too long and marks it with three dots.
+		// Arrange
+	long_text := concat(long_text, 'x');
+		// Act
+	quoted := jiec_quote(long_text);
+		// Assert
+	EXPECT_EQ_INT(STRING_MAX_SIZE - 1, len(quoted));
+	EXPECT_EQ_STRING('x$'...', right(quoted, 5));
+
+	// Fact: jiec_quote does not cut an escape sequence in two; it cuts before it.
+		// Arrange
+	long_text := '';
+	for index := 1 to STRING_MAX_SIZE - 7 do
+		long_text := concat(long_text, 'x');
+	end_for;
+	long_text := concat(long_text, '$Lxxxx');
+		// Act
+	quoted := jiec_quote(long_text);
+		// Assert
+	EXPECT_EQ_INT(STRING_MAX_SIZE - 2, len(quoted));
+	EXPECT_EQ_STRING('x$'...', right(quoted, 5));
 END_TEST_S

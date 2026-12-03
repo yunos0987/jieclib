@@ -10,9 +10,11 @@
 
 (*{doc Find the main frequency of a simulated vibration with the FFT.
 The vibration is an offset plus two sines, sampled at sampling_frequency (256 samples).
-The samples are multiplied by a Hann window (Vector_elementwise_mul), transformed with Fft_rfft,
+The mean (direct current) is subtracted from the samples, so that the window does not spread it into bin 1.
+The result is multiplied by a Hann window (Vector_elementwise_mul), transformed with Fft_rfft,
 and converted to amplitudes with Fft_amplitude, corrected by the gain of the window (Fft_window_gain).
 The bin with the largest amplitude (except direct current) gives the peak: its frequency is k * sampling_frequency / 256.
+The amplitude of direct current is the mean of the samples.
 Set analyze to true to run the analysis once; it finishes in one call.}*)
 program FftVibrationSample
 	var
@@ -46,11 +48,14 @@ program FftVibrationSample
 	var
 		samples: array[0..255] of lreal;
 		hann_window: array[0..255] of lreal;
+		detrended: array[0..255] of lreal;
 		windowed: array[0..255] of lreal;
 		spec_re: array[0..128] of lreal;
 		spec_im: array[0..128] of lreal;
 		amplitude: array[0..128] of lreal;
 		gain: lreal;
+		sample_sum: lreal;
+		mean_value: lreal;
 		sample_time: lreal;
 		idx: dint;
 	end
@@ -63,17 +68,28 @@ program FftVibrationSample
 				+ main_amplitude * sin(2.0 * FFT_SAMPLE_PI * main_frequency * sample_time)
 				+ second_amplitude * sin(2.0 * FFT_SAMPLE_PI * second_frequency * sample_time);
 		end_for;
+		// Remove the mean (direct current) first. The Hann window would spread it into bin 1
+		// and it would hide the peak when the offset is large.
+		sample_sum := 0.0;
+		for idx := 0 to 255 do
+			sample_sum := sample_sum + samples[idx];
+		end_for;
+		mean_value := sample_sum / 256.0;
+		for idx := 0 to 255 do
+			detrended[idx] := samples[idx] - mean_value;
+		end_for;
 		// Apply the Hann window, then transform.
 		Fft_window_hann(window_values:=hann_window);
 		gain := Fft_window_gain(window_values:=hann_window);
-		Vector_elementwise_mul(a:=samples, b:=hann_window, result:=windowed);
+		Vector_elementwise_mul(a:=detrended, b:=hann_window, result:=windowed);
 		Fft_rfft(samples:=windowed, out_re:=spec_re, out_im:=spec_im, eno=>ok);
 		if ok then
 			Fft_amplitude(re:=spec_re, im:=spec_im, window_gain:=gain, amplitude:=amplitude, eno=>ok);
 		end_if;
 		if ok then
 			// Find the largest amplitude, except direct current (bin 0).
-			dc_amplitude := amplitude[0];
+			// The direct current was removed before the window, so it is reported from the mean.
+			dc_amplitude := mean_value;
 			peak_bin := 1;
 			for idx := 2 to 128 do
 				if amplitude[idx] > amplitude[peak_bin] then
