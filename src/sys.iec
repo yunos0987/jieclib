@@ -1,8 +1,8 @@
 {#ifndef __SYS_IEC__}
 {#define __SYS_IEC__}
 
-{#if _JIECC and (_JIECC_FULL_VER < 90400)}
-{#error JiecLib requires Jiecc 9.4.0 or later.}
+{#if _JIECC and (_JIECC_FULL_VER < 90600)}
+{#error JiecLib requires Jiecc 9.6.0 or later.}
 {#endif}
 
 // note: This program does not fully support Mitsubishi, especially the handling of VAR_IN_OUT parameters in functions.

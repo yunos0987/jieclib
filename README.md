@@ -93,11 +93,11 @@ JiecLib は、<a href="https://www.graviness.com/iec_61131-3/">IEC 61131-3 ST �
 
 ## 必要環境
 
-- [Jiecc 9.4.0 以降](https://www.graviness.com/iec_61131-3/jiecc.html#Header.Jiecc%E3%81%AE%E3%83%80%E3%82%A6%E3%83%B3%E3%83%AD%E3%83%BC%E3%83%89%E3%81%A8%E5%AE%9F%E8%A1%8C%E6%96%B9%E6%B3%95)
+- [Jiecc 9.6.0 以降](https://www.graviness.com/iec_61131-3/jiecc.html#Header.Jiecc%E3%81%AE%E3%83%80%E3%82%A6%E3%83%B3%E3%83%AD%E3%83%BC%E3%83%89%E3%81%A8%E5%AE%9F%E8%A1%8C%E6%96%B9%E6%B3%95)
   - IEC 61131-3 のテキストを IEC 61131-10 XML に変換する、コマンドラインの無料のソフトウェアです。
-  - JiecLib のテスト（`test/`。JiecUnit v8.2.0 を使います）の実行にも、Jiecc 9.4.0 以降を使います。
-  - Jiecc 9.4.0 未満では、`{#error}` でコンパイルを止めます。
-  - Jiecc 9.4.0、9.6.0、9.8.0 で、`python scripts/run_tests.py` のすべての検査が通ることを確認しています。
+  - JiecLib のテスト（`test/`。JiecUnit v8.2.0 を使います）の実行にも、Jiecc 9.6.0 以降を使います。
+  - Jiecc 9.6.0 未満では、`{#error}` でコンパイルを止めます。
+  - Jiecc 9.6.0、9.8.0 で、`python scripts/run_tests.py` のすべての検査が通ることを確認しています。
   - [Releases の zip](#releases-の-zip-を使う) を使うときは要りません。
 - [Sysmac Studio](https://www.fa.omron.co.jp/products/family/3077/download/software.html)
   - 同梱のシミュレータでテストできます。必要に応じて PLC 本体も入手してください。
