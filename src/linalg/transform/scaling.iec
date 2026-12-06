@@ -11,7 +11,7 @@
 (*{doc Generate a 2-D scaling matrix.
 @input sx Scaling factor (x axis).
 @input sy Scaling factor (y axis).
-@in_out scaling 2x2 scaling matrix.
+@in_out scaling 3x3 homogeneous scaling matrix (for 2-D points in homogeneous coordinates).
   It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
 @error If scaling is not a regular 2-D array, or if scaling is not 3x3.}*)
 function Matrix_scaling_2d
@@ -23,7 +23,7 @@ function Matrix_scaling_2d
 		sy: lreal;
 	end
 	var_in_out
-		(*{doc 2x2 scaling matrix.}*)
+		(*{doc 3x3 homogeneous scaling matrix.}*)
 		scaling: array[*, *] of lreal;
 	end
 	var_temp
@@ -57,7 +57,7 @@ end
 @input sx Scaling factor (x axis).
 @input sy Scaling factor (y axis).
 @input sz Scaling factor (z axis).
-@in_out scaling 3x3 scaling matrix.
+@in_out scaling 4x4 homogeneous scaling matrix (for 3-D points in homogeneous coordinates).
   It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
 @error If scaling is not a regular 2-D array, or if scaling is not 4x4.}*)
 function Matrix_scaling_3d
@@ -71,7 +71,7 @@ function Matrix_scaling_3d
 		sz: lreal;
 	end
 	var_in_out
-		(*{doc 3x3 scaling matrix.}*)
+		(*{doc 4x4 homogeneous scaling matrix.}*)
 		scaling: array[*, *] of lreal;
 	end
 	var_temp

@@ -43,6 +43,8 @@ end
 // L2 Norm
 (*{doc Compute the L2 norm (Euclidean distance) of a vector.
 ||v||_2 = sqrt(sum v_i^2)
+The elements are divided by the largest absolute element first, so the squares do not overflow or underflow
+for finite elements: the norm of [1e200, 1e200] is 1.414e200 and the norm of [1e-200] is 1e-200.
 @in_out vector Target vector. It must be a regular array.
 @return Value of the L2 norm.
 @error If the input array is not a regular array.}*)
@@ -54,21 +56,35 @@ function Vector_norm_l2: lreal
 	end
 	var_temp
 		i, v_size: dint;
-		result_val: lreal;
+		result_val, scale, abs_val, ratio: lreal;
 	end
 	v_size := Array_isRegular_lreal(vector);
-	
+
 	if (v_size = 0) then
 		eno := false;
 		return;
 	end_if;
-	
+
+	// Divide by the largest absolute element, so the squares do not overflow or underflow (as Math_hypot does).
+	scale := 0.0;
+	for i := 0 to v_size - 1 by 1 do
+		abs_val := abs(vector[i]);
+		if (abs_val > scale) then
+			scale := abs_val;
+		end_if;
+	end_for;
+	if (scale = 0.0) or (not (scale <= 1.7976931348623157e308)) then
+		// Every element is 0, or an element is infinite: the sum is not scaled (the result is 0 or inf).
+		scale := 1.0;
+	end_if;
+
 	result_val := 0.0;
 	for i := 0 to v_size - 1 by 1 do
-		result_val := result_val + vector[i] * vector[i];
+		ratio := vector[i] / scale;
+		result_val := result_val + ratio * ratio;
 	end_for;
-	
-	Vector_norm_l2 := sqrt(result_val);
+
+	Vector_norm_l2 := scale * sqrt(result_val);
 end
 
 // L∞ Norm
@@ -149,9 +165,12 @@ end
 // Vector Normalization
 (*{doc Normalize a vector by its L2 norm.
 result = vector / ||vector||_2
+The norm is computed as in Vector_norm_l2 (divided by the largest absolute element first),
+so a finite vector such as [1e200, 1e200] gives [0.7071, 0.7071].
 @in_out vector Vector to normalize. It must be a regular array.
 @in_out result Array that receives the normalized vector. It must be a regular array.
-@error If an input array is not a regular array, or if the vector is a zero vector.}*)
+@error If an input array is not a regular array, or if the vector is a zero vector
+  (its L2 norm is less than 1e-15).}*)
 function Vector_normalize_l2
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -164,7 +183,7 @@ function Vector_normalize_l2
 	end
 	var_temp
 		i, v_size, r_size: dint;
-		norm_val: lreal;
+		norm_val, scale, abs_val, ratio, root_val: lreal;
 	end
 	v_size := Array_isRegular_lreal(vector);
 	r_size := Array_isRegular_lreal(result);
@@ -179,19 +198,35 @@ function Vector_normalize_l2
 		return;
 	end_if;
 	
-	norm_val := 0.0;
+	// Divide by the largest absolute element, so the squares do not overflow or underflow (as Vector_norm_l2 does).
+	scale := 0.0;
 	for i := 0 to v_size - 1 by 1 do
-		norm_val := norm_val + vector[i] * vector[i];
+		abs_val := abs(vector[i]);
+		if (abs_val > scale) then
+			scale := abs_val;
+		end_if;
 	end_for;
-	norm_val := sqrt(norm_val);
-	
+	if (scale = 0.0) or (not (scale <= 1.7976931348623157e308)) then
+		// Every element is 0, or an element is infinite: the sum is not scaled.
+		scale := 1.0;
+	end_if;
+
+	root_val := 0.0;
+	for i := 0 to v_size - 1 by 1 do
+		ratio := vector[i] / scale;
+		root_val := root_val + ratio * ratio;
+	end_for;
+	root_val := sqrt(root_val);
+	norm_val := scale * root_val;
+
 	if (norm_val < 1e-15) then
 		eno := false;
 		return;
 	end_if;
-	
+
+	// vector[i] / norm_val, computed without the norm itself, which can be larger than the largest LREAL.
 	for i := 0 to v_size - 1 by 1 do
-		result[i] := vector[i] / norm_val;
+		result[i] := (vector[i] / scale) / root_val;
 	end_for;
 end
 
@@ -237,6 +272,8 @@ end
 
 (*{doc Compute the L2 distance between two vectors.
 ||a - b||_2
+The differences are divided by the largest absolute difference first, so the squares do not overflow or underflow
+for finite differences (as in Vector_norm_l2).
 @in_out a Vector A. It must be a regular array.
 @in_out b Vector B. It must be a regular array.
 @return Value of the L2 distance.
@@ -251,7 +288,7 @@ function Vector_distance_l2: lreal
 	end
 	var_temp
 		i, a_size, b_size: dint;
-		result_val, diff: lreal;
+		result_val, diff, scale, abs_val: lreal;
 	end
 	a_size := Array_isRegular_lreal(a);
 	b_size := Array_isRegular_lreal(b);
@@ -266,13 +303,26 @@ function Vector_distance_l2: lreal
 		return;
 	end_if;
 	
+	// Divide by the largest absolute difference, so the squares do not overflow or underflow.
+	scale := 0.0;
+	for i := 0 to a_size - 1 by 1 do
+		abs_val := abs(a[i] - b[i]);
+		if (abs_val > scale) then
+			scale := abs_val;
+		end_if;
+	end_for;
+	if (scale = 0.0) or (not (scale <= 1.7976931348623157e308)) then
+		// Every difference is 0, or a difference is infinite: the sum is not scaled (the result is 0 or inf).
+		scale := 1.0;
+	end_if;
+
 	result_val := 0.0;
 	for i := 0 to a_size - 1 by 1 do
-		diff := a[i] - b[i];
+		diff := (a[i] - b[i]) / scale;
 		result_val := result_val + diff * diff;
 	end_for;
-	
-	Vector_distance_l2 := sqrt(result_val);
+
+	Vector_distance_l2 := scale * sqrt(result_val);
 end
 
 (*{doc Compute the L-infinity distance between two vectors.
@@ -320,6 +370,7 @@ end
 // Unit Vector Test
 (*{doc Check whether a vector is a unit vector.
 ||vector||_2 ~= 1
+The norm is computed as in Vector_norm_l2 (divided by the largest absolute element first).
 @in_out vector Vector to check. It must be a regular array.
 @input tolerance Tolerance.
 @return Whether the vector is a unit vector.
@@ -336,21 +387,35 @@ function Vector_is_unit: bool
 	end
 	var_temp
 		i, v_size: dint;
-		norm_val: lreal;
+		norm_val, scale, abs_val, ratio: lreal;
 	end
 	v_size := Array_isRegular_lreal(vector);
-	
+
 	if (v_size = 0) then
 		eno := false;
 		return;
 	end_if;
-	
+
+	// Divide by the largest absolute element, so the squares do not overflow or underflow (as Vector_norm_l2 does).
+	scale := 0.0;
+	for i := 0 to v_size - 1 by 1 do
+		abs_val := abs(vector[i]);
+		if (abs_val > scale) then
+			scale := abs_val;
+		end_if;
+	end_for;
+	if (scale = 0.0) or (not (scale <= 1.7976931348623157e308)) then
+		// Every element is 0, or an element is infinite: the sum is not scaled (the norm is 0 or inf).
+		scale := 1.0;
+	end_if;
+
 	norm_val := 0.0;
 	for i := 0 to v_size - 1 by 1 do
-		norm_val := norm_val + vector[i] * vector[i];
+		ratio := vector[i] / scale;
+		norm_val := norm_val + ratio * ratio;
 	end_for;
-	norm_val := sqrt(norm_val);
-	
+	norm_val := scale * sqrt(norm_val);
+
 	Vector_is_unit := (abs(norm_val - 1.0) < tolerance);
 end
 

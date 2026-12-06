@@ -16,7 +16,7 @@ result = a x b
 @in_out a 3-dimensional vector A (array[0..2]).
 @in_out b 3-dimensional vector B (array[0..2]).
 @in_out result 3-dimensional vector array[0..2] that receives the cross product.
-@error If the size of an input array is not 3.}*)
+  It may be the same array as a or b.}*)
 function Vector_cross_product
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -29,18 +29,27 @@ function Vector_cross_product
 		(*{doc 3-dimensional vector that receives the cross product.}*)
 		result: array[0..2] of lreal;
 	end
-	result[0] := a[1] * b[2] - a[2] * b[1];
-	result[1] := a[2] * b[0] - a[0] * b[2];
-	result[2] := a[0] * b[1] - a[1] * b[0];
+	var_temp
+		cx, cy, cz: lreal;
+	end
+	// Every component is computed before result is written, because result may be the same array as a or b.
+	cx := a[1] * b[2] - a[2] * b[1];
+	cy := a[2] * b[0] - a[0] * b[2];
+	cz := a[0] * b[1] - a[1] * b[0];
+	result[0] := cx;
+	result[1] := cy;
+	result[2] := cz;
 end
 
 // Cross Product Magnitude
 (*{doc Compute the norm of the cross product.
 ||a x b||
+Each vector is divided by its largest absolute component first, and so is the cross product of the results,
+so the products and squares do not overflow or underflow for finite components:
+the result is inf or 0 only when the norm itself is larger than the largest LREAL or smaller than the smallest one.
 @in_out a 3-dimensional vector A (array[0..2]).
 @in_out b 3-dimensional vector B (array[0..2]).
-@return Norm (magnitude) of the cross product.
-@error If the size of an input array is not 3.}*)
+@return Norm (magnitude) of the cross product.}*)
 function Vector_cross_product_magnitude: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -51,20 +60,90 @@ function Vector_cross_product_magnitude: lreal
 	end
 	var_temp
 		cx, cy, cz: lreal;
+		a_max, b_max, c_max, cross_u: lreal;
+		abs0, abs1, abs2: lreal;
+		f_hi, f_mid, f_lo, tmp: lreal;
 	end
-	cx := a[1] * b[2] - a[2] * b[1];
-	cy := a[2] * b[0] - a[0] * b[2];
-	cz := a[0] * b[1] - a[1] * b[0];
-	Vector_cross_product_magnitude := sqrt(cx * cx + cy * cy + cz * cz);
+	// Sysmac Studio rejects a function call as an argument of max / min
+	// ("the combination of input parameter types is invalid"), so the inner call is separate.
+	abs0 := abs(a[0]);
+	abs1 := abs(a[1]);
+	abs2 := abs(a[2]);
+	a_max := max(abs0, abs1);
+	a_max := max(a_max, abs2);
+	abs0 := abs(b[0]);
+	abs1 := abs(b[1]);
+	abs2 := abs(b[2]);
+	b_max := max(abs0, abs1);
+	b_max := max(b_max, abs2);
+	// A zero vector or a vector with an infinite component is not scaled (the result is then 0, inf or NaN).
+	if (a_max = 0.0) or (not (a_max <= 1.7976931348623157e308)) then
+		a_max := 1.0;
+	end_if;
+	if (b_max = 0.0) or (not (b_max <= 1.7976931348623157e308)) then
+		b_max := 1.0;
+	end_if;
+
+	// The cross product of a / a_max and b / b_max: every component is at most 2 in absolute value.
+	cx := (a[1] / a_max) * (b[2] / b_max) - (a[2] / a_max) * (b[1] / b_max);
+	cy := (a[2] / a_max) * (b[0] / b_max) - (a[0] / a_max) * (b[2] / b_max);
+	cz := (a[0] / a_max) * (b[1] / b_max) - (a[1] / a_max) * (b[0] / b_max);
+	abs0 := abs(cx);
+	abs1 := abs(cy);
+	abs2 := abs(cz);
+	c_max := max(abs0, abs1);
+	c_max := max(c_max, abs2);
+	if c_max = 0.0 then
+		Vector_cross_product_magnitude := 0.0;
+		return;
+	end_if;
+	if not (c_max <= 1.7976931348623157e308) then
+		c_max := 1.0;
+	end_if;
+	cx := cx / c_max;
+	cy := cy / c_max;
+	cz := cz / c_max;
+	cross_u := c_max * sqrt(cx * cx + cy * cy + cz * cz);
+
+	// a_max * b_max * cross_u, formed as (largest * smallest) * middle, so that it overflows or underflows
+	// only when the result itself does.
+	f_hi := a_max;
+	f_mid := b_max;
+	f_lo := cross_u;
+	if f_mid > f_hi then
+		tmp := f_hi;
+		f_hi := f_mid;
+		f_mid := tmp;
+	end_if;
+	if f_lo > f_mid then
+		tmp := f_mid;
+		f_mid := f_lo;
+		f_lo := tmp;
+	end_if;
+	if f_mid > f_hi then
+		tmp := f_hi;
+		f_hi := f_mid;
+		f_mid := tmp;
+	end_if;
+	Vector_cross_product_magnitude := (f_hi * f_lo) * f_mid;
 end
 
 // Unit Cross Product
 (*{doc Return the direction of the cross product as a unit vector.
 (a x b) / ||a x b||
+Each vector is divided by its largest absolute component first, and so is the cross product of the results,
+so the products and squares do not overflow or underflow for finite components:
+[1e-8, 0, 0] x [0, 1e-8, 0] and [1e160, 0, 0] x [0, 1e160, 0] both give [0, 0, 1].
 @in_out a 3-dimensional vector A (array[0..2]).
-@in_out b 3-dimensional vector B (array[0..2]). 
+@in_out b 3-dimensional vector B (array[0..2]).
 @in_out result 3-dimensional vector array[0..2] that receives the normalized cross product.
-@error If the size of an input array is not 3, or if the vectors are parallel (the cross product is zero).}*)
+  It may be the same array as a or b. It is not changed on an error.
+@error If every component of the cross product of a / max|a_i| and b / max|b_i| is exactly 0
+  (the vectors are exactly parallel in floating point, or a or b is a zero vector).
+  Vectors that are parallel only up to rounding (for example [0.1, 0.2, 0.3] and [0.3, 0.6, 0.9])
+  give a tiny nonzero cross product and no error; the direction returned is then set by the
+  rounding errors. Check the result of Vector_cross_product_magnitude against a tolerance of
+  your own when the inputs may be nearly parallel.}*)
 function Vector_cross_product_unit
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -79,17 +158,51 @@ function Vector_cross_product_unit
 	end
 	var_temp
 		cx, cy, cz, mag: lreal;
+		a_max, b_max, c_max: lreal;
+		abs0, abs1, abs2: lreal;
 	end
-	cx := a[1] * b[2] - a[2] * b[1];
-	cy := a[2] * b[0] - a[0] * b[2];
-	cz := a[0] * b[1] - a[1] * b[0];
-	mag := sqrt(cx * cx + cy * cy + cz * cz);
-	
-	if (mag < 1e-15) then
+	// Sysmac Studio rejects a function call as an argument of max / min
+	// ("the combination of input parameter types is invalid"), so the inner call is separate.
+	abs0 := abs(a[0]);
+	abs1 := abs(a[1]);
+	abs2 := abs(a[2]);
+	a_max := max(abs0, abs1);
+	a_max := max(a_max, abs2);
+	abs0 := abs(b[0]);
+	abs1 := abs(b[1]);
+	abs2 := abs(b[2]);
+	b_max := max(abs0, abs1);
+	b_max := max(b_max, abs2);
+	// A zero vector or a vector with an infinite component is not scaled.
+	if (a_max = 0.0) or (not (a_max <= 1.7976931348623157e308)) then
+		a_max := 1.0;
+	end_if;
+	if (b_max = 0.0) or (not (b_max <= 1.7976931348623157e308)) then
+		b_max := 1.0;
+	end_if;
+
+	// The direction does not depend on the lengths: the cross product of a / a_max and b / b_max,
+	// divided by its largest absolute component.
+	cx := (a[1] / a_max) * (b[2] / b_max) - (a[2] / a_max) * (b[1] / b_max);
+	cy := (a[2] / a_max) * (b[0] / b_max) - (a[0] / a_max) * (b[2] / b_max);
+	cz := (a[0] / a_max) * (b[1] / b_max) - (a[1] / a_max) * (b[0] / b_max);
+	abs0 := abs(cx);
+	abs1 := abs(cy);
+	abs2 := abs(cz);
+	c_max := max(abs0, abs1);
+	c_max := max(c_max, abs2);
+	if c_max = 0.0 then
 		eno := false;
 		return;
 	end_if;
-	
+	if not (c_max <= 1.7976931348623157e308) then
+		c_max := 1.0;
+	end_if;
+	cx := cx / c_max;
+	cy := cy / c_max;
+	cz := cz / c_max;
+	mag := sqrt(cx * cx + cy * cy + cz * cz);
+
 	result[0] := cx / mag;
 	result[1] := cy / mag;
 	result[2] := cz / mag;
@@ -101,8 +214,7 @@ a . (b x c)
 @in_out a 3-dimensional vector A (array[0..2]).
 @in_out b 3-dimensional vector B (array[0..2]).
 @in_out c 3-dimensional vector C (array[0..2]).
-@return Value of the scalar triple product.
-@error If the size of an input array is not 3.}*)
+@return Value of the scalar triple product.}*)
 function Vector_scalar_triple_product: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -129,7 +241,7 @@ a x (b x c)
 @in_out b 3-dimensional vector B (array[0..2]).
 @in_out c 3-dimensional vector C (array[0..2]).
 @in_out result 3-dimensional vector array[0..2] that receives the vector triple product.
-@error If the size of an input array is not 3.}*)
+  It may be the same array as a, b or c.}*)
 function Vector_vector_triple_product
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -146,13 +258,18 @@ function Vector_vector_triple_product
 	end
 	var_temp
 		bcx, bcy, bcz: lreal;
+		rx, ry, rz: lreal;
 	end
+	// Every component is computed before result is written, because result may be the same array as an input.
 	bcx := b[1] * c[2] - b[2] * c[1];
 	bcy := b[2] * c[0] - b[0] * c[2];
 	bcz := b[0] * c[1] - b[1] * c[0];
-	result[0] := a[1] * bcz - a[2] * bcy;
-	result[1] := a[2] * bcx - a[0] * bcz;
-	result[2] := a[0] * bcy - a[1] * bcx;
+	rx := a[1] * bcz - a[2] * bcy;
+	ry := a[2] * bcx - a[0] * bcz;
+	rz := a[0] * bcy - a[1] * bcx;
+	result[0] := rx;
+	result[1] := ry;
+	result[2] := rz;
 end
 
 // Angle Between Vectors
@@ -231,8 +348,7 @@ end
 @in_out a 3-dimensional vector A (array[0..2]).
 @in_out b 3-dimensional vector B (array[0..2]).
 @input tolerance Tolerance.
-@return Whether the vectors are parallel.
-@error If the size of an input array is not 3.}*)
+@return Whether the vectors are parallel.}*)
 function Vector_is_parallel: bool
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -261,8 +377,7 @@ a . b ~= 0
 @in_out a 3-dimensional vector A (array[0..2]).
 @in_out b 3-dimensional vector B (array[0..2]).
 @input tolerance Tolerance.
-@return Whether the vectors are orthogonal.
-@error If the size of an input array is not 3.}*)
+@return Whether the vectors are orthogonal.}*)
 function Vector_is_orthogonal: bool
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out

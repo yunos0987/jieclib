@@ -12,6 +12,7 @@ DEFINE_CONFIGURATION(
 		test_matrix_determinant_scale,
 		test_matrix_trace,
 		test_matrix_norm_frobenius,
+		test_matrix_norm_frobenius_scale,
 		test_matrix_norm_spectral,
 		test_matrix_rank,
 		test_matrix_norm_l1,
@@ -525,6 +526,36 @@ TEST_S(test_matrix_determinant_scale)
 		// Assert: an absolute threshold returned about 1.9e4.
 	EXPECT_TRUE(ok);
 	EXPECT_NEAR(0.0, det_val, 0.0);
+END_TEST_S
+
+TEST_S(test_matrix_norm_frobenius_scale)
+	var
+		big: array[0..0, 0..1] of lreal := [1.0e200, 1.0e200];
+		tiny: array[0..1, 0..0] of lreal := [3.0e-170, 4.0e-170];
+		zero: array[0..1, 0..1] of lreal;
+		norm_val: lreal;
+		ok: bool;
+	end
+	// Fact: The Frobenius norm of large finite elements is finite.
+		// Act
+	norm_val := Matrix_norm_frobenius(a:=big, eno=>ok);
+		// Assert: 1.414e200; the unscaled sum of squares overflowed to inf.
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(1.4142135623730951e200, norm_val, 1.0e186);
+
+	// Fact: The Frobenius norm of tiny elements is not 0.
+		// Act
+	norm_val := Matrix_norm_frobenius(a:=tiny, eno=>ok);
+		// Assert: 5e-170; the unscaled squares underflowed to 0.
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(5.0e-170, norm_val, 1.0e-184);
+
+	// Fact: The Frobenius norm of the zero matrix is 0.
+		// Act
+	norm_val := Matrix_norm_frobenius(a:=zero, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(0.0, norm_val, 0.0);
 END_TEST_S
 
 {#undef EPS}

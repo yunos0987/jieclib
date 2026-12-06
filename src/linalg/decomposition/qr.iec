@@ -13,6 +13,8 @@ q is orthogonal (its columns are orthonormal) and r is upper triangular with a p
 A column of a is linearly dependent on the columns before it when what remains of it after the
 orthogonalization has a norm of at most n * 2.22e-16 times its original norm (n: the number of rows;
 this is the level of the rounding errors, so the test does not depend on the size of a).
+Each column is divided by its largest absolute element before it is orthogonalized, so the norms do not overflow
+or underflow for finite elements ([[1e-170]] and diag(1e200, 1e200) are regular).
 @in_out a Input matrix. It is not changed.
   It must be a regular array (every dimension starts at 0 and has 1 or more elements) and square.
 @in_out q Resulting orthogonal matrix Q.
@@ -41,6 +43,7 @@ function Matrix_qr_decompose
 		q_rows, q_cols: dint;
 		r_rows, r_cols: dint;
 		dot_val, norm_val, col_norm: lreal;
+		col_scale, abs_elem: lreal;
 	end
 	a_size := Array_isRegular2d_lreal(a);
 	q_size := Array_isRegular2d_lreal(q);
@@ -78,6 +81,22 @@ function Matrix_qr_decompose
 	end_for;
 
 	for j := 0 to n - 1 by 1 do
+		// The column is divided by its largest absolute element, so its squares do not overflow or underflow;
+		// the elements of r in this column are multiplied back by col_scale.
+		// A zero column, or a column with an infinite element, is not scaled.
+		col_scale := 0.0;
+		for k := 0 to n - 1 by 1 do
+			abs_elem := abs(q[k, j]);
+			if abs_elem > col_scale then
+				col_scale := abs_elem;
+			end_if;
+		end_for;
+		if (col_scale = 0.0) or (not (col_scale <= 1.7976931348623157e308)) then
+			col_scale := 1.0;
+		end_if;
+		for k := 0 to n - 1 by 1 do
+			q[k, j] := q[k, j] / col_scale;
+		end_for;
 		// The norm of the column before the orthogonalization, to compare what remains of it with.
 		col_norm := 0.0;
 		for k := 0 to n - 1 by 1 do
@@ -89,7 +108,7 @@ function Matrix_qr_decompose
 			for k := 0 to n - 1 by 1 do
 				dot_val := dot_val + q[k, i] * q[k, j];
 			end_for;
-			r[i, j] := dot_val;
+			r[i, j] := dot_val * col_scale;
 			for k := 0 to n - 1 by 1 do
 				q[k, j] := q[k, j] - dot_val * q[k, i];
 			end_for;
@@ -103,7 +122,7 @@ function Matrix_qr_decompose
 			eno := false;
 			return;
 		end_if;
-		r[j, j] := norm_val;
+		r[j, j] := norm_val * col_scale;
 		for k := 0 to n - 1 by 1 do
 			q[k, j] := q[k, j] / norm_val;
 		end_for;

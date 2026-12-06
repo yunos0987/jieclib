@@ -15,7 +15,9 @@ DEFINE_CONFIGURATION(
 		test_vector_vector_triple_product,
 		test_vector_angle_from_cross_product,
 		test_vector_is_parallel,
-		test_vector_is_orthogonal
+		test_vector_is_orthogonal,
+		test_vector_cross_product_scale,
+		test_vector_cross_product_alias
 	)
 )
 {#endif}
@@ -596,6 +598,123 @@ TEST_S(test_vector_is_orthogonal)
 	EXPECT_FALSE(result);
 	result := Vector_is_orthogonal(a:=a10, b:=b10, tolerance:=1.0e-9);
 	EXPECT_TRUE(result);
+END_TEST_S
+
+TEST_S(test_vector_cross_product_scale)
+	var
+		a_big: array[0..2] of lreal := [1.0e154, 0.0, 0.0];
+		b_big: array[0..2] of lreal := [0.0, 1.0e154, 0.0];
+		a_tiny: array[0..2] of lreal := [1.0e-100, 0.0, 0.0];
+		b_tiny: array[0..2] of lreal := [0.0, 1.0e-100, 0.0];
+		a_mixed: array[0..2] of lreal := [1.0e200, 0.0, 0.0];
+		b_mixed: array[0..2] of lreal := [0.0, 1.0e-200, 0.0];
+		a_small: array[0..2] of lreal := [1.0e-8, 0.0, 0.0];
+		b_small: array[0..2] of lreal := [0.0, 1.0e-8, 0.0];
+		a_huge: array[0..2] of lreal := [1.0e160, 0.0, 0.0];
+		b_huge: array[0..2] of lreal := [0.0, 1.0e160, 0.0];
+		a_par: array[0..2] of lreal := [1.0, 2.0, 3.0];
+		b_par: array[0..2] of lreal := [2.0, 4.0, 6.0];
+		a_zero: array[0..2] of lreal := [0.0, 0.0, 0.0];
+		r: array[0..2] of lreal;
+		mag: lreal;
+		ok: bool;
+	end
+	// Fact: The magnitude of a cross product of large finite vectors is finite when the true value is.
+		// Act
+	mag := Vector_cross_product_magnitude(a:=a_big, b:=b_big);
+		// Assert: 1e308; the unscaled square of the cross product overflowed to inf.
+	EXPECT_NEAR(1.0e308, mag, 1.0e294);
+
+	// Fact: The magnitude of a cross product of tiny vectors is not 0.
+		// Act
+	mag := Vector_cross_product_magnitude(a:=a_tiny, b:=b_tiny);
+		// Assert: 1e-200; the unscaled square underflowed to 0.
+	EXPECT_NEAR(1.0e-200, mag, 1.0e-214);
+
+	// Fact: Vectors of very different lengths give the product of the lengths.
+		// Act
+	mag := Vector_cross_product_magnitude(a:=a_mixed, b:=b_mixed);
+		// Assert
+	EXPECT_NEAR(1.0, mag, 1.0e-15);
+
+	// Fact: The magnitude of parallel vectors is 0.
+		// Act
+	mag := Vector_cross_product_magnitude(a:=a_par, b:=b_par);
+		// Assert
+	EXPECT_NEAR(0.0, mag, 0.0);
+
+	// Fact: Small orthogonal vectors have a unit cross product (no absolute threshold on the magnitude).
+		// Act
+	Vector_cross_product_unit(a:=a_small, b:=b_small, result:=r, eno=>ok);
+		// Assert: the magnitude 1e-16 was rejected as below 1e-15.
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(0.0, r[0], 0.0);
+	EXPECT_NEAR(0.0, r[1], 0.0);
+	EXPECT_NEAR(1.0, r[2], 1.0e-15);
+
+	// Fact: Large orthogonal vectors have a unit cross product.
+		// Act
+	Vector_cross_product_unit(a:=a_huge, b:=b_huge, result:=r, eno=>ok);
+		// Assert: the square of the magnitude overflowed and r[2] was inf / inf = NaN.
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(0.0, r[0], 0.0);
+	EXPECT_NEAR(0.0, r[1], 0.0);
+	EXPECT_NEAR(1.0, r[2], 1.0e-15);
+
+	// Fact: Parallel vectors (the cross product is exactly 0) are an error, and result is unchanged.
+		// Arrange
+	r[0] := 7.0;
+	r[1] := 7.0;
+	r[2] := 7.0;
+		// Act
+	Vector_cross_product_unit(a:=a_par, b:=b_par, result:=r, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+	EXPECT_NEAR(7.0, r[2], 0.0);
+
+	// Fact: A zero vector is an error.
+		// Act
+	Vector_cross_product_unit(a:=a_zero, b:=b_par, result:=r, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+	EXPECT_NEAR(7.0, r[2], 0.0);
+END_TEST_S
+
+TEST_S(test_vector_cross_product_alias)
+	var
+		v: array[0..2] of lreal := [1.0, 2.0, 3.0];
+		w: array[0..2] of lreal := [4.0, 5.0, 6.0];
+		a: array[0..2] of lreal := [1.0, 2.0, 3.0];
+		b: array[0..2] of lreal := [4.0, 5.0, 6.0];
+		c: array[0..2] of lreal := [7.0, 8.0, 9.0];
+	end
+	// Fact: The cross product is right when result is the same array as a.
+		// Act
+	Vector_cross_product(a:=v, b:=w, result:=v);
+		// Assert: [1, 2, 3] x [4, 5, 6] = [-3, 6, -3]; writing result[0] first gave [-3, 30, ...].
+	EXPECT_NEAR(-3.0, v[0], 0.0);
+	EXPECT_NEAR(6.0, v[1], 0.0);
+	EXPECT_NEAR(-3.0, v[2], 0.0);
+
+	// Fact: The cross product is right when result is the same array as b.
+		// Arrange
+	v[0] := 1.0;
+	v[1] := 2.0;
+	v[2] := 3.0;
+		// Act
+	Vector_cross_product(a:=v, b:=w, result:=w);
+		// Assert
+	EXPECT_NEAR(-3.0, w[0], 0.0);
+	EXPECT_NEAR(6.0, w[1], 0.0);
+	EXPECT_NEAR(-3.0, w[2], 0.0);
+
+	// Fact: The vector triple product is right when result is the same array as a.
+		// Act
+	Vector_vector_triple_product(a:=a, b:=b, c:=c, result:=a);
+		// Assert: a x (b x c) = b (a . c) - c (a . b) = [-24, -6, 12].
+	EXPECT_NEAR(-24.0, a[0], 0.0);
+	EXPECT_NEAR(-6.0, a[1], 0.0);
+	EXPECT_NEAR(12.0, a[2], 0.0);
 END_TEST_S
 
 {#undef EPS}

@@ -91,6 +91,15 @@ TEST_S(test_matrix_qr_decompose_scale)
 		near: array[0..1, 0..1] of lreal := [1.0e10, 1.0e10, 1.0e10, 1.0000000000000002e10];
 		q_near: array[0..1, 0..1] of lreal;
 		r_near: array[0..1, 0..1] of lreal;
+		tiny: array[0..0, 0..0] of lreal := [1.0e-170];
+		q_tiny: array[0..0, 0..0] of lreal;
+		r_tiny: array[0..0, 0..0] of lreal;
+		huge: array[0..1, 0..1] of lreal := [1.0e200, 0.0, 0.0, 1.0e200];
+		q_huge: array[0..1, 0..1] of lreal;
+		r_huge: array[0..1, 0..1] of lreal;
+		mixed: array[0..1, 0..1] of lreal := [3.0e200, 1.0e-200, 4.0e200, 0.0];
+		q_mixed: array[0..1, 0..1] of lreal;
+		r_mixed: array[0..1, 0..1] of lreal;
 		ok: bool;
 	end
 	// Fact: A column is compared with its own norm, so a matrix of small elements is decomposed.
@@ -108,6 +117,39 @@ TEST_S(test_matrix_qr_decompose_scale)
 	Matrix_qr_decompose(a:=near, q:=q_near, r:=r_near, eno=>ok);
 		// Assert
 	EXPECT_FALSE(ok);
+
+	// Fact: A tiny element does not underflow in the column norm, so [[1e-170]] is regular.
+		// Act
+	Matrix_qr_decompose(a:=tiny, q:=q_tiny, r:=r_tiny, eno=>ok);
+		// Assert: q = [[1]] and r = a; the square of the norm underflowed to 0 and the column was taken as 0.
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(1.0, q_tiny[0, 0], 1.0e-15);
+	EXPECT_NEAR(1.0e-170, r_tiny[0, 0], 1.0e-185);
+
+	// Fact: Large elements do not overflow in the column norms, so diag(1e200, 1e200) is regular.
+		// Act
+	Matrix_qr_decompose(a:=huge, q:=q_huge, r:=r_huge, eno=>ok);
+		// Assert: q = I and r = a; the square of the norm overflowed to inf and the test failed.
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(1.0, q_huge[0, 0], 1.0e-15);
+	EXPECT_NEAR(0.0, q_huge[1, 0], 0.0);
+	EXPECT_NEAR(1.0, q_huge[1, 1], 1.0e-15);
+	EXPECT_NEAR(1.0e200, r_huge[0, 0], 1.0e185);
+	EXPECT_NEAR(0.0, r_huge[0, 1], 0.0);
+	EXPECT_NEAR(1.0e200, r_huge[1, 1], 1.0e185);
+
+	// Fact: Columns of very different sizes are decomposed, each with its own scale.
+		// Act: a = [[3e200, 1e-200], [4e200, 0]].
+	Matrix_qr_decompose(a:=mixed, q:=q_mixed, r:=r_mixed, eno=>ok);
+		// Assert: q = [[0.6, 0.8], [0.8, -0.6]], r = [[5e200, 6e-201], [0, 8e-201]].
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(0.6, q_mixed[0, 0], 1.0e-15);
+	EXPECT_NEAR(0.8, q_mixed[1, 0], 1.0e-15);
+	EXPECT_NEAR(0.8, q_mixed[0, 1], 1.0e-15);
+	EXPECT_NEAR(-0.6, q_mixed[1, 1], 1.0e-15);
+	EXPECT_NEAR(5.0e200, r_mixed[0, 0], 1.0e186);
+	EXPECT_NEAR(6.0e-201, r_mixed[0, 1], 1.0e-215);
+	EXPECT_NEAR(8.0e-201, r_mixed[1, 1], 1.0e-215);
 END_TEST_S
 
 {#undef EPS}

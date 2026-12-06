@@ -11,8 +11,9 @@
 (*{doc Least squares solution of a * x = b: the x that minimizes the length of a * x - b.
 When several x give the same minimum (the columns of a are linearly dependent, or a has fewer rows than columns),
 the one of the smallest length is returned (the minimum norm solution, x = pinv(a) * b).
-a is divided by its largest absolute element, the normal matrix a^T a is diagonalized by the Jacobi method, and
-x is built from its eigenvectors. An eigenvalue of a^T a that is at most 10 * (m + n) * 2.22e-16 times the largest one
+a and b are each divided by their largest absolute element (so that a finite x, such as x = [1e308] for
+a = [[1], [1]] and b = [1e308, 1e308], does not overflow on the way), the normal matrix a^T a is diagonalized
+by the Jacobi method, and x is built from its eigenvectors. An eigenvalue of a^T a that is at most 10 * (m + n) * 2.22e-16 times the largest one
 (m, n: the number of rows and columns of a; this is the level of the rounding errors) is taken as 0. A singular value of a
 below about 1e-7 times the largest one (for a small matrix) is therefore taken as 0, whatever the size of a.
 @in_out a Coefficient matrix (m rows and n columns). It is not changed.
@@ -42,6 +43,7 @@ function Matrix_solve_least_squares
 		a_size, b_size, x_size: dint;
 		a_rows, a_cols: dint;
 		scale, abs_elem, sum_val, tmp: lreal;
+		b_scale, ratio: lreal;
 		apq, app, aqq, zeta, tan_rot, cos_rot, sin_rot, off_sum: lreal;
 		lambda_max, tol: lreal;
 		converged: bool;
@@ -74,6 +76,7 @@ function Matrix_solve_least_squares
 	m := a_rows;
 	n := a_cols;
 	scale := 0.0;
+	b_scale := 0.0;
 	for k := 0 to m - 1 by 1 do
 		for j := 0 to n - 1 by 1 do
 			// A NaN (the only value that differs from itself) or an infinity. Both tests are written out,
@@ -91,17 +94,20 @@ function Matrix_solve_least_squares
 			eno := false;
 			return;
 		end_if;
+		abs_elem := abs(b[k]);
+		b_scale := max(b_scale, abs_elem);
 	end_for;
 
 	// Every x gives the same a * x = 0 for the zero matrix; the shortest one is 0.
-	if scale = 0.0 then
+	// For b = 0, x = 0 is the shortest solution as well.
+	if (scale = 0.0) or (b_scale = 0.0) then
 		for j := 0 to n - 1 by 1 do
 			x[j] := 0.0;
 		end_for;
 		return;
 	end_if;
 
-	// a is divided by scale, so that no product below overflows or underflows.
+	// a is divided by scale and b by b_scale, so that no product or sum below overflows or underflows.
 	for i := 0 to n - 1 by 1 do
 		for j := i to n - 1 by 1 do
 			sum_val := 0.0;
@@ -116,7 +122,7 @@ function Matrix_solve_least_squares
 		vec[i, i] := 1.0;
 		sum_val := 0.0;
 		for k := 0 to m - 1 by 1 do
-			sum_val := sum_val + (a[k, i] / scale) * b[k];
+			sum_val := sum_val + (a[k, i] / scale) * (b[k] / b_scale);
 		end_for;
 		rhs[i] := sum_val;
 	end_for;
@@ -193,7 +199,7 @@ function Matrix_solve_least_squares
 	end_for;
 	tol := lambda_max * dint_to_lreal(m + n) * 2.220446049250313e-15;
 
-	// y = sum of vec_i * (vec_i^T rhs) / lambda_i solves (a / scale) * y = b, and x = y / scale.
+	// y = sum of vec_i * (vec_i^T rhs) / lambda_i solves (a / scale) * y = b / b_scale, and x = y * b_scale / scale.
 	for j := 0 to n - 1 by 1 do
 		x[j] := 0.0;
 	end_for;
@@ -209,8 +215,17 @@ function Matrix_solve_least_squares
 			end_for;
 		end_if;
 	end_for;
+	// b_scale / scale, or, when that ratio overflows or underflows, the two factors one after the other
+	// in the order that keeps the intermediate value in range.
+	ratio := b_scale / scale;
 	for j := 0 to n - 1 by 1 do
-		x[j] := x[j] / scale;
+		if not (ratio <= 1.7976931348623157e308) then
+			x[j] := (x[j] / scale) * b_scale;
+		elsif ratio < 2.2250738585072014e-308 then
+			x[j] := (x[j] * b_scale) / scale;
+		else
+			x[j] := x[j] * ratio;
+		end_if;
 		if not ((x[j] <= 1.7976931348623157e308) and (x[j] >= -1.7976931348623157e308)) then
 			eno := false;
 			return;

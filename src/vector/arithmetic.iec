@@ -259,7 +259,8 @@ end
   It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
 @in_out result Result vector.
 	It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
-@error If an input value is invalid; division by zero.}*)
+@error If an input value is invalid, or an element of b is 0 (division by zero).
+  Every element of b is checked first, so result is not changed on an error.}*)
 function Vector_elementwise_div
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -289,10 +290,12 @@ function Vector_elementwise_div
 	end_if;
 	
 	for i := 0 to a_size - 1 by 1 do
-		if (abs(b[i]) < 1e-15) then
+		if (b[i] = 0.0) then
 			eno := false;
 			return;
 		end_if;
+	end_for;
+	for i := 0 to a_size - 1 by 1 do
 		result[i] := a[i] / b[i];
 	end_for;
 end

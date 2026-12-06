@@ -15,6 +15,7 @@ DEFINE_CONFIGURATION(
 		test_vector_negate,
 		test_vector_elementwise_mul,
 		test_vector_elementwise_div,
+		test_vector_elementwise_div_zero,
 		test_vector_linear_combination,
 		test_vector_equal
 	)
@@ -479,6 +480,34 @@ TEST_S(test_vector_elementwise_div)
 	EXPECT_NEAR(2.0, r10[1], EPS);
 	EXPECT_NEAR(2.0, r10[2], EPS);
 	EXPECT_NEAR(2.0, r10[3], EPS);
+END_TEST_S
+
+TEST_S(test_vector_elementwise_div_zero)
+	var
+		a_one: array[0..1] of lreal := [1.0, 1.0];
+		b_tiny: array[0..1] of lreal := [2.0, 1.0e-16];
+		b_zero: array[0..1] of lreal := [2.0, 0.0];
+		r_div: array[0..1] of lreal;
+		ok: bool;
+	end
+	// Fact: A divisor that is small but not 0 is divided by (no absolute threshold).
+		// Act
+	Vector_elementwise_div(a:=a_one, b:=b_tiny, result:=r_div, eno=>ok);
+		// Assert: 1 / 1e-16 = 1e16; a divisor below 1e-15 was an error.
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(0.5, r_div[0], 0.0);
+	EXPECT_NEAR(1.0e16, r_div[1], 1.0);
+
+	// Fact: A divisor of 0 is an error, and no element of result is written.
+		// Arrange
+	r_div[0] := -7.0;
+	r_div[1] := -7.0;
+		// Act
+	Vector_elementwise_div(a:=a_one, b:=b_zero, result:=r_div, eno=>ok);
+		// Assert: result[0] was written before the zero divisor was found.
+	EXPECT_FALSE(ok);
+	EXPECT_NEAR(-7.0, r_div[0], 0.0);
+	EXPECT_NEAR(-7.0, r_div[1], 0.0);
 END_TEST_S
 
 TEST_S(test_vector_linear_combination)

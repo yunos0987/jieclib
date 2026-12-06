@@ -139,6 +139,8 @@ end
 // Frobenius Norm
 (*{doc Compute the Frobenius norm of a matrix.
 ||a||_F = sqrt(sum |a_ij|^2)
+The elements are divided by the largest absolute element first, so the squares do not overflow or underflow
+for finite elements: the norm of [[1e200, 1e200]] is 1.414e200.
 @in_out a Input matrix.
   It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
 @return Value of the Frobenius norm.
@@ -153,7 +155,7 @@ function Matrix_norm_frobenius: lreal
 		i, j: dint;
 		a_rows, a_cols: dint;
 		a_size: dint;
-		sum_val: lreal;
+		sum_val, scale, abs_elem, ratio: lreal;
 	end
 	a_size := Array_isRegular2d_lreal(a);
 	if (a_size = 0) then
@@ -163,13 +165,28 @@ function Matrix_norm_frobenius: lreal
 
 	a_rows := upper_bound(a, 1) - lower_bound(a, 1) + 1;
 	a_cols := upper_bound(a, 2) - lower_bound(a, 2) + 1;
+	// Divide by the largest absolute element, so the squares do not overflow or underflow.
+	scale := 0.0;
+	for i := 0 to a_rows - 1 by 1 do
+		for j := 0 to a_cols - 1 by 1 do
+			abs_elem := abs(a[i, j]);
+			if abs_elem > scale then
+				scale := abs_elem;
+			end_if;
+		end_for;
+	end_for;
+	if (scale = 0.0) or (not (scale <= 1.7976931348623157e308)) then
+		// Every element is 0, or an element is infinite: the sum is not scaled (the result is 0 or inf).
+		scale := 1.0;
+	end_if;
 	sum_val := 0.0;
 	for i := 0 to a_rows - 1 by 1 do
 		for j := 0 to a_cols - 1 by 1 do
-			sum_val := sum_val + a[i, j] * a[i, j];
+			ratio := a[i, j] / scale;
+			sum_val := sum_val + ratio * ratio;
 		end_for;
 	end_for;
-	Matrix_norm_frobenius := sqrt(sum_val);
+	Matrix_norm_frobenius := scale * sqrt(sum_val);
 end
 
 // Spectral Norm (2-norm)
@@ -334,7 +351,7 @@ end
 
 // Rank
 (*{doc Compute the rank of a matrix.
-@in_out a Input matrix.
+@in_out a Input matrix. It is overwritten.
   It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
 @input tolerance Tolerance for the numerical computation.
   Default value: 1e-10
@@ -343,7 +360,7 @@ end
 function Matrix_rank: dint
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc Input matrix.}*)
+		(*{doc Input matrix. It is overwritten.}*)
 		a: array[*, *] of lreal;
 	end
 	var_input
