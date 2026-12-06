@@ -83,10 +83,13 @@
 // and later) stops on a string that is longer than the declared size of the
 // variable or the input it is stored to; older versions of jier cut it.
 // Elsewhere it is s itself, so the code for the PLCs does not change.
-// The length is limited with min because left on jier returns an empty
-// string when the length is larger than the length of s. s is evaluated twice.
+// The length is limited (sel picks size when len(s) is larger) because left on
+// jier returns an empty string when the length is larger than the length of s.
+// sel instead of min: lint (omron-nested-minmax) rejects a call in the
+// arguments of min, although this branch is for jier only. s is evaluated
+// three times.
 {#ifdef _JIER}
-	{#define _jiec_fit(s_, size_) left(s_, min(len(s_), size_))}
+	{#define _jiec_fit(s_, size_) left(s_, sel(len(s_) > size_, len(s_), size_))}
 {#else}
 	{#define _jiec_fit(s_, size_) s_}
 {#endif}
