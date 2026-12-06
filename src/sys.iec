@@ -267,15 +267,16 @@ empty one), a question mark matches any one character, and every other
 character matches itself (upper and lower case differ). The whole string must
 match: an empty pattern matches only an empty string.
 @input pattern_str The pattern.
-@input s The string to match.
-@return True if s matches the pattern.}*)
+@input text_str The string to match.
+@return True if text_str matches the pattern.}*)
 function jiec_wildcard_match: bool
 	_PROLOGUE_OF_FUNCTION_FOR_SYS_();
 	var_input
 		(*{doc The pattern.}*)
 		pattern_str: string[STRING_MAX_SIZE];
-		(*{doc The string to match.}*)
-		s: string[STRING_MAX_SIZE];
+		(*{doc The string to match. (Not named s as in JiecUnit: KEYENCE does
+		not allow one-letter names.)}*)
+		text_str: string[STRING_MAX_SIZE];
 	end
 	var_temp
 		pattern_size: dint;
@@ -284,7 +285,7 @@ function jiec_wildcard_match: bool
 		pattern_index: dint;
 		s_index: dint;
 		// The position of the last star in the pattern (0 before the first
-		// one), and the position in s where the part after it starts.
+		// one), and the position in text_str where the part after it starts.
 		star_index: dint;
 		star_s_index: dint;
 		pattern_char: string[8];
@@ -292,11 +293,11 @@ function jiec_wildcard_match: bool
 	end
 	// A pattern without wildcards: compare the strings (no loop over the characters).
 	if (jiec_find(pattern_str, '*') = 0) and (jiec_find(pattern_str, '?') = 0) then
-		jiec_wildcard_match := pattern_str = s;
+		jiec_wildcard_match := pattern_str = text_str;
 		return;
 	end_if;
 	pattern_size := len(pattern_str);
-	s_size := len(s);
+	s_size := len(text_str);
 	pattern_index := 1;
 	s_index := 1;
 	star_index := 0;
@@ -311,7 +312,7 @@ function jiec_wildcard_match: bool
 				star_s_index := s_index;
 				pattern_index := pattern_index + 1;
 				advanced := true;
-			elsif (pattern_char = '?') or (pattern_char = mid(s, 1, _jiec_to_strpos(s_index))) then
+			elsif (pattern_char = '?') or (pattern_char = mid(text_str, 1, _jiec_to_strpos(s_index))) then
 				pattern_index := pattern_index + 1;
 				s_index := s_index + 1;
 				advanced := true;
