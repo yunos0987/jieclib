@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [8.0.0] - 2026-12-06
+
 ### 互換性に影響する変更 / Breaking changes
 
 - `Stats_lgamma`（`src/stats/distributions/core/special_functions.iec`）で、x が 2.5599e305 より大きいときをエラー（`eno = false`、結果 0）にしました。ln Γ(x) が約 2.55998e305 から LREAL に収まらないためです。これまでは、doc に「すべての正の LREAL で有限」とありましたが、無限大を `eno = true` で返していました。x が 1e300 を超えるときは、途中の値があふれない式で計算するので、2.5599e305 までは有限の値を返します（1e300 以下の結果は変わりません）。
