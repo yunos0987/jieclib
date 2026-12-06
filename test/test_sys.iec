@@ -18,7 +18,8 @@ DEFINE_CONFIGURATION(
 		test_jiec_time_remainder_ns,
 		test_jiec_concat,
 		test_jiec_quote,
-		test_jiec_quote_fit
+		test_jiec_quote_fit,
+		test_jiec_wildcard_match
 	)
 )
 {#undef _TEST_}
@@ -131,4 +132,49 @@ TEST_S(test_jiec_quote_fit)
 		// Assert
 	EXPECT_EQ_INT(STRING_MAX_SIZE - 2, len(quoted));
 	EXPECT_EQ_STRING('x$'...', right(quoted, 5));
+END_TEST_S
+
+TEST_S(test_jiec_wildcard_match)
+	// Fact: A pattern without wildcards matches only the same string.
+		// Arrange/Act/Assert
+	EXPECT_TRUE(jiec_wildcard_match('abc', 'abc'));
+	EXPECT_FALSE(jiec_wildcard_match('abc', 'abd'));
+	EXPECT_FALSE(jiec_wildcard_match('abc', 'ab'));
+	EXPECT_FALSE(jiec_wildcard_match('abc', 'abcd'));
+
+	// Fact: Upper and lower case differ.
+		// Arrange/Act/Assert
+	EXPECT_FALSE(jiec_wildcard_match('abc', 'ABC'));
+
+	// Fact: An empty pattern matches only an empty string.
+		// Arrange/Act/Assert
+	EXPECT_TRUE(jiec_wildcard_match('', ''));
+	EXPECT_FALSE(jiec_wildcard_match('', 'a'));
+
+	// Fact: A question mark matches exactly one character.
+		// Arrange/Act/Assert
+	EXPECT_TRUE(jiec_wildcard_match('a?c', 'abc'));
+	EXPECT_FALSE(jiec_wildcard_match('a?c', 'ac'));
+	EXPECT_FALSE(jiec_wildcard_match('a?c', 'abbc'));
+	EXPECT_FALSE(jiec_wildcard_match('?', ''));
+
+	// Fact: A star matches any sequence of characters, also an empty one.
+		// Arrange/Act/Assert
+	EXPECT_TRUE(jiec_wildcard_match('*', ''));
+	EXPECT_TRUE(jiec_wildcard_match('*', 'anything'));
+	EXPECT_TRUE(jiec_wildcard_match('**', 'x'));
+	EXPECT_TRUE(jiec_wildcard_match('a*', 'a'));
+	EXPECT_TRUE(jiec_wildcard_match('a*', 'abc'));
+	EXPECT_TRUE(jiec_wildcard_match('*c', 'abc'));
+	EXPECT_TRUE(jiec_wildcard_match('a*c', 'ac'));
+	EXPECT_TRUE(jiec_wildcard_match('a*c', 'abbbc'));
+	EXPECT_FALSE(jiec_wildcard_match('a*c', 'abcd'));
+	EXPECT_FALSE(jiec_wildcard_match('*c', 'ab'));
+
+	// Fact: A star gives back characters when the rest of the pattern needs them.
+		// Arrange/Act/Assert
+	EXPECT_TRUE(jiec_wildcard_match('a*b*c', 'aXbYbZc'));
+	EXPECT_TRUE(jiec_wildcard_match('*ab', 'aab'));
+	EXPECT_TRUE(jiec_wildcard_match('*a?c*', 'xxabcxx'));
+	EXPECT_FALSE(jiec_wildcard_match('a*b*c', 'aXbYbZ'));
 END_TEST_S

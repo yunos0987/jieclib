@@ -258,6 +258,85 @@ end
 	{#define _jiec_to_strpos(value_) value_}
 {#endif}
 
+(*{doc Match a string against a pattern with wildcards.
+A star character in the pattern matches any sequence of characters (also an
+empty one), a question mark matches any one character, and every other
+character matches itself (upper and lower case differ). The whole string must
+match: an empty pattern matches only an empty string.
+@input pattern_str The pattern.
+@input s The string to match.
+@return True if s matches the pattern.}*)
+function jiec_wildcard_match: bool
+	_PROLOGUE_OF_FUNCTION_FOR_SYS_();
+	var_input
+		(*{doc The pattern.}*)
+		pattern_str: string[STRING_MAX_SIZE];
+		(*{doc The string to match.}*)
+		s: string[STRING_MAX_SIZE];
+	end
+	var_temp
+		pattern_size: dint;
+		s_size: dint;
+		// The 1-based positions of the next characters to match.
+		pattern_index: dint;
+		s_index: dint;
+		// The position of the last star in the pattern (0 before the first
+		// one), and the position in s where the part after it starts.
+		star_index: dint;
+		star_s_index: dint;
+		pattern_char: string[8];
+		advanced: bool;
+	end
+	// A pattern without wildcards: compare the strings (no loop over the characters).
+	if (jiec_find(pattern_str, '*') = 0) and (jiec_find(pattern_str, '?') = 0) then
+		jiec_wildcard_match := pattern_str = s;
+		return;
+	end_if;
+	pattern_size := len(pattern_str);
+	s_size := len(s);
+	pattern_index := 1;
+	s_index := 1;
+	star_index := 0;
+	star_s_index := 0;
+	while s_index <= s_size do
+		advanced := false;
+		// (Nested: `and` does not short-circuit, and mid is not called out of range.)
+		if pattern_index <= pattern_size then
+			pattern_char := mid(pattern_str, 1, _jiec_to_strpos(pattern_index));
+			if pattern_char = '*' then
+				star_index := pattern_index;
+				star_s_index := s_index;
+				pattern_index := pattern_index + 1;
+				advanced := true;
+			elsif (pattern_char = '?') or (pattern_char = mid(s, 1, _jiec_to_strpos(s_index))) then
+				pattern_index := pattern_index + 1;
+				s_index := s_index + 1;
+				advanced := true;
+			end_if;
+		end_if;
+		if not advanced then
+			if star_index = 0 then
+				jiec_wildcard_match := false;
+				return;
+			end_if;
+			// Let the last star match one more character, and match the part
+			// of the pattern after it again from there.
+			pattern_index := star_index + 1;
+			star_s_index := star_s_index + 1;
+			s_index := star_s_index;
+		end_if;
+	end_while;
+	// The rest of the pattern must be stars only.
+	while pattern_index <= pattern_size do
+		if mid(pattern_str, 1, _jiec_to_strpos(pattern_index)) <> '*' then
+			jiec_wildcard_match := false;
+			return;
+		end_if;
+		pattern_index := pattern_index + 1;
+	end_while;
+	jiec_wildcard_match := true;
+end
+
 (*{doc Quote a string the way it is written as an ST literal.
 Encloses the string in quote characters, and escapes every quote character and
 every dollar sign in it with a dollar sign. A carriage return, a line feed, a

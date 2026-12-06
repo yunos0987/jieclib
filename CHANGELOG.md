@@ -23,6 +23,7 @@
 - JSON のライブラリ `src/json/` を追加しました。組み立て（`JsonWriter_t` と `Json_writerInit`・`Json_beginObject`・`Json_endObject`・`Json_beginArray`・`Json_endArray`・`Json_add<型>`・`Json_writerText`。途中の失敗は最後の `Json_writerText` の `eno` で分かります）と、パス（`a.b[2].c`）で値を 1 つ取り出す読み取り（`Json_exists`・`Json_get<型>`・`Json_isNull`・`Json_count`・`Json_getRaw`）、全体の検査（`Json_validate`）です。文字列の UTF-8 の文字はそのまま通します。テスト（`test/json/test_writer.iec`・`test/json/test_reader.iec`）は jier で実行できます。
 - 日付と時刻のライブラリ `src/datetime/` を追加しました。年月日・時分秒との変換（`DateTime_make`・`DateTime_split`）、閏年・月の日数・曜日・年内の日（`DateTime_isLeapYear`・`DateTime_daysInMonth`・`DateTime_dayOfWeek`・`DateTime_dayOfYear`）、日・月の加算（`DateTime_addDays`・`DateTime_addMonths`）、UTC への変換（`DateTime_toUtc`）、Unix 時刻（`DateTime_toUnixSeconds`・`DateTime_fromUnixSeconds`・`DateTime_toUnixMillis`・`DateTime_fromUnixMillis`）、差（`DateTime_diffSeconds`）、ISO 8601 の文字列との変換（`DateTime_toIso8601`・`DateTime_fromIso8601`）です。範囲は 1970-01-01〜2399-12-31 で、範囲外はエラーにします。暦は整数だけで計算し、DT との変換だけをターゲットごとに分けています（OMRON は `DtToDateStruct`・`DateStructToDt`）。テスト（`test/datetime/test_calendar.iec`・`test/datetime/test_unix.iec`・`test/datetime/test_iso8601.iec`）は jier で実行できます。
 - これらのライブラリは、jier でだけ確かめました。OMRON の実機・Sysmac Studio での確認はまだです。特に datetime の OMRON の分岐（`_sDT` の `Nsec` の型、`DtToDateStruct`・`DateStructToDt` の引数名）は、jier では通らないので確かめていません。
+- `jiec_wildcard_match`（`src/sys.iec`）を追加しました。文字列がワイルドカードのパターン（`*` は 0 文字以上の任意の文字列、`?` は任意の 1 文字）に一致するかを返します。大文字と小文字は区別し、パターンは文字列の全体に一致する必要があります。JiecUnit 8.4.0 がテストの絞り込み（`JIECUNIT_FILTER`）に使うため、JiecUnit の `sys/sys.iec` と同じものです。
 
 ### 修正 / Fixed
 
@@ -39,6 +40,7 @@
 
 ### その他 / Other
 
+- テストの JiecUnit を v8.4.0（256bd36）にしました。Jiecc 9.10.0 の jier で、長い失敗のメッセージやコンソールの行を切ってから出すので、実行が止まりません。
 - `SHA512_bytes`・`SHA512_string`（`src/hash/sha512.iec`）の計算を、64 ビットの値を DWORD 2 つに分けて小さな関数で回す形から、LWORD で回す形に書き直しました。1 ブロック（128 バイト）あたりの関数の呼び出しが約 3,400 回から 8 回になり、jier では 1 ブロックの計算が約 0.7 秒から約 0.1 秒になりました。足し算は、これまでと同じく上位・下位の 32 ビットを ULINT で別々に足すので、あふれた足し算の扱いにはよりません。ダイジェストは変わりません。
 - `String_asciiCharCodeAt`（`src/string_lib/equivalence.iec`）で、文字を ASCII の表から `mid` で 1 つずつ（最大 127 回）比べて探すのをやめ、`find` 1 回で探すようにしました（見つけた文字をもう一度比べて確かめます）。jier では 1 文字あたり約 8 ms から約 0.25 ms になりました。結果は変わりません。この関数は、hash・encoding の文字列版の関数や `String_lower`・`String_upper` などが使います。
 - `src/linalg/` の上の関数の doc を英語で書き直しました。崩れていた日本語（「設き、逆速を求める」「反複接触法」など）を直し、引数の配列を書き換えるかどうか（`Matrix_inverse`・`Matrix_solve_gaussian`・`Matrix_determinant`・`Matrix_eigenvector_compute` は `a` を書き換えます）と、0 とみなす判定の基準を書きました。
