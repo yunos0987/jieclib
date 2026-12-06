@@ -48,6 +48,14 @@ TEST_S(test_stats_linear_regression_normal)
 		result_1, result_2, result_3, result_4, result_5, result_6, result_7, result_8: Stats_LinearRegressionResult;
 		result_9, result_10, result_n1, result_n2, result_short, result_mismatch: Stats_LinearRegressionResult;
 		result_eno: bool;
+		x_tiny: array[0..2] of lreal := [0.0, 1.0e-8, 2.0e-8];
+		y_tiny_dep: array[0..2] of lreal := [0.0, 1.0, 2.0];
+		x_unit: array[0..2] of lreal := [0.0, 1.0, 2.0];
+		y_tiny: array[0..2] of lreal := [0.0, 1.0e-8, 2.0e-8];
+		x_const: array[0..2] of lreal := [3.0, 3.0, 3.0];
+		x_point_one: array[0..2] of lreal := [0.1, 0.1, 0.1];
+		y_const: array[0..2] of lreal := [4.0, 4.0, 4.0];
+		result_tiny_x, result_tiny_y, result_const_x, result_const_y: Stats_LinearRegressionResult;
 	end
 		// Perfect positive linear relationship: y = 2*x
 		Stats_linear_regression(x:=x_1, y:=y_1, result:=result_1);
@@ -127,6 +135,44 @@ TEST_S(test_stats_linear_regression_normal)
 		// Failure case: array size mismatch
 		Stats_linear_regression(x:=x_mismatch, y:=y_mismatch, result:=result_mismatch, eno=>result_eno);
 		EXPECT_FALSE(result_eno);
+
+	// Fact: A small but nonzero spread of x is not an error (the fit does not depend on the scale of x).
+		// Act
+	Stats_linear_regression(x:=x_tiny, y:=y_tiny_dep, result:=result_tiny_x, eno=>result_eno);
+		// Assert
+	EXPECT_TRUE(result_eno);
+	EXPECT_NEAR(1.0, result_tiny_x.slope / 1.0e8, EPS);
+	EXPECT_NEAR(0.0, result_tiny_x.intercept, EPS);
+	EXPECT_NEAR(1.0, result_tiny_x.r_squared, EPS);
+
+	// Fact: r_squared is computed for a small but nonzero spread of y (a perfect fit gives 1).
+		// Act
+	Stats_linear_regression(x:=x_unit, y:=y_tiny, result:=result_tiny_y, eno=>result_eno);
+		// Assert
+	EXPECT_TRUE(result_eno);
+	EXPECT_NEAR(1.0, result_tiny_y.slope / 1.0e-8, EPS);
+	EXPECT_NEAR(1.0, result_tiny_y.r_squared, EPS);
+
+	// Fact: For a constant y the slope is 0 and r_squared is 0.
+		// Act
+	Stats_linear_regression(x:=x_unit, y:=y_const, result:=result_const_y, eno=>result_eno);
+		// Assert
+	EXPECT_TRUE(result_eno);
+	EXPECT_NEAR(0.0, result_const_y.slope, EPS);
+	EXPECT_NEAR(4.0, result_const_y.intercept, EPS);
+	EXPECT_NEAR(0.0, result_const_y.r_squared, EPS);
+
+	// Fact: A constant x (variance 0) is an error.
+		// Act
+	Stats_linear_regression(x:=x_const, y:=y_tiny_dep, result:=result_const_x, eno=>result_eno);
+		// Assert
+	EXPECT_FALSE(result_eno);
+
+	// Fact: A constant x whose mean is rounded (0.1 0.1 0.1, variance not exactly 0) is an error.
+		// Act
+	Stats_linear_regression(x:=x_point_one, y:=y_tiny_dep, result:=result_const_x, eno=>result_eno);
+		// Assert
+	EXPECT_FALSE(result_eno);
 END_TEST_S
 
 {#undef EPS}

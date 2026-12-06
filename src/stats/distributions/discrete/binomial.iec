@@ -184,8 +184,9 @@ end
 (*{doc Mean of the binomial distribution = n * p
 @input n Number of trials.
 @input p Probability of success.
-@return Result.
-@error The input value is invalid.}*)
+@return Result. 0 on an error.
+@error The input value is invalid: n < 0, p < 0 or p > 1, as in the other
+  functions of the binomial distribution.}*)
 function Stats_binomial_mean: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
@@ -194,14 +195,20 @@ function Stats_binomial_mean: lreal
 		(*{doc Probability of success.}*)
 		p: lreal;
 	end
+	if (n < 0) or (p < 0.0) or (p > 1.0) then
+		eno := false;
+		Stats_binomial_mean := 0.0;
+		return;
+	end_if;
 	Stats_binomial_mean := dint_to_lreal(n) * p;
 end
 
 (*{doc Variance of the binomial distribution = n * p * (1 - p)
 @input n Number of trials.
 @input p Probability of success.
-@return Result.
-@error The input value is invalid.}*)
+@return Result. 0 on an error.
+@error The input value is invalid: n < 0, p < 0 or p > 1, as in the other
+  functions of the binomial distribution.}*)
 function Stats_binomial_variance: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
@@ -210,6 +217,11 @@ function Stats_binomial_variance: lreal
 		(*{doc Probability of success.}*)
 		p: lreal;
 	end
+	if (n < 0) or (p < 0.0) or (p > 1.0) then
+		eno := false;
+		Stats_binomial_variance := 0.0;
+		return;
+	end_if;
 	Stats_binomial_variance := dint_to_lreal(n) * p * (1.0 - p);
 end
 

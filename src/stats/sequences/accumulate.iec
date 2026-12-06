@@ -137,10 +137,13 @@ function Stats_sum_acc: lreal
 	Stats_sum_acc := acc + x;
 end
 
-(*{doc Running sum (with Kahan/Neumaier compensation).
+(*{doc Running sum (with Kahan compensation).
+This is the plain Kahan algorithm, not the Neumaier variant: a term larger in
+magnitude than the running sum can lose the compensation
+(1e100, 1.0, -1e100 from 0 gives 0, not 1).
 @input x Input value.
-@inout acc Input value.
-@inout c Input value.
+@inout acc Accumulated value.
+@inout c Correction value (start with 0).
 @return Result.
 @error The input value is invalid.}*)
 function Stats_kahan_sum: lreal
@@ -165,17 +168,17 @@ function Stats_kahan_sum: lreal
 	Stats_kahan_sum := acc;
 end
 
-(*{doc Online mean (incremental update).
-@input s Input value.
-@input n Use the first n elements.
+(*{doc Online mean (incremental update): s / n.
+@input s Running sum of the values.
+@input n Number of values added to s (a count, 1 or more).
 @return Result.
-@error The input value is invalid.}*)
+@error The input value is invalid (n is 0 or negative).}*)
 function Stats_mean_acc: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
-		(*{doc Input value.}*)
+		(*{doc Running sum of the values.}*)
 		s: lreal;
-		(*{doc Use the first n elements.}*)
+		(*{doc Number of values added to s.}*)
 		n: dint;
 	end
 	if n <= 0 then
@@ -220,7 +223,7 @@ function Stats_welford_update
 end
 
 (*{doc Compute the variance from the Welford state.
-@input m2 Input value.
+@input m2 Sum of squared deviations from the mean (m2 of Stats_welford_update).
 @input count Input value.
 @input ddof Degrees of freedom correction.
   Default value: 0
@@ -229,7 +232,7 @@ end
 function Stats_welford_finalize: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
-		(*{doc Number of events.}*)
+		(*{doc Sum of squared deviations from the mean.}*)
 		m2: lreal;
 		(*{doc Number of events.}*)
 		count: dint;

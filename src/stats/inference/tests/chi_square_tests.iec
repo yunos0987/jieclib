@@ -91,7 +91,9 @@ end
   It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
 @inout col_totals_work Work array.
   It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
-@error The input value is invalid.}*)
+@error The input value is invalid.
+  It is also an error when the grand total of the table is 0 (for example a
+  table of all zeros), because the expected frequencies are undefined.}*)
 function Stats_chi_square_independence
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -153,6 +155,12 @@ function Stats_chi_square_independence
 			end_for;
 			col_totals_work[col_lb + j] := col_total;
 		end_for;
+
+		// The expected frequencies divide by the grand total
+		if grand_total = 0.0 then
+			eno := false;
+			return;
+		end_if;
 
 		// Compute the chi-square statistic
 		chi_sq_stat := 0.0;

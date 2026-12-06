@@ -127,8 +127,8 @@ and x(n+1) as x(n).
   errors.
   0 is an error.
   Default: -1
-@input p Probability (0..1). Example: 0.25 = first quartile, 0.5 = median,
-  0.75 = third quartile.
+@input p Probability in [0, 1]. Example: 0.25 = first quartile, 0.5 = median,
+  0.75 = third quartile. A value outside [0, 1] or NaN is an error.
 @input quantile_type Definition of the quantile.
 	1: Inverse of the empirical distribution function.
 	   With j = floor(n * p): x(j) if n * p = j, x(j+1) otherwise.
@@ -154,7 +154,7 @@ function Stats_quantile: lreal
 	var_input
 		(*{doc Use the first n elements.}*)
 		n: dint := -1;
-		(*{doc Quantile point (0..1).}*)
+		(*{doc Probability in [0, 1] (0.5 is the median). A value outside it or NaN is an error.}*)
 		p: lreal; // 0..1
 		(*{doc Method of computing the quantile.}*)
 		quantile_type: dint := 7;

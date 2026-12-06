@@ -83,7 +83,7 @@ p = 0 returns mu - 10 * sigma and p = 1 returns mu + 10 * sigma.
 @input sigma Standard deviation (sigma > 0).
   Default: 1.0
 @return x such that Stats_normal_cdf(x, mu, sigma) = p.
-@error sigma <= 0, p < 0 or p > 1.}*)
+@error sigma <= 0, p < 0, p > 1 or p is NaN.}*)
 function Stats_normal_ppf: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
@@ -99,7 +99,8 @@ function Stats_normal_ppf: lreal
 		tail_p, tail_sign, work, work2, ratio: lreal;
 		i: dint;
 	end
-	if (sigma <= 0.0) or (p < 0.0) or (p > 1.0) then
+	// Written so that a NaN p is rejected as well
+	if (sigma <= 0.0) or not ((p >= 0.0) and (p <= 1.0)) then
 		eno := false;
 		return;
 	end_if;

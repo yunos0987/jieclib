@@ -116,12 +116,13 @@ end
   It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
 @input n Use the first n elements.
   Default value: -1
-@input proportion Proportion to exclude from each end.
+@input proportion Proportion to exclude from each end (0 or more and less than 0.5).
   Default value: 0.1
 @inout work Work array.
   It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
 @return Result of the computation.
-@error If an input value is invalid.}*)
+@error If an input value is invalid.
+  It is also an error when proportion is outside 0 to less than 0.5, or NaN.}*)
 function Stats_trimmed_mean: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -163,7 +164,8 @@ function Stats_trimmed_mean: lreal
 		return;
 	end_if;
 
-	if (proportion < 0.0) or (proportion >= 0.5) then
+	// A NaN proportion fails both comparisons, so it is rejected explicitly.
+	if (proportion <> proportion) or (not ((proportion >= 0.0) and (proportion < 0.5))) then
 		eno := false;
 		return;
 	end_if;
@@ -190,12 +192,13 @@ end
   It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
 @input n Use the first n elements.
   Default value: -1
-@input proportion Proportion to replace at each end.
+@input proportion Proportion to replace at each end (0 or more and less than 0.5).
   Default value: 0.1
 @inout work Work array.
   It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
 @return Result of the computation.
-@error If an input value is invalid.}*)
+@error If an input value is invalid.
+  It is also an error when proportion is outside 0 to less than 0.5, or NaN.}*)
 function Stats_winsorized_mean: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -234,7 +237,8 @@ function Stats_winsorized_mean: lreal
 		return;
 	end_if;
 
-	if (proportion < 0.0) or (proportion >= 0.5) then
+	// A NaN proportion fails both comparisons, so it is rejected explicitly.
+	if (proportion <> proportion) or (not ((proportion >= 0.0) and (proportion < 0.5))) then
 		eno := false;
 		return;
 	end_if;
@@ -260,14 +264,17 @@ function Stats_winsorized_mean: lreal
 	Stats_winsorized_mean := acc / dint_to_lreal(actual_n);
 end
 
-(*{doc Compute the mean along the given axis (axis=1: row direction, axis=2: column direction).
+(*{doc Compute the mean along the given axis of data[i, j].
+axis=1 reduces the first index i: result[j] is the mean of column j (over all rows).
+axis=2 reduces the second index j: result[i] is the mean of row i (over all columns).
 @inout data Array containing the sample data.
   It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
-@input axis Axis direction.
+@input axis Index to reduce (1: the first index, giving column means; 2: the second index, giving row means).
   Default value: 1
 @inout result Array to store the result.
-  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
-@error If an input value is invalid.}*)
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1)
+  with at least as many elements as data has columns (axis=1) or rows (axis=2).
+@error If an input value is invalid (also when axis is not 1 or 2).}*)
 function Stats_mean_axis
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -275,7 +282,7 @@ function Stats_mean_axis
 		data: array[*, *] of lreal;
 	end
 	var_input
-		(*{doc Axis direction (1=row, 2=column).}*)
+		(*{doc Index to reduce (1: first index, column means; 2: second index, row means).}*)
 		axis: dint := 1;
 	end
 	var_in_out

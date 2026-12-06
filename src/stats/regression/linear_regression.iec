@@ -27,7 +27,11 @@ Estimates the parameters by the least squares method.
 @inout y Array containing the sample data.
   It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
 @inout result Receives the result.
-@error The input value is invalid.}*)
+  When y is constant (the total sum of squares is 0), r_squared is 0.
+@error The input value is invalid.
+  It is also an error when x and y have different lengths, when there are
+  fewer than 2 elements, and when x is constant (all the elements are equal,
+  or the variance is 0).}*)
 function Stats_linear_regression
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -44,6 +48,7 @@ function Stats_linear_regression
 		n_x, n_y, n, i: dint;
 		mean_x, mean_y, cov_xy, var_x, slope, intercept: lreal;
 		ss_total, ss_residual, residual, r_squared, se: lreal;
+		x_varies: bool;
 	end
 	n_x := Array_isRegular_lreal(x);
 	if n_x = 0 then
@@ -66,6 +71,20 @@ function Stats_linear_regression
 		return;
 	end_if;
 
+	// Constant x: the slope is undefined. This exact test is needed because the
+	// variance of constant data can be a tiny nonzero value when the mean is
+	// rounded (as for 0.1, 0.1, 0.1).
+	x_varies := false;
+	for i := 1 to n - 1 do
+		if x[i] <> x[0] then
+			x_varies := true;
+		end_if;
+	end_for;
+	if not x_varies then
+		eno := false;
+		return;
+	end_if;
+
 	mean_x := Stats_mean(data:=x, n:=n, eno=>eno);
 	if not eno then
 		return;
@@ -83,7 +102,7 @@ function Stats_linear_regression
 		return;
 	end_if;
 
-	if var_x < 1e-15 then
+	if var_x = 0.0 then
 		eno := false;
 		return;
 	end_if;
@@ -101,9 +120,10 @@ function Stats_linear_regression
 		ss_total := ss_total + (y[i] - mean_y) * (y[i] - mean_y);
 	end_for;
 
-	if ss_total > 1e-15 then
+	if ss_total > 0.0 then
 		r_squared := 1.0 - (ss_residual / ss_total);
 	else
+		// Constant y: R^2 is undefined (0 / 0); 0 is returned.
 		r_squared := 0.0;
 	end_if;
 

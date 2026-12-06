@@ -62,6 +62,10 @@ function Stats_exponential_cdf: lreal
 end
 
 (*{doc Quantile function of the exponential distribution. Q(p) = -ln(1 - p) / lambda
+p = 0 returns 0. p = 1 (where the quantile is infinite) returns the finite
+value -ln(2^-53) / lambda = 36.7368005696771 / lambda, the quantile at
+p = 1 - 2^-53 (the largest LREAL below 1), so that the result scales with
+1 / lambda and is not below the result for any p < 1.
 @input p Probability (0..1).
 @input lambda Rate.
 @return Result.
@@ -83,7 +87,8 @@ function Stats_exponential_ppf: lreal
 		if p = 0.0 then
 			Stats_exponential_ppf := 0.0;
 		elsif p = 1.0 then
-			Stats_exponential_ppf := 1e10;
+			// The quantile at p = 1 - 2^-53, where 1 - p = 2^-53 = 1.1102230246251565e-16
+			Stats_exponential_ppf := -ln(1.1102230246251565e-16) / lambda;
 		else
 			Stats_exponential_ppf := -ln(1.0 - p) / lambda;
 		end_if;

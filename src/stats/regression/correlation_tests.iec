@@ -16,7 +16,10 @@ t statistic = r * sqrt((n-2) / (1 - r^2))
 @inout y Array containing the sample data.
   It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
 @inout result Receives the result.
-@error The input value is invalid.}*)
+@error The input value is invalid.
+  It is also an error when x and y have different lengths, when there are
+  fewer than 3 elements, and when Stats_pearson reports one (x or y is
+  constant: its standard deviation is 0).}*)
 function Stats_test_pearson_correlation
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out

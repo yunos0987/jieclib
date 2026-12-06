@@ -251,6 +251,8 @@ TEST_S(test_stats_trimmed_mean)
 		x_zero_n: array[0..2] of lreal := [1.0, 2.0, 3.0];
 		work_zero_n: array[0..2] of lreal;
 		zero_n_eno: bool;
+		prop_eno: bool;
+		big_val, inf_val, nan_val: lreal;
 	end
 		// Basic case: no trimming
 		result := Stats_trimmed_mean(data:=x_trim_basic, work:=work_basic, proportion:=0.0);
@@ -309,6 +311,26 @@ TEST_S(test_stats_trimmed_mean)
 		result := Stats_trimmed_mean(data:=x_zero_n, n:=0, work:=work_zero_n, eno=>zero_n_eno);
 			// Assert
 		EXPECT_FALSE(zero_n_eno);
+
+	// Fact: A proportion below 0 or of 0.5 or more is an error.
+		// Act/Assert
+	result := Stats_trimmed_mean(data:=x_trim_basic, work:=work_basic, proportion:=-0.1, eno=>prop_eno);
+	EXPECT_FALSE(prop_eno);
+	result := Stats_trimmed_mean(data:=x_trim_basic, work:=work_basic, proportion:=0.5, eno=>prop_eno);
+	EXPECT_FALSE(prop_eno);
+
+	// Fact: A NaN proportion is an error (it passed the range check and reached lreal_to_dint).
+	// Only on jier: an overflow to make an infinity (and a NaN from it) cannot be made in the same way on every PLC tool.
+{#ifdef _JIER}
+		// Arrange
+	big_val := 1.0e308;
+	inf_val := big_val * 10.0;
+	nan_val := inf_val - inf_val;
+		// Act
+	result := Stats_trimmed_mean(data:=x_trim_basic, work:=work_basic, proportion:=nan_val, eno=>prop_eno);
+		// Assert
+	EXPECT_FALSE(prop_eno);
+{#endif}
 END_TEST_S
 
 TEST_S(test_stats_winsorized_mean)
@@ -342,6 +364,8 @@ TEST_S(test_stats_winsorized_mean)
 		x_zero_n: array[0..2] of lreal := [1.0, 2.0, 3.0];
 		work_zero_n: array[0..2] of lreal;
 		zero_n_eno: bool;
+		prop_eno: bool;
+		big_val, inf_val, nan_val: lreal;
 	end
 		// Basic case: no winsorizing
 		result := Stats_winsorized_mean(data:=x_winsor_symmetric, work:=work_symmetric, proportion:=0.0);
@@ -409,6 +433,26 @@ TEST_S(test_stats_winsorized_mean)
 		result := Stats_winsorized_mean(data:=x_zero_n, n:=0, work:=work_zero_n, eno=>zero_n_eno);
 			// Assert
 		EXPECT_FALSE(zero_n_eno);
+
+	// Fact: A proportion below 0 or of 0.5 or more is an error.
+		// Act/Assert
+	result := Stats_winsorized_mean(data:=x_winsor_symmetric, work:=work_symmetric, proportion:=-0.1, eno=>prop_eno);
+	EXPECT_FALSE(prop_eno);
+	result := Stats_winsorized_mean(data:=x_winsor_symmetric, work:=work_symmetric, proportion:=0.5, eno=>prop_eno);
+	EXPECT_FALSE(prop_eno);
+
+	// Fact: A NaN proportion is an error (it passed the range check and reached lreal_to_dint).
+	// Only on jier: an overflow to make an infinity (and a NaN from it) cannot be made in the same way on every PLC tool.
+{#ifdef _JIER}
+		// Arrange
+	big_val := 1.0e308;
+	inf_val := big_val * 10.0;
+	nan_val := inf_val - inf_val;
+		// Act
+	result := Stats_winsorized_mean(data:=x_winsor_symmetric, work:=work_symmetric, proportion:=nan_val, eno=>prop_eno);
+		// Assert
+	EXPECT_FALSE(prop_eno);
+{#endif}
 END_TEST_S
 
 {#undef EPS}

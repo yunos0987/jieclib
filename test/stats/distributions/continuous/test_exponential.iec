@@ -11,6 +11,7 @@ DEFINE_CONFIGURATION(
 		test_stats_exponential_pdf,
 		test_stats_exponential_cdf,
 		test_stats_exponential_ppf,
+		test_stats_exponential_ppf_p1,
 		test_stats_exponential_mean,
 		test_stats_exponential_variance
 	)
@@ -188,6 +189,36 @@ TEST_S(test_stats_exponential_ppf)
 		cdf_val := Stats_exponential_cdf(x:=1.5, lambda:=1.0);
 		inv_val := Stats_exponential_ppf(p:=cdf_val, lambda:=1.0);
 		EXPECT_NEAR(1.5, inv_val, 1.0e-9);
+END_TEST_S
+
+TEST_S(test_stats_exponential_ppf_p1)
+	var
+		result, below: lreal;
+		ok: bool;
+	end
+	// Fact: p = 1 returns -ln(2^-53) / lambda = 36.7368005696771 / lambda, not a fixed 1e10.
+		// Act
+	result := Stats_exponential_ppf(p:=1.0, lambda:=1.0, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(36.7368005696771, result, 1.0e-12);
+		// Act
+	result := Stats_exponential_ppf(p:=1.0, lambda:=4.0, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(9.184200142419275, result, 1.0e-12);
+
+	// Fact: The result at p = 1 is not below the result at p < 1 (here p = 0.999999 with lambda = 1e-12).
+		// Act
+	below := Stats_exponential_ppf(p:=0.999999, lambda:=1.0e-12);
+	result := Stats_exponential_ppf(p:=1.0, lambda:=1.0e-12, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_TRUE(result >= below);
+
+	// Fact: The result at p = 1 equals the result at the largest LREAL below 1 (p = 1 - 2^-53).
+		// Act/Assert
+	EXPECT_EQ_LREAL(Stats_exponential_ppf(p:=0.99999999999999989, lambda:=3.0), Stats_exponential_ppf(p:=1.0, lambda:=3.0));
 END_TEST_S
 
 TEST_S(test_stats_exponential_mean)

@@ -10,7 +10,8 @@ DEFINE_CONFIGURATION(
 	_JIEC_TESTNAMES_LIST_(
 		test_stats_t_test_1samp,
 		test_stats_t_test_ind,
-		test_stats_t_test_paired
+		test_stats_t_test_paired,
+		test_stats_t_test_small_scale
 	)
 )
 {#endif}
@@ -492,6 +493,72 @@ TEST_S(test_stats_t_test_paired)
 		EXPECT_FALSE(result_eno);
 		Stats_t_test_paired(x:=case1_x, y:=nonreg_y, result:=result_ci, eno=>result_eno);
 		EXPECT_FALSE(result_eno);
+END_TEST_S
+
+TEST_S(test_stats_t_test_small_scale)
+	var
+		data_1samp: array[0..2] of lreal := [0.0, 1e-16, 2e-16];
+		const_1samp: array[0..2] of lreal := [0.25, 0.25, 0.25];
+		const_tenth: array[0..2] of lreal := [0.1, 0.1, 0.1];
+		x_ind: array[0..1] of lreal := [0.0, 1e-16];
+		y_ind: array[0..1] of lreal := [1e-16, 3e-16];
+		x_paired: array[0..2] of lreal := [0.0, 1e-16, 3e-16];
+		y_paired: array[0..2] of lreal := [0.0, 0.0, 0.0];
+		result: Stats_TestResult;
+		result_eno: bool;
+	end
+	// Fact: A one-sample standard error below 1e-15 but not 0 is accepted; t does not depend on the scale.
+		// Act
+	Stats_t_test_1samp(data:=data_1samp, mu0:=0.0, result:=result, eno=>result_eno);
+		// Assert: t = 1e-16 / (1e-16 / sqrt(3)) = sqrt(3)
+	EXPECT_TRUE(result_eno);
+	EXPECT_NEAR(1.7320508075688772, result.statistic, EPS);
+
+	// Fact: Constant data (standard error exactly 0) are still an error.
+		// Act/Assert
+	Stats_t_test_1samp(data:=const_1samp, mu0:=0.0, result:=result, eno=>result_eno);
+	EXPECT_FALSE(result_eno);
+
+	// Fact: An independent two-sample standard error below 1e-15 but not 0 is accepted (Student and Welch).
+		// Act
+	Stats_t_test_ind(x:=x_ind, y:=y_ind, equal_var:=true, result:=result, eno=>result_eno);
+		// Assert: t = -1.5e-16 / sqrt(1.25e-32) = -1.5 / sqrt(1.25)
+	EXPECT_TRUE(result_eno);
+	EXPECT_NEAR(-1.3416407864998738, result.statistic, EPS);
+		// Act
+	Stats_t_test_ind(x:=x_ind, y:=y_ind, equal_var:=false, result:=result, eno=>result_eno);
+		// Assert: the same se, df = 1.5625 / 1.0625
+	EXPECT_TRUE(result_eno);
+	EXPECT_NEAR(-1.3416407864998738, result.statistic, EPS);
+	EXPECT_NEAR(1.4705882352941178, result.df, EPS);
+
+	// Fact: A paired standard error below 1e-15 but not 0 is accepted.
+		// Act
+	Stats_t_test_paired(x:=x_paired, y:=y_paired, result:=result, eno=>result_eno);
+		// Assert: differences 0, 1e-16, 3e-16: t = (4 / 3) / (sqrt(7 / 3) / sqrt(3)) = 4 / sqrt(7)
+	EXPECT_TRUE(result_eno);
+	EXPECT_NEAR(1.5118578920369088, result.statistic, EPS);
+
+	// Fact: Equal differences (standard error exactly 0) are still an error.
+		// Act/Assert
+	Stats_t_test_paired(x:=const_1samp, y:=y_paired, result:=result, eno=>result_eno);
+	EXPECT_FALSE(result_eno);
+
+	// Fact: Constant 0.1 data are an error, although their computed standard error is not exactly 0 (the mean 0.3 / 3 is inexact).
+		// Act/Assert
+	Stats_t_test_1samp(data:=const_tenth, mu0:=0.0, result:=result, eno=>result_eno);
+	EXPECT_FALSE(result_eno);
+	Stats_t_test_ind(x:=const_tenth, y:=const_tenth, equal_var:=true, result:=result, eno=>result_eno);
+	EXPECT_FALSE(result_eno);
+	Stats_t_test_ind(x:=const_tenth, y:=const_tenth, equal_var:=false, result:=result, eno=>result_eno);
+	EXPECT_FALSE(result_eno);
+	Stats_t_test_paired(x:=const_tenth, y:=y_paired, result:=result, eno=>result_eno);
+	EXPECT_FALSE(result_eno);
+
+	// Fact: Welch with two groups whose variances are exactly 0 is an error, not a division by 0 in df.
+		// Act/Assert
+	Stats_t_test_ind(x:=const_1samp, y:=y_paired, equal_var:=false, result:=result, eno=>result_eno);
+	EXPECT_FALSE(result_eno);
 END_TEST_S
 
 {#undef EPS}

@@ -12,6 +12,7 @@
 
 (*{doc Mann-Whitney U test (Wilcoxon rank-sum test). H0: the 2 groups have the same distribution.
 Uses the normal approximation. No continuity correction. No tie correction.
+The variance n_x * n_y * (n_x + n_y + 1) / 12 is computed in lreal.
 @inout x Array containing the sample data.
   It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
 @inout y Array containing the sample data.
@@ -25,7 +26,9 @@ Uses the normal approximation. No continuity correction. No tie correction.
   It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
 @inout rank_idx_work Work array.
   It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
-@error The input value is invalid.}*)
+@error The input value is invalid.
+  It is also an error when the variance of U is not positive or is NaN (z is
+  not set to 0 in that case). With n_x and n_y of at least 2 it is positive.}*)
 function Stats_mann_whitney_u
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -104,9 +107,10 @@ function Stats_mann_whitney_u
 			u_x := u_x + ranks_work[i];
 		end_for;
 
-		// Compute the U statistic
-		u_stat := u_x - dint_to_lreal(n_x * (n_x + 1)) / 2.0;
-		u_y := dint_to_lreal(n_x * n_y) - u_stat;
+		// Compute the U statistic. The products are computed in lreal, because
+		// they exceed the range of dint for large groups.
+		u_stat := u_x - dint_to_lreal(n_x) * (dint_to_lreal(n_x) + 1.0) / 2.0;
+		u_y := dint_to_lreal(n_x) * dint_to_lreal(n_y) - u_stat;
 
 		// Use the smaller one
 		if u_y < u_stat then
@@ -114,14 +118,16 @@ function Stats_mann_whitney_u
 		end_if;
 
 		// z statistic by the normal approximation
-		mean_u := dint_to_lreal(n_x * n_y) / 2.0;
-		std_u := sqrt(dint_to_lreal(n_x * n_y * (n_total + 1)) / 12.0);
+		mean_u := dint_to_lreal(n_x) * dint_to_lreal(n_y) / 2.0;
+		std_u := sqrt(dint_to_lreal(n_x) * dint_to_lreal(n_y) * (dint_to_lreal(n_total) + 1.0) / 12.0);
 
-		if std_u > 1e-15 then
-			z_stat := (u_stat - mean_u) / std_u;
-		else
-			z_stat := 0.0;
+		// The variance is positive for n_x, n_y >= 2. A variance that is not
+		// positive (or NaN) is an error, not z = 0.
+		if not (std_u > 0.0) then
+			eno := false;
+			return;
 		end_if;
+		z_stat := (u_stat - mean_u) / std_u;
 
 		pvalue := Stats_p_value_normal_two_tailed(z:=z_stat, eno=>eno);
 		if not eno then
@@ -138,6 +144,7 @@ end
 
 (*{doc Wilcoxon signed-rank test. Paired. H0: the median of the differences is 0.
 Uses the normal approximation. No continuity correction. No tie correction.
+The variance n * (n + 1) * (2 * n + 1) / 24 (n = number of nonzero differences) is computed in lreal.
 @inout x Array containing the sample data.
   It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
 @inout y Array containing the sample data.
@@ -153,7 +160,9 @@ Uses the normal approximation. No continuity correction. No tie correction.
 @inout rank_idx_work Work array.
   It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
 @inout result Receives the result.
-@error The input value is invalid.}*)
+@error The input value is invalid.
+  It is also an error when the variance of W is not positive or is NaN (z is
+  not set to 0 in that case). With at least 2 nonzero differences it is positive.}*)
 function Stats_wilcoxon_signed_rank
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -265,14 +274,18 @@ function Stats_wilcoxon_signed_rank
 		end_if;
 
 		// Normal approximation
-		mean_w := dint_to_lreal(n_valid * (n_valid + 1)) / 4.0;
-		std_w := sqrt(dint_to_lreal(n_valid * (n_valid + 1) * (2 * n_valid + 1)) / 24.0);
+		// The products are computed in lreal, because they exceed the range of
+		// dint for n_valid >= 1024.
+		mean_w := dint_to_lreal(n_valid) * (dint_to_lreal(n_valid) + 1.0) / 4.0;
+		std_w := sqrt(dint_to_lreal(n_valid) * (dint_to_lreal(n_valid) + 1.0) * (2.0 * dint_to_lreal(n_valid) + 1.0) / 24.0);
 
-		if std_w > 1e-15 then
-			z_stat := (w_stat - mean_w) / std_w;
-		else
-			z_stat := 0.0;
+		// The variance is positive for n_valid >= 2. A variance that is not
+		// positive (or NaN) is an error, not z = 0.
+		if not (std_w > 0.0) then
+			eno := false;
+			return;
 		end_if;
+		z_stat := (w_stat - mean_w) / std_w;
 
 		pvalue := Stats_p_value_normal_two_tailed(z:=z_stat, eno=>eno);
 		if not eno then

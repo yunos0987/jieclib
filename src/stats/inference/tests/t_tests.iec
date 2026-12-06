@@ -23,7 +23,9 @@
   Default value: 0.95
 @error The input value is invalid.
   It is also an error when an array is not a regular array, or when conf_level
-  is not strictly between 0 and 1 (NaN included).}*)
+  is not strictly between 0 and 1 (NaN included).
+  It is also an error when all data are equal (compared exactly) or the
+  standard error is exactly 0; a small nonzero standard error is accepted.}*)
 function Stats_t_test_1samp
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -40,9 +42,12 @@ function Stats_t_test_1samp
 	end
 	var_temp
 		n, mean_val, std_val, se, t_stat, pvalue, t_crit: lreal;
+		n_int, i: dint;
+		is_constant: bool;
 	end
 		// A non-regular array gives 0 and is rejected here
-		n := dint_to_lreal(Array_isRegular_lreal(data));
+		n_int := Array_isRegular_lreal(data);
+		n := dint_to_lreal(n_int);
 		if n <= 1.0 then
 			eno := false;
 			return;
@@ -57,8 +62,21 @@ function Stats_t_test_1samp
 		std_val := Stats_sample_stddev(data:=data);
 		se := std_val / sqrt(n);
 
-		if se < 1e-15 then
+		if se = 0.0 then
 			// The standard deviation is 0: error
+			eno := false;
+			return;
+		end_if;
+		// Constant data, checked exactly: the mean of equal values may be
+		// inexact (for example 0.1), which leaves a tiny nonzero se.
+		is_constant := true;
+		for i := 1 to n_int - 1 do
+			if data[i] <> data[0] then
+				is_constant := false;
+				exit;
+			end_if;
+		end_for;
+		if is_constant then
 			eno := false;
 			return;
 		end_if;
@@ -96,7 +114,10 @@ Student t when equal_var=true, Welch t when false.
   Default value: 0.95
 @error The input value is invalid.
   It is also an error when an array is not a regular array, or when conf_level
-  is not strictly between 0 and 1 (NaN included).}*)
+  is not strictly between 0 and 1 (NaN included).
+  It is also an error when both groups are constant (the values of each group
+  are all equal, compared exactly) or the standard error is exactly 0; a small
+  nonzero standard error is accepted.}*)
 function Stats_t_test_ind
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -115,10 +136,14 @@ function Stats_t_test_ind
 	end
 	var_temp
 		n_x, n_y, mean_x, mean_y, var_x, var_y, t_stat, pvalue, se, df, s_p, t_crit: lreal;
+		nx_int, ny_int, i: dint;
+		x_constant, y_constant: bool;
 	end
 		// A non-regular array gives 0 and is rejected here
-		n_x := dint_to_lreal(Array_isRegular_lreal(x));
-		n_y := dint_to_lreal(Array_isRegular_lreal(y));
+		nx_int := Array_isRegular_lreal(x);
+		ny_int := Array_isRegular_lreal(y);
+		n_x := dint_to_lreal(nx_int);
+		n_y := dint_to_lreal(ny_int);
 
 		if n_x < 2.0 or n_y < 2.0 then
 			eno := false;
@@ -141,15 +166,38 @@ function Stats_t_test_ind
 			se := s_p * sqrt(1.0 / n_x + 1.0 / n_y);
 			df := n_x + n_y - 2.0;
 		else
-			// Welch t: equal variances not assumed
+			// Welch t: equal variances not assumed (df is computed after the
+			// checks below; it divides by 0 when both variances are 0)
 			se := sqrt(var_x / n_x + var_y / n_y);
-			df := (var_x / n_x + var_y / n_y) ** 2 / ((var_x / n_x) ** 2 / (n_x - 1.0) + (var_y / n_y) ** 2 / (n_y - 1.0));
 		end_if;
 
-		if se < 1e-15 then
+		if se = 0.0 then
 			// The standard error is 0: error
 			eno := false;
 			return;
+		end_if;
+		// Both groups constant, checked exactly: the mean of equal values may be
+		// inexact (for example 0.1), which leaves a tiny nonzero se.
+		x_constant := true;
+		for i := 1 to nx_int - 1 do
+			if x[i] <> x[0] then
+				x_constant := false;
+				exit;
+			end_if;
+		end_for;
+		y_constant := true;
+		for i := 1 to ny_int - 1 do
+			if y[i] <> y[0] then
+				y_constant := false;
+				exit;
+			end_if;
+		end_for;
+		if x_constant and y_constant then
+			eno := false;
+			return;
+		end_if;
+		if not equal_var then
+			df := (var_x / n_x + var_y / n_y) ** 2 / ((var_x / n_x) ** 2 / (n_x - 1.0) + (var_y / n_y) ** 2 / (n_y - 1.0));
 		end_if;
 
 		t_stat := (mean_x - mean_y) / se;
@@ -183,7 +231,9 @@ end
   Default value: 0.95
 @error The input value is invalid.
   It is also an error when an array is not a regular array, or when conf_level
-  is not strictly between 0 and 1 (NaN included).}*)
+  is not strictly between 0 and 1 (NaN included).
+  It is also an error when all differences x - y are equal (compared exactly)
+  or the standard error is exactly 0; a small nonzero standard error is accepted.}*)
 function Stats_t_test_paired
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -202,6 +252,7 @@ function Stats_t_test_paired
 		n, i: dint;
 		n_lreal, mean_diff, std_diff, se, t_stat, pvalue: lreal;
 		sum_diff, sum_sq_diff, variance_diff, t_crit: lreal;
+		is_constant: bool;
 	end
 	n := Array_isRegular_lreal(x);
 	if (n < 2) or (Array_isRegular_lreal(y) <> n) then
@@ -231,8 +282,21 @@ function Stats_t_test_paired
 	std_diff := sqrt(variance_diff);
 	se := std_diff / sqrt(n_lreal);
 
-	if se < 1e-15 then
+	if se = 0.0 then
 		// The standard deviation of the differences is 0: error
+		eno := false;
+		return;
+	end_if;
+	// Constant differences, checked exactly: the mean of equal values may be
+	// inexact (for example 0.1), which leaves a tiny nonzero se.
+	is_constant := true;
+	for i := 1 to n - 1 do
+		if (x[i] - y[i]) <> (x[0] - y[0]) then
+			is_constant := false;
+			exit;
+		end_if;
+	end_for;
+	if is_constant then
 		eno := false;
 		return;
 	end_if;

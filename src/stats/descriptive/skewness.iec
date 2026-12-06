@@ -30,7 +30,7 @@ function Stats_skewness: lreal
 	end
 	var_temp
 		actual_n: dint;
-		skew, adj: lreal;
+		skew, adj, nf: lreal;
 	end
 	actual_n := Array_isRegular_lreal(data);
 	if (actual_n = 0) or (n > actual_n) then
@@ -54,7 +54,9 @@ function Stats_skewness: lreal
 		Stats_skewness := skew;
 	else
 		// Unbiased correction: g_1 = sqrt(n*(n-1)) / (n-2) * skew
-		adj := sqrt(dint_to_lreal(actual_n * (actual_n - 1))) / dint_to_lreal(actual_n - 2);
+		// n*(n-1) is computed in lreal: as a dint it overflows for n >= 46342.
+		nf := dint_to_lreal(actual_n);
+		adj := sqrt(nf * (nf - 1.0)) / (nf - 2.0);
 		Stats_skewness := skew * adj;
 	end_if;
 end

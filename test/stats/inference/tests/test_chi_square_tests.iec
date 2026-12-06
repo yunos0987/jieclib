@@ -9,7 +9,8 @@
 DEFINE_CONFIGURATION(
 	_JIEC_TESTNAMES_LIST_(
 		test_stats_chi_square_gof,
-		test_stats_chi_square_independence
+		test_stats_chi_square_independence,
+		test_stats_chi_square_independence_zero_total
 	)
 )
 {#endif}
@@ -244,6 +245,32 @@ TEST_S(test_stats_chi_square_independence)
 		Stats_chi_square_independence(table:=table_from_0, result:=result_nonreg, row_totals_work:=row_totals_work, col_totals_work:=col_totals_work, eno=>nonreg_eno);
 			// Assert
 		EXPECT_TRUE(nonreg_eno);
+END_TEST_S
+
+TEST_S(test_stats_chi_square_independence_zero_total)
+	var
+		zeros_2x2: array[0..1, 0..1] of lreal := [0.0, 0.0, 0.0, 0.0];
+		zeros_3x3: array[0..2, 0..2] of lreal := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
+		single_2x2: array[0..1, 0..1] of lreal := [1.0, 0.0, 0.0, 0.0];
+		row_totals_work: array[0..2] of lreal;
+		col_totals_work: array[0..2] of lreal;
+		result: Stats_TestResult;
+		result_eno: bool;
+	end
+	// Fact: A table whose grand total is 0 is an error, not a division by 0.
+		// Act/Assert
+	Stats_chi_square_independence(table:=zeros_2x2, result:=result, row_totals_work:=row_totals_work, col_totals_work:=col_totals_work, eno=>result_eno);
+	EXPECT_FALSE(result_eno);
+	Stats_chi_square_independence(table:=zeros_3x3, result:=result, row_totals_work:=row_totals_work, col_totals_work:=col_totals_work, eno=>result_eno);
+	EXPECT_FALSE(result_eno);
+
+	// Fact: A grand total of 1 is accepted; the cells with an expected frequency of 0 are skipped as before.
+		// Act
+	Stats_chi_square_independence(table:=single_2x2, result:=result, row_totals_work:=row_totals_work, col_totals_work:=col_totals_work, eno=>result_eno);
+		// Assert: the only cell with a positive expected frequency has diff 0
+	EXPECT_TRUE(result_eno);
+	EXPECT_NEAR(0.0, result.statistic, EPS);
+	EXPECT_NEAR(1.0, result.pvalue, EPS);
 END_TEST_S
 
 {#undef EPS}

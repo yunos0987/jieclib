@@ -23,6 +23,10 @@ type Stats_TestResult :
 end_type
 
 (*{doc p-value computation of the normal distribution (two-sided).
+p = 2 * Phi(-|z|), computed from the lower tail directly (not as
+2 * (1 - Phi(|z|))), so that a small p-value keeps its relative precision
+(for example 1.5239706048321e-23 at z = 10, where 1 - Phi(10) rounds to 0).
+The result is at most 1.
 @input z Input value.
 @return Result.
 @error The input value is invalid.}*)
@@ -32,15 +36,24 @@ function Stats_p_value_normal_two_tailed: lreal
 		(*{doc Input value.}*)
 		z: lreal;
 	end
-	var_temp cdf_val: lreal; end
-	cdf_val := Stats_normal_cdf(x:=abs(z), mu:=0.0, sigma:=1.0, eno=>eno);
+	var_temp tail_val: lreal; end
+	tail_val := Stats_normal_cdf(x:=-abs(z), mu:=0.0, sigma:=1.0, eno=>eno);
 	if not eno then
 		return;
 	end_if;
-	Stats_p_value_normal_two_tailed := 2.0 * (1.0 - cdf_val);
+	tail_val := 2.0 * tail_val;
+	if tail_val > 1.0 then
+		tail_val := 1.0;
+	end_if;
+	Stats_p_value_normal_two_tailed := tail_val;
 end
 
 (*{doc p-value computation of the t distribution (two-sided).
+p = 2 * F(-|t|), computed from the lower tail directly (not as
+2 * (1 - F(|t|))), so that a small p-value keeps its relative precision
+(for example 2.4496895554198e-16 at t = 100 with df = 10, where
+1 - F(100) keeps only an absolute precision of about 1e-16).
+The result is at most 1.
 @input t Input value.
 @input df Degrees of freedom.
 @return Result.
@@ -53,16 +66,20 @@ function Stats_p_value_t_two_tailed: lreal
 		(*{doc Degrees of freedom.}*)
 		df: lreal;
 	end
-	var_temp cdf_val: lreal; end
+	var_temp tail_val: lreal; end
 	if df <= 0.0 then
 		eno := false;
 		return;
 	end_if;
-	cdf_val := Stats_student_t_cdf(t:=abs(t), df:=df, eno=>eno);
+	tail_val := Stats_student_t_cdf(t:=-abs(t), df:=df, eno=>eno);
 	if not eno then
 		return;
 	end_if;
-	Stats_p_value_t_two_tailed := 2.0 * (1.0 - cdf_val);
+	tail_val := 2.0 * tail_val;
+	if tail_val > 1.0 then
+		tail_val := 1.0;
+	end_if;
+	Stats_p_value_t_two_tailed := tail_val;
 end
 
 (*{doc Right-tailed p-value of the chi-square distribution, 1 - CDF(chi_sq),

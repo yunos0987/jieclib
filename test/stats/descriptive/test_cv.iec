@@ -37,6 +37,7 @@ TEST_S(test_stats_coefficient_of_variation)
 		result_sample, result_pop: lreal;
 		result_eno: bool;
 		x_zero_n: array[0..2] of lreal := [1.0, 2.0, 3.0];
+		x_tiny: array[0..2] of lreal := [1.0e-16, 2.0e-16, 3.0e-16];
 	end
 		// CV = stddev/mean = sqrt(2.5)/3 ≈ 0.5270
 		result_sample := Stats_coefficient_of_variation(data:=x_simple, ddof:=1);
@@ -111,6 +112,13 @@ TEST_S(test_stats_coefficient_of_variation)
 		EXPECT_FALSE(result_eno);
 		result_sample := Stats_coefficient_of_variation(data:=x_zero_n, n:=0, ddof:=1, eno=>result_eno);
 		EXPECT_FALSE(result_eno);
+
+	// Fact: A small but nonzero mean is not an error (CV does not depend on the scale: sqrt(2/3) / 2 for 1e-16 2e-16 3e-16).
+		// Act
+	result_sample := Stats_coefficient_of_variation(data:=x_tiny, ddof:=0, eno=>result_eno);
+		// Assert
+	EXPECT_TRUE(result_eno);
+	EXPECT_NEAR(0.408248290463863, result_sample, EPS);
 END_TEST_S
 
 TEST_S(test_stats_relative_stddev)
@@ -130,6 +138,9 @@ TEST_S(test_stats_relative_stddev)
 		x_mixed: array[0..5] of lreal := [-10.0, -5.0, 0.0, 5.0, 10.0, 15.0];
 		x_ddof_test: array[0..3] of lreal := [5.0, 10.0, 15.0, 20.0];
 		result, result_ddof0, result_ddof1: lreal;
+		x_tiny: array[0..2] of lreal := [1.0e-16, 2.0e-16, 3.0e-16];
+		x_zero_mean: array[0..2] of lreal := [-1.0, 0.0, 1.0];
+		result_eno: bool;
 	end
 		// RSD for base sequence - mean=30, stddev≈15.811, RSD≈52.7%
 		result := Stats_relative_stddev(data:=x_base, ddof:=1);
@@ -190,6 +201,19 @@ TEST_S(test_stats_relative_stddev)
 		EXPECT_GT_LREAL(result_ddof1, result_ddof0);
 		EXPECT_NEAR(51.639778, result_ddof1, 0.01);
 		EXPECT_NEAR(44.721360, result_ddof0, 0.01);
+
+	// Fact: A small but nonzero mean is not an error (the percentage of sqrt(2/3) / 2 for 1e-16 2e-16 3e-16).
+		// Act
+	result := Stats_relative_stddev(data:=x_tiny, ddof:=0, eno=>result_eno);
+		// Assert
+	EXPECT_TRUE(result_eno);
+	EXPECT_NEAR(40.8248290463863, result, 1.0e-7);
+
+	// Fact: A mean of 0 is an error.
+		// Act
+	result := Stats_relative_stddev(data:=x_zero_mean, ddof:=0, eno=>result_eno);
+		// Assert
+	EXPECT_FALSE(result_eno);
 END_TEST_S
 
 {#undef EPS}

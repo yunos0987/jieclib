@@ -22,7 +22,8 @@ r = cov(x, y) / (std(x) * std(y))
 @return Result of the computation.
 @error If an input value is invalid.
   It is also an error when fewer than 2 elements are used, and when x or y
-  is constant (the correlation is undefined).}*)
+  is constant (all the elements used are equal, or the standard deviation is 0;
+  the correlation is undefined).}*)
 function Stats_pearson: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -38,6 +39,8 @@ function Stats_pearson: lreal
 	var_temp
 		actual_nx, actual_ny, actual_n: dint;
 		cov_val, std_x, std_y: lreal;
+		i: dint;
+		x_varies, y_varies: bool;
 	end
 	actual_nx := Array_isRegular_lreal(x);
 	actual_ny := Array_isRegular_lreal(y);
@@ -60,6 +63,24 @@ function Stats_pearson: lreal
 		return;
 	end_if;
 
+	// Constant x or y: the correlation is undefined. This exact test is needed
+	// because the standard deviation of constant data can be a tiny nonzero
+	// value when the mean is rounded (as for 0.1, 0.1, 0.1).
+	x_varies := false;
+	y_varies := false;
+	for i := 1 to actual_n - 1 do
+		if x[i] <> x[0] then
+			x_varies := true;
+		end_if;
+		if y[i] <> y[0] then
+			y_varies := true;
+		end_if;
+	end_for;
+	if (not x_varies) or (not y_varies) then
+		eno := false;
+		return;
+	end_if;
+
 	cov_val := Stats_covariance(x:=x, y:=y, ddof:=1, n:=actual_n, eno=>eno);
 	if not eno then
 		return;
@@ -73,8 +94,8 @@ function Stats_pearson: lreal
 		return;
 	end_if;
 
-	if std_x < 1e-15 or std_y < 1e-15 then
-		eno := false; // Flag undefined correlation when variance ~ 0
+	if (std_x = 0.0) or (std_y = 0.0) then
+		eno := false; // The correlation is undefined when x or y is constant
 		return;
 	end_if;
 

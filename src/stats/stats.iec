@@ -120,7 +120,8 @@ function variance: lreal
 	end_if;
 end
 
-(*{doc Skewness: E[(X-mu)^3] / sigma^3 = (sum((x-mu)^3) / n) / (sqrt(sum((x-mu)^2) / n))^3
+(*{doc Bias-corrected sample skewness: G1 = sqrt(n * (n - 1)) / (n - 2) * g1
+where g1 = (sum((x-mu)^3) / n) / (sqrt(sum((x-mu)^2) / n))^3 (scipy.stats.skew with bias=False).
 @inout sample Array containing the sample data.
   It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
 @return Result of the computation.
@@ -139,7 +140,8 @@ function skewness: lreal
 	end_if;
 end
 
-(*{doc Kurtosis: E[(X-mu)^4] / sigma^4 - 3 = (sum((x-mu)^4) / n) / (sqrt(sum((x-mu)^2) / n))^4 - 3
+(*{doc Bias-corrected excess kurtosis: G2 = ((n^2 - 1) * m4 / m2^2 - 3 * (n - 1)^2) / ((n - 2) * (n - 3))
+where m2 = sum((x-mu)^2) / n and m4 = sum((x-mu)^4) / n (scipy.stats.kurtosis with fisher=True, bias=False).
 @inout sample Array containing the sample data.
   It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
 @return Result of the computation.
@@ -177,7 +179,7 @@ function standardDeviation: lreal
 	end_if;
 end
 
-(*{doc Coefficient of variation: C.V. = standard deviation / mean
+(*{doc Coefficient of variation: C.V. = standard deviation (ddof = 0) / |mean|
 @inout sample Array containing the sample data.
   It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
 @return Result of the computation.
@@ -215,7 +217,7 @@ function sampleVariance: lreal
 	end_if;
 end
 
-(*{doc Standard error: S.E. = sqrt(unbiased variance / sample size)
+(*{doc Standard error of the mean: S.E. = sqrt(population variance (ddof = 0) / sample size)
 @inout sample Array containing the sample data.
   It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
 @return Result of the computation.

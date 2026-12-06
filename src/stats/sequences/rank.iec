@@ -39,7 +39,7 @@ function Stats_rankdata
 	var_input
 		(*{doc Size of the data (-1 uses the size of the array data).}*)
 		n: dint := -1;
-		(*{doc Position type.}*)
+		(*{doc How equal values (ties) are ranked: 0 average, 1 min, 2 max, 3 first (order of appearance).}*)
 		rank_type: dint := 0;
 	end
 	var_in_out

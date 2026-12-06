@@ -11,14 +11,15 @@
 {#include "variance.iec"}
 
 (*{doc Coefficient of variation.
-CV = std / mean. The ratio of the standard deviation to the mean.
+CV = std / |mean|. The ratio of the standard deviation to the absolute value of the mean.
 @inout data Array containing the sample data.
   It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
 @input n Use the first n elements.
   Default value: -1
 @input ddof Degrees-of-freedom correction.
 @return Result of the computation.
-@error If an input value is invalid.}*)
+@error If an input value is invalid.
+  It is also an error when the mean is 0.}*)
 function Stats_coefficient_of_variation: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -59,8 +60,8 @@ function Stats_coefficient_of_variation: lreal
 		return;
 	end_if;
 
-	// Mean too close to zero makes CV undefined
-	if abs(mean_val) < 1e-15 then
+	// A mean of 0 makes CV undefined
+	if mean_val = 0.0 then
 		eno := false;
 		return;
 	end_if;
@@ -86,7 +87,8 @@ end
 	Default value: -1
 @input ddof Degrees-of-freedom correction.
 @return Result of the computation.
-@error If an input value is invalid.}*)
+@error If an input value is invalid.
+	It is also an error when Stats_coefficient_of_variation reports one (the mean is 0).}*)
 function Stats_relative_stddev: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out

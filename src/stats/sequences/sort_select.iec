@@ -15,7 +15,8 @@
   Default value: -1
 @inout sorted Array that receives the sorted data.
   It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
-@error The input value is invalid.}*)
+@error The input value is invalid.
+  It is also an error when data or sorted is not a regular array.}*)
 function Stats_sorted_copy
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -33,6 +34,10 @@ function Stats_sorted_copy
 	var_temp
 		actual_n: dint;
 	end
+	if (Array_isRegular_lreal(data) = 0) or (Array_isRegular_lreal(sorted) = 0) then
+		eno := false;
+		return;
+	end_if;
 	actual_n := Array_copy_x_lreal(src:=data, src_index:=0, dst:=sorted, dst_index:=0, n:=n, eno=>eno);
 	if not eno then
 		return;

@@ -9,7 +9,9 @@
 DEFINE_CONFIGURATION(
 	_JIEC_TESTNAMES_LIST_(
 		test_stats_mann_whitney_u,
-		test_stats_wilcoxon_signed_rank
+		test_stats_wilcoxon_signed_rank,
+		test_stats_wilcoxon_signed_rank_large_n,
+		test_stats_mann_whitney_u_large_n
 	)
 )
 {#endif}
@@ -415,4 +417,56 @@ TEST_S(test_stats_wilcoxon_signed_rank)
 		Stats_wilcoxon_signed_rank(x:=x_from_0, y:=y_from_0, diff_work:=wsr_diff_work, abs_diff_work:=wsr_abs_diff_work, ranks_work:=wsr_ranks_work, rank_sort_work:=wsr_rank_sort_work, rank_idx_work:=wsr_rank_idx_work, result:=result_nonreg, eno=>result_eno);
 			// Assert
 		EXPECT_TRUE(result_eno);
+END_TEST_S
+
+TEST_S(test_stats_wilcoxon_signed_rank_large_n)
+	var
+		x, y, diff_work, abs_diff_work, ranks_work, rank_sort_work: array[0..1023] of lreal;
+		rank_idx_work: array[0..1023] of dint;
+		result: Stats_TestResult;
+		result_eno: bool;
+		i: dint;
+	end
+	// Fact: n = 1024, where n * (n + 1) * (2 * n + 1) exceeds the range of dint, gives the normal approximation p-value.
+		// Arrange: differences +1, -2, +3, -4, ..., -1024
+	for i := 0 to 1023 do
+		y[i] := 0.0;
+		if (i mod 2) = 0 then
+			x[i] := dint_to_lreal(i + 1);
+		else
+			x[i] := -dint_to_lreal(i + 1);
+		end_if;
+	end_for;
+		// Act
+	Stats_wilcoxon_signed_rank(x:=x, y:=y, diff_work:=diff_work, abs_diff_work:=abs_diff_work, ranks_work:=ranks_work, rank_sort_work:=rank_sort_work, rank_idx_work:=rank_idx_work, result:=result, eno=>result_eno);
+		// Assert: W = 262144, mean 262400, sd sqrt(1024 * 1025 * 2049 / 24), z = -0.02704
+	EXPECT_TRUE(result_eno);
+	EXPECT_NEAR(262144.0, result.statistic, 1.0e-6);
+	EXPECT_NEAR(0.9784250487474311, result.pvalue, 1.0e-9);
+END_TEST_S
+
+TEST_S(test_stats_mann_whitney_u_large_n)
+	var
+		x: array[0..31] of lreal;
+		y: array[0..8175] of lreal;
+		combined_work, ranks_work, rank_sort_work: array[0..8207] of lreal;
+		rank_idx_work: array[0..8207] of dint;
+		result: Stats_TestResult;
+		result_eno: bool;
+		i: dint;
+	end
+	// Fact: n_x = 32 and n_y = 8176, where n_x * n_y * (n_x + n_y + 1) exceeds the range of dint, gives the normal approximation p-value.
+		// Arrange: x = -32, ..., -1 and y = 0, ..., 8175 (already sorted, so that the ranking is fast on jier)
+	for i := 0 to 31 do
+		x[i] := dint_to_lreal(i - 32);
+	end_for;
+	for i := 0 to 8175 do
+		y[i] := dint_to_lreal(i);
+	end_for;
+		// Act
+	Stats_mann_whitney_u(x:=x, y:=y, result:=result, combined_work:=combined_work, ranks_work:=ranks_work, rank_sort_work:=rank_sort_work, rank_idx_work:=rank_idx_work, eno=>result_eno);
+		// Assert: U = 0, mean 130816, sd sqrt(32 * 8176 * 8209 / 12), z = -9.778, p = erfc(9.778 / sqrt(2))
+	EXPECT_TRUE(result_eno);
+	EXPECT_NEAR(0.0, result.statistic, 1.0e-6);
+	EXPECT_NEAR(1.0, result.pvalue / 1.3960979837525281e-22, 1.0e-9);
 END_TEST_S
