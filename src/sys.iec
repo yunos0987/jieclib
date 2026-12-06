@@ -79,7 +79,20 @@
 {#define puts(line) Console_puts(_CONSOLE_, line)}
 {#define print(text) Console_print(_CONSOLE_, text)}
 
-{#define jiec_concat(...) _jiec_concat_n(__VA_ARGC__, __VA_ARGS__)}
+// _jiec_fit(s, size) is s cut to size characters on jier. jier (Jiecc 9.10.0
+// and later) stops on a string that is longer than the declared size of the
+// variable or the input it is stored to; older versions of jier cut it.
+// Elsewhere it is s itself, so the code for the PLCs does not change.
+// The length is limited with min because left on jier returns an empty
+// string when the length is larger than the length of s. s is evaluated twice.
+{#ifdef _JIER}
+	{#define _jiec_fit(s_, size_) left(s_, min(len(s_), size_))}
+{#else}
+	{#define _jiec_fit(s_, size_) s_}
+{#endif}
+
+// The result is cut to STRING_MAX_SIZE characters on jier (see _jiec_fit).
+{#define jiec_concat(...) _jiec_fit(_jiec_concat_n(__VA_ARGC__, __VA_ARGS__), STRING_MAX_SIZE)}
 	{#define jiec_concat_0() ''}
 	{#define jiec_concat_1(s1) s1}
 {#if not (_OMRON or _KEYENCE or _CODESYS)}
@@ -201,7 +214,7 @@ function Console_print: bool
 {#ifdef _JIER}
 	PRINT(txt);
 {#endif}
-	self.rows[self.row_index] := jiec_concat(self.rows[self.row_index], txt);
+	self.rows[self.row_index] := _jiec_fit(jiec_concat(self.rows[self.row_index], txt), CONSOLE_MAX_COLS);
 	Console_print := true;
 end
 
@@ -225,7 +238,7 @@ function Console_puts: dint
 	if self.full then
 		self.wrapped := true;
 	end_if;
-	self.rows[self.row_index] := line;
+	self.rows[self.row_index] := _jiec_fit(line, CONSOLE_MAX_COLS);
 	self.row_index := (self.row_index + 1) mod CONSOLE_MAX_ROWS;
 	if self.row_index = 0 then
 		self.full := true;

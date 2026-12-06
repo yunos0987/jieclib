@@ -34,6 +34,8 @@
 - `jiec_time_remainder`（`src/sys_conv.iec`）は、単位を 2 倍ずつ大きくする回数に DINT の範囲の上限を付けていたため、小さい単位でとても遅くなっていました（`jiec_time_remainder(T#1d, T#0.000001ms)` は jier で 150 秒以内に終わりませんでした）。上限を外しました。結果は変わりません。`jiec_time_quotient` は変わりません。
 - `time_to_literal` は、TIME の最小値（-2^63 ns）の符号を反転する計算で TIME の範囲を超えていました。先に 1 日を取り出してから反転します。jier の TIME はあふれないので、jier ではこれまでも正しい結果でした（PLC では確かめていません）。
 - `samples/fft_vibration`: 窓を掛ける前に信号の平均（直流）を引くようにしました。これまでは直流がビン 1 に漏れるため、オフセットが大きいと（例: 2.0）64 Hz のピークではなく 4 Hz を報告していました。`dc_amplitude` は平均から求めます。
+- Jiecc 9.10.0 の jier（`jiecc --run`）で、`src/sys_conv.iec` を取り込むプログラムが実行できなかったのを直しました。Jiecc 9.10.0 の jier は `bool_to_string`・`uint_to_uint`・`udint_to_udint` を標準の関数として持ち、同じ名前の定義をエラー（DUPLICATE_SYMBOL）にします。Jiecc 9.10.0 以降の jier では、これらを定義しません（jier の `bool_to_string` も `'true'`・`'false'` を返します）。Jiecc 9.8.0 以前の jier の `bool_to_string` は `'TRUE'`・`'FALSE'` を返すので、これまでどおり定義します。PLC 向けのコードは変わりません。
+- Jiecc 9.10.0 の jier は、宣言した長さより長い文字列を変数や入力に入れると、実行を止めます（9.8.0 以前は切っていました）。jier では、`jiec_concat` の結果を `STRING_MAX_SIZE` 文字に、コンソール（`Console_print`・`Console_puts`）の行を `CONSOLE_MAX_COLS` 文字に切ってから入れるようにしました。PLC 向けのコードは変わりません。
 
 ### その他 / Other
 

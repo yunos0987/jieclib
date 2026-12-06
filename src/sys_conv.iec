@@ -3,6 +3,19 @@
 
 {#include "sys.iec"}
 
+// jier after Jiecc 9.8.0 provides bool_to_string (returning 'true' / 'false'),
+// uint_to_uint and udint_to_udint as standard POUs, and a source definition
+// with the name of a standard POU is an error (DUPLICATE_SYMBOL). Jiecc 9.8.0
+// lets the definitions below replace its standard POUs, whose bool_to_string
+// returns 'TRUE' / 'FALSE', so JiecLib still defines them there.
+{#define _JIEC_JIER_HAS_STD_CONV false}
+{#ifdef _JIER}
+	{#if _JIECC_FULL_VER > 90800}
+		{#undef _JIEC_JIER_HAS_STD_CONV}
+		{#define _JIEC_JIER_HAS_STD_CONV true}
+	{#endif}
+{#endif}
+
 {#if _KEYENCE}
 	{#define word uint}
 	{#define int_to_word(...) int_to_uint(__VA_ARGS__)}
@@ -55,7 +68,7 @@
 	{#define dword_to_string(...) udint_to_string(__VA_ARGS__)}
 {#endif}
 
-{#if not (_CODESYS)}
+{#if not (_CODESYS or _JIEC_JIER_HAS_STD_CONV)}
 (*{doc Convert a boolean value to a string representation.
 @input in The boolean value to convert.
 @return 'true' if the input is true, 'false' otherwise.}*)
@@ -308,7 +321,9 @@ end
 	end
 }
 IDENTITY_TYPECONV_FUNCTION(string, [STRING_MAX_SIZE])
-IDENTITY_TYPECONV_FUNCTION(uint, )
-IDENTITY_TYPECONV_FUNCTION(udint, )
+{#if not (_JIEC_JIER_HAS_STD_CONV)}
+	IDENTITY_TYPECONV_FUNCTION(uint, )
+	IDENTITY_TYPECONV_FUNCTION(udint, )
+{#endif}
 
 {#endif}
