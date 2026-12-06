@@ -7,11 +7,11 @@
 {#include <sys.iec>}
 {#include <array/array.iec>}
 
-(*{doc ベクトルが正規配列かどうかを判定する。
-@in_out vector 入力ベクトル。
-  正規配列（次元の始点が0で要素数1以上）であることを想定。
-@return 正規配列ならtrue、そうでなければfalse。
-@error 入力ベクトルが正規配列でない場合。}*)
+(*{doc Determine whether a vector is a regular array.
+@in_out vector Input vector.
+  It is assumed to be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+@return true if it is a regular array, otherwise false.
+@error If the input vector is not a regular array.}*)
 function Vector_utils_is_regular: bool
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -28,13 +28,13 @@ function Vector_utils_is_regular: bool
 	Vector_utils_is_regular := true;
 end
 
-(*{doc ベクトルが実質ゼロベクトルかどうかを判定する。
-@in_out vector 入力ベクトル。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@input tolerance ゼロ判定の許容誤差。
-  デフォルト値: 1e-12
-@return ゼロベクトルならtrue、そうでなければfalse。
-@error 入力ベクトルが正規配列でない場合、またはtoleranceが負の場合。}*)
+(*{doc Determine whether a vector is practically a zero vector.
+@in_out vector Input vector.
+  It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+@input tolerance Tolerance for the zero check.
+  Default value: 1e-12
+@return true if it is a zero vector, otherwise false.
+@error If the input vector is not a regular array, or if tolerance is negative.}*)
 function Vector_utils_is_zero: bool
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out

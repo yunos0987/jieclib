@@ -10,73 +10,73 @@
 
 {#include "mean.iec"}
 
-(*{doc 算術平均を得る。
-@inout data サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@input n 先頭n個を使用する。
-  デフォルト値: -1
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+(*{doc Obtain the arithmetic mean.
+@inout data Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@input n Use the first n elements.
+  Default value: -1
+@return Result of the computation.
+@error If an input value is invalid.}*)
 function Stats_arithmetic_mean: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc サンプルデータを含む配列。}*)
+		(*{doc Array containing the sample data.}*)
 		data: array[*] of lreal;
 	end
 	var_input
-		(*{doc dataの先頭n個を使用する。}*)
+		(*{doc Use the first n elements of data.}*)
 		n: dint := -1;
 	end
 	Stats_arithmetic_mean := Stats_mean(data:=data, n:=n, eno=>eno);
 end
 
-(*{doc 加重算術平均を得る。
-@inout data サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@inout weights 重みを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@input n 先頭n個を使用する。
-  デフォルト値: -1
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+(*{doc Obtain the weighted arithmetic mean.
+@inout data Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@inout weights Array containing the weights.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@input n Use the first n elements.
+  Default value: -1
+@return Result of the computation.
+@error If an input value is invalid.}*)
 function Stats_weighted_arithmetic_mean: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc サンプルデータを含む配列。}*)
+		(*{doc Array containing the sample data.}*)
 		data: array[*] of lreal;
-		(*{doc 重みを含む配列。}*)
+		(*{doc Array containing the weights.}*)
 		weights: array[*] of lreal;
 	end
 	var_input
-		(*{doc dataの先頭n個を使用する。}*)
+		(*{doc Use the first n elements of data.}*)
 		n: dint := -1;
 	end
 	Stats_weighted_arithmetic_mean := Stats_weighted_mean(data:=data, w:=weights, n:=n, eno=>eno);
 end
 
-(*{doc 移動平均を得る。
-@inout data サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@input n 先頭n個を使用する。
-  デフォルト値: -1
-@input window 入力値。
-@inout result 結果を格納する配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@error 入力値が不正な場合。}*)
+(*{doc Obtain the moving average.
+@inout data Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@input n Use the first n elements.
+  Default value: -1
+@input window Input value.
+@inout result Array to store the result.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@error If an input value is invalid.}*)
 function Stats_moving_average
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc サンプルデータを含む配列。}*)
+		(*{doc Array containing the sample data.}*)
 		data: array[*] of lreal;
 	end
 	var_input
-		(*{doc dataの先頭n個を使用する。}*)
+		(*{doc Use the first n elements of data.}*)
 		n: dint := -1;
-		(*{doc 窓幅。}*)
+		(*{doc Window width.}*)
 		window: dint;
 	end
 	var_in_out
-		(*{doc 移動平均の結果配列。}*)
+		(*{doc Result array of the moving average.}*)
 		result: array[*] of lreal;
 	end
 	var_temp

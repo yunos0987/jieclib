@@ -8,22 +8,22 @@
 {#include <sys.iec>}
 {#include <array/array.iec>}
 
-(*{doc 2次元スケーリング行列の生成。
-@input sx クスケーリング因数 (x軸)。
-@input sy クスケーリング因数 (y軸)。
-@in_out scaling 2x2スケーリング行列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@error scalingが正規2次元配列でない場合、またはscalingが3x3でない場合。}*)
+(*{doc Generate a 2-D scaling matrix.
+@input sx Scaling factor (x axis).
+@input sy Scaling factor (y axis).
+@in_out scaling 2x2 scaling matrix.
+  It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+@error If scaling is not a regular 2-D array, or if scaling is not 3x3.}*)
 function Matrix_scaling_2d
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
-		(*{doc クスケーリング因数 (x軸)。}*)
+		(*{doc Scaling factor (x axis).}*)
 		sx: lreal;
-		(*{doc クスケーリング因数 (y軸)。}*)
+		(*{doc Scaling factor (y axis).}*)
 		sy: lreal;
 	end
 	var_in_out
-		(*{doc 2x2スケーリング行列。}*)
+		(*{doc 2x2 scaling matrix.}*)
 		scaling: array[*, *] of lreal;
 	end
 	var_temp
@@ -53,25 +53,25 @@ function Matrix_scaling_2d
 	scaling[2, 2] := 1.0;
 end
 
-(*{doc 3次元スケーリング行列の生成。
-@input sx クスケーリング因数 (x軸)。
-@input sy クスケーリング因数 (y軸)。
-@input sz クスケーリング因数 (z軸)。
-@in_out scaling 3x3スケーリング行列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@error scalingが正規2次元配列でない場合、またはscalingが4x4でない場合。}*)
+(*{doc Generate a 3-D scaling matrix.
+@input sx Scaling factor (x axis).
+@input sy Scaling factor (y axis).
+@input sz Scaling factor (z axis).
+@in_out scaling 3x3 scaling matrix.
+  It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+@error If scaling is not a regular 2-D array, or if scaling is not 4x4.}*)
 function Matrix_scaling_3d
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
-		(*{doc クスケーリング因数 (x軸)。}*)
+		(*{doc Scaling factor (x axis).}*)
 		sx: lreal;
-		(*{doc クスケーリング因数 (y軸)。}*)
+		(*{doc Scaling factor (y axis).}*)
 		sy: lreal;
-		(*{doc クスケーリング因数 (z軸)。}*)
+		(*{doc Scaling factor (z axis).}*)
 		sz: lreal;
 	end
 	var_in_out
-		(*{doc 3x3スケーリング行列。}*)
+		(*{doc 3x3 scaling matrix.}*)
 		scaling: array[*, *] of lreal;
 	end
 	var_temp

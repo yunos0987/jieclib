@@ -11,28 +11,28 @@
 {#include "covariance.iec"}
 {#include "stddev.iec"}
 
-(*{doc Pearson相関係数（線形相関）を得る。
+(*{doc Obtain the Pearson correlation coefficient (linear correlation).
 r = cov(x, y) / (std(x) * std(y))
-@inout x サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@inout y サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@input n 先頭n個を使用する。
-  デフォルト値: -1
-@return 計算結果。
-@error 入力値が不正な場合。
+@inout x Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@inout y Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@input n Use the first n elements.
+  Default value: -1
+@return Result of the computation.
+@error If an input value is invalid.
   It is also an error when fewer than 2 elements are used, and when x or y
   is constant (the correlation is undefined).}*)
 function Stats_pearson: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc 第1のサンプルデータを含む配列。}*)
+		(*{doc Array containing the first sample data.}*)
 		x: array[*] of lreal;
-		(*{doc 第2のサンプルデータを含む配列。}*)
+		(*{doc Array containing the second sample data.}*)
 		y: array[*] of lreal;
 	end
 	var_input
-		(*{doc xとyの先頭n個を使用する。}*)
+		(*{doc Use the first n elements of x and y.}*)
 		n: dint := -1;
 	end
 	var_temp
@@ -81,48 +81,48 @@ function Stats_pearson: lreal
 	Stats_pearson := cov_val / (std_x * std_y);
 end
 
-(*{doc Spearman順位相関係数を得る。
-Pearson相関係数をランクに適用する。
-@inout x サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@inout y サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@input n 先頭n個を使用する。
-  デフォルト値: -1
-@inout idx_x 作業配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@inout idx_y 作業配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@inout x_work 作業配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@inout y_work 作業配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@inout rank_x_work 作業配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@inout rank_y_work 作業配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@return 計算結果。
-@error 入力値が不正な場合。
+(*{doc Obtain the Spearman rank correlation coefficient.
+Apply the Pearson correlation coefficient to the ranks.
+@inout x Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@inout y Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@input n Use the first n elements.
+  Default value: -1
+@inout idx_x Work array.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@inout idx_y Work array.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@inout x_work Work array.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@inout y_work Work array.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@inout rank_x_work Work array.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@inout rank_y_work Work array.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@return Result of the computation.
+@error If an input value is invalid.
   It is also an error when x or y is constant (all ranks are equal, so the
   correlation is undefined), as in Stats_pearson.}*)
 function Stats_spearman: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc 第1のサンプルデータを含む配列。}*)
+		(*{doc Array containing the first sample data.}*)
 		x: array[*] of lreal;
-		(*{doc 第2のサンプルデータを含む配列。}*)
+		(*{doc Array containing the second sample data.}*)
 		y: array[*] of lreal;
 	end
 	var_input
-		(*{doc xとyの先頭n個を使用する。}*)
+		(*{doc Use the first n elements of x and y.}*)
 		n: dint := -1;
 	end
 	var_in_out
-		(*{doc ランク計算用の作業配列。}*)
+		(*{doc Work array for the rank computation.}*)
 		idx_x, idx_y: array[*] of dint;
-		(*{doc ランク計算用の作業配列。}*)
+		(*{doc Work array for the rank computation.}*)
 		x_work, y_work: array[*] of lreal;
-		(*{doc ランクを格納する作業配列。}*)
+		(*{doc Work array to store the ranks.}*)
 		rank_x_work, rank_y_work: array[*] of lreal;
 	end
 	var_temp

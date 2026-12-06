@@ -12,18 +12,18 @@
 {#define CHAR_MAX_BYTE 4}
 {#define STRING string[STRING_MAX_SIZE]}
 
-(*{doc 指定位置のASCII文字コードを取得する。
-0-originの位置を指定し、対応するASCIIコード(1..127)を返します。
-@input self 対象の文字列。
-@input p 0-originの文字位置。
-@return 対応するASCIIコード。
-	指定位置が範囲外、またはASCII範囲外の文字の場合、-1を返す。
-@error なし。}*)
+(*{doc Obtain the ASCII character code at the specified position.
+Specify a 0-origin position and return the corresponding ASCII code (1..127).
+@input self Target string.
+@input p 0-origin character position.
+@return The corresponding ASCII code.
+	If the specified position is out of range, or the character is outside the ASCII range, -1 is returned.
+@error None.}*)
 function String_asciiCharCodeAt: dint
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
 		self: STRING;
-		(*{doc 0-originの文字位置。}*)
+		(*{doc 0-origin character position.}*)
 		p: dint := 0;
 	end
 	var_temp
@@ -55,28 +55,28 @@ function String_asciiCharCodeAt: dint
 	String_asciiCharCodeAt := -1;
 end
 
-(*{doc 2つの文字列が同一かどうかを判定する。
-大文字・小文字を区別して完全一致比較を行います。
-@input self 比較元の文字列。
-@input other 比較対象の文字列。
-@return 2つの文字列が同一ならtrue、異なるならfalse。}*)
+(*{doc Determine whether two strings are identical.
+Perform an exact-match comparison that distinguishes upper case and lower case.
+@input self String to compare from.
+@input other String to compare with.
+@return true if the two strings are identical, false if they differ.}*)
 function String_equals: bool
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
 		self: STRING;
 	end
 	var_input
-		(*{doc 比較対象の文字列。}*)
+		(*{doc String to compare with.}*)
 		other: STRING;
 	end
 	String_equals := self = other;
 end
 
-(*{doc 文字列のFNV-1a(32bit, udint)ハッシュ値を取得する。
-文字列中の各文字をASCIIコードとして順に処理し、FNV-1aで集約します。
-@input self ハッシュ化対象の文字列。
-@return FNV-1a(32bit)のハッシュ値。
-@error ASCII範囲外の文字が含まれる場合はenoをfalseにし、0を返す。}*)
+(*{doc Obtain the FNV-1a (32-bit, udint) hash value of a string.
+Each character in the string is processed in order as an ASCII code and combined with FNV-1a.
+@input self String to hash.
+@return FNV-1a (32-bit) hash value.
+@error If the string contains a character outside the ASCII range, eno is set to false and 0 is returned.}*)
 function String_hash: udint
 	{#define FNV_OFFSET_BASIS udint#2166136261}
 	{#define FNV_PRIME udint#16777619}

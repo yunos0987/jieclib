@@ -17,9 +17,9 @@
 function Stats_binomial_coefficient: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
-		(*{doc 試行回数。}*)
+		(*{doc Number of trials.}*)
 		n: dint;
-		(*{doc 成功回数。}*)
+		(*{doc Number of successes.}*)
 		k: dint;
 	end
 	var_temp
@@ -38,13 +38,13 @@ function Stats_binomial_coefficient: lreal
 			return;
 		end_if;
 
-		// 対称性を利用
+		// Use the symmetry
 		k_work := k;
 		if k_work > n - k_work then
 			k_work := n - k_work;
 		end_if;
 
-		// 積を計算
+		// Compute the product
 		for i := 0 to k_work - 1 do
 			if result > 1.79e308 / dint_to_lreal(n - i) then
 				// The product would exceed the largest LREAL (1.79e308): divide first.
@@ -80,11 +80,11 @@ below the smallest LREAL, and it never exceeds 1.
 function Stats_binomial_pmf: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
-		(*{doc 成功回数。}*)
+		(*{doc Number of successes.}*)
 		k: dint;
-		(*{doc 試行回数。}*)
+		(*{doc Number of trials.}*)
 		n: dint;
-		(*{doc 成功確率。}*)
+		(*{doc Probability of success.}*)
 		p: lreal;
 	end
 	var_temp coeff, log_pmf, k_val, n_val, log_pk, log_qk, pmf_val: lreal; end
@@ -139,21 +139,21 @@ function Stats_binomial_pmf: lreal
 		Stats_binomial_pmf := pmf_val;
 end
 
-(*{doc 二項分布の累積分布関数
+(*{doc Cumulative distribution function of the binomial distribution.
 P(X <= k) = sum (i=0..k) pmf(i)
-@input k 成功回数。
-@input n 試行回数。
-@input p 成功確率。
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+@input k Number of successes.
+@input n Number of trials.
+@input p Probability of success.
+@return Result.
+@error The input value is invalid.}*)
 function Stats_binomial_cdf: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
-		(*{doc 成功回数。}*)
+		(*{doc Number of successes.}*)
 		k: dint;
-		(*{doc 試行回数。}*)
+		(*{doc Number of trials.}*)
 		n: dint;
-		(*{doc 成功確率。}*)
+		(*{doc Probability of success.}*)
 		p: lreal;
 	end
 	var_temp
@@ -181,33 +181,33 @@ function Stats_binomial_cdf: lreal
 		Stats_binomial_cdf := sum_val;
 end
 
-(*{doc 二項分布の平均 = n * p
-@input n 試行回数。
-@input p 成功確率。
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+(*{doc Mean of the binomial distribution = n * p
+@input n Number of trials.
+@input p Probability of success.
+@return Result.
+@error The input value is invalid.}*)
 function Stats_binomial_mean: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
-		(*{doc 試行回数。}*)
+		(*{doc Number of trials.}*)
 		n: dint;
-		(*{doc 成功確率。}*)
+		(*{doc Probability of success.}*)
 		p: lreal;
 	end
 	Stats_binomial_mean := dint_to_lreal(n) * p;
 end
 
-(*{doc 二項分布の分散 = n * p * (1 - p)
-@input n 試行回数。
-@input p 成功確率。
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+(*{doc Variance of the binomial distribution = n * p * (1 - p)
+@input n Number of trials.
+@input p Probability of success.
+@return Result.
+@error The input value is invalid.}*)
 function Stats_binomial_variance: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
-		(*{doc 試行回数。}*)
+		(*{doc Number of trials.}*)
 		n: dint;
-		(*{doc 成功確率。}*)
+		(*{doc Probability of success.}*)
 		p: lreal;
 	end
 	Stats_binomial_variance := dint_to_lreal(n) * p * (1.0 - p);

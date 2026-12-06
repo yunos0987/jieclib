@@ -12,28 +12,28 @@
 
 {#include "test_core.iec"}
 
-(*{doc 1 サンプル t 検定。H0: mu = mu0
-@inout data サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@inout result 結果を格納する。
+(*{doc One-sample t test. H0: mu = mu0
+@inout data Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@inout result Receives the result.
   ci_lower and ci_upper are the two-sided confidence interval of the mean
   at the level conf_level: mean -/+ t(1 - (1 - conf_level) / 2, n - 1) * se.
-@input mu0 平均。
+@input mu0 Mean.
 @input conf_level Confidence level of the interval, strictly between 0 and 1.
   Default value: 0.95
-@error 入力値が不正な場合。
+@error The input value is invalid.
   It is also an error when an array is not a regular array, or when conf_level
   is not strictly between 0 and 1 (NaN included).}*)
 function Stats_t_test_1samp
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc サンプルデータ。}*)
+		(*{doc Sample data.}*)
 		data: array[*] of lreal;
-		(*{doc 検定結果。}*)
+		(*{doc Test result.}*)
 		result: Stats_TestResult;
 	end
 	var_input
-		(*{doc 平均。}*)
+		(*{doc Mean.}*)
 		mu0: lreal;
 		(*{doc Confidence level of ci_lower and ci_upper.}*)
 		conf_level: lreal := 0.95;
@@ -58,7 +58,7 @@ function Stats_t_test_1samp
 		se := std_val / sqrt(n);
 
 		if se < 1e-15 then
-			// 標準偏差が0の場合。エラー
+			// The standard deviation is 0: error
 			eno := false;
 			return;
 		end_if;
@@ -82,33 +82,33 @@ function Stats_t_test_1samp
 		result.effect_size := t_stat / sqrt(n);
 end
 
-(*{doc 独立2 サンプル t 検定（等分散と Welch）。
-equal_var=true の場合は Student t、false の場合は Welch t。
-@inout x サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@inout y サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@inout result 結果を格納する。
+(*{doc Independent two-sample t test (equal variances and Welch).
+Student t when equal_var=true, Welch t when false.
+@inout x Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@inout y Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@inout result Receives the result.
   ci_lower and ci_upper are the two-sided confidence interval of
   the difference of the means (x - y) at the level conf_level.
-@input equal_var 等分散を仮定するか。
+@input equal_var Whether to assume equal variances.
 @input conf_level Confidence level of the interval, strictly between 0 and 1.
   Default value: 0.95
-@error 入力値が不正な場合。
+@error The input value is invalid.
   It is also an error when an array is not a regular array, or when conf_level
   is not strictly between 0 and 1 (NaN included).}*)
 function Stats_t_test_ind
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc グループ1 のデータ。}*)
+		(*{doc Data of group 1.}*)
 		x: array[*] of lreal;
-		(*{doc グループ2 のデータ。}*)
+		(*{doc Data of group 2.}*)
 		y: array[*] of lreal;
-		(*{doc 検定結果。}*)
+		(*{doc Test result.}*)
 		result: Stats_TestResult;
 	end
 	var_input
-		(*{doc 等分散を仮定するか。}*)
+		(*{doc Whether to assume equal variances.}*)
 		equal_var: bool;
 		(*{doc Confidence level of ci_lower and ci_upper.}*)
 		conf_level: lreal := 0.95;
@@ -136,18 +136,18 @@ function Stats_t_test_ind
 		var_y := Stats_sample_variance(data:=y);
 
 		if equal_var then
-			// Student t: 等分散の仮定
+			// Student t: equal variances assumed
 			s_p := sqrt(((n_x - 1.0) * var_x + (n_y - 1.0) * var_y) / (n_x + n_y - 2.0));
 			se := s_p * sqrt(1.0 / n_x + 1.0 / n_y);
 			df := n_x + n_y - 2.0;
 		else
-			// Welch t: 等分散を仮定しない
+			// Welch t: equal variances not assumed
 			se := sqrt(var_x / n_x + var_y / n_y);
 			df := (var_x / n_x + var_y / n_y) ** 2 / ((var_x / n_x) ** 2 / (n_x - 1.0) + (var_y / n_y) ** 2 / (n_y - 1.0));
 		end_if;
 
 		if se < 1e-15 then
-			// 標準誤差が0の場合。エラー
+			// The standard error is 0: error
 			eno := false;
 			return;
 		end_if;
@@ -171,27 +171,27 @@ function Stats_t_test_ind
 		result.effect_size := (mean_x - mean_y) / sqrt((var_x + var_y) / 2.0);
 end
 
-(*{doc 対応あり 2 サンプル t 検定（paired）。
-@inout x サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@inout y サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@inout result 結果を格納する。
+(*{doc Paired two-sample t test.
+@inout x Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@inout y Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@inout result Receives the result.
   ci_lower and ci_upper are the two-sided confidence interval of
   the mean of the differences (x - y) at the level conf_level.
 @input conf_level Confidence level of the interval, strictly between 0 and 1.
   Default value: 0.95
-@error 入力値が不正な場合。
+@error The input value is invalid.
   It is also an error when an array is not a regular array, or when conf_level
   is not strictly between 0 and 1 (NaN included).}*)
 function Stats_t_test_paired
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc サンプルデータを含む配列。}*)
+		(*{doc Array containing the sample data.}*)
 		x: array[*] of lreal;
-		(*{doc サンプルデータを含む配列。}*)
+		(*{doc Array containing the sample data.}*)
 		y: array[*] of lreal;
-		(*{doc 検定結果。}*)
+		(*{doc Test result.}*)
 		result: Stats_TestResult;
 	end
 	var_input
@@ -214,7 +214,7 @@ function Stats_t_test_paired
 		return;
 	end_if;
 
-	// 差の平均計算
+	// Compute the mean of the differences
 	sum_diff := 0.0;
 	for i := 0 to n - 1 do
 		sum_diff := sum_diff + (x[i] - y[i]);
@@ -222,7 +222,7 @@ function Stats_t_test_paired
 	n_lreal := dint_to_lreal(n);
 	mean_diff := sum_diff / n_lreal;
 
-	// 差の標準偏差を計算
+	// Compute the standard deviation of the differences
 	sum_sq_diff := 0.0;
 	for i := 0 to n - 1 do
 		sum_sq_diff := sum_sq_diff + ((x[i] - y[i]) - mean_diff) ** 2.0;
@@ -232,7 +232,7 @@ function Stats_t_test_paired
 	se := std_diff / sqrt(n_lreal);
 
 	if se < 1e-15 then
-		// 差分の標準偏差が0の場合。エラー
+		// The standard deviation of the differences is 0: error
 		eno := false;
 		return;
 	end_if;

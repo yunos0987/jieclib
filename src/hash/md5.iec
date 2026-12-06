@@ -12,9 +12,9 @@
 
 {#define STRING string[STRING_MAX_SIZE]}
 
-(*{doc MD5で使用する32bit整数化を行う。
-@input n 入力整数（64bit）。
-@return nの下位32bitをUDINTとして返す。}*)
+(*{doc Convert to the 32-bit integer used by MD5.
+@input n Input integer (64-bit).
+@return The lower 32 bits of n as UDINT.}*)
 function private_MD5_number: udint
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
@@ -23,10 +23,10 @@ function private_MD5_number: udint
 	private_MD5_number := dword_to_udint(lint_to_dword(n));
 end
 
-(*{doc 32bit値を左ローテートする。
-@input x 入力値。
-@input c ローテートビット数。
-@return 左ローテート後の値。}*)
+(*{doc Rotate a 32-bit value to the left.
+@input x Input value.
+@input c Number of bits to rotate.
+@return Value after the left rotation.}*)
 function private_MD5_leftrotate: dword
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
@@ -36,9 +36,9 @@ function private_MD5_leftrotate: dword
 	private_MD5_leftrotate := shl(x, c) or shr(x, 32 - c);
 end
 
-(*{doc 1バイトを16進2桁文字列へ変換する。
-@input b 入力バイト。
-@return 小文字16進2桁文字列。}*)
+(*{doc Convert one byte into a 2-digit hexadecimal string.
+@input b Input byte.
+@return 2-digit lower-case hexadecimal string.}*)
 function private_MD5_hexbyte: string[2 + 1]
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
@@ -53,9 +53,9 @@ function private_MD5_hexbyte: string[2 + 1]
 	private_MD5_hexbyte := concat(HEX[hi], HEX[lo]);
 end
 
-(*{doc 32bit値をリトルエンディアン順で16進8桁文字列へ変換する。
-@input w 入力32bit値。
-@return リトルエンディアン順の16進8桁文字列。}*)
+(*{doc Convert a 32-bit value into an 8-digit hexadecimal string in little-endian order.
+@input w Input 32-bit value.
+@return 8-digit hexadecimal string in little-endian order.}*)
 function private_MD5_hexword_le: string[8 + 1]
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
@@ -73,17 +73,17 @@ function private_MD5_hexword_le: string[8 + 1]
 	private_MD5_hexword_le := jiec_concat(private_MD5_hexbyte(b0), private_MD5_hexbyte(b1), private_MD5_hexbyte(b2), private_MD5_hexbyte(b3));
 end
 
-(*{doc バイト配列のMD5ダイジェスト（32文字16進小文字）を得る。
-@in_out dat 入力バイト配列。
-@input offset datの開始オフセット。
-	デフォルト値: 0
-@input length ハッシュ対象の要素数。
-	-1を指定するとき、offsetから末尾までを対象とする。
-	デフォルト値: -1
-@in_out work MD5計算に使用する作業用バイト配列。
-	必要要素数は実入力長 + 72以上。
-@return MD5ハッシュ文字列。
-@error offset/lengthが配列範囲外を指す場合、またはwork容量不足の場合。}*)
+(*{doc Obtain the MD5 digest (32 lower-case hexadecimal characters) of a byte array.
+@in_out dat Input byte array.
+@input offset Start offset in dat.
+	Default value: 0
+@input length Number of elements to hash.
+	If -1 is specified, the elements from offset to the end are hashed.
+	Default value: -1
+@in_out work Work byte array used for the MD5 computation.
+	The required number of elements is at least the actual input length + 72.
+@return MD5 hash string.
+@error If offset/length points outside the array bounds, or if work is too small.}*)
 function MD5_bytes: string[32 + 1]
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -245,12 +245,12 @@ function MD5_bytes: string[32 + 1]
 	MD5_bytes := jiec_concat(private_MD5_hexword_le(dword_to_udint(h0)), private_MD5_hexword_le(dword_to_udint(h1)), private_MD5_hexword_le(dword_to_udint(h2)), private_MD5_hexword_le(dword_to_udint(h3)));
 end
 
-(*{doc 文字列のMD5ダイジェスト（32文字16進小文字）を得る。
-@input txt 入力文字列（ASCII想定）。
-@in_out work 入力文字列を展開する作業用バイト配列。
-	必要要素数はlen(txt) + 72以上。
-@return MD5ハッシュ文字列。
-@error ASCIIコード取得に失敗した場合、またはwork容量不足の場合。}*)
+(*{doc Obtain the MD5 digest (32 lower-case hexadecimal characters) of a string.
+@input txt Input string (assumed to be ASCII).
+@in_out work Work byte array into which the input string is expanded.
+	The required number of elements is at least len(txt) + 72.
+@return MD5 hash string.
+@error If obtaining an ASCII code fails, or if work is too small.}*)
 function MD5_string: string[32 + 1]
 	_PROLOGUE_OF_FUNCTION_()
 	var_input

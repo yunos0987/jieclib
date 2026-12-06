@@ -23,9 +23,9 @@ the smallest LREAL, and it never exceeds 1.
 function Stats_poisson_pmf: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
-		(*{doc 事象数。}*)
+		(*{doc Number of events.}*)
 		k: dint;
-		(*{doc レート。}*)
+		(*{doc Rate.}*)
 		lambda: lreal;
 	end
 	var_temp
@@ -83,9 +83,9 @@ time grows with sqrt(k) instead of k.
 function Stats_poisson_cdf: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
-		(*{doc 事象数。}*)
+		(*{doc Number of events.}*)
 		k: dint;
-		(*{doc レート。}*)
+		(*{doc Rate.}*)
 		lambda: lreal;
 	end
 	var_temp
@@ -122,27 +122,27 @@ function Stats_poisson_cdf: lreal
 		Stats_poisson_cdf := sum_val;
 end
 
-(*{doc ポアソン分布の平均 = lambda
-@input lambda レート。
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+(*{doc Mean of the Poisson distribution = lambda
+@input lambda Rate.
+@return Result.
+@error The input value is invalid.}*)
 function Stats_poisson_mean: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
-		(*{doc レート。}*)
+		(*{doc Rate.}*)
 		lambda: lreal;
 	end
 	Stats_poisson_mean := lambda;
 end
 
-(*{doc ポアソン分布の分散 = lambda
-@input lambda レート。
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+(*{doc Variance of the Poisson distribution = lambda
+@input lambda Rate.
+@return Result.
+@error The input value is invalid.}*)
 function Stats_poisson_variance: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
-		(*{doc レート。}*)
+		(*{doc Rate.}*)
 		lambda: lreal;
 	end
 	Stats_poisson_variance := lambda;

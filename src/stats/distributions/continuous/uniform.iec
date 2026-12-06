@@ -7,21 +7,21 @@
 
 {#include <sys.iec>}
 
-(*{doc 一様分布の確率密度関数 U(a, b)
+(*{doc Probability density function of the uniform distribution U(a, b).
 f(x) = 1/(b-a) for a <= x <= b
-@input x 入力値。
-@input a 下限。
-@input b 上限。
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+@input x Input value.
+@input a Lower bound.
+@input b Upper bound.
+@return Result.
+@error The input value is invalid.}*)
 function Stats_uniform_pdf: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
-		(*{doc 入力値。}*)
+		(*{doc Input value.}*)
 		x: lreal;
-		(*{doc 下限。}*)
+		(*{doc Lower bound.}*)
 		a: lreal;
-		(*{doc 上限。}*)
+		(*{doc Upper bound.}*)
 		b: lreal;
 	end
 		if b <= a then
@@ -37,21 +37,21 @@ function Stats_uniform_pdf: lreal
 		end_if;
 end
 
-(*{doc 一様分布の累積分布関数
+(*{doc Cumulative distribution function of the uniform distribution.
 F(x) = 0 for x < a, (x-a)/(b-a) for a <= x <= b, 1 for x > b
-@input x 入力値。
-@input a 下限。
-@input b 上限。
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+@input x Input value.
+@input a Lower bound.
+@input b Upper bound.
+@return Result.
+@error The input value is invalid.}*)
 function Stats_uniform_cdf: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
-		(*{doc 入力値。}*)
+		(*{doc Input value.}*)
 		x: lreal;
-		(*{doc 下限。}*)
+		(*{doc Lower bound.}*)
 		a: lreal;
-		(*{doc 上限。}*)
+		(*{doc Upper bound.}*)
 		b: lreal;
 	end
 		if b <= a then
@@ -69,20 +69,20 @@ function Stats_uniform_cdf: lreal
 		end_if;
 end
 
-(*{doc 一様分布の分位関数。Q(p) = a + p * (b - a)
-@input p 確率(0..1)。
-@input a 下限。
-@input b 上限。
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+(*{doc Quantile function of the uniform distribution. Q(p) = a + p * (b - a)
+@input p Probability (0..1).
+@input a Lower bound.
+@input b Upper bound.
+@return Result.
+@error The input value is invalid.}*)
 function Stats_uniform_ppf: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
-		(*{doc 確率(0..1)。}*)
+		(*{doc Probability (0..1).}*)
 		p: lreal;
-		(*{doc 下限。}*)
+		(*{doc Lower bound.}*)
 		a: lreal;
-		(*{doc 上限。}*)
+		(*{doc Upper bound.}*)
 		b: lreal;
 	end
 		if p < 0.0 or p > 1.0 or b <= a then
@@ -94,33 +94,33 @@ function Stats_uniform_ppf: lreal
 		Stats_uniform_ppf := a + p * (b - a);
 end
 
-(*{doc 一様分布の平均 = (a + b) / 2
-@input a 下限。
-@input b 上限。
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+(*{doc Mean of the uniform distribution = (a + b) / 2
+@input a Lower bound.
+@input b Upper bound.
+@return Result.
+@error The input value is invalid.}*)
 function Stats_uniform_mean: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
-		(*{doc 下限。}*)
+		(*{doc Lower bound.}*)
 		a: lreal;
-		(*{doc 上限。}*)
+		(*{doc Upper bound.}*)
 		b: lreal;
 	end
 	Stats_uniform_mean := (a + b) / 2.0;
 end
 
-(*{doc 一様分布の分散 = (b - a)^2 / 12
-@input a 下限。
-@input b 上限。
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+(*{doc Variance of the uniform distribution = (b - a)^2 / 12
+@input a Lower bound.
+@input b Upper bound.
+@return Result.
+@error The input value is invalid.}*)
 function Stats_uniform_variance: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
-		(*{doc 下限。}*)
+		(*{doc Lower bound.}*)
 		a: lreal;
-		(*{doc 上限。}*)
+		(*{doc Upper bound.}*)
 		b: lreal;
 	end
 	Stats_uniform_variance := (b - a) * (b - a) / 12.0;

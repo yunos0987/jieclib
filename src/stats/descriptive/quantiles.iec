@@ -8,30 +8,30 @@
 {#include <sys.iec>}
 {#include <stats/sequences/quantile.iec>}
 
-(*{doc パーセンタイル値を計算（デフォルト: quantile_type=7）
-@inout data サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@input n 先頭n個を使用する。
-  デフォルト値: -1
-@input p 入力値。
-@inout work 作業配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+(*{doc Compute a percentile value (default: quantile_type=7).
+@inout data Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@input n Use the first n elements.
+  Default value: -1
+@input p Input value.
+@inout work Work array.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@return Result of the computation.
+@error If an input value is invalid.}*)
 function Stats_percentile: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc サンプルデータを含む配列。}*)
+		(*{doc Array containing the sample data.}*)
 		data: array[*] of lreal;
 	end
 	var_input
-		(*{doc 先頭n個を使用する。}*)
+		(*{doc Use the first n elements.}*)
 		n: dint := -1;
-		(*{doc 分位点(0..1)。}*)
+		(*{doc Quantile point (0..1).}*)
 		p: lreal;
 	end
 	var_in_out
-		(*{doc 作業配列。}*)
+		(*{doc Work array.}*)
 		work: array[*] of lreal;
 	end
 	Stats_percentile := Stats_quantile(
@@ -44,60 +44,60 @@ function Stats_percentile: lreal
 	);
 end
 
-(*{doc 四分位点（Q1,Q2,Q3）
-@inout data サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@input n 先頭n個を使用する。
-  デフォルト値: -1
-@inout result 結果を格納する配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@inout work 作業配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@error 入力値が不正な場合。}*)
+(*{doc Quartiles (Q1, Q2, Q3).
+@inout data Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@input n Use the first n elements.
+  Default value: -1
+@inout result Array to store the result.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@inout work Work array.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@error If an input value is invalid.}*)
 function Stats_quartiles_desc
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc サンプルデータを含む配列。}*)
+		(*{doc Array containing the sample data.}*)
 		data: array[*] of lreal;
 	end
 	var_input
-		(*{doc 先頭n個を使用する。}*)
+		(*{doc Use the first n elements.}*)
 		n: dint := -1;
 	end
 	var_in_out
-		(*{doc 結果を格納する配列。}*)
+		(*{doc Array to store the result.}*)
 		result: array[*] of lreal;
-		(*{doc 作業配列。}*)
+		(*{doc Work array.}*)
 		work: array[*] of lreal;
 	end
 	Stats_quantiles(data:=data, n:=n, result:=result, work:=work, eno=>eno);
 end
 
-(*{doc 四分位範囲 IQR = Q3 - Q1
-@inout data サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@input n 先頭n個を使用する。
-  デフォルト値: -1
-@inout q_work 作業配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@inout work 作業配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+(*{doc Interquartile range IQR = Q3 - Q1
+@inout data Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@input n Use the first n elements.
+  Default value: -1
+@inout q_work Work array.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@inout work Work array.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@return Result of the computation.
+@error If an input value is invalid.}*)
 function Stats_iqr: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc サンプルデータを含む配列。}*)
+		(*{doc Array containing the sample data.}*)
 		data: array[*] of lreal;
 	end
 	var_input
-		(*{doc 先頭n個を使用する。}*)
+		(*{doc Use the first n elements.}*)
 		n: dint := -1;
 	end
 	var_in_out
-		(*{doc 四分位点を格納する配列。長さ3以上を想定。}*)
+		(*{doc Array to store the quartiles. A length of 3 or more is assumed.}*)
 		q_work: array[*] of lreal;
-		(*{doc 作業配列。}*)
+		(*{doc Work array.}*)
 		work: array[*] of lreal;
 	end
 	Stats_quantiles(data:=data, n:=n, result:=q_work, work:=work, eno=>eno);

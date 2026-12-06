@@ -10,15 +10,15 @@
 {#include <array/array.iec>}
 
 // L1 Norm
-(*{doc ベクトルのL1ノルム（マンハッタン距離）を計算する。
-||v||_1 = Σ|v_i|
-@in_out vector 対象となるベクトル。正規配列でなければいけない。
-@return L1ノルムの値。
-@error 入力配列が正規配列でない場合。}*)
+(*{doc Compute the L1 norm (Manhattan distance) of a vector.
+||v||_1 = sum |v_i|
+@in_out vector Target vector. It must be a regular array.
+@return Value of the L1 norm.
+@error If the input array is not a regular array.}*)
 function Vector_norm_l1: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc 対象となるベクトル。}*)
+		(*{doc Target vector.}*)
 		vector: array[*] of lreal;
 	end
 	var_temp
@@ -41,15 +41,15 @@ function Vector_norm_l1: lreal
 end
 
 // L2 Norm
-(*{doc ベクトルのL2ノルム（ユークリッド距離）を計算する。
-||v||_2 = √(Σv_i²)
-@in_out vector 対象となるベクトル。正規配列でなければいけない。
-@return L2ノルムの値。
-@error 入力配列が正規配列でない場合。}*)
+(*{doc Compute the L2 norm (Euclidean distance) of a vector.
+||v||_2 = sqrt(sum v_i^2)
+@in_out vector Target vector. It must be a regular array.
+@return Value of the L2 norm.
+@error If the input array is not a regular array.}*)
 function Vector_norm_l2: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc 対象となるベクトル。}*)
+		(*{doc Target vector.}*)
 		vector: array[*] of lreal;
 	end
 	var_temp
@@ -72,15 +72,15 @@ function Vector_norm_l2: lreal
 end
 
 // L∞ Norm
-(*{doc ベクトルのL∞ノルム（最大ノルム）を計算する。
-||v||_∞ = max|v_i|
-@in_out vector 対象となるベクトル。正規配列でなければいけない。
-@return L∞ノルムの値。
-@error 入力配列が正規配列でない場合。}*)
+(*{doc Compute the L-infinity norm (maximum norm) of a vector.
+||v||_inf = max |v_i|
+@in_out vector Target vector. It must be a regular array.
+@return Value of the L-infinity norm.
+@error If the input array is not a regular array.}*)
 function Vector_norm_linf: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc 対象となるベクトル。}*)
+		(*{doc Target vector.}*)
 		vector: array[*] of lreal;
 	end
 	var_temp
@@ -106,20 +106,20 @@ function Vector_norm_linf: lreal
 end
 
 // Lp Norm
-(*{doc ベクトルのLpノルムを計算する。
-||v||_p = (Σ|v_i|^p)^(1/p)
-@in_out vector 対象となるベクトル。正規配列でなければいけない。
-@input p ノルムの次数（p > 0）。
-@return Lpノルムの値。
-@error 入力配列が正規配列でない場合、またはp <= 0の場合。}*)
+(*{doc Compute the Lp norm of a vector.
+||v||_p = (sum |v_i|^p)^(1/p)
+@in_out vector Target vector. It must be a regular array.
+@input p Order of the norm (p > 0).
+@return Value of the Lp norm.
+@error If the input array is not a regular array, or if p <= 0.}*)
 function Vector_norm_lp: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc 対象となるベクトル。}*)
+		(*{doc Target vector.}*)
 		vector: array[*] of lreal;
 	end
 	var_input
-		(*{doc ノルムの次数（p > 0）。}*)
+		(*{doc Order of the norm (p > 0).}*)
 		p: lreal;
 	end
 	var_temp
@@ -147,19 +147,19 @@ function Vector_norm_lp: lreal
 end
 
 // Vector Normalization
-(*{doc ベクトルをL2ノルムで正規化する。
+(*{doc Normalize a vector by its L2 norm.
 result = vector / ||vector||_2
-@in_out vector 正規化するベクトル。正規配列でなければいけない。
-@in_out result 正規化されたベクトルを格納する配列。正規配列でなければいけない。
-@error 入力配列が正規配列でない場合、またはベクトルがゼロベクトルの場合。}*)
+@in_out vector Vector to normalize. It must be a regular array.
+@in_out result Array that receives the normalized vector. It must be a regular array.
+@error If an input array is not a regular array, or if the vector is a zero vector.}*)
 function Vector_normalize_l2
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc 正規化するベクトル。}*)
+		(*{doc Vector to normalize.}*)
 		vector: array[*] of lreal;
 	end
 	var_in_out
-		(*{doc 正規化されたベクトルを格納する配列。}*)
+		(*{doc Array that receives the normalized vector.}*)
 		result: array[*] of lreal;
 	end
 	var_temp
@@ -196,18 +196,18 @@ function Vector_normalize_l2
 end
 
 // Distance Functions
-(*{doc 2つのベクトル間のL1距離を計算する。
+(*{doc Compute the L1 distance between two vectors.
 ||a - b||_1
-@in_out a ベクトルA。正規配列でなければいけない。
-@in_out b ベクトルB。正規配列でなければいけない。
-@return L1距離の値。
-@error 入力配列が正規配列でない場合、またはサイズが異なる場合。}*)
+@in_out a Vector A. It must be a regular array.
+@in_out b Vector B. It must be a regular array.
+@return Value of the L1 distance.
+@error If an input array is not a regular array, or if the sizes differ.}*)
 function Vector_distance_l1: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc ベクトルA。}*)
+		(*{doc Vector A.}*)
 		a: array[*] of lreal;
-		(*{doc ベクトルB。}*)
+		(*{doc Vector B.}*)
 		b: array[*] of lreal;
 	end
 	var_temp
@@ -235,18 +235,18 @@ function Vector_distance_l1: lreal
 	Vector_distance_l1 := result_val;
 end
 
-(*{doc 2つのベクトル間のL2距離を計算する。
+(*{doc Compute the L2 distance between two vectors.
 ||a - b||_2
-@in_out a ベクトルA。正規配列でなければいけない。
-@in_out b ベクトルB。正規配列でなければいけない。
-@return L2距離の値。
-@error 入力配列が正規配列でない場合、またはサイズが異なる場合。}*)
+@in_out a Vector A. It must be a regular array.
+@in_out b Vector B. It must be a regular array.
+@return Value of the L2 distance.
+@error If an input array is not a regular array, or if the sizes differ.}*)
 function Vector_distance_l2: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc ベクトルA。}*)
+		(*{doc Vector A.}*)
 		a: array[*] of lreal;
-		(*{doc ベクトルB。}*)
+		(*{doc Vector B.}*)
 		b: array[*] of lreal;
 	end
 	var_temp
@@ -275,18 +275,18 @@ function Vector_distance_l2: lreal
 	Vector_distance_l2 := sqrt(result_val);
 end
 
-(*{doc 2つのベクトル間のL∞距離を計算する。
-||a - b||_∞
-@in_out a ベクトルA。正規配列でなければいけない。
-@in_out b ベクトルB。正規配列でなければいけない。
-@return L∞距離の値。
-@error 入力配列が正規配列でない場合、またはサイズが異なる場合。}*)
+(*{doc Compute the L-infinity distance between two vectors.
+||a - b||_inf
+@in_out a Vector A. It must be a regular array.
+@in_out b Vector B. It must be a regular array.
+@return Value of the L-infinity distance.
+@error If an input array is not a regular array, or if the sizes differ.}*)
 function Vector_distance_linf: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc ベクトルA。}*)
+		(*{doc Vector A.}*)
 		a: array[*] of lreal;
-		(*{doc ベクトルB。}*)
+		(*{doc Vector B.}*)
 		b: array[*] of lreal;
 	end
 	var_temp
@@ -318,20 +318,20 @@ function Vector_distance_linf: lreal
 end
 
 // Unit Vector Test
-(*{doc ベクトルが単位ベクトルかどうかをチェックする。
-||vector||_2 ≈ 1
-@in_out vector 確認するベクトル。正規配列でなければいけない。
-@input tolerance 許容誤差。
-@return 単位ベクトルかどうか。
-@error 入力配列が正規配列でない場合。}*)
+(*{doc Check whether a vector is a unit vector.
+||vector||_2 ~= 1
+@in_out vector Vector to check. It must be a regular array.
+@input tolerance Tolerance.
+@return Whether the vector is a unit vector.
+@error If the input array is not a regular array.}*)
 function Vector_is_unit: bool
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc 確認するベクトル。}*)
+		(*{doc Vector to check.}*)
 		vector: array[*] of lreal;
 	end
 	var_input
-		(*{doc 許容誤差。}*)
+		(*{doc Tolerance.}*)
 		tolerance: lreal;
 	end
 	var_temp

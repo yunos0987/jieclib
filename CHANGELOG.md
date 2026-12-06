@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### その他 / Other
+
+- `src/` と `test/` のコメントと doc プラグマに残っていた日本語を、すべて英語にしました（`src/stats/`・`src/vector/`・`src/hash/`・`src/linalg/`・`src/string_lib/`・`src/encoding/`・`src/math/` と、`test/stats/`・`test/math/` の 67 ファイル）。コードは変えていません。コンパイルした XML の `Documentation`（開発環境で読む説明）が英語になります。テストのデータとして日本語を使う文字列は、そのままです。lint の `doc-language` の基準値は 985 件から 160 件になりました。残りは日本語でない記号（`≈`・`→`・`λ` など）です。
+
 ## [8.0.0] - 2026-12-06
 
 ### 互換性に影響する変更 / Breaking changes

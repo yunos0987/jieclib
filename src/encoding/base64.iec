@@ -10,14 +10,14 @@
 
 {#define STRING string[STRING_MAX_SIZE]}
 
-(*{doc バイト配列をBase64文字列へエンコードする。
-@in_out dat 入力バイト配列。
-@input offset datの開始オフセット。
-	デフォルト値: 0
-@input length エンコード対象の要素数。
-	-1を指定するとき、offsetから末尾までを対象とする。
-	デフォルト値: -1
-@error offset/lengthが配列範囲外を指す場合。}*)
+(*{doc Encode a byte array into a Base64 string.
+@in_out dat Input byte array.
+@input offset Start offset in dat.
+	Default value: 0
+@input length Number of elements to encode.
+	If -1 is specified, the elements from offset to the end are encoded.
+	Default value: -1
+@error If offset/length points outside the array bounds.}*)
 function base64encode: STRING
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out

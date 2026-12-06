@@ -21,7 +21,7 @@ TEST_S(test_atan2)
 	var
 		result: lreal;
 	end
-	// 第1象限 (x > 0, y > 0)
+	// First quadrant (x > 0, y > 0)
 	result := Math_atan2(y:=1.0000000000, x:=1.0000000000);
 	EXPECT_NEAR(0.7853981634, result, EPS);
 	result := Math_atan2(y:=0.5000000000, x:=1.0000000000);
@@ -43,7 +43,7 @@ TEST_S(test_atan2)
 	result := Math_atan2(y:=2.0000000000, x:=7.0000000000);
 	EXPECT_NEAR(0.2782996590, result, EPS);
 
-	// 第2象限 (x < 0, y > 0)
+	// Second quadrant (x < 0, y > 0)
 	result := Math_atan2(y:=1.0000000000, x:=-1.0000000000);
 	EXPECT_NEAR(2.3561944902, result, EPS);
 	result := Math_atan2(y:=0.5000000000, x:=-1.0000000000);
@@ -65,7 +65,7 @@ TEST_S(test_atan2)
 	result := Math_atan2(y:=2.0000000000, x:=-7.0000000000);
 	EXPECT_NEAR(2.8632929946, result, EPS);
 
-	// 第3象限 (x < 0, y < 0)
+	// Third quadrant (x < 0, y < 0)
 	result := Math_atan2(y:=-1.0000000000, x:=-1.0000000000);
 	EXPECT_NEAR(-2.3561944902, result, EPS);
 	result := Math_atan2(y:=-0.5000000000, x:=-1.0000000000);
@@ -87,7 +87,7 @@ TEST_S(test_atan2)
 	result := Math_atan2(y:=-2.0000000000, x:=-7.0000000000);
 	EXPECT_NEAR(-2.8632929946, result, EPS);
 
-	// 第4象限 (x > 0, y < 0)
+	// Fourth quadrant (x > 0, y < 0)
 	result := Math_atan2(y:=-1.0000000000, x:=1.0000000000);
 	EXPECT_NEAR(-0.7853981634, result, EPS);
 	result := Math_atan2(y:=-0.5000000000, x:=1.0000000000);
@@ -109,7 +109,7 @@ TEST_S(test_atan2)
 	result := Math_atan2(y:=-2.0000000000, x:=7.0000000000);
 	EXPECT_NEAR(-0.2782996590, result, EPS);
 
-	// 軸上のケース
+	// Cases on the axes
 	result := Math_atan2(y:=0.0000000000, x:=1.0000000000);
 	EXPECT_NEAR(0.0000000000, result, EPS);
 	result := Math_atan2(y:=1.0000000000, x:=0.0000000000);
@@ -131,7 +131,7 @@ TEST_S(test_atan2)
 	result := Math_atan2(y:=0.0000000000, x:=100.0000000000);
 	EXPECT_NEAR(0.0000000000, result, EPS);
 
-	// 特殊な角度
+	// Special angles
 	result := Math_atan2(y:=1.0000000000, x:=1.7320508076);
 	EXPECT_NEAR(0.5235987756, result, EPS);
 	result := Math_atan2(y:=1.7320508076, x:=1.0000000000);
@@ -153,7 +153,7 @@ TEST_S(test_atan2)
 	result := Math_atan2(y:=1.4142135624, x:=-1.4142135624);
 	EXPECT_NEAR(2.3561944902, result, EPS);
 
-	// 極値（小さな値と大きな値）
+	// Extreme values (small and large values)
 	result := Math_atan2(y:=0.1000000000, x:=1.0000000000);
 	EXPECT_NEAR(0.0996686525, result, EPS);
 	result := Math_atan2(y:=0.0100000000, x:=1.0000000000);

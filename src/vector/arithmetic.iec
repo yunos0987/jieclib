@@ -8,24 +8,24 @@
 {#include <sys.iec>}
 {#include <array/array.iec>}
 
-(*{doc ベクトルの加算。
-@in_out a 第一のベクトル。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@in_out b 第二のベクトル。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@in_out result 結果ベクトル。
-	正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@error 入力配列が正規配列でない場合、またはa/b/resultの要素数が一致しない場合。}*)
+(*{doc Vector addition.
+@in_out a The first vector.
+  It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+@in_out b The second vector.
+  It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+@in_out result Result vector.
+	It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+@error If an input array is not a regular array, or if the numbers of elements of a/b/result do not match.}*)
 function Vector_add
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc 第一のベクトル。}*)
+		(*{doc The first vector.}*)
 		a: array[*] of lreal;
-		(*{doc 第二のベクトル。}*)
+		(*{doc The second vector.}*)
 		b: array[*] of lreal;
 	end
 	var_in_out
-		(*{doc 結果ベクトル。}*)
+		(*{doc Result vector.}*)
 		result: array[*] of lreal;
 	end
 	var_temp
@@ -50,24 +50,24 @@ function Vector_add
 	end_for;
 end
 
-(*{doc ベクトルの減算 (a - b)。
-@in_out a 第一のベクトル。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@in_out b 第二のベクトル。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@in_out result 結果ベクトル。
-	正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@error 入力配列が正規配列でない場合、またはa/b/resultの要素数が一致しない場合。}*)
+(*{doc Vector subtraction (a - b).
+@in_out a The first vector.
+  It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+@in_out b The second vector.
+  It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+@in_out result Result vector.
+	It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+@error If an input array is not a regular array, or if the numbers of elements of a/b/result do not match.}*)
 function Vector_sub
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc 第一のベクトル。}*)
+		(*{doc The first vector.}*)
 		a: array[*] of lreal;
-		(*{doc 第二のベクトル。}*)
+		(*{doc The second vector.}*)
 		b: array[*] of lreal;
 	end
 	var_in_out
-		(*{doc 結果ベクトル。}*)
+		(*{doc Result vector.}*)
 		result: array[*] of lreal;
 	end
 	var_temp
@@ -92,25 +92,25 @@ function Vector_sub
 	end_for;
 end
 
-(*{doc ベクトルのスカラー倍。
-@in_out a 入力ベクトル。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@input scalar スカラー。
-@in_out result 結果ベクトル。
-	正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@error 入力配列が正規配列でない場合、またはaとresultの要素数が一致しない場合。}*)
+(*{doc Scalar multiplication of a vector.
+@in_out a Input vector.
+  It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+@input scalar Scalar.
+@in_out result Result vector.
+	It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+@error If an input array is not a regular array, or if the numbers of elements of a and result do not match.}*)
 function Vector_scale
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc 入力ベクトル。}*)
+		(*{doc Input vector.}*)
 		a: array[*] of lreal;
 	end
 	var_input
-		(*{doc スカラー。}*)
+		(*{doc Scalar.}*)
 		scalar: lreal;
 	end
 	var_in_out
-		(*{doc 結果ベクトル。}*)
+		(*{doc Result vector.}*)
 		result: array[*] of lreal;
 	end
 	var_temp
@@ -134,19 +134,19 @@ function Vector_scale
 	end_for;
 end
 
-(*{doc ベクトルのドット積。
-@in_out a 第一のベクトル。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@in_out b 第二のベクトル。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@return ドット積。
-@error 入力配列が正規配列でない場合、またはaとbの要素数が一致しない場合。}*)
+(*{doc Dot product of vectors.
+@in_out a The first vector.
+  It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+@in_out b The second vector.
+  It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+@return Dot product.
+@error If an input array is not a regular array, or if the numbers of elements of a and b do not match.}*)
 function Vector_dot: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc 第一のベクトル。}*)
+		(*{doc The first vector.}*)
 		a: array[*] of lreal;
-		(*{doc 第二のベクトル。}*)
+		(*{doc The second vector.}*)
 		b: array[*] of lreal;
 	end
 	var_temp
@@ -174,20 +174,20 @@ function Vector_dot: lreal
 	Vector_dot := result_val;
 end
 
-(*{doc ベクトルの符号反転。
-@in_out a 入力ベクトル。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@in_out result 結果ベクトル。
-	正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@error 入力配列が正規配列でない場合、またはaとresultの要素数が一致しない場合。}*)
+(*{doc Sign inversion of a vector.
+@in_out a Input vector.
+  It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+@in_out result Result vector.
+	It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+@error If an input array is not a regular array, or if the numbers of elements of a and result do not match.}*)
 function Vector_negate
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc 入力ベクトル。}*)
+		(*{doc Input vector.}*)
 		a: array[*] of lreal;
 	end
 	var_in_out
-		(*{doc 結果ベクトル。}*)
+		(*{doc Result vector.}*)
 		result: array[*] of lreal;
 	end
 	var_temp
@@ -211,24 +211,24 @@ function Vector_negate
 	end_for;
 end
 
-(*{doc 要素ごとの積 (Hadamard)。
-@in_out a 第一のベクトル。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@in_out b 第二のベクトル。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@in_out result 結果ベクトル。
-	正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@error 入力配列が正規配列でない場合、またはa/b/resultの要素数が一致しない場合。}*)
+(*{doc Element-wise product (Hadamard).
+@in_out a The first vector.
+  It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+@in_out b The second vector.
+  It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+@in_out result Result vector.
+	It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+@error If an input array is not a regular array, or if the numbers of elements of a/b/result do not match.}*)
 function Vector_elementwise_mul
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc 第一のベクトル。}*)
+		(*{doc The first vector.}*)
 		a: array[*] of lreal;
-		(*{doc 第二のベクトル。}*)
+		(*{doc The second vector.}*)
 		b: array[*] of lreal;
 	end
 	var_in_out
-		(*{doc 結果ベクトル。}*)
+		(*{doc Result vector.}*)
 		result: array[*] of lreal;
 	end
 	var_temp
@@ -252,24 +252,24 @@ function Vector_elementwise_mul
 	end_for;
 end
 
-(*{doc 要素ごとの除算。
-@in_out a 第一のベクトル。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@in_out b 第二のベクトル。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@in_out result 結果ベクトル。
-	正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@error 入力値が不正な場合、ゼロ除算。}*)
+(*{doc Element-wise division.
+@in_out a The first vector.
+  It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+@in_out b The second vector.
+  It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+@in_out result Result vector.
+	It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+@error If an input value is invalid; division by zero.}*)
 function Vector_elementwise_div
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc 第一のベクトル。}*)
+		(*{doc The first vector.}*)
 		a: array[*] of lreal;
-		(*{doc 第二のベクトル。}*)
+		(*{doc The second vector.}*)
 		b: array[*] of lreal;
 	end
 	var_in_out
-		(*{doc 結果ベクトル。}*)
+		(*{doc Result vector.}*)
 		result: array[*] of lreal;
 	end
 	var_temp
@@ -297,24 +297,24 @@ function Vector_elementwise_div
 	end_for;
 end
 
-(*{doc ベクトルの線形結合 sum(coeff[i] * v[i])。
-@in_out vectors ベクトル配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@in_out coefficients 係数配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@in_out result 結果ベクトル。
-	正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@error vectorsが正規2次元配列でない場合、coefficients/resultが正規配列でない場合、vectorsの行数とcoefficients要素数が一致しない場合、またはvectorsの列数とresult要素数が一致しない場合。}*)
+(*{doc Linear combination of vectors sum(coeff[i] * v[i]).
+@in_out vectors Array of vectors.
+  It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+@in_out coefficients Array of coefficients.
+  It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+@in_out result Result vector.
+	It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+@error If vectors is not a regular 2-D array, if coefficients/result is not a regular array, if the number of rows of vectors does not match the number of elements of coefficients, or if the number of columns of vectors does not match the number of elements of result.}*)
 function Vector_linear_combination
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc ベクトル配列。}*)
+		(*{doc Array of vectors.}*)
 		vectors: array[*,*] of lreal;
-		(*{doc 係数配列。}*)
+		(*{doc Array of coefficients.}*)
 		coefficients: array[*] of lreal;
 	end
 	var_in_out
-		(*{doc 結果ベクトル。}*)
+		(*{doc Result vector.}*)
 		result: array[*] of lreal;
 	end
 	var_temp
@@ -358,25 +358,25 @@ function Vector_linear_combination
 	end_for;
 end
 
-(*{doc ベクトルの一致判定。
-@in_out a 第一のベクトル。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@in_out b 第二のベクトル。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@input tolerance 許容誤差。
-  デフォルト値: 1e-10
-@return 一致するかどうか。
-@error 入力配列が正規配列でない場合、またはaとbの要素数が一致しない場合。}*)
+(*{doc Equality check of vectors.
+@in_out a The first vector.
+  It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+@in_out b The second vector.
+  It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+@input tolerance Tolerance.
+  Default value: 1e-10
+@return Whether the vectors match.
+@error If an input array is not a regular array, or if the numbers of elements of a and b do not match.}*)
 function Vector_equal: bool
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc 第一のベクトル。}*)
+		(*{doc The first vector.}*)
 		a: array[*] of lreal;
-		(*{doc 第二のベクトル。}*)
+		(*{doc The second vector.}*)
 		b: array[*] of lreal;
 	end
 	var_input
-		(*{doc 許容誤差。}*)
+		(*{doc Tolerance.}*)
 		tolerance: lreal := 1e-10;
 	end
 	var_temp

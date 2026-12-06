@@ -10,29 +10,29 @@
 
 {#include "variance.iec"}
 
-(*{doc 自由度調整可能な標準偏差を計算
-@inout data サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@input n 先頭n個を使用する。
-  デフォルト値: -1
-@input ddof 自由度補正。
-  デフォルト値: 0
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+(*{doc Compute the standard deviation with an adjustable degrees of freedom.
+@inout data Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@input n Use the first n elements.
+  Default value: -1
+@input ddof Degrees-of-freedom correction.
+  Default value: 0
+@return Result of the computation.
+@error If an input value is invalid.}*)
 function Stats_stddev: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc サンプルデータを含む配列。}*)
+		(*{doc Array containing the sample data.}*)
 		data: array[*] of lreal;
 	end
 	var_input
-		(*{doc 先頭n個を使用する。}*)
+		(*{doc Use the first n elements.}*)
 		n: dint := -1;
-		(*{doc 自由度補正。}*)
+		(*{doc Degrees-of-freedom correction.}*)
 		ddof: dint := 0;
 	end
 	var_temp
-		(*{doc 分散。}*)
+		(*{doc Variance.}*)
 		v: lreal;
 	end
 	v := Stats_variance_ddof(data:=data, n:=n, ddof:=ddof, eno=>eno);
@@ -42,41 +42,41 @@ function Stats_stddev: lreal
 	Stats_stddev := sqrt(v);
 end
 
-(*{doc 母標準偏差を計算 (ddof=0)
-@inout data サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@input n 先頭n個を使用する。
-  デフォルト値: -1
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+(*{doc Compute the population standard deviation (ddof=0).
+@inout data Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@input n Use the first n elements.
+  Default value: -1
+@return Result of the computation.
+@error If an input value is invalid.}*)
 function Stats_population_stddev: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc サンプルデータを含む配列。}*)
+		(*{doc Array containing the sample data.}*)
 		data: array[*] of lreal;
 	end
 	var_input
-		(*{doc 先頭n個を使用する。}*)
+		(*{doc Use the first n elements.}*)
 		n: dint := -1;
 	end
 	Stats_population_stddev := Stats_stddev(data:=data, n:=n, ddof:=0, eno=>eno);
 end
 
-(*{doc 標本標準偏差を計算 (ddof=1)
-@inout data サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@input n 先頭n個を使用する。
-  デフォルト値: -1
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+(*{doc Compute the sample standard deviation (ddof=1).
+@inout data Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@input n Use the first n elements.
+  Default value: -1
+@return Result of the computation.
+@error If an input value is invalid.}*)
 function Stats_sample_stddev: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc サンプルデータを含む配列。}*)
+		(*{doc Array containing the sample data.}*)
 		data: array[*] of lreal;
 	end
 	var_input
-		(*{doc 先頭n個を使用する。}*)
+		(*{doc Use the first n elements.}*)
 		n: dint := -1;
 	end
 	Stats_sample_stddev := Stats_stddev(data:=data, n:=n, ddof:=1, eno=>eno);

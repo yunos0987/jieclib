@@ -9,61 +9,61 @@
 {#include <array/array.iec>}
 {#include <stats/sequences/accumulate.iec>}
 
-(*{doc 総和
-@inout data サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@input n 先頭n個を使用する。
-  デフォルト値: -1
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+(*{doc Sum.
+@inout data Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@input n Use the first n elements.
+  Default value: -1
+@return Result of the computation.
+@error If an input value is invalid.}*)
 function Stats_sums_sum: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc サンプルデータを含む配列。}*)
+		(*{doc Array containing the sample data.}*)
 		data: array[*] of lreal;
 	end
 	var_input
-		(*{doc 先頭n個を使用する。}*)
+		(*{doc Use the first n elements.}*)
 		n: dint := -1;
 	end
 	Stats_sums_sum := Stats_sum(x:=data, n:=n, eno=>eno);
 end
 
-(*{doc 高精度総和 (Kahan補償)
-@inout data サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@input n 先頭n個を使用する。
-  デフォルト値: -1
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+(*{doc High-precision sum (Kahan compensation).
+@inout data Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@input n Use the first n elements.
+  Default value: -1
+@return Result of the computation.
+@error If an input value is invalid.}*)
 function Stats_sums_fsum: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc サンプルデータを含む配列。}*)
+		(*{doc Array containing the sample data.}*)
 		data: array[*] of lreal;
 	end
 	var_input
-		(*{doc 先頭n個を使用する。}*)
+		(*{doc Use the first n elements.}*)
 		n: dint := -1;
 	end
 	Stats_sums_fsum := Stats_sum_kahan(x:=data, n:=n, eno=>eno);
 end
 
-(*{doc 二乗和
-@inout data サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@input n 先頭n個を使用する。
-  デフォルト値: -1
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+(*{doc Sum of squares.
+@inout data Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@input n Use the first n elements.
+  Default value: -1
+@return Result of the computation.
+@error If an input value is invalid.}*)
 function Stats_sums_sum_of_squares: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc サンプルデータを含む配列。}*)
+		(*{doc Array containing the sample data.}*)
 		data: array[*] of lreal;
 	end
 	var_input
-		(*{doc 先頭n個を使用する。}*)
+		(*{doc Use the first n elements.}*)
 		n: dint := -1;
 	end
 	var_temp
@@ -89,25 +89,25 @@ function Stats_sums_sum_of_squares: lreal
 	Stats_sums_sum_of_squares := acc;
 end
 
-(*{doc 積和
-@inout x サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@inout y サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@input n 先頭n個を使用する。
-  デフォルト値: -1
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+(*{doc Sum of products.
+@inout x Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@inout y Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@input n Use the first n elements.
+  Default value: -1
+@return Result of the computation.
+@error If an input value is invalid.}*)
 function Stats_sums_sum_of_products: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc サンプルデータを含む配列。}*)
+		(*{doc Array containing the sample data.}*)
 		x: array[*] of lreal;
-		(*{doc サンプルデータを含む配列。}*)
+		(*{doc Array containing the sample data.}*)
 		y: array[*] of lreal;
 	end
 	var_input
-		(*{doc 先頭n個を使用する。}*)
+		(*{doc Use the first n elements.}*)
 		n: dint := -1;
 	end
 	var_temp
@@ -138,26 +138,26 @@ function Stats_sums_sum_of_products: lreal
 	Stats_sums_sum_of_products := acc;
 end
 
-(*{doc 累積和 result[i] = sum(j=0..i) data[j]
-@inout data サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@input n 先頭n個を使用する。
-  デフォルト値: -1
-@inout result 結果を格納する配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@error 入力値が不正な場合。}*)
+(*{doc Cumulative sum result[i] = sum(j=0..i) data[j]
+@inout data Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@input n Use the first n elements.
+  Default value: -1
+@inout result Array to store the result.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@error If an input value is invalid.}*)
 function Stats_sums_cumsum
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc サンプルデータを含む配列。}*)
+		(*{doc Array containing the sample data.}*)
 		data: array[*] of lreal;
 	end
 	var_input
-		(*{doc 先頭n個を使用する。}*)
+		(*{doc Use the first n elements.}*)
 		n: dint := -1;
 	end
 	var_in_out
-		(*{doc 結果を格納する配列。}*)
+		(*{doc Array to store the result.}*)
 		result: array[*] of lreal;
 	end
 	var_temp

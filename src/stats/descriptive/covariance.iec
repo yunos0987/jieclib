@@ -9,29 +9,29 @@
 
 {#include "mean.iec"}
 
-(*{doc 共分散（ddof = 自由度調整）
+(*{doc Covariance (ddof = degrees-of-freedom adjustment).
 cov(x, y) = sum((x_i - mean_x) * (y_i - mean_y)) / (n - ddof)
-@inout x サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@inout y サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@input n 先頭n個を使用する。
-  デフォルト値: -1
-@input ddof 自由度補正。
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+@inout x Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@inout y Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@input n Use the first n elements.
+  Default value: -1
+@input ddof Degrees-of-freedom correction.
+@return Result of the computation.
+@error If an input value is invalid.}*)
 function Stats_covariance: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc サンプルデータを含む配列。}*)
+		(*{doc Array containing the sample data.}*)
 		x: array[*] of lreal;
-		(*{doc サンプルデータを含む配列。}*)
+		(*{doc Array containing the sample data.}*)
 		y: array[*] of lreal;
 	end
 	var_input
-		(*{doc 先頭n個を使用する。}*)
+		(*{doc Use the first n elements.}*)
 		n: dint := -1;
-		(*{doc 自由度補正。}*)
+		(*{doc Degrees-of-freedom correction.}*)
 		ddof: dint;
 	end
 	var_temp
@@ -76,25 +76,25 @@ function Stats_covariance: lreal
 	Stats_covariance := sum_prod / dint_to_lreal(actual_n - ddof);
 end
 
-(*{doc 共分散行列（n×n 行列、対角は分散）
-@inout data サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@input ddof 自由度補正。
-@inout result 結果を格納する配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@error 入力値が不正な場合。}*)
+(*{doc Covariance matrix (an n x n matrix; the diagonal holds the variances).
+@inout data Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@input ddof Degrees-of-freedom correction.
+@inout result Array to store the result.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@error If an input value is invalid.}*)
 function Stats_covariance_matrix
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc サンプルデータを含む配列。}*)
+		(*{doc Array containing the sample data.}*)
 		data: array[*, *] of lreal;
 	end
 	var_input
-		(*{doc 自由度補正。}*)
+		(*{doc Degrees-of-freedom correction.}*)
 		ddof: dint;
 	end
 	var_in_out
-		(*{doc 結果を格納する配列。}*)
+		(*{doc Array to store the result.}*)
 		result: array[*, *] of lreal;
 	end
 	var_temp

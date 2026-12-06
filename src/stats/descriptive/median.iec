@@ -10,33 +10,33 @@
 {#include <array/copy.iec>}
 {#include <stats/sequences/sort_select.iec>}
 
-(*{doc 中央値
-@inout data サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@input n 先頭n個を使用する。
-  デフォルト値: -1
-@inout work1 作業配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@inout work2 作業配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@return 計算結果。
-@error 入力値が不正な場合。
+(*{doc Median.
+@inout data Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@input n Use the first n elements.
+  Default value: -1
+@inout work1 Work array.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@inout work2 Work array.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@return Result of the computation.
+@error If an input value is invalid.
   It is also an error when work1 or work2 is not a regular array or has
   fewer elements than are used (n, or all the elements of data).}*)
 function Stats_median: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc サンプルデータを含む配列。}*)
+		(*{doc Array containing the sample data.}*)
 		data: array[*] of lreal;
 	end
 	var_input
-		(*{doc 先頭n個を使用する。}*)
+		(*{doc Use the first n elements.}*)
 		n: dint := -1;
 	end
 	var_in_out
-		(*{doc 作業配列。}*)
+		(*{doc Work array.}*)
 		work1: array[*] of lreal;
-		(*{doc 作業配列。}*)
+		(*{doc Work array.}*)
 		work2: array[*] of lreal;
 	end
 	var_temp

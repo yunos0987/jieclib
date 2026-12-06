@@ -10,21 +10,21 @@
 {#include <array/array.iec>}
 {#include <stats/sequences/accumulate.iec>}
 
-(*{doc 平均計算 (sum / n)
-@inout data サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@input n 先頭n個を使用する。
-  デフォルト値: -1
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+(*{doc Compute the mean (sum / n).
+@inout data Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@input n Use the first n elements.
+  Default value: -1
+@return Result of the computation.
+@error If an input value is invalid.}*)
 function Stats_mean: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc サンプルデータを含む配列。}*)
+		(*{doc Array containing the sample data.}*)
 		data: array[*] of lreal;
 	end
 	var_input
-		(*{doc 先頭n個を使用する。}*)
+		(*{doc Use the first n elements.}*)
 		n: dint := -1;
 	end
 	var_temp
@@ -47,27 +47,27 @@ function Stats_mean: lreal
 	Stats_mean := s / dint_to_lreal(actual_n);
 end
 
-(*{doc 加重平均計算 (sum(x*w) / sum(w))
-@inout data サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@input n 先頭n個を使用する。
-  デフォルト値: -1
-@inout w 重みを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+(*{doc Compute the weighted mean (sum(x*w) / sum(w)).
+@inout data Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@input n Use the first n elements.
+  Default value: -1
+@inout w Array containing the weights.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@return Result of the computation.
+@error If an input value is invalid.}*)
 function Stats_weighted_mean: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc サンプルデータを含む配列。}*)
+		(*{doc Array containing the sample data.}*)
 		data: array[*] of lreal;
 	end
 	var_input
-		(*{doc 先頭n個を使用する。}*)
+		(*{doc Use the first n elements.}*)
 		n: dint := -1;
 	end
 	var_in_out
-		(*{doc 重みを含む配列。}*)
+		(*{doc Array containing the weights.}*)
 		w: array[*] of lreal;
 	end
 	var_temp
@@ -111,33 +111,33 @@ function Stats_weighted_mean: lreal
 	Stats_weighted_mean := sum_xw / sum_w;
 end
 
-(*{doc トリム平均 端から proportion 割合を除外して平均
-@inout data サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@input n 先頭n個を使用する。
-  デフォルト値: -1
-@input proportion 端から除外する割合。
-  デフォルト値: 0.1
-@inout work 作業配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+(*{doc Trimmed mean: the mean after excluding the given proportion from each end.
+@inout data Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@input n Use the first n elements.
+  Default value: -1
+@input proportion Proportion to exclude from each end.
+  Default value: 0.1
+@inout work Work array.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@return Result of the computation.
+@error If an input value is invalid.}*)
 function Stats_trimmed_mean: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc サンプルデータを含む配列。}*)
+		(*{doc Array containing the sample data.}*)
 		data: array[*] of lreal;
 	end
 	var_input
-		(*{doc 先頭n個を使用する。}*)
+		(*{doc Use the first n elements.}*)
 		n: dint := -1;
 	end
 	var_input
-		(*{doc 端から除外する割合。}*)
-		proportion: lreal := 0.1; // 0..0.5 未満
+		(*{doc Proportion to exclude from each end.}*)
+		proportion: lreal := 0.1; // 0 to less than 0.5
 	end
 	var_in_out
-		(*{doc 作業配列。}*)
+		(*{doc Work array.}*)
 		work: array[*] of lreal;
 	end
 	var_temp
@@ -185,31 +185,31 @@ function Stats_trimmed_mean: lreal
 	Stats_trimmed_mean := acc / dint_to_lreal(cnt);
 end
 
-(*{doc ウィンザー平均 端の proportion 割合を端値で置換して平均
-@inout data サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@input n 先頭n個を使用する。
-  デフォルト値: -1
-@input proportion 端から置換する割合。
-  デフォルト値: 0.1
-@inout work 作業配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+(*{doc Winsorized mean: the mean after replacing the given proportion at each end with the edge value.
+@inout data Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@input n Use the first n elements.
+  Default value: -1
+@input proportion Proportion to replace at each end.
+  Default value: 0.1
+@inout work Work array.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@return Result of the computation.
+@error If an input value is invalid.}*)
 function Stats_winsorized_mean: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc サンプルデータを含む配列。}*)
+		(*{doc Array containing the sample data.}*)
 		data: array[*] of lreal;
 	end
 	var_input
-		(*{doc 先頭n個を使用する。}*)
+		(*{doc Use the first n elements.}*)
 		n: dint := -1;
-		(*{doc 端から置換する割合。}*)
+		(*{doc Proportion to replace at each end.}*)
 		proportion: lreal := 0.1;
 	end
 	var_in_out
-		(*{doc 作業配列。}*)
+		(*{doc Work array.}*)
 		work: array[*] of lreal;
 	end
 	var_temp
@@ -260,26 +260,26 @@ function Stats_winsorized_mean: lreal
 	Stats_winsorized_mean := acc / dint_to_lreal(actual_n);
 end
 
-(*{doc 指定軸方向の平均計算 (axis=1: 行方向, axis=2: 列方向)
-@inout data サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@input axis 軸方向。
-  デフォルト値: 1
-@inout result 結果を格納する配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@error 入力値が不正な場合。}*)
+(*{doc Compute the mean along the given axis (axis=1: row direction, axis=2: column direction).
+@inout data Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@input axis Axis direction.
+  Default value: 1
+@inout result Array to store the result.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@error If an input value is invalid.}*)
 function Stats_mean_axis
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc サンプルデータを含む配列。}*)
+		(*{doc Array containing the sample data.}*)
 		data: array[*, *] of lreal;
 	end
 	var_input
-		(*{doc 軸方向 (1=行, 2=列)。}*)
+		(*{doc Axis direction (1=row, 2=column).}*)
 		axis: dint := 1;
 	end
 	var_in_out
-		(*{doc 結果を格納する配列。}*)
+		(*{doc Array to store the result.}*)
 		result: array[*] of lreal;
 	end
 	var_temp
@@ -333,21 +333,21 @@ function Stats_mean_axis
 	end_if;
 end
 
-(*{doc Kahan補償アルゴリズムを使用した高精度平均
-@inout data サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@input n 先頭n個を使用する。
-  デフォルト値: -1
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+(*{doc High-precision mean using the Kahan compensated summation algorithm.
+@inout data Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@input n Use the first n elements.
+  Default value: -1
+@return Result of the computation.
+@error If an input value is invalid.}*)
 function Stats_mean_kahan: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc サンプルデータを含む配列。}*)
+		(*{doc Array containing the sample data.}*)
 		data: array[*] of lreal;
 	end
 	var_input
-		(*{doc 先頭n個を使用する。}*)
+		(*{doc Use the first n elements.}*)
 		n: dint := -1;
 	end
 	var_temp

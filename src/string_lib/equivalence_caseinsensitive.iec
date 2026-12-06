@@ -14,12 +14,12 @@
 {#define CHAR_MAX_BYTE 4}
 {#define STRING string[STRING_MAX_SIZE]}
 
-(*{doc 2つのASCII文字列が同一かどうかを大文字小文字を無視して判定する。
-英字'A'..'Z'を小文字化して比較し、それ以外のASCII文字はそのまま比較する。
-@input self 比較元の文字列。
-@input other 比較対象の文字列。
-@return 2つの文字列が同一ならtrue、異なるならfalse。
-@error 文字列中にASCII範囲外の文字が含まれる場合はenoをfalseにして終了する。}*)
+(*{doc Determine whether two ASCII strings are identical, ignoring upper case and lower case.
+The letters A..Z are converted to lower case before the comparison; the other ASCII characters are compared as they are.
+@input self String to compare from.
+@input other String to compare with.
+@return true if the two strings are identical, false if they differ.
+@error If the string contains a character outside the ASCII range, eno is set to false and the function ends.}*)
 function String_equalsAsciiIgnoreCase: bool
 	{#define CHARCODE_A 16#41}
 	{#define CHARCODE_Z 16#5a}
@@ -69,11 +69,11 @@ function String_equalsAsciiIgnoreCase: bool
 	{#undef DIFF_CHARCODE_U2L}
 end
 
-(*{doc ASCII文字列に対して大文字小文字を無視したFNV-1a(32bit, udint)ハッシュ値を取得する。
-英字'A'..'Z'を小文字化してから文字コードを順にFNV-1aへ入力する。
-@input self ハッシュ化対象の文字列。
-@return FNV-1a(32bit)のハッシュ値。
-@error 文字列中にASCII範囲外の文字が含まれる場合はenoをfalseにして終了する。}*)
+(*{doc Obtain the FNV-1a (32-bit, udint) hash value of an ASCII string, ignoring upper case and lower case.
+The letters A..Z are converted to lower case, and then the character codes are fed to FNV-1a in order.
+@input self String to hash.
+@return FNV-1a (32-bit) hash value.
+@error If the string contains a character outside the ASCII range, eno is set to false and the function ends.}*)
 function String_hashAsciiIgnoreCase: udint
 	{#define FNV_OFFSET_BASIS udint#2166136261}
 	{#define FNV_PRIME udint#16777619}

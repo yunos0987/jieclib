@@ -37,9 +37,9 @@ with df = 1e-10).}*)
 function Stats_chi_square_pdf: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
-		(*{doc 入力値。}*)
+		(*{doc Input value.}*)
 		x: lreal;
-		(*{doc 自由度。}*)
+		(*{doc Degrees of freedom.}*)
 		df: lreal;
 	end
 	var_temp
@@ -93,7 +93,7 @@ function Stats_chi_square_pdf: lreal
 			return;
 		end_if;
 
-		(* 対数領域での計算
+		(* Computation in the log domain
 		   ln(f(x)) = (df/2-1)*ln(x) - x/2 - (df/2)*ln(2) - lgamma(df/2) *)
 		gln := Stats_lgamma(x:=power, eno=>eno);
 		if not eno then
@@ -135,9 +135,9 @@ an error at df = 1e9).}*)
 function Stats_chi_square_cdf: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
-		(*{doc 入力値。}*)
+		(*{doc Input value.}*)
 		x: lreal;
-		(*{doc 自由度。}*)
+		(*{doc Degrees of freedom.}*)
 		df: lreal;
 	end
 	var_temp
@@ -341,9 +341,9 @@ it is about 1e-600), or the iteration does not converge.}*)
 function Stats_chi_square_ppf: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
-		(*{doc 確率(0..1)。}*)
+		(*{doc Probability (0..1).}*)
 		p: lreal;
-		(*{doc 自由度。}*)
+		(*{doc Degrees of freedom.}*)
 		df: lreal;
 	end
 	var_temp
@@ -590,14 +590,14 @@ function Stats_chi_square_ppf: lreal
 		Stats_chi_square_ppf := x_mid;
 end
 
-(*{doc カイ二乗分布の平均（期待値）。E[X] = df
-@input df 自由度。
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+(*{doc Mean (expected value) of the chi-square distribution. E[X] = df
+@input df Degrees of freedom.
+@return Result.
+@error The input value is invalid.}*)
 function Stats_chi_square_mean: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
-		(*{doc 自由度。}*)
+		(*{doc Degrees of freedom.}*)
 		df: lreal;
 	end
 		if df <= 0.0 then
@@ -608,14 +608,14 @@ function Stats_chi_square_mean: lreal
 		Stats_chi_square_mean := df;
 end
 
-(*{doc カイ二乗分布の分散 Var[X] = 2*df
-@input df 自由度。
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+(*{doc Variance of the chi-square distribution. Var[X] = 2*df
+@input df Degrees of freedom.
+@return Result.
+@error The input value is invalid.}*)
 function Stats_chi_square_variance: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
-		(*{doc 自由度。}*)
+		(*{doc Degrees of freedom.}*)
 		df: lreal;
 	end
 		if df <= 0.0 then

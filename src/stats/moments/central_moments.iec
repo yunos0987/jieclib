@@ -9,24 +9,24 @@
 {#include <array/array.iec>}
 {#include <stats/descriptive/mean.iec>}
 
-(*{doc 中心モーメント E((X - E(X))^k)
-@inout data サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@input n 先頭 n 個を使用する。
-  デフォルト値: -1
-@input k 次数。
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+(*{doc Central moment E((X - E(X))^k)
+@inout data Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@input n Use the first n elements.
+  Default value: -1
+@input k Order.
+@return Result of the computation.
+@error If an input value is invalid.}*)
 function Stats_central_moment: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc サンプルデータを含む配列。}*)
+		(*{doc Array containing the sample data.}*)
 		data: array[*] of lreal;
 	end
 	var_input
-		(*{doc 先頭 n 個を使用する。}*)
+		(*{doc Use the first n elements.}*)
 		n: dint := -1;
-		(*{doc 次数。}*)
+		(*{doc Order.}*)
 		k: dint;
 	end
 	var_temp

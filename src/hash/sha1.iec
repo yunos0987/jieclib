@@ -12,40 +12,40 @@
 
 {#define STRING string[STRING_MAX_SIZE]}
 
-(*{doc SHA1で使用する32bit整数化を行う。
-@input n 入力整数（64bit）。
-@return nの下位32bitをUDINTとして返す。}*)
+(*{doc Convert to the 32-bit integer used by SHA1.
+@input n Input integer (64-bit).
+@return The lower 32 bits of n as UDINT.}*)
 function private_SHA1_number: udint
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
-		(*{doc 入力整数（64bit）。}*)
+		(*{doc Input integer (64-bit).}*)
 		n: lint;
 	end
 	private_SHA1_number := dword_to_udint(lint_to_dword(n));
 end
 
-(*{doc 32bit値を左ローテートする。
-@input x 入力値。
-@input c ローテートビット数。
-@return 左ローテート後の値。}*)
+(*{doc Rotate a 32-bit value to the left.
+@input x Input value.
+@input c Number of bits to rotate.
+@return Value after the left rotation.}*)
 function private_SHA1_leftrotate: dword
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
-		(*{doc 入力値。}*)
+		(*{doc Input value.}*)
 		x: dword;
-		(*{doc ローテートビット数。}*)
+		(*{doc Number of bits to rotate.}*)
 		c: dint;
 	end
 	private_SHA1_leftrotate := shl(x, c) or shr(x, 32 - c);
 end
 
-(*{doc 1バイトを16進2桁文字列へ変換する。
-@input b 入力バイト。
-@return 小文字16進2桁文字列。}*)
+(*{doc Convert one byte into a 2-digit hexadecimal string.
+@input b Input byte.
+@return 2-digit lower-case hexadecimal string.}*)
 function private_SHA1_hexbyte: string[2 + 1]
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
-		(*{doc 入力バイト。}*)
+		(*{doc Input byte.}*)
 		b: byte;
 	end
 	var_temp
@@ -57,13 +57,13 @@ function private_SHA1_hexbyte: string[2 + 1]
 	private_SHA1_hexbyte := concat(HEX[hi], HEX[lo]);
 end
 
-(*{doc 32bit値を16進8桁文字列へ変換する。
-@input w 入力32bit値。
-@return 16進8桁文字列。}*)
+(*{doc Convert a 32-bit value into an 8-digit hexadecimal string.
+@input w Input 32-bit value.
+@return 8-digit hexadecimal string.}*)
 function private_SHA1_hexword_be: string[8 + 1]
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
-		(*{doc 入力32bit値。}*)
+		(*{doc Input 32-bit value.}*)
 		w: dword;
 	end
 	var_temp
@@ -76,31 +76,31 @@ function private_SHA1_hexword_be: string[8 + 1]
 	private_SHA1_hexword_be := jiec_concat(private_SHA1_hexbyte(b0), private_SHA1_hexbyte(b1), private_SHA1_hexbyte(b2), private_SHA1_hexbyte(b3));
 end
 
-(*{doc バイト配列のSHA-1ダイジェスト（40文字16進小文字）を得る。
-@in_out dat 入力バイト配列。
-@input offset datの開始オフセット。
-	デフォルト値: 0
-@input length ハッシュ対象の要素数。
-	-1を指定するとき、offsetから末尾までを対象とする。
-	デフォルト値: -1
-@in_out work SHA-1計算に使用する作業用バイト配列。
-	必要要素数は実入力長 + 72以上。
-@return SHA-1ハッシュ文字列。
-@error offset/lengthが配列範囲外を指す場合、またはwork容量不足の場合。}*)
+(*{doc Obtain the SHA-1 digest (40 lower-case hexadecimal characters) of a byte array.
+@in_out dat Input byte array.
+@input offset Start offset in dat.
+	Default value: 0
+@input length Number of elements to hash.
+	If -1 is specified, the elements from offset to the end are hashed.
+	Default value: -1
+@in_out work Work byte array used for the SHA-1 computation.
+	The required number of elements is at least the actual input length + 72.
+@return SHA-1 hash string.
+@error If offset/length points outside the array bounds, or if work is too small.}*)
 function SHA1_bytes: string[40 + 1]
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc 入力バイト配列。}*)
+		(*{doc Input byte array.}*)
 		dat: array[*] of byte;
 	end
 	var_input
-		(*{doc datの開始オフセット。}*)
+		(*{doc Start offset in dat.}*)
 		offset: dint := 0;
-		(*{doc ハッシュ対象の要素数。-1で末尾まで。}*)
+		(*{doc Number of elements to hash. -1 means up to the end.}*)
 		length: dint := -1;
 	end
 	var_in_out
-		(*{doc 作業用バイト配列。必要要素数は実入力長 + 72以上。}*)
+		(*{doc Work byte array. The required number of elements is at least the actual input length + 72.}*)
 		work: array[*] of byte;
 	end
 	var_temp
@@ -237,20 +237,20 @@ function SHA1_bytes: string[40 + 1]
 	);
 end
 
-(*{doc 文字列のSHA-1ダイジェスト（40文字16進小文字）を得る。
-@input txt 入力文字列（ASCII想定）。
-@in_out work 入力文字列を展開する作業用バイト配列。
-	必要要素数はlen(txt) + 72以上。
-@return SHA-1ハッシュ文字列。
-@error ASCIIコード取得に失敗した場合、またはwork容量不足の場合。}*)
+(*{doc Obtain the SHA-1 digest (40 lower-case hexadecimal characters) of a string.
+@input txt Input string (assumed to be ASCII).
+@in_out work Work byte array into which the input string is expanded.
+	The required number of elements is at least len(txt) + 72.
+@return SHA-1 hash string.
+@error If obtaining an ASCII code fails, or if work is too small.}*)
 function SHA1_string: string[40 + 1]
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
-		(*{doc 入力文字列（ASCII想定）。}*)
+		(*{doc Input string (assumed to be ASCII).}*)
 		txt: STRING;
 	end
 	var_in_out
-		(*{doc 作業用バイト配列。必要要素数はlen(txt) + 72以上。}*)
+		(*{doc Work byte array. The required number of elements is at least len(txt) + 72.}*)
 		work: array[*] of byte;
 	end
 	var_temp

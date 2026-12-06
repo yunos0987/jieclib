@@ -8,21 +8,21 @@
 {#include <sys.iec>}
 {#include <array/array.iec>}
 
-(*{doc 合計 (単純加算)
-@inout x サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@input n 先頭n個を使用する。
-  デフォルト値: -1
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+(*{doc Sum (simple addition).
+@inout x Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@input n Use the first n elements.
+  Default value: -1
+@return Result.
+@error The input value is invalid.}*)
 function Stats_sum: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc サンプルデータを含む配列。}*)
+		(*{doc Array containing the sample data.}*)
 		x: array[*] of lreal;
 	end
 	var_input
-		(*{doc 先頭n個を使用する。}*)
+		(*{doc Use the first n elements.}*)
 		n: dint := -1;
 	end
 	var_temp
@@ -46,21 +46,21 @@ function Stats_sum: lreal
 	Stats_sum := s;
 end
 
-(*{doc 合計 (Kahan補償付き)
-@inout x サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@input n 先頭n個を使用する。
-  デフォルト値: -1
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+(*{doc Sum (with Kahan compensation).
+@inout x Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@input n Use the first n elements.
+  Default value: -1
+@return Result.
+@error The input value is invalid.}*)
 function Stats_sum_kahan: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc サンプルデータを含む配列。}*)
+		(*{doc Array containing the sample data.}*)
 		x: array[*] of lreal;
 	end
 	var_input
-		(*{doc 先頭 n 個を使用する。}*)
+		(*{doc Use the first n elements.}*)
 		n: dint := -1;
 	end
 	var_temp
@@ -88,20 +88,20 @@ function Stats_sum_kahan: lreal
 	Stats_sum_kahan := s;
 end
 
-(*{doc 合計と要素数を同時に計算
-@inout x サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@output count 出力値。
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+(*{doc Compute the sum and the number of elements at the same time.
+@inout x Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@output count Output value.
+@return Result.
+@error The input value is invalid.}*)
 function Stats_sum_and_count: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc サンプルデータを含む配列。}*)
+		(*{doc Array containing the sample data.}*)
 		x: array[*] of lreal;
 	end
 	var_output
-		(*{doc 要素数。}*)
+		(*{doc Number of elements.}*)
 		count: dint;
 	end
 	var_temp
@@ -121,38 +121,38 @@ function Stats_sum_and_count: lreal
 	Stats_sum_and_count := s;
 end
 
-(*{doc 逐次和 (単純加算の別名)
-@input acc 入力値。
-@input x 入力値。
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+(*{doc Running sum (alias of simple addition).
+@input acc Input value.
+@input x Input value.
+@return Result.
+@error The input value is invalid.}*)
 function Stats_sum_acc: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
-		(*{doc 累積値。}*)
+		(*{doc Accumulated value.}*)
 		acc: lreal;
-		(*{doc 入力値。}*)
+		(*{doc Input value.}*)
 		x: lreal;
 	end
 	Stats_sum_acc := acc + x;
 end
 
-(*{doc 逐次和 (Kahan/Neumaier補償付き)
-@input x 入力値。
-@inout acc 入力値。
-@inout c 入力値。
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+(*{doc Running sum (with Kahan/Neumaier compensation).
+@input x Input value.
+@inout acc Input value.
+@inout c Input value.
+@return Result.
+@error The input value is invalid.}*)
 function Stats_kahan_sum: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
-		(*{doc 入力値。}*)
+		(*{doc Input value.}*)
 		x: lreal;
 	end
 	var_in_out
-		(*{doc 累積値。}*)
+		(*{doc Accumulated value.}*)
 		acc: lreal;
-		(*{doc 補正値。}*)
+		(*{doc Correction value.}*)
 		c: lreal;
 	end
 	var_temp
@@ -165,17 +165,17 @@ function Stats_kahan_sum: lreal
 	Stats_kahan_sum := acc;
 end
 
-(*{doc オンライン平均（逐次更新）
-@input s 入力値。
-@input n 先頭n個を使用する。
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+(*{doc Online mean (incremental update).
+@input s Input value.
+@input n Use the first n elements.
+@return Result.
+@error The input value is invalid.}*)
 function Stats_mean_acc: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
-		(*{doc 入力値。}*)
+		(*{doc Input value.}*)
 		s: lreal;
-		(*{doc 先頭 n 個を使用する。}*)
+		(*{doc Use the first n elements.}*)
 		n: dint;
 	end
 	if n <= 0 then
@@ -185,24 +185,24 @@ function Stats_mean_acc: lreal
 	Stats_mean_acc := s / dint_to_lreal(n);
 end
 
-(*{doc Welford更新: 1サンプル x を状態に反映
-@input x 入力値。
-@input count 入力値。
-@inout m 入力値。
-@inout m2 入力値。
-@error 入力値が不正な場合。}*)
+(*{doc Welford update: apply one sample x to the state.
+@input x Input value.
+@input count Input value.
+@inout m Input value.
+@inout m2 Input value.
+@error The input value is invalid.}*)
 function Stats_welford_update
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
-		(*{doc 入力値。}*)
+		(*{doc Input value.}*)
 		x: lreal;
-		(*{doc 事象数。}*)
+		(*{doc Number of events.}*)
 		count: dint;
 	end
 	var_in_out
-		(*{doc 現在の平均値}*)
+		(*{doc Current mean value.}*)
 		m: lreal;
-		(*{doc 二乗偏差の累積}*)
+		(*{doc Accumulated squared deviations.}*)
 		m2: lreal;
 	end
 	var_temp
@@ -219,21 +219,21 @@ function Stats_welford_update
 	m2 := m2 + delta1 * delta2;
 end
 
-(*{doc Welford状態から分散を算出
-@input m2 入力値。
-@input count 入力値。
-@input ddof 自由度補正。
-  デフォルト値: 0
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+(*{doc Compute the variance from the Welford state.
+@input m2 Input value.
+@input count Input value.
+@input ddof Degrees of freedom correction.
+  Default value: 0
+@return Result.
+@error The input value is invalid.}*)
 function Stats_welford_finalize: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
-		(*{doc 事象数。}*)
+		(*{doc Number of events.}*)
 		m2: lreal;
-		(*{doc 事象数。}*)
+		(*{doc Number of events.}*)
 		count: dint;
-		(*{doc 自由度補正。}*)
+		(*{doc Degrees of freedom correction.}*)
 		ddof: dint := 0;
 	end
 	var_temp

@@ -8,24 +8,24 @@
 {#include <sys.iec>}
 {#include <array/array.iec>}
 
-(*{doc 行列の加算。
-@in_out a 第一の行列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@in_out b 第二の行列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@in_out result 結果行列。
-	正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@error 入力行列が正規2次元配列でない場合、またはa/b/resultの行数・列数が一致しない場合。}*)
+(*{doc Matrix addition.
+@in_out a The first matrix.
+  It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+@in_out b The second matrix.
+  It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+@in_out result Result matrix.
+	It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+@error If an input matrix is not a regular 2-D array, or if the numbers of rows and columns of a/b/result do not match.}*)
 function Matrix_add
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc 第一の行列。}*)
+		(*{doc The first matrix.}*)
 		a: array[*, *] of lreal;
-		(*{doc 第二の行列。}*)
+		(*{doc The second matrix.}*)
 		b: array[*, *] of lreal;
 	end
 	var_in_out
-		(*{doc 結果行列。}*)
+		(*{doc Result matrix.}*)
 		result: array[*, *] of lreal;
 	end
 	var_temp
@@ -65,24 +65,24 @@ function Matrix_add
 	end_for;
 end
 
-(*{doc 行列の減算 (a - b)。
-@in_out a 第一の行列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@in_out b 第二の行列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@in_out result 結果行列。
-	正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@error 入力行列が正規2次元配列でない場合、またはa/b/resultの行数・列数が一致しない場合。}*)
+(*{doc Matrix subtraction (a - b).
+@in_out a The first matrix.
+  It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+@in_out b The second matrix.
+  It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+@in_out result Result matrix.
+	It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+@error If an input matrix is not a regular 2-D array, or if the numbers of rows and columns of a/b/result do not match.}*)
 function Matrix_sub
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc 第一の行列。}*)
+		(*{doc The first matrix.}*)
 		a: array[*, *] of lreal;
-		(*{doc 第二の行列。}*)
+		(*{doc The second matrix.}*)
 		b: array[*, *] of lreal;
 	end
 	var_in_out
-		(*{doc 結果行列。}*)
+		(*{doc Result matrix.}*)
 		result: array[*, *] of lreal;
 	end
 	var_temp
@@ -122,25 +122,25 @@ function Matrix_sub
 	end_for;
 end
 
-(*{doc 行列のスカラー倍。
-@in_out a 入力行列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@input scalar スカラー。
-@in_out result 結果行列。
-	正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@error 入力行列が正規2次元配列でない場合、またはaとresultの行数・列数が一致しない場合。}*)
+(*{doc Scalar multiplication of a matrix.
+@in_out a Input matrix.
+  It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+@input scalar Scalar.
+@in_out result Result matrix.
+	It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+@error If an input matrix is not a regular 2-D array, or if the numbers of rows and columns of a and result do not match.}*)
 function Matrix_scale
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc 入力行列。}*)
+		(*{doc Input matrix.}*)
 		a: array[*, *] of lreal;
 	end
 	var_input
-		(*{doc スカラー。}*)
+		(*{doc Scalar.}*)
 		scalar: lreal;
 	end
 	var_in_out
-		(*{doc 結果行列。}*)
+		(*{doc Result matrix.}*)
 		result: array[*, *] of lreal;
 	end
 	var_temp
@@ -172,24 +172,24 @@ function Matrix_scale
 	end_for;
 end
 
-(*{doc 行列の乗算 (a × b)。
-@in_out a 第一の行列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@in_out b 第二の行列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@in_out result 結果行列。
-	正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@error 入力値が不正な場合、または行列のサイズが互換性がない場合。}*)
+(*{doc Matrix multiplication (a x b).
+@in_out a The first matrix.
+  It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+@in_out b The second matrix.
+  It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+@in_out result Result matrix.
+	It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+@error If an input value is invalid, or if the matrix sizes are not compatible.}*)
 function Matrix_multiply
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc 第一の行列。}*)
+		(*{doc The first matrix.}*)
 		a: array[*, *] of lreal;
-		(*{doc 第二の行列。}*)
+		(*{doc The second matrix.}*)
 		b: array[*, *] of lreal;
 	end
 	var_in_out
-		(*{doc 結果行列。}*)
+		(*{doc Result matrix.}*)
 		result: array[*, *] of lreal;
 	end
 	var_temp
@@ -234,20 +234,20 @@ function Matrix_multiply
 	end_for;
 end
 
-(*{doc 行列の転置 (aT)。
-@in_out a 入力行列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@in_out result 転置された行列。
-	正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@error 入力行列が正規2次元配列でない場合、またはresultの行列サイズがaの転置サイズと一致しない場合。}*)
+(*{doc Matrix transpose (aT).
+@in_out a Input matrix.
+  It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+@in_out result Transposed matrix.
+	It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+@error If an input matrix is not a regular 2-D array, or if the matrix size of result does not match the size of the transpose of a.}*)
 function Matrix_transpose
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc 入力行列。}*)
+		(*{doc Input matrix.}*)
 		a: array[*, *] of lreal;
 	end
 	var_in_out
-		(*{doc 転置された行列。}*)
+		(*{doc Transposed matrix.}*)
 		result: array[*, *] of lreal;
 	end
 	var_temp
@@ -279,24 +279,24 @@ function Matrix_transpose
 	end_for;
 end
 
-(*{doc 行列とベクトルの乗算 (a × v)。
-@in_out a 入力行列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@in_out v 入力ベクトル。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@in_out result 結果ベクトル。
-	正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@error 入力値が不正な場合、または行列のサイズとベクトルの次元が互換性がない場合。}*)
+(*{doc Matrix-vector multiplication (a x v).
+@in_out a Input matrix.
+  It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+@in_out v Input vector.
+  It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+@in_out result Result vector.
+	It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+@error If an input value is invalid, or if the matrix size and the vector dimension are not compatible.}*)
 function Matrix_vector_multiply
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc 入力行列。}*)
+		(*{doc Input matrix.}*)
 		a: array[*, *] of lreal;
-		(*{doc 入力ベクトル。}*)
+		(*{doc Input vector.}*)
 		v: array[*] of lreal;
 	end
 	var_in_out
-		(*{doc 結果ベクトル。}*)
+		(*{doc Result vector.}*)
 		result: array[*] of lreal;
 	end
 	var_temp

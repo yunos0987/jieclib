@@ -54,9 +54,9 @@ TEST_S(test_stats_mann_whitney_u)
 		mw_rank_sort_work: array[0..999] of lreal;
 		mw_rank_idx_work: array[0..999] of dint;
 		stat_tol: lreal := 1.0e-6;
-		pvalue_tol: lreal := 1.0e-4; // CONTRIBUTING: 統計p値の検証はabs_error=1.0e-4
+		pvalue_tol: lreal := 1.0e-4; // CONTRIBUTING: p-values of statistics are checked with abs_error=1.0e-4
 	end
-		// Case 1: Different groups - p値は小さいはず
+		// Case 1: Different groups - the p-value should be small
 		Stats_mann_whitney_u(
 			x:=case1_x,
 			y:=case1_y,
@@ -241,7 +241,7 @@ TEST_S(test_stats_wilcoxon_signed_rank)
 		wsr_rank_sort_work: array[0..999] of lreal;
 		wsr_rank_idx_work: array[0..999] of dint;
 		stat_tol: lreal := 1.0e-6;
-		pvalue_tol: lreal := 1.0e-4; // CONTRIBUTING: 統計p値の検証はabs_error=1.0e-4
+		pvalue_tol: lreal := 1.0e-4; // CONTRIBUTING: p-values of statistics are checked with abs_error=1.0e-4
 		result_eno: bool;
 		x_from_0: array[0..4] of lreal := [1.0, 2.0, 3.0, 4.0, 5.0];
 		y_from_0: array[0..4] of lreal := [1.5, 1.8, 3.4, 3.1, 6.0];
@@ -249,7 +249,7 @@ TEST_S(test_stats_wilcoxon_signed_rank)
 		y_from_1: array[1..5] of lreal := [1.5, 1.8, 3.4, 3.1, 6.0];
 		result_nonreg: Stats_TestResult;
 	end
-		// Case 1: Zero difference - 同じデータ
+		// Case 1: Zero difference - the same data
 		Stats_wilcoxon_signed_rank(
 			x:=case1_x,
 			y:=case1_y,

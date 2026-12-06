@@ -33,21 +33,21 @@ The rank of data[k] (1 for the smallest value) is stored in rank[k].
 function Stats_rankdata
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc サンプルデータを含む配列。}*)
+		(*{doc Array containing the sample data.}*)
 		data: array[*] of lreal;
 	end
 	var_input
-		(*{doc データのサイズ（-1の場合は配列dataのサイズを使用）}*)
+		(*{doc Size of the data (-1 uses the size of the array data).}*)
 		n: dint := -1;
-		(*{doc 位置タイプ。}*)
+		(*{doc Position type.}*)
 		rank_type: dint := 0;
 	end
 	var_in_out
-		(*{doc dataの順位を格納する配列}*)
+		(*{doc Array that receives the ranks of data.}*)
 		rank: array[*] of lreal;
-		(*{doc 作業用配列（dataと同じサイズ以上）}*)
+		(*{doc Work array (at least the same size as data).}*)
 		work1: array[*] of lreal;
-		(*{doc インデックス用作業配列（dataと同じサイズ以上）}*)
+		(*{doc Work array for the indexes (at least the same size as data).}*)
 		work2: array[*] of dint;
 	end
 	var_temp
@@ -109,7 +109,7 @@ function Stats_rankdata
 			work2[i] := i;
 		end_for;
 
-		// workとidxを値で昇順ソート（単純な挿入ソートで十分）
+		// Sort work and idx by value in ascending order (a simple insertion sort is enough)
 		for i := 1 to actual_n - 1 do
 			tmpd := work1[i];
 			tmpi := work2[i];
@@ -127,7 +127,7 @@ function Stats_rankdata
 			work2[j + 1] := tmpi;
 		end_for;
 
-		// 同値の範囲ごとに順位を計算
+		// Compute the ranks for each range of equal values
 		i := 0;
 		while i < actual_n do
 			start := i;

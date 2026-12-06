@@ -9,25 +9,25 @@
 {#include <array/array.iec>}
 {#include <stats/sequences/accumulate.iec>}
 
-(*{doc 一般分散 (ddof 指定) を計算
-@inout data サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@input n 先頭n個を使用する。
-  デフォルト値: -1
-@input ddof 自由度補正。
-  デフォルト値: 0
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+(*{doc Compute the general variance (with ddof given).
+@inout data Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@input n Use the first n elements.
+  Default value: -1
+@input ddof Degrees-of-freedom correction.
+  Default value: 0
+@return Result of the computation.
+@error If an input value is invalid.}*)
 function Stats_variance_ddof: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc サンプルデータを含む配列。}*)
+		(*{doc Array containing the sample data.}*)
 		data: array[*] of lreal;
 	end
 	var_input
-		(*{doc 先頭n個を使用する。}*)
+		(*{doc Use the first n elements.}*)
 		n: dint := -1;
-		(*{doc 自由度補正。}*)
+		(*{doc Degrees-of-freedom correction.}*)
 		ddof: dint := 0;
 	end
 	var_temp
@@ -66,65 +66,65 @@ function Stats_variance_ddof: lreal
 	Stats_variance_ddof := acc / dint_to_lreal(den);
 end
 
-(*{doc 母分散 (ddof=0) を計算
-@inout data サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@input n 先頭n個を使用する。
-  デフォルト値: -1
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+(*{doc Compute the population variance (ddof=0).
+@inout data Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@input n Use the first n elements.
+  Default value: -1
+@return Result of the computation.
+@error If an input value is invalid.}*)
 function Stats_variance: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc サンプルデータを含む配列。}*)
+		(*{doc Array containing the sample data.}*)
 		data: array[*] of lreal;
 	end
 	var_input
-		(*{doc 先頭n個を使用する。}*)
+		(*{doc Use the first n elements.}*)
 		n: dint := -1;
 	end
 	Stats_variance := Stats_variance_ddof(data:=data, n:=n, ddof:=0, eno=>eno);
 end
 
-(*{doc 標本分散 (ddof=1) を計算
-@inout data サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@input n 先頭n個を使用する。
-  デフォルト値: -1
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+(*{doc Compute the sample variance (ddof=1).
+@inout data Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@input n Use the first n elements.
+  Default value: -1
+@return Result of the computation.
+@error If an input value is invalid.}*)
 function Stats_sample_variance: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc サンプルデータを含む配列。}*)
+		(*{doc Array containing the sample data.}*)
 		data: array[*] of lreal;
 	end
 	var_input
-		(*{doc 先頭n個を使用する。}*)
+		(*{doc Use the first n elements.}*)
 		n: dint := -1;
 	end
 	Stats_sample_variance := Stats_variance_ddof(data:=data, n:=n, ddof:=1, eno=>eno);
 end
 
-(*{doc 重み付き分散 (母分散相当: sum(w*(x-mean)^2)/sum(w))
-@inout data サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@inout weights 重みを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@input n 先頭n個を使用する。
-  デフォルト値: -1
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+(*{doc Weighted variance (equivalent to the population variance: sum(w*(x-mean)^2)/sum(w)).
+@inout data Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@inout weights Array containing the weights.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@input n Use the first n elements.
+  Default value: -1
+@return Result of the computation.
+@error If an input value is invalid.}*)
 function Stats_weighted_variance: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc サンプルデータを含む配列。}*)
+		(*{doc Array containing the sample data.}*)
 		data: array[*] of lreal;
-		(*{doc 重みを含む配列。}*)
+		(*{doc Array containing the weights.}*)
 		weights: array[*] of lreal;
 	end
 	var_input
-		(*{doc 先頭n個を使用する。}*)
+		(*{doc Use the first n elements.}*)
 		n: dint := -1;
 	end
 	var_temp
@@ -186,25 +186,25 @@ function Stats_weighted_variance: lreal
 	Stats_weighted_variance := acc / s_w;
 end
 
-(*{doc 数値安定なWelford法 (ddof 指定)
-@inout data サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@input n 先頭n個を使用する。
-  デフォルト値: -1
-@input ddof 自由度補正。
-  デフォルト値: 0
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+(*{doc Numerically stable Welford method (with ddof given).
+@inout data Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@input n Use the first n elements.
+  Default value: -1
+@input ddof Degrees-of-freedom correction.
+  Default value: 0
+@return Result of the computation.
+@error If an input value is invalid.}*)
 function Stats_variance_welford: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc サンプルデータを含む配列。}*)
+		(*{doc Array containing the sample data.}*)
 		data: array[*] of lreal;
 	end
 	var_input
-		(*{doc 先頭n個を使用する。}*)
+		(*{doc Use the first n elements.}*)
 		n: dint := -1;
-		(*{doc 自由度補正。}*)
+		(*{doc Degrees-of-freedom correction.}*)
 		ddof: dint := 0;
 	end
 	var_temp

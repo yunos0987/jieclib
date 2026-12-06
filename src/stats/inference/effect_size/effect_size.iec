@@ -9,32 +9,32 @@
 {#include <stats/descriptive/mean.iec>}
 {#include <stats/descriptive/variance.iec>}
 
-(*{doc Cohen d: 2 グループ間の標準化差
+(*{doc Cohen d: standardized difference between 2 groups.
 d = (mean_x - mean_y) / pooled_std
-@inout x サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@inout y サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@input n_x 先頭 n_x 個を使用する。
-  デフォルト値: -1
-@input n_y 先頭 n_y 個を使用する。
-  デフォルト値: -1
-@return 計算結果。
-@error 入力値が不正な場合。
+@inout x Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@inout y Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@input n_x Use the first n_x elements.
+  Default value: -1
+@input n_y Use the first n_y elements.
+  Default value: -1
+@return Result.
+@error The input value is invalid.
   It is also an error when the pooled standard deviation is 0 (both groups
   are constant), because the effect size is undefined.}*)
 function Stats_cohens_d: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc グループのデータ。}*)
+		(*{doc Data of the group.}*)
 		x: array[*] of lreal;
-		(*{doc グループのデータ。}*)
+		(*{doc Data of the group.}*)
 		y: array[*] of lreal;
 	end
 	var_input
-		(*{doc グループの要素数。}*)
+		(*{doc Number of elements of the group.}*)
 		n_x: dint := -1;
-		(*{doc グループの要素数。}*)
+		(*{doc Number of elements of the group.}*)
 		n_y: dint := -1;
 	end
 	var_temp
@@ -82,32 +82,32 @@ function Stats_cohens_d: lreal
 	Stats_cohens_d := (mean_x - mean_y) / pooled_std;
 end
 
-(*{doc Hedges g: Cohen d のバイアス補正
+(*{doc Hedges g: bias correction of Cohen d.
 g = d * (1 - 3/(4*(n_x+n_y-2)-1))
-@inout x サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@inout y サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@input n_x 先頭 n_x 個を使用する。
-  デフォルト値: -1
-@input n_y 先頭 n_y 個を使用する。
-  デフォルト値: -1
-@return 計算結果。
-@error 入力値が不正な場合。
+@inout x Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@inout y Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@input n_x Use the first n_x elements.
+  Default value: -1
+@input n_y Use the first n_y elements.
+  Default value: -1
+@return Result.
+@error The input value is invalid.
   It is also an error when the pooled standard deviation is 0 (both groups
   are constant), because the effect size is undefined.}*)
 function Stats_hedges_g: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc グループのデータ。}*)
+		(*{doc Data of the group.}*)
 		x: array[*] of lreal;
-		(*{doc グループのデータ。}*)
+		(*{doc Data of the group.}*)
 		y: array[*] of lreal;
 	end
 	var_input
-		(*{doc グループの要素数。}*)
+		(*{doc Number of elements of the group.}*)
 		n_x: dint := -1;
-		(*{doc グループの要素数。}*)
+		(*{doc Number of elements of the group.}*)
 		n_y: dint := -1;
 	end
 	var_temp

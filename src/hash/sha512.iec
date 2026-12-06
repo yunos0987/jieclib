@@ -12,13 +12,13 @@
 
 {#define STRING string[STRING_MAX_SIZE]}
 
-(*{doc 1バイトを16進2桁文字列へ変換する。
-@input b 入力バイト。
-@return 小文字16進2桁文字列。}*)
+(*{doc Convert one byte into a 2-digit hexadecimal string.
+@input b Input byte.
+@return 2-digit lower-case hexadecimal string.}*)
 function private_SHA512_hexbyte: string[2 + 1]
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
-		(*{doc 入力バイト。}*)
+		(*{doc Input byte.}*)
 		b: byte;
 	end
 	var_temp
@@ -30,13 +30,13 @@ function private_SHA512_hexbyte: string[2 + 1]
 	private_SHA512_hexbyte := concat(HEX[hi], HEX[lo]);
 end
 
-(*{doc 32bit値を16進8桁文字列へ変換する。
-@input w 入力32bit値。
-@return 16進8桁文字列。}*)
+(*{doc Convert a 32-bit value into an 8-digit hexadecimal string.
+@input w Input 32-bit value.
+@return 8-digit hexadecimal string.}*)
 function private_SHA512_hexword_be: string[8 + 1]
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
-		(*{doc 入力32bit値。}*)
+		(*{doc Input 32-bit value.}*)
 		w: dword;
 	end
 	var_temp
@@ -92,31 +92,31 @@ end
 // The 64-bit value from the two sums: hi_sum * 2^32 + lo_sum, modulo 2^64.
 {#define _SHA512_JOIN_(hi_sum, lo_sum) (shl(ulint_to_lword(hi_sum), 32) or (ulint_to_lword(lo_sum) and lword#16#FFFFFFFF))}
 
-(*{doc バイト配列のSHA-512ダイジェスト（128文字16進小文字）を得る。
-@in_out dat 入力バイト配列。
-@input offset datの開始オフセット。
-	デフォルト値: 0
-@input length ハッシュ対象の要素数。
-	-1を指定するとき、offsetから末尾までを対象とする。
-	デフォルト値: -1
-@in_out work SHA-512計算に使用する作業用バイト配列。
-	必要要素数は実入力長 + 144以上。
-@return SHA-512ハッシュ文字列。
-@error offset/lengthが配列範囲外を指す場合、またはwork容量不足の場合。}*)
+(*{doc Obtain the SHA-512 digest (128 lower-case hexadecimal characters) of a byte array.
+@in_out dat Input byte array.
+@input offset Start offset in dat.
+	Default value: 0
+@input length Number of elements to hash.
+	If -1 is specified, the elements from offset to the end are hashed.
+	Default value: -1
+@in_out work Work byte array used for the SHA-512 computation.
+	The required number of elements is at least the actual input length + 144.
+@return SHA-512 hash string.
+@error If offset/length points outside the array bounds, or if work is too small.}*)
 function SHA512_bytes: string[128 + 1]
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc 入力バイト配列。}*)
+		(*{doc Input byte array.}*)
 		dat: array[*] of byte;
 	end
 	var_input
-		(*{doc datの開始オフセット。}*)
+		(*{doc Start offset in dat.}*)
 		offset: dint := 0;
-		(*{doc ハッシュ対象の要素数。-1で末尾まで。}*)
+		(*{doc Number of elements to hash. -1 means up to the end.}*)
 		length: dint := -1;
 	end
 	var_in_out
-		(*{doc 作業用バイト配列。必要要素数は実入力長 + 144以上。}*)
+		(*{doc Work byte array. The required number of elements is at least the actual input length + 144.}*)
 		work: array[*] of byte;
 	end
 	var_temp
@@ -311,20 +311,20 @@ end
 {#undef _SHA512_HI_}
 {#undef _SHA512_JOIN_}
 
-(*{doc 文字列のSHA-512ダイジェスト（128文字16進小文字）を得る。
-@input txt 入力文字列（ASCII想定）。
-@in_out work 入力文字列を展開する作業用バイト配列。
-	必要要素数はlen(txt) + 144以上。
-@return SHA-512ハッシュ文字列。
-@error ASCIIコード取得に失敗した場合、またはwork容量不足の場合。}*)
+(*{doc Obtain the SHA-512 digest (128 lower-case hexadecimal characters) of a string.
+@input txt Input string (assumed to be ASCII).
+@in_out work Work byte array into which the input string is expanded.
+	The required number of elements is at least len(txt) + 144.
+@return SHA-512 hash string.
+@error If obtaining an ASCII code fails, or if work is too small.}*)
 function SHA512_string: string[128 + 1]
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
-		(*{doc 入力文字列（ASCII想定）。}*)
+		(*{doc Input string (assumed to be ASCII).}*)
 		txt: STRING;
 	end
 	var_in_out
-		(*{doc 作業用バイト配列。必要要素数はlen(txt) + 144以上。}*)
+		(*{doc Work byte array. The required number of elements is at least len(txt) + 144.}*)
 		work: array[*] of byte;
 	end
 	var_temp

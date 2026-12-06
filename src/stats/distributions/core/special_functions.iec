@@ -211,10 +211,10 @@ function Stats_gamma: lreal
 		coef8 := 1.5056327351493116e-7;
 
 		if x < 0.5 then
-			// 対称性: Gamma(x) = pi / (sin(pi*x) * Gamma(1-x)) を非再帰で計算
+			// Symmetry: compute Gamma(x) = pi / (sin(pi*x) * Gamma(1-x)) without recursion
 			work_x := 1.0 - x;
 
-			// work_x (= 1-x) に対するガンマ関数をLanczos近似で計算
+			// Compute the gamma function of work_x (= 1-x) by the Lanczos approximation
 			z := work_x - 1.0;
 			sum_val := c0 + c1/(z+1.0) + c2/(z+2.0) + c3/(z+3.0) + c4/(z+4.0) + c5/(z+5.0) + c6/(z+6.0)
 				+ coef7/(z+7.0) + coef8/(z+8.0);
@@ -227,7 +227,7 @@ function Stats_gamma: lreal
 			return;
 		end_if;
 
-		// x >= 0.5 向け Lanczos近似
+		// Lanczos approximation for x >= 0.5
 		z := x - 1.0;
 		sum_val := c0 + c1/(z+1.0) + c2/(z+2.0) + c3/(z+3.0) + c4/(z+4.0) + c5/(z+5.0) + c6/(z+6.0)
 			+ coef7/(z+7.0) + coef8/(z+8.0);
@@ -712,11 +712,11 @@ x < (a + 1) / (a + b + 2); the number of steps grows with sqrt(max(a, b)).
 function Stats_beta_continued_fraction: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
-		(*{doc 入力値 (0 <= x <= 1)。}*)
+		(*{doc Input value (0 <= x <= 1).}*)
 		x: lreal;
-		(*{doc パラメータ a。}*)
+		(*{doc Parameter a.}*)
 		a: lreal;
-		(*{doc パラメータ b。}*)
+		(*{doc Parameter b.}*)
 		b: lreal;
 	end
 	var_temp
@@ -739,7 +739,7 @@ function Stats_beta_continued_fraction: lreal
 			m_val := dint_to_lreal(m);
 			m2 := 2.0 * m_val;
 
-			// 偶数ステップ
+			// Even step
 			aa := m_val * (b - m_val) * x / ((qam + m2) * (a + m2));
 			d := 1.0 + aa * d;
 			if abs(d) < 1.0e-15 then d := 1.0e-15; end_if;
@@ -748,7 +748,7 @@ function Stats_beta_continued_fraction: lreal
 			d := 1.0 / d;
 			h := h * d * c;
 
-			// 奇数ステップ
+			// Odd step
 			aa := -(a + m_val) * (qab + m_val) * x / ((a + m2) * (qap + m2));
 			d := 1.0 + aa * d;
 			if abs(d) < 1.0e-15 then d := 1.0e-15; end_if;
@@ -757,7 +757,7 @@ function Stats_beta_continued_fraction: lreal
 			d := 1.0 / d;
 			h := h * d * c;
 
-			// 収束判定
+			// Convergence test
 			if abs(d * c - 1.0) < 3.0e-16 then
 				converged := true;
 				exit;
@@ -799,11 +799,11 @@ close to 1 continues above it), or the continued fraction does not converge.}*)
 function Stats_beta_incomplete: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
-		(*{doc 入力値 (0 <= x <= 1)。}*)
+		(*{doc Input value (0 <= x <= 1).}*)
 		x: lreal;
-		(*{doc パラメータ a。}*)
+		(*{doc Parameter a.}*)
 		a: lreal;
-		(*{doc パラメータ b。}*)
+		(*{doc Parameter b.}*)
 		b: lreal;
 	end
 	var_temp
@@ -817,7 +817,7 @@ function Stats_beta_incomplete: lreal
 			return;
 		end_if;
 
-		// 特殊ケース
+		// Special cases
 		if x = 0.0 then
 			Stats_beta_incomplete := 0.0;
 			return;
@@ -862,11 +862,11 @@ function Stats_beta_incomplete: lreal
 		end_if;
 
 		if x < (a + 1.0) / (a + b + 2.0) then
-			// 直接計算
+			// Direct computation
 			cf_val := Stats_beta_continued_fraction(x:=x, a:=a, b:=b, eno=>ok_cf);
 			result := bt * cf_val / a;
 		else
-			// 補完を使用
+			// Use the complement
 			cf_val := Stats_beta_continued_fraction(x:=comp, a:=b, b:=a, eno=>ok_cf);
 			result := 1.0 - bt * cf_val / b;
 		end_if;

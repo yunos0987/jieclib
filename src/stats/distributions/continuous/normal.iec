@@ -8,21 +8,21 @@
 {#include <sys.iec>}
 {#include <stats/distributions/core/special_functions.iec>}
 
-(*{doc 正規分布の確率密度関数 Normal PDF。
+(*{doc Probability density function of the normal distribution (Normal PDF).
 f(x) = (1/(sqrt(2*pi)*sigma))*exp(-0.5*((x-mu)/sigma)^2)
-@input x 入力値。
-@input mu 平均。
-@input sigma 標準偏差。
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+@input x Input value.
+@input mu Mean.
+@input sigma Standard deviation.
+@return Result.
+@error The input value is invalid.}*)
 function Stats_normal_pdf: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
-		(*{doc 入力値。}*)
+		(*{doc Input value.}*)
 		x: lreal;
-		(*{doc 平均。}*)
+		(*{doc Mean.}*)
 		mu: lreal;
-		(*{doc 標準偏差。}*)
+		(*{doc Standard deviation.}*)
 		sigma: lreal;
 	end
 	var_temp
@@ -49,11 +49,11 @@ relative precision (see Stats_erfc for the precision).
 function Stats_normal_cdf: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
-		(*{doc 入力値。}*)
+		(*{doc Input value.}*)
 		x: lreal;
-		(*{doc 平均。}*)
+		(*{doc Mean.}*)
 		mu: lreal;
-		(*{doc 標準偏差。}*)
+		(*{doc Standard deviation.}*)
 		sigma: lreal;
 	end
 	var_temp
@@ -87,11 +87,11 @@ p = 0 returns mu - 10 * sigma and p = 1 returns mu + 10 * sigma.
 function Stats_normal_ppf: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
-		(*{doc 確率(0..1)。}*)
+		(*{doc Probability (0..1).}*)
 		p: lreal;
-		(*{doc 平均。}*)
+		(*{doc Mean.}*)
 		mu: lreal := 0.0;
-		(*{doc 標準偏差。}*)
+		(*{doc Standard deviation.}*)
 		sigma: lreal := 1.0;
 	end
 	var_temp

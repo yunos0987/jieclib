@@ -95,17 +95,17 @@ function Matrix_determinant: lreal
 end
 
 // Trace
-(*{doc 行列のトレース（対角要素の合計）を計算する。
-tr(a) = Σa_ii
-@in_out a 入力行列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-  正方行列でなければいけない。
-@return トレースの値。
-@error 入力配列が正規配列でない場合、または行列が正方でない場合。}*)
+(*{doc Compute the trace (sum of the diagonal elements) of a matrix.
+tr(a) = sum a_ii
+@in_out a Input matrix.
+  It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+  It must be a square matrix.
+@return Value of the trace.
+@error If the input array is not a regular array, or if the matrix is not square.}*)
 function Matrix_trace: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc 入力行列。}*)
+		(*{doc Input matrix.}*)
 		a: array[*, *] of lreal;
 	end
 	var_temp
@@ -137,16 +137,16 @@ function Matrix_trace: lreal
 end
 
 // Frobenius Norm
-(*{doc 行列のFrobenius ノルムを計算する。
-||a||_F = √(Σ|a_ij|²)
-@in_out a 入力行列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@return Frobenius ノルムの値。
-@error 入力配列が正規配列でない場合。}*)
+(*{doc Compute the Frobenius norm of a matrix.
+||a||_F = sqrt(sum |a_ij|^2)
+@in_out a Input matrix.
+  It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+@return Value of the Frobenius norm.
+@error If the input array is not a regular array.}*)
 function Matrix_norm_frobenius: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc 入力行列。}*)
+		(*{doc Input matrix.}*)
 		a: array[*, *] of lreal;
 	end
 	var_temp
@@ -333,21 +333,21 @@ function Matrix_norm_spectral: lreal
 end
 
 // Rank
-(*{doc 行列のランク（階数）を計算する。
-@in_out a 入力行列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@input tolerance 数値計算の許容誤差。
-  デフォルト値: 1e-10
-@return 行列のランク。
-@error 入力配列が正規配列でない場合。}*)
+(*{doc Compute the rank of a matrix.
+@in_out a Input matrix.
+  It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+@input tolerance Tolerance for the numerical computation.
+  Default value: 1e-10
+@return Rank of the matrix.
+@error If the input array is not a regular array.}*)
 function Matrix_rank: dint
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc 入力行列。}*)
+		(*{doc Input matrix.}*)
 		a: array[*, *] of lreal;
 	end
 	var_input
-		(*{doc 数値計算の許容誤差。}*)
+		(*{doc Tolerance for the numerical computation.}*)
 		tolerance: lreal := 1e-10;
 	end
 	var_temp
@@ -401,16 +401,16 @@ function Matrix_rank: dint
 end
 
 // Norm L1
-(*{doc 行列のL1ノルムを計算する。
-||a||_1 = max_j(Σ_i|a_ij|)
-@in_out a 入力行列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@return L1ノルムの値。
-@error 入力配列が正規配列でない場合。}*)
+(*{doc Compute the L1 norm of a matrix.
+||a||_1 = max_j(sum_i |a_ij|)
+@in_out a Input matrix.
+  It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+@return Value of the L1 norm.
+@error If the input array is not a regular array.}*)
 function Matrix_norm_l1: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc 入力行列。}*)
+		(*{doc Input matrix.}*)
 		a: array[*, *] of lreal;
 	end
 	var_temp
@@ -441,16 +441,16 @@ function Matrix_norm_l1: lreal
 end
 
 // Norm Infinity
-(*{doc 行列のL∞ノルムを計算する。
-||a||_∞ = max_i(Σ_j|a_ij|)
-@in_out a 入力行列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@return L∞ノルムの値。
-@error 入力配列が正規配列でない場合。}*)
+(*{doc Compute the L-infinity norm of a matrix.
+||a||_inf = max_i(sum_j |a_ij|)
+@in_out a Input matrix.
+  It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+@return Value of the L-infinity norm.
+@error If the input array is not a regular array.}*)
 function Matrix_norm_linf: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc 入力行列。}*)
+		(*{doc Input matrix.}*)
 		a: array[*, *] of lreal;
 	end
 	var_temp

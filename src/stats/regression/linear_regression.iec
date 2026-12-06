@@ -10,7 +10,7 @@
 {#include <stats/descriptive/covariance.iec>}
 {#include <stats/descriptive/variance.iec>}
 
-(*{doc 単回帰結果}*)
+(*{doc Result of a simple linear regression.}*)
 type Stats_LinearRegressionResult :
 	struct
 		slope: lreal;
@@ -20,24 +20,24 @@ type Stats_LinearRegressionResult :
 	end_struct;
 end_type
 
-(*{doc 単回帰分析（y = slope * x + intercept）
-最小二乗法でパラメータを推定
-@inout x サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@inout y サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@inout result 結果を格納する。
-@error 入力値が不正な場合。}*)
+(*{doc Simple linear regression analysis (y = slope * x + intercept).
+Estimates the parameters by the least squares method.
+@inout x Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@inout y Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@inout result Receives the result.
+@error The input value is invalid.}*)
 function Stats_linear_regression
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc 独立変数。}*)
+		(*{doc Independent variable.}*)
 		x: array[*] of lreal;
-		(*{doc 従属変数。}*)
+		(*{doc Dependent variable.}*)
 		y: array[*] of lreal;
 	end
 	var_in_out
-		(*{doc 回帰結果。}*)
+		(*{doc Regression result.}*)
 		result: Stats_LinearRegressionResult;
 	end
 	var_temp
@@ -88,11 +88,11 @@ function Stats_linear_regression
 		return;
 	end_if;
 
-	// パラメータ推定
+	// Parameter estimation
 	slope := cov_xy / var_x;
 	intercept := mean_y - slope * mean_x;
 
-	// R^2 計算
+	// R^2 computation
 	ss_total := 0.0;
 	ss_residual := 0.0;
 	for i := 0 to n - 1 do
@@ -107,7 +107,7 @@ function Stats_linear_regression
 		r_squared := 0.0;
 	end_if;
 
-	// 標準誤差
+	// Standard error
 	if n > 2 then
 		se := sqrt(ss_residual / dint_to_lreal(n - 2));
 	else

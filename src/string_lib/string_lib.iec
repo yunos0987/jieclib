@@ -15,7 +15,7 @@
 {#define CHAR_MAX_BYTE 4}
 {#define STRING string[STRING_MAX_SIZE]}
 
-(*{doc 文字列の長さを取得する}*)
+(*{doc Obtain the length of a string}*)
 function String_length: dint
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
@@ -24,7 +24,7 @@ function String_length: dint
 	String_length := len(self);
 end
 
-(*{doc 指定位置の文字を取得する}*)
+(*{doc Obtain the character at the specified position}*)
 function String_at: string[CHAR_MAX_BYTE + 1]
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
@@ -48,7 +48,7 @@ function String_at: string[CHAR_MAX_BYTE + 1]
 	end_if;
 end
 
-(*{doc 指定位置の文字を取得する}*)
+(*{doc Obtain the character at the specified position}*)
 function String_charAt: string[CHAR_MAX_BYTE + 1]
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
@@ -63,7 +63,7 @@ function String_charAt: string[CHAR_MAX_BYTE + 1]
 	end_if;
 end
 
-(*{doc 空文字列か調べる}*)
+(*{doc Check whether a string is empty}*)
 function String_empty: bool
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
@@ -72,7 +72,7 @@ function String_empty: bool
 	String_empty := self = ''; // eq('', self), len(self) = 0
 end
 
-// 文字列を結合する
+// Concatenate strings
 {#define String_concat(...) _String_concat_n(__VA_ARGC__, __VA_ARGS__)}
 	{#define String_concat_1(s1) s1}
 	{#define String_concat_2(s1, s2) concat(s1, s2)}
@@ -110,17 +110,17 @@ end
 	{#define String_fromAsciiCharCode_15(c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12, c13, c14, c15) String_concat(String_fromAsciiCharCode_14(c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12, c13, c14), String_fromAsciiCharCode1(c15))}
 	{#define String_fromAsciiCharCode_16(c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12, c13, c14, c15, c16) String_concat(String_fromAsciiCharCode_15(c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12, c13, c14, c15), String_fromAsciiCharCode1(c16))}
 	{#define _String_fromAsciiCharCode_n(n, ...) String_fromAsciiCharCode_@@n(__VA_ARGS__)}
-(*{doc 指定したASCII文字コードに対応する1文字の文字列を取得する。
-入力値は内部で128(0..127)の範囲に正規化して参照します。
-@input charcode 変換元のASCII文字コード。
-@return 対応する1文字の文字列。
-@error 変換元のASCII文字コードが範囲外の場合。}*)
+(*{doc Obtain the one-character string that corresponds to the specified ASCII character code.
+The input value is normalized internally to the range of 128 (0..127) before the lookup.
+@input charcode ASCII character code to convert.
+@return The corresponding one-character string.
+@error If the ASCII character code to convert is out of range.}*)
 function String_fromAsciiCharCode1: string[CHAR_MAX_BYTE + 1]
 	{#define CODE0 16#00}
 	{#define CODE1 16#7f}
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
-		(*{doc 変換元のASCII文字コード。}*)
+		(*{doc ASCII character code to convert.}*)
 		charcode: dint;
 	end
 	var_temp
@@ -143,7 +143,7 @@ function String_fromAsciiCharCode1: string[CHAR_MAX_BYTE + 1]
 	{#undef CODE1}
 end
 
-(*{doc 小文字へ変換する}*)
+(*{doc Convert to lower case}*)
 function String_lower: STRING
 	{#define CHARCODE_A 16#41}
 	{#define CHARCODE_Z 16#5a}
@@ -175,7 +175,7 @@ function String_lower: STRING
 end
 {#define String_toLowerCase String_lower}
 
-(*{doc 大文字へ変換する}*)
+(*{doc Convert to upper case}*)
 function String_upper: STRING
 	{#define CHARCODE_a 16#61}
 	{#define CHARCODE_z 16#7a}
@@ -207,15 +207,15 @@ function String_upper: STRING
 end
 {#define String_toUpperCase String_upper}
 
-(*{doc 指定の文字列を削除する}*)
+(*{doc Remove the specified string}*)
 function String_remove: STRING
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
-		(*{doc 入力文字列}*)
+		(*{doc Input string}*)
 		self: STRING;
-		(*{doc 削除文字列}*)
+		(*{doc String to remove}*)
 		del: STRING;
-		(*{doc 最大削除回数}*)
+		(*{doc Maximum number of removals}*)
 		count: dint := -1;
 	end
 	var_temp
@@ -254,7 +254,7 @@ function String_remove: STRING
 	String_remove := concat(r_str, t_str);
 end
 
-(*{doc 文字列を逆順に並び替える}*)
+(*{doc Reverse the order of a string}*)
 function String_reverse: STRING
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
@@ -269,7 +269,7 @@ function String_reverse: STRING
 	end_for;
 end
 
-(*{doc 指定の文字列で始まるか調べる}*)
+(*{doc Check whether a string starts with the specified string}*)
 function String_startswith: bool
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
@@ -291,7 +291,7 @@ function String_startswith: bool
 	end_if;
 end
 
-(*{doc 指定の文字列で終わるか調べる}*)
+(*{doc Check whether a string ends with the specified string}*)
 function String_endswith: bool
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
@@ -313,7 +313,7 @@ function String_endswith: bool
 	end_if;
 end
 
-(*{doc 指定の文字列を含む位置を取得する}*)
+(*{doc Obtain the position at which the specified string is contained}*)
 function String_indexOf: dint
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
@@ -357,7 +357,7 @@ function String_indexOf: dint
 	end_if;
 end
 
-(*{doc 指定の文字列を後ろから検索する}*)
+(*{doc Search for the specified string from the end}*)
 function String_lastIndexOf: dint
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
@@ -397,7 +397,7 @@ function String_lastIndexOf: dint
 	end_if;
 end
 
-(*{doc 指定の文字列を含むか調べる}*)
+(*{doc Check whether a string contains the specified string}*)
 function String_includes: bool
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
@@ -408,7 +408,7 @@ function String_includes: bool
 	String_includes := String_indexOf(self, searchString, position) <> -1;
 end
 
-(*{doc 文字列を指定文字列で分割する}*)
+(*{doc Split a string by the specified string}*)
 function String_split: dint
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
@@ -472,7 +472,7 @@ function String_split: dint
 	end_while;
 end
 
-(*{doc 開始インデクスと終了インデクスを指定して、文字列の部分を取得する}*)
+(*{doc Obtain a part of a string by specifying the start index and the end index}*)
 function String_substring: STRING
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
@@ -502,7 +502,7 @@ function String_substring: STRING
 	end_if;
 end
 
-(*{doc 両端の空白を削除する}*)
+(*{doc Remove the white space at both ends}*)
 function String_trim: STRING
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
@@ -561,7 +561,7 @@ function String_trim: STRING
 	String_trim := mid(self, dint_to_uint(i_1 - i_0 + 1), dint_to_uint(i_0));
 end
 
-(*{doc 左端の空白を削除する}*)
+(*{doc Remove the white space at the left end}*)
 function String_ltrim: STRING
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
@@ -606,7 +606,7 @@ end
 {#define String_trimStart String_ltrim}
 {#define String_trimLeft String_ltrim}
 
-(*{doc 右端の空白を削除する}*)
+(*{doc Remove the white space at the right end}*)
 function String_rtrim: STRING
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
@@ -651,7 +651,7 @@ end
 {#define String_trimEnd String_rtrim}
 {#define String_trimRight String_rtrim}
 
-(*{doc 文字列型配列を指定文字列で結合する}*)
+(*{doc Join an array of strings with the specified string}*)
 function String_join: STRING
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
@@ -671,17 +671,17 @@ function String_join: STRING
 	end_for;
 end
 
-(*{doc 指定の文字列を置換する}*)
+(*{doc Replace the specified string}*)
 function String_substitute: STRING
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
-		(*{doc 入力文字列}*)
+		(*{doc Input string}*)
 		self: STRING;
-		(*{doc 置換前文字列}*)
+		(*{doc String before replacement}*)
 		old: STRING;
-		(*{doc 置換後文字列}*)
+		(*{doc String after replacement}*)
 		new: STRING;
-		(*{doc 最大置換回数。-1: 制限なし}*)
+		(*{doc Maximum number of replacements. -1: no limit}*)
 		count: dint := -1;
 	end
 	var_temp
@@ -716,12 +716,12 @@ function String_substitute: STRING
 	String_substitute := concat(String_substitute, t_str);
 end
 
-(*{doc 指定の文字列を指定回数繰り返す}*)
+(*{doc Repeat the specified string the specified number of times}*)
 function String_repeat: STRING
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
 		self: STRING;
-		(*{doc 繰り返し回数（0以上）}*)
+		(*{doc Number of repetitions (0 or more)}*)
 		count: dint := 1;
 	end
 	var_temp
@@ -735,14 +735,14 @@ function String_repeat: STRING
 	end_while;
 end
 
-(*{doc 左側にパディング文字列を追加する}*)
+(*{doc Add a padding string on the left side}*)
 function String_padStart: STRING
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
 		self: STRING;
-		(*{doc 目標の文字列長}*)
+		(*{doc Target string length}*)
 		targetLength: dint := 0;
-		(*{doc パディング文字列（デフォルト: スペース）}*)
+		(*{doc Padding string (default: space)}*)
 		padString: STRING := ' ';
 	end
 	var_temp
@@ -767,14 +767,14 @@ function String_padStart: STRING
 	end_if;
 end
 
-(*{doc 右側にパディング文字列を追加する}*)
+(*{doc Add a padding string on the right side}*)
 function String_padEnd: STRING
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
 		self: STRING;
-		(*{doc 目標の文字列長}*)
+		(*{doc Target string length}*)
 		targetLength: dint := 0;
-		(*{doc パディング文字列（デフォルト: スペース）}*)
+		(*{doc Padding string (default: space)}*)
 		padString: STRING := ' ';
 	end
 	var_temp

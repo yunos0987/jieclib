@@ -7,19 +7,19 @@
 
 {#include <sys.iec>}
 
-(*{doc 2引数アークタンジェント関数。
-座標(x, y)の偏角をラジアンで返す。
-結果は-πからπの範囲内。象限を考慮した正しい角度を返す。
-@in y Y座標値
-@in x X座標値
-@return 偏角（ラジアン、-πからπ）}*)
+(*{doc Two-argument arctangent function.
+Return the argument (angle) of the point (x, y) in radians.
+The result is in the range -pi to pi. The correct angle is returned with the quadrant taken into account.
+@in y Y coordinate
+@in x X coordinate
+@return Angle (radians, -pi to pi)}*)
 function Math_atan2: lreal
 	{#define PI 3.14159265358979323846}
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
-		(*{doc Y座標値}*)
+		(*{doc Y coordinate}*)
 		y: lreal;
-		(*{doc X座標値}*)
+		(*{doc X coordinate}*)
 		x: lreal;
 	end
 		if x > 0.0 then
@@ -36,7 +36,7 @@ function Math_atan2: lreal
 			elsif y < 0.0 then
 				Math_atan2 := -PI / 2.0;
 			else  // y = 0.0
-				Math_atan2 := 0.0;  // 未定義だが0を返す
+				Math_atan2 := 0.0;  // Undefined, but returns 0
 			end_if;
 		end_if;
 	{#undef PI}

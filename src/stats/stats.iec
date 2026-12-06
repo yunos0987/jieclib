@@ -49,31 +49,31 @@
 {#include "sequences/rank.iec"}
 {#include "sequences/sort_select.iec"}
 
-(*{doc サンプルサイズ
-@inout sample サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@return 計算結果。
-@error sampleが正規配列でない場合。}*)
+(*{doc Sample size.
+@inout sample Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@return Result of the computation.
+@error If sample is not a regular array.}*)
 function sampleSize: dint
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc サンプルデータを含む配列。}*)
+		(*{doc Array containing the sample data.}*)
 		sample: array[*] of lreal;
 	end
 	sampleSize := Array_size(sample);
 end
 
-(*{doc 合計: Σ
-@inout sample サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@return 計算結果。
-@error sampleが正規配列でない場合。
+(*{doc Sum: sum(x)
+@inout sample Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@return Result of the computation.
+@error If sample is not a regular array.
   It is also an error when the function it calls reports one
   (Stats_sum).}*)
 function sum: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc サンプルデータを含む配列。}*)
+		(*{doc Array containing the sample data.}*)
 		sample: array[*] of lreal;
 	end
 	sum := Stats_sum(x:=sample, n:=-1, eno=>eno);
@@ -82,17 +82,17 @@ function sum: lreal
 	end_if;
 end
 
-(*{doc 算術平均: μ = E[X]
-@inout sample サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@return 計算結果。
-@error sampleが正規配列でない場合。
+(*{doc Arithmetic mean: mu = E[X]
+@inout sample Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@return Result of the computation.
+@error If sample is not a regular array.
   It is also an error when the function it calls reports one
   (Stats_mean).}*)
 function mean: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc サンプルデータを含む配列。}*)
+		(*{doc Array containing the sample data.}*)
 		sample: array[*] of lreal;
 	end
 	mean := Stats_mean(data:=sample, n:=-1, eno=>eno);
@@ -101,17 +101,17 @@ function mean: lreal
 	end_if;
 end
 
-(*{doc 分散: σ^2 = V[X] = E[X^2] - (E[X])^2
-@inout sample サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@return 計算結果。
-@error sampleが正規配列でない場合。
+(*{doc Variance: sigma^2 = V[X] = E[X^2] - (E[X])^2
+@inout sample Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@return Result of the computation.
+@error If sample is not a regular array.
   It is also an error when the function it calls reports one
   (Stats_variance).}*)
 function variance: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc サンプルデータを含む配列。}*)
+		(*{doc Array containing the sample data.}*)
 		sample: array[*] of lreal;
 	end
 	variance := Stats_variance(data:=sample, n:=-1, eno=>eno);
@@ -120,17 +120,17 @@ function variance: lreal
 	end_if;
 end
 
-(*{doc 歪度: E[(X-μ)^3] / σ^3 = (Σ(x-μ)^3 / n) / (√(Σ(x-μ)^2 / n))^3
-@inout sample サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@return 計算結果。
-@error sampleが正規配列でない場合。
+(*{doc Skewness: E[(X-mu)^3] / sigma^3 = (sum((x-mu)^3) / n) / (sqrt(sum((x-mu)^2) / n))^3
+@inout sample Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@return Result of the computation.
+@error If sample is not a regular array.
   It is also an error when the function it calls reports one
   (Stats_skewness (bias = false): fewer than 3 elements, or constant data).}*)
 function skewness: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc サンプルデータを含む配列。}*)
+		(*{doc Array containing the sample data.}*)
 		sample: array[*] of lreal;
 	end
 	skewness := Stats_skewness(data:=sample, n:=-1, bias:=false, eno=>eno);
@@ -139,17 +139,17 @@ function skewness: lreal
 	end_if;
 end
 
-(*{doc 尖度: E[(X-μ)^4] / σ^4 - 3 = (Σ(x-μ)^4 / n) / (√(Σ(x-μ)^2 / n))^4 - 3
-@inout sample サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@return 計算結果。
-@error sampleが正規配列でない場合。
+(*{doc Kurtosis: E[(X-mu)^4] / sigma^4 - 3 = (sum((x-mu)^4) / n) / (sqrt(sum((x-mu)^2) / n))^4 - 3
+@inout sample Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@return Result of the computation.
+@error If sample is not a regular array.
   It is also an error when the function it calls reports one
   (Stats_kurtosis (fisher_true = true, bias = false): fewer than 4 elements, or constant data).}*)
 function kurtosis: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc サンプルデータを含む配列。}*)
+		(*{doc Array containing the sample data.}*)
 		sample: array[*] of lreal;
 	end
 	kurtosis := Stats_kurtosis(data:=sample, n:=-1, fisher_true:=true, bias:=false, eno=>eno);
@@ -158,17 +158,17 @@ function kurtosis: lreal
 	end_if;
 end
 
-(*{doc 標準偏差: σ = √(分散)
-@inout sample サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@return 計算結果。
-@error sampleが正規配列でない場合。
+(*{doc Standard deviation: sigma = sqrt(variance)
+@inout sample Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@return Result of the computation.
+@error If sample is not a regular array.
   It is also an error when the function it calls reports one
   (Stats_stddev (ddof = 0)).}*)
 function standardDeviation: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc サンプルデータを含む配列。}*)
+		(*{doc Array containing the sample data.}*)
 		sample: array[*] of lreal;
 	end
 	standardDeviation := Stats_stddev(data:=sample, n:=-1, ddof:=0, eno=>eno);
@@ -177,17 +177,17 @@ function standardDeviation: lreal
 	end_if;
 end
 
-(*{doc 変動係数: C.V. = 標準偏差 / 平均値
-@inout sample サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@return 計算結果。
-@error sampleが正規配列でない場合。
+(*{doc Coefficient of variation: C.V. = standard deviation / mean
+@inout sample Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@return Result of the computation.
+@error If sample is not a regular array.
   It is also an error when the function it calls reports one
   (Stats_coefficient_of_variation (ddof = 0): the mean is 0).}*)
 function coefficientOfVariation: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc サンプルデータを含む配列。}*)
+		(*{doc Array containing the sample data.}*)
 		sample: array[*] of lreal;
 	end
 	coefficientOfVariation := Stats_coefficient_of_variation(data:=sample, n:=-1, ddof:=0, eno=>eno);
@@ -196,17 +196,17 @@ function coefficientOfVariation: lreal
 	end_if;
 end
 
-(*{doc 不偏分散: s^2 = V(X) * n / (n - 1)
-@inout sample サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@return 計算結果。
-@error sampleが正規配列でない場合。
+(*{doc Unbiased variance: s^2 = V(X) * n / (n - 1)
+@inout sample Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@return Result of the computation.
+@error If sample is not a regular array.
   It is also an error when the function it calls reports one
   (Stats_sample_variance: fewer than 2 elements).}*)
 function sampleVariance: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc サンプルデータを含む配列。}*)
+		(*{doc Array containing the sample data.}*)
 		sample: array[*] of lreal;
 	end
 	sampleVariance := Stats_sample_variance(data:=sample, n:=-1, eno=>eno);
@@ -215,17 +215,17 @@ function sampleVariance: lreal
 	end_if;
 end
 
-(*{doc 標準誤差: S.E. = √(不偏分散 / サンプルサイズ)
-@inout sample サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@return 計算結果。
-@error sampleが正規配列でない場合。
+(*{doc Standard error: S.E. = sqrt(unbiased variance / sample size)
+@inout sample Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@return Result of the computation.
+@error If sample is not a regular array.
   It is also an error when the function it calls reports one
   (Stats_standard_error_mean (ddof = 0): fewer than 2 elements).}*)
 function standardError: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc サンプルデータを含む配列。}*)
+		(*{doc Array containing the sample data.}*)
 		sample: array[*] of lreal;
 	end
 	standardError := Stats_standard_error_mean(data:=sample, n:=-1, ddof:=0, eno=>eno);
@@ -234,17 +234,17 @@ function standardError: lreal
 	end_if;
 end
 
-(*{doc 幾何平均: (Πx)^(1/n)
-@inout sample サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@return 計算結果。
-@error sampleが正規配列でない場合。
+(*{doc Geometric mean: (prod(x))^(1/n)
+@inout sample Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@return Result of the computation.
+@error If sample is not a regular array.
   It is also an error when the function it calls reports one
   (Stats_geometric_mean: an element is 0 or negative).}*)
 function geometricMean: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc サンプルデータを含む配列。}*)
+		(*{doc Array containing the sample data.}*)
 		sample: array[*] of lreal;
 	end
 	geometricMean := Stats_geometric_mean(data:=sample, n:=-1, eno=>eno);
@@ -253,17 +253,17 @@ function geometricMean: lreal
 	end_if;
 end
 
-(*{doc 調和平均: (Σx^(-1) / n)^(-1)
-@inout sample サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@return 計算結果。
-@error sampleが正規配列でない場合。
+(*{doc Harmonic mean: (sum(x^(-1)) / n)^(-1)
+@inout sample Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@return Result of the computation.
+@error If sample is not a regular array.
   It is also an error when the function it calls reports one
   (Stats_harmonic_mean: an element is 0, or the reciprocals sum to 0).}*)
 function harmonicMean: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc サンプルデータを含む配列。}*)
+		(*{doc Array containing the sample data.}*)
 		sample: array[*] of lreal;
 	end
 	harmonicMean := Stats_harmonic_mean(data:=sample, n:=-1, eno=>eno);
@@ -272,25 +272,25 @@ function harmonicMean: lreal
 	end_if;
 end
 
-(*{doc 中央値
-@inout sample サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@inout work1 作業配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@inout work2 作業配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@return 計算結果。
-@error sampleが正規配列でない場合。
+(*{doc Median.
+@inout sample Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@inout work1 Work array.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@inout work2 Work array.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@return Result of the computation.
+@error If sample is not a regular array.
   It is also an error when the function it calls reports one
   (Stats_median: work1 or work2 is not a regular array or has fewer elements than sample).}*)
 function median: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc サンプルデータを含む配列。}*)
+		(*{doc Array containing the sample data.}*)
 		sample: array[*] of lreal;
-		(*{doc 作業配列。}*)
+		(*{doc Work array.}*)
 		work1: array[*] of lreal;
-		(*{doc 作業配列。}*)
+		(*{doc Work array.}*)
 		work2: array[*] of lreal;
 	end
 	median := Stats_median(data:=sample, n:=-1, work1:=work1, work2:=work2, eno=>eno);
