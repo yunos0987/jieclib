@@ -234,10 +234,11 @@ TEST_S(test_json_writer_limits)
 		// Assert
 	EXPECT_FALSE(ok);
 
-	// Fact: A text of exactly STRING_MAX_SIZE characters is written, and one more character is an error.
+	// Fact: A text of STRING_MAX_SIZE - 1 characters (the longest that fits in a STRING, whose size includes the
+	// terminator on OMRON) is written, and one more character is an error.
 		// Arrange
 	long_value := '';
-	for i := 1 to STRING_MAX_SIZE - 2 by 1 do
+	for i := 1 to STRING_MAX_SIZE - 3 by 1 do
 		long_value := concat(long_value, 'a');
 	end_for;
 	Json_writerInit(w := w);
@@ -247,12 +248,85 @@ TEST_S(test_json_writer_limits)
 	EXPECT_TRUE(ok);
 	text := Json_writerText(w := w, eno => ok);
 	EXPECT_TRUE(ok);
-	EXPECT_EQ_INT32(STRING_MAX_SIZE, uint_to_dint(len(text)));
+	EXPECT_EQ_INT32(STRING_MAX_SIZE - 1, uint_to_dint(len(text)));
 		// Arrange
 	long_value := concat(long_value, 'a');
 	Json_writerInit(w := w);
 		// Act
 	Json_addString(w := w, value := long_value, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+
+	// Fact: A value that makes the text of an open array STRING_MAX_SIZE - 1 characters long is written, and one
+	// more character is an error.
+		// Arrange
+	long_value := '';
+	for i := 1 to STRING_MAX_SIZE - 4 by 1 do
+		long_value := concat(long_value, 'a');
+	end_for;
+	Json_writerInit(w := w);
+	Json_beginArray(w := w);
+		// Act
+	Json_addString(w := w, value := long_value, eno => ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_INT32(STRING_MAX_SIZE - 1, uint_to_dint(len(w.text)));
+		// Arrange
+	long_value := concat(long_value, 'a');
+	Json_writerInit(w := w);
+	Json_beginArray(w := w);
+		// Act
+	Json_addString(w := w, value := long_value, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+	EXPECT_EQ_INT32(1, uint_to_dint(len(w.text)));
+
+	// Fact: Closing an array that makes the text STRING_MAX_SIZE - 1 characters long succeeds, and one more
+	// character is an error (the closing bracket is never cut).
+		// Arrange
+	long_value := '';
+	for i := 1 to STRING_MAX_SIZE - 5 by 1 do
+		long_value := concat(long_value, 'a');
+	end_for;
+	Json_writerInit(w := w);
+	Json_beginArray(w := w);
+	Json_addString(w := w, value := long_value);
+		// Act
+	Json_endArray(w := w, eno => ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	text := Json_writerText(w := w, eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_INT32(STRING_MAX_SIZE - 1, uint_to_dint(len(text)));
+		// Arrange
+	long_value := concat(long_value, 'a');
+	Json_writerInit(w := w);
+	Json_beginArray(w := w);
+	Json_addString(w := w, value := long_value, eno => ok);
+	EXPECT_TRUE(ok);
+		// Act
+	Json_endArray(w := w, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+	Json_writerText(w := w, eno => ok);
+	EXPECT_FALSE(ok);
+
+	// Fact: private_json_escape accepts an escaped text of STRING_MAX_SIZE - 1 characters, and one more character
+	// is an error.
+		// Arrange
+	long_value := '"';
+	for i := 1 to STRING_MAX_SIZE - 3 by 1 do
+		long_value := concat(long_value, 'a');
+	end_for;
+		// Act
+	text := private_json_escape(txt := long_value, eno => ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_INT32(STRING_MAX_SIZE - 1, uint_to_dint(len(text)));
+		// Arrange
+	long_value := concat(long_value, 'a');
+		// Act
+	private_json_escape(txt := long_value, eno => ok);
 		// Assert
 	EXPECT_FALSE(ok);
 

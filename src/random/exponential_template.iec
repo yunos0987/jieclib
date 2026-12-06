@@ -50,7 +50,7 @@
 @inout self The generator state.
 @input lambda The rate parameter (lambda > 0).
 @return A pseudo-random value from the exponential distribution.
-@error If lambda <= 0. }*)
+@error If lambda <= 0 or lambda is NaN. }*)
 function Random_nextExponential: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -64,7 +64,8 @@ function Random_nextExponential: lreal
 	var_temp
 		rand_val: lreal;
 	end
-	if lambda <= lreal#0.0 then
+	// The positive form also rejects NaN (every comparison with NaN is false).
+	if not (lambda > lreal#0.0) then
 		eno := false;
 	else
 		rand_val := Random_nextDouble(self);

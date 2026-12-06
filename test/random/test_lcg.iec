@@ -66,6 +66,29 @@ TEST_S(test_LCG_nextFloat)
 	EXPECT_LT_LREAL(lreal_to_real(float_val), lreal#1.0);
 	// Python reference value
 	EXPECT_NEAR(real#4.58055943250656e-01, float_val, 1.0e-7);
+
+	// Fact: An output that rounds up to 1.0 in REAL (16#FFFFFF80 and above) gives the largest REAL below 1.0.
+		// Arrange: the next output of this seed is 16#FFFFFF80.
+	LCG_init(self:=lcg, seed:=udint#3047796069);
+		// Act
+	float_val := LCG_nextFloat(lcg);
+		// Assert
+	EXPECT_TRUE(float_val < real#1.0);
+	EXPECT_TRUE(float_val = real#0.99999994);
+		// Arrange: the next output of this seed is 16#FFFFFFFF.
+	LCG_init(self:=lcg, seed:=udint#653637408);
+		// Act
+	float_val := LCG_nextFloat(lcg);
+		// Assert
+	EXPECT_TRUE(float_val < real#1.0);
+
+	// Fact: The largest output below the rounding boundary (16#FFFFFF7F) keeps its value, the largest REAL below 1.0.
+		// Arrange
+	LCG_init(self:=lcg, seed:=udint#3066647712);
+		// Act
+	float_val := LCG_nextFloat(lcg);
+		// Assert
+	EXPECT_TRUE(float_val = real#0.99999994);
 END_TEST_S
 
 TEST_S(test_LCG_nextDouble)

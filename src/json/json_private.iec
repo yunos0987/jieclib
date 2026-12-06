@@ -82,7 +82,8 @@ The quotation mark, the backslash and the control characters (0x01-0x1F) are esc
 used where they exist, and \u00XX otherwise. Other characters, including non-ASCII characters (UTF-8), are copied.
 @input txt The text.
 @return The escaped text (without the surrounding quotation marks).
-@error If the escaped text does not fit in a STRING.}*)
+@error If the escaped text is longer than STRING_MAX_SIZE - 1 characters (the longest text that fits in a STRING;
+	the size of a STRING includes the terminator on OMRON).}*)
 function private_json_escape: STRING
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
@@ -119,7 +120,7 @@ function private_json_escape: STRING
 			// Any other character, ASCII or not, is copied as it is.
 			piece := mid(txt, 1, dint_to_uint(i + 1));
 		end_if;
-		if private_json_length(out) + uint_to_dint(len(piece)) > STRING_MAX_SIZE then
+		if private_json_length(out) + uint_to_dint(len(piece)) > STRING_MAX_SIZE - 1 then
 			eno := false;
 			return;
 		end_if;

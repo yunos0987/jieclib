@@ -130,8 +130,17 @@ function Xorshift32_nextFloat: real
 		(*{doc The Xorshift32 generator state.}*)
 		self: Xorshift32_t;
 	end
-	Xorshift32_nextFloat := lreal_to_real(
+	var_temp
+		value: real;
+	end
+	value := lreal_to_real(
 		udint_to_lreal(dword_to_udint(Xorshift32_next(self, 32))) / lreal#4294967296.0); // 2^32
+	// An output of 2^32 - 128 or more rounds up to 1.0 in REAL: return the
+	// largest REAL below 1.0 (1 - 2^-24) instead.
+	if value >= real#1.0 then
+		value := real#0.99999994;
+	end_if;
+	Xorshift32_nextFloat := value;
 end
 {#define Xorshift32_nextREAL Xorshift32_nextFloat} (* alias *)
 

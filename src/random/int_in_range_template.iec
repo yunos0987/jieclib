@@ -49,6 +49,10 @@
 (*{doc Generates a uniformly distributed integer pseudo-random number in the range [min_val, max_val].
 Any range of DINT is accepted, including the full range -2147483648 to 2147483647
 (the 32-bit output of the generator is then returned as it is, read as a DINT).
+For other ranges, the result is min_val + (output mod width), where width = max_val - min_val + 1.
+An output at or above 2^32 - (2^32 mod width) is drawn again (rejection sampling), so that every value of the
+range is equally likely also for wide ranges; the generator may then be called more than once.
+After 64 draws that are all rejected (with a probability below 2^-64), the last one is used.
 @inout self The generator state.
 @input min_val The minimum value (inclusive).
 @input max_val The maximum value (inclusive).
@@ -68,7 +72,8 @@ function Random_nextIntInRange: dint
 	end
 	var_temp
 		offset: udint;
-		width, value: lint;
+		width, value, limit: lint;
+		draw: dint;
 	end
 	if min_val > max_val then
 		eno := false;
@@ -77,14 +82,23 @@ function Random_nextIntInRange: dint
 		// a negative DINT is not passed to dint_to_dword, because a target may convert it as a number
 		// instead of copying its bits.
 		width := dint_to_lint(max_val) - dint_to_lint(min_val) + lint#1;
-		offset := Random_nextUint32(self);
 		if width = lint#4294967296 then
 			// 2^32 values (the full DINT range): the output is read as a two complement DINT.
+			offset := Random_nextUint32(self);
 			value := udint_to_lint(offset);
 			if value > lint#2147483647 then
 				value := value - lint#4294967296;
 			end_if;
 		else
+			// The largest multiple of width that is at most 2^32: outputs below it
+			// map onto the range evenly.
+			limit := lint#4294967296 - (lint#4294967296 mod width);
+			draw := 0;
+			repeat
+				offset := Random_nextUint32(self);
+				draw := draw + 1;
+			until (udint_to_lint(offset) < limit) or (draw >= 64)
+			end_repeat;
 			value := dint_to_lint(min_val) + (udint_to_lint(offset) mod width);
 		end_if;
 		Random_nextIntInRange := lint_to_dint(value);

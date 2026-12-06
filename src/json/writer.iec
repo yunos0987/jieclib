@@ -15,7 +15,9 @@
 (*{doc The state of a JSON writer.
 Initialize it with Json_writerInit, add values with Json_beginObject, Json_addDint and so on, and get the text with
 Json_writerText. Once a call fails (failed = TRUE), every later call fails and the text is not changed, so a single
-check of Json_writerText is enough to detect any failure. Do not change the members directly.}*)
+check of Json_writerText is enough to detect any failure. Do not change the members directly.
+The text fits in a STRING when it has at most STRING_MAX_SIZE - 1 characters (the size of a STRING includes the
+terminator on OMRON); a call that would make it longer fails, so the text is never cut.}*)
 type
 	JsonWriter_t: struct
 		(*{doc The JSON text written so far.}*)
@@ -81,7 +83,7 @@ function private_json_writer_prefix: STRING
 			eno := false;
 			return;
 		end_if;
-		if private_json_length(escaped) + 4 > STRING_MAX_SIZE then
+		if private_json_length(escaped) + 4 > STRING_MAX_SIZE - 1 then
 			eno := false;
 			return;
 		end_if;
@@ -125,7 +127,7 @@ function private_json_writer_put
 		eno := false;
 		return;
 	end_if;
-	if (private_json_length(w.text) + private_json_length(prefix) + private_json_length(value_text) > STRING_MAX_SIZE)
+	if (private_json_length(w.text) + private_json_length(prefix) + private_json_length(value_text) > STRING_MAX_SIZE - 1)
 			or ((opens <> 0) and (w.depth >= JSON_MAX_DEPTH)) then
 		w.failed := true;
 		eno := false;
@@ -163,7 +165,7 @@ function private_json_writer_close
 		eno := false;
 		return;
 	end_if;
-	if (w.depth = 0) or (w.in_array[w.depth] <> is_array) or (private_json_length(w.text) + 1 > STRING_MAX_SIZE) then
+	if (w.depth = 0) or (w.in_array[w.depth] <> is_array) or (private_json_length(w.text) + 1 > STRING_MAX_SIZE - 1) then
 		w.failed := true;
 		eno := false;
 		return;
@@ -329,7 +331,7 @@ function Json_addString
 		ok: bool;
 	end
 	escaped := private_json_escape(txt := value, eno => ok);
-	if (not ok) or (private_json_length(escaped) + 2 > STRING_MAX_SIZE) then
+	if (not ok) or (private_json_length(escaped) + 2 > STRING_MAX_SIZE - 1) then
 		w.failed := true;
 		eno := false;
 		return;

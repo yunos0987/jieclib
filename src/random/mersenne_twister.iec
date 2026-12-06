@@ -172,7 +172,9 @@ function MersenneTwister_next: dword
 			yw := (self.mt[kk] and UPPER_MASK) or (self.mt[kk + 1] and LOWER_MASK);
 			self.mt[kk] := self.mt[kk + M] xor shr(yw, 1) xor mag01[dword_to_dint(yw and dword#16#1)];
 		end_for;
-		for kk := kk to (N - 1) - 1 by 1 do
+		// Start at N - M explicitly: the value of kk after the loop above is
+		// implementation-defined in IEC 61131-3.
+		for kk := N - M to (N - 1) - 1 by 1 do
 			yw := (self.mt[kk] and UPPER_MASK) or (self.mt[kk + 1] and LOWER_MASK);
 			self.mt[kk] := self.mt[kk + M - N] xor shr(yw, 1) xor mag01[dword_to_dint(yw and dword#16#1)];
 		end_for;
@@ -246,8 +248,17 @@ function MersenneTwister_nextFloat: real
 		(*{doc The MersenneTwister generator state.}*)
 		self: MersenneTwister_t;
 	end_var
-	MersenneTwister_nextFloat := lreal_to_real(
+	var_temp
+		value: real;
+	end_var
+	value := lreal_to_real(
 		udint_to_lreal(dword_to_udint(MersenneTwister_next(self, 32))) / lreal#4294967296.0); // 2^32
+	// An output of 2^32 - 128 or more rounds up to 1.0 in REAL: return the
+	// largest REAL below 1.0 (1 - 2^-24) instead.
+	if value >= real#1.0 then
+		value := real#0.99999994;
+	end_if;
+	MersenneTwister_nextFloat := value;
 end_function
 {#define MersenneTwister_nextREAL MersenneTwister_nextFloat} (* alias *)
 

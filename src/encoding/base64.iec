@@ -137,6 +137,7 @@ function base64decode: dint
 		b1, b2, b3, b4: byte;
 		p, l: dint;
 		o: dint;
+		room: dint;
 		i0, i1: dint;
 		code: dint;
 		sextet: byte;
@@ -149,9 +150,14 @@ function base64decode: dint
 		eno := false;
 		return;
 	end_if;
+	// Number of elements of dat from offset to the end (negative when offset
+	// is past the end). Written without i0 + offset so that a large offset
+	// cannot overflow, as in hexdecode.
+	room := i1 - i0 + 1 - offset;
 	l := len(txt);
 	p := 0;
-	o := i0 + offset;
+	// Number of bytes written; the next byte goes to dat[i0 + offset + o].
+	o := 0;
 	// Position in the group of four characters: 0 = b1, 1 = b2, 2 = b3, 3 = b4.
 	group_pos := 0;
 	at_padding := false;
@@ -172,19 +178,19 @@ function base64decode: dint
 				if group_pos = 0 then
 					b1 := sextet;
 				else
-					if o > i1 then
+					if o >= room then
 						eno := false;
 						return;
 					end_if;
 					if group_pos = 1 then
 						b2 := sextet;
-						dat[o] := dword_to_byte(byte_to_dword(shl(b1, 2)) or shr(b2 and byte#16#30, 4));
+						dat[i0 + offset + o] := dword_to_byte(byte_to_dword(shl(b1, 2)) or shr(b2 and byte#16#30, 4));
 					elsif group_pos = 2 then
 						b3 := sextet;
-						dat[o] := dword_to_byte(shl(b2 and byte#16#0f, 4) or shr(b3 and byte#16#3c, 2));
+						dat[i0 + offset + o] := dword_to_byte(shl(b2 and byte#16#0f, 4) or shr(b3 and byte#16#3c, 2));
 					else
 						b4 := sextet;
-						dat[o] := dword_to_byte(shl(b3 and byte#16#03, 6) or byte_to_dword(b4));
+						dat[i0 + offset + o] := dword_to_byte(shl(b3 and byte#16#03, 6) or byte_to_dword(b4));
 					end_if;
 					o := o + 1;
 				end_if;
@@ -197,7 +203,7 @@ function base64decode: dint
 		eno := false;
 		return;
 	end_if;
-	base64decode := o - (i0 + offset);
+	base64decode := o;
 end
 
 {#endif}

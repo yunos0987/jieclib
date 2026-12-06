@@ -72,8 +72,17 @@ function LCG_nextFloat: real
 		(*{doc The LCG generator state.}*)
 		self: LCG_t;
 	end
-	LCG_nextFloat := lreal_to_real(
+	var_temp
+		value: real;
+	end
+	value := lreal_to_real(
 		udint_to_lreal(LCG_nextUint32(self)) / lreal#4294967296.0); // 2^32
+	// An output of 2^32 - 128 or more rounds up to 1.0 in REAL: return the
+	// largest REAL below 1.0 (1 - 2^-24) instead.
+	if value >= real#1.0 then
+		value := real#0.99999994;
+	end_if;
+	LCG_nextFloat := value;
 end
 {#define LCG_nextREAL LCG_nextFloat} (* alias *)
 

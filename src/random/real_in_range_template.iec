@@ -47,6 +47,11 @@
 {#define Random_nextDouble        RANDOM_NEXT_DOUBLE(RandomGeneratorPrefix)}
 
 (*{doc Generates a uniformly distributed floating-point pseudo-random number in the range [min_val, max_val).
+The value is min_val + fraction * (max_val - min_val) for fraction from nextDouble. When max_val - min_val is larger
+than the largest LREAL (for example -1e308 to 1e308), min_val * (1 - fraction) + max_val * fraction is used instead,
+so the result stays finite. A value that rounds up to max_val (possible when the range is only a few units in the
+last place wide, or fraction is near 1) is drawn again, so that max_val is never returned; the generator may then be called more than once.
+After 64 draws that all round up to max_val (with a probability below 2^-64), min_val is returned.
 @inout self The generator state.
 @input min_val The minimum value (inclusive).
 @input max_val The maximum value (exclusive).
@@ -64,10 +69,30 @@ function Random_nextRealInRange: lreal
 		(*{doc The maximum value (exclusive).}*)
 		max_val: lreal;
 	end
+	var_temp
+		width, fraction, candidate, value: lreal;
+		draw: dint;
+	end
 	if min_val >= max_val then
 		eno := false;
 	else
-		Random_nextRealInRange := min_val + Random_nextDouble(self) * (max_val - min_val);
+		width := max_val - min_val;
+		value := min_val;
+		for draw := 1 to 64 by 1 do
+			fraction := Random_nextDouble(self);
+			if width <= lreal#1.7976931348623157e308 then
+				candidate := min_val + fraction * width;
+			else
+				// max_val - min_val overflows (the bounds have opposite signs):
+				// weight the bounds instead; each term is finite.
+				candidate := min_val * (lreal#1.0 - fraction) + max_val * fraction;
+			end_if;
+			if candidate < max_val then
+				value := candidate;
+				exit;
+			end_if;
+		end_for;
+		Random_nextRealInRange := value;
 	end_if;
 end
 

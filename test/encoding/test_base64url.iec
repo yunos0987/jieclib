@@ -259,4 +259,38 @@ TEST_S(test_base64url_decode)
 	EXPECT_EQ_BYTE(byte#16#02, x_low[2]);
 	EXPECT_EQ_BYTE(byte#16#03, x_low[3]);
 	EXPECT_EQ_BYTE(byte#16#ee, x_low[4]);
+
+	// Fact: The largest DINT as offset is an error and nothing is written (the write position does not wrap around).
+		// Arrange
+	x_low[1] := byte#16#ee;
+	x_low[2] := byte#16#ee;
+	x_low[3] := byte#16#ee;
+	x_low[4] := byte#16#ee;
+		// Act
+	base64url_decode(txt:='AAAA', dat:=x_low, offset:=2147483647, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+	EXPECT_EQ_BYTE(byte#16#ee, x_low[1]);
+	EXPECT_EQ_BYTE(byte#16#ee, x_low[2]);
+	EXPECT_EQ_BYTE(byte#16#ee, x_low[3]);
+	EXPECT_EQ_BYTE(byte#16#ee, x_low[4]);
+
+	// Fact: A byte that fills the last element of dat is written; one more element is an error.
+		// Act
+	ll := base64url_decode(txt:='_w', dat:=x_low, offset:=3, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_INT32(1, ll);
+	EXPECT_EQ_BYTE(byte#16#ff, x_low[4]);
+		// Act
+	base64url_decode(txt:='_w', dat:=x_low, offset:=4, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+
+	// Fact: Empty text with an offset past the end of dat writes nothing and is not an error.
+		// Act
+	ll := base64url_decode(txt:='', dat:=x_low, offset:=2147483647, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_INT32(0, ll);
 END_TEST_S
