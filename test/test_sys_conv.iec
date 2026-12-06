@@ -14,7 +14,9 @@ DEFINE_CONFIGURATION(
 		test_lreal_to_string,
 		test_bool_to_string,
 		test_time_to_literal,
-		test_jiec_time_quotient
+		test_time_to_literal_min,
+		test_jiec_time_quotient,
+		test_jiec_time_remainder_ns
 	)
 )
 {#endif}
@@ -116,6 +118,27 @@ TEST_S(test_time_to_literal)
 	EXPECT_EQ_STRING('T#-35m47s483.648ms', time_to_literal(jiec_sub_time(time#0s, time#2147483.648ms)));
 END_TEST_S
 
+TEST_S(test_time_to_literal_min)
+	var
+		tiny: time;
+		minimum: time;
+	end
+	// Fact: time_to_literal writes the minimum TIME (-2^63 ns), whose negation is above the range of TIME.
+	// (The minimum is made by subtractions, as the negative values above.)
+		// Arrange
+	tiny := time#0.000001ms;
+	minimum := jiec_sub_time(jiec_sub_time(time#0s, time#106751d23h47m16s854.775807ms), tiny);
+		// Act/Assert
+	EXPECT_EQ_STRING('T#-106751d23h47m16s854.775808ms', time_to_literal(minimum));
+
+	// Fact: A negative duration of a day or more keeps all its days.
+		// Arrange/Act/Assert
+	EXPECT_EQ_STRING('T#-1d', time_to_literal(jiec_sub_time(time#0s, time#1d)));
+	EXPECT_EQ_STRING('T#-1d0.000001ms', time_to_literal(jiec_sub_time(jiec_sub_time(time#0s, time#1d), tiny)));
+	EXPECT_EQ_STRING('T#-2d3h', time_to_literal(jiec_sub_time(time#0s, time#2d3h)));
+	EXPECT_EQ_STRING('T#-23h59m59s999.999999ms', time_to_literal(jiec_add_time(jiec_sub_time(time#0s, time#1d), tiny)));
+END_TEST_S
+
 TEST_S(test_jiec_time_quotient)
 	// Fact: jiec_time_quotient counts the whole units.
 		// Arrange/Act/Assert
@@ -134,4 +157,16 @@ TEST_S(test_jiec_time_quotient)
 		// Arrange/Act/Assert
 	EXPECT_TRUE(time#5s = jiec_time_remainder(time#5s, time#0s));
 	EXPECT_TRUE(time#5s = jiec_time_remainder(time#5s, jiec_sub_time(time#0s, time#1s)));
+END_TEST_S
+
+TEST_S(test_jiec_time_remainder_ns)
+	var
+		tiny: time;
+	end
+	// Fact: jiec_time_remainder takes a day apart in nanoseconds in a few steps (more units than a DINT can count).
+		// Arrange
+	tiny := time#0.000001ms;
+		// Act/Assert
+	EXPECT_TRUE(time#0s = jiec_time_remainder(time#1d, tiny));
+	EXPECT_TRUE(tiny = jiec_time_remainder(jiec_sub_time(time#1d, tiny), time#0.000002ms));
 END_TEST_S

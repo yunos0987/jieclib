@@ -1,0 +1,1606 @@
+(*
+ * $ cd <JiecLib Project Root>
+ * $ jiecc ./test/bytes/test_pack.iec -I. -I./src -I./vendor/jiecunit -D_TEST_ -o ./test/bytes/test_pack.xml -t omron
+ *)
+{#include <jiecunit.iec>}
+{#include <bytes/pack.iec>}
+
+{#ifdef _TEST_}
+DEFINE_CONFIGURATION(
+	_JIEC_TESTNAMES_LIST_(
+		test_Bytes_getWord,
+		test_Bytes_getDword,
+		test_Bytes_getLword,
+		test_Bytes_getInt,
+		test_Bytes_getUint,
+		test_Bytes_getDint,
+		test_Bytes_getUdint,
+		test_Bytes_getLint,
+		test_Bytes_getUlint,
+		test_Bytes_getReal,
+		test_Bytes_getLreal,
+		test_Bytes_putWord,
+		test_Bytes_putDword,
+		test_Bytes_putLword,
+		test_Bytes_putInt,
+		test_Bytes_putUint,
+		test_Bytes_putDint,
+		test_Bytes_putUdint,
+		test_Bytes_putLint,
+		test_Bytes_putUlint,
+		test_Bytes_putReal,
+		test_Bytes_putLreal
+	)
+)
+{#endif}
+
+// The expected bytes and values were computed with Python struct.pack and
+// struct.unpack (for example struct.pack('>i', -2147483648)). REAL values
+// are written as LREAL literals that equal the REAL exactly, and compared
+// after real_to_lreal, which is exact.
+
+TEST_S(test_Bytes_getWord)
+	var
+		dat: array[0..3] of byte := [byte#16#11, byte#16#22, byte#16#99, byte#16#AA];
+		dat_one: array[1..2] of byte := [byte#16#FE, byte#16#DC];
+		value: word;
+		ok: bool;
+	end
+	// Fact: Big-endian reads the most significant byte first.
+		// Arrange (dat starts with 11 22)
+		// Act
+	value := Bytes_getWord(dat:=dat, offset:=0, big_endian:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_WORD(word#16#1122, value);
+
+	// Fact: The default offset is 0 and the default order is big-endian.
+		// Act
+	value := Bytes_getWord(dat:=dat);
+		// Assert
+	EXPECT_EQ_WORD(word#16#1122, value);
+
+	// Fact: Little-endian reads the least significant byte first.
+		// Act
+	value := Bytes_getWord(dat:=dat, offset:=0, big_endian:=false, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_WORD(word#16#2211, value);
+
+	// Fact: The last offset at which the value fits (the end of dat) is read.
+		// Act
+	value := Bytes_getWord(dat:=dat, offset:=2, big_endian:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_WORD(word#16#99AA, value);
+
+	// Fact: The offset counts from the lower bound of dat (array[1..2]).
+		// Act
+	value := Bytes_getWord(dat:=dat_one, offset:=0, big_endian:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_WORD(word#16#FEDC, value);
+	value := Bytes_getWord(dat:=dat_one, offset:=0, big_endian:=false, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_WORD(word#16#DCFE, value);
+
+	// Fact: A negative offset, or an offset at which the value runs past the end, is an error.
+		// Act/Assert
+	value := Bytes_getWord(dat:=dat, offset:=-1, big_endian:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+	value := Bytes_getWord(dat:=dat, offset:=3, big_endian:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+	value := Bytes_getWord(dat:=dat_one, offset:=1, big_endian:=false, eno=>ok);
+	EXPECT_FALSE(ok);
+	value := Bytes_getWord(dat:=dat, offset:=2147483647, big_endian:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+END_TEST_S
+
+TEST_S(test_Bytes_getDword)
+	var
+		dat: array[0..5] of byte := [byte#16#11, byte#16#22, byte#16#33, byte#16#44, byte#16#99, byte#16#AA];
+		dat_one: array[1..4] of byte := [byte#16#FE, byte#16#DC, byte#16#BA, byte#16#98];
+		value: dword;
+		ok: bool;
+	end
+	// Fact: Big-endian reads the most significant byte first.
+		// Arrange (dat starts with 11 22 33 44)
+		// Act
+	value := Bytes_getDword(dat:=dat, offset:=0, big_endian:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DWORD(dword#16#11223344, value);
+
+	// Fact: The default offset is 0 and the default order is big-endian.
+		// Act
+	value := Bytes_getDword(dat:=dat);
+		// Assert
+	EXPECT_EQ_DWORD(dword#16#11223344, value);
+
+	// Fact: Little-endian reads the least significant byte first.
+		// Act
+	value := Bytes_getDword(dat:=dat, offset:=0, big_endian:=false, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DWORD(dword#16#44332211, value);
+
+	// Fact: The last offset at which the value fits (the end of dat) is read.
+		// Act
+	value := Bytes_getDword(dat:=dat, offset:=2, big_endian:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DWORD(dword#16#334499AA, value);
+
+	// Fact: The offset counts from the lower bound of dat (array[1..4]).
+		// Act
+	value := Bytes_getDword(dat:=dat_one, offset:=0, big_endian:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DWORD(dword#16#FEDCBA98, value);
+	value := Bytes_getDword(dat:=dat_one, offset:=0, big_endian:=false, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DWORD(dword#16#98BADCFE, value);
+
+	// Fact: A negative offset, or an offset at which the value runs past the end, is an error.
+		// Act/Assert
+	value := Bytes_getDword(dat:=dat, offset:=-1, big_endian:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+	value := Bytes_getDword(dat:=dat, offset:=3, big_endian:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+	value := Bytes_getDword(dat:=dat_one, offset:=1, big_endian:=false, eno=>ok);
+	EXPECT_FALSE(ok);
+	value := Bytes_getDword(dat:=dat, offset:=2147483647, big_endian:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+END_TEST_S
+
+TEST_S(test_Bytes_getLword)
+	var
+		dat: array[0..9] of byte := [byte#16#11, byte#16#22, byte#16#33, byte#16#44, byte#16#55, byte#16#66, byte#16#77, byte#16#88, byte#16#99, byte#16#AA];
+		dat_one: array[1..8] of byte := [byte#16#FE, byte#16#DC, byte#16#BA, byte#16#98, byte#16#76, byte#16#54, byte#16#32, byte#16#10];
+		value: lword;
+		ok: bool;
+	end
+	// Fact: Big-endian reads the most significant byte first.
+		// Arrange (dat starts with 11 22 33 44 55 66 77 88)
+		// Act
+	value := Bytes_getLword(dat:=dat, offset:=0, big_endian:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LWORD(lword#16#1122334455667788, value);
+
+	// Fact: The default offset is 0 and the default order is big-endian.
+		// Act
+	value := Bytes_getLword(dat:=dat);
+		// Assert
+	EXPECT_EQ_LWORD(lword#16#1122334455667788, value);
+
+	// Fact: Little-endian reads the least significant byte first.
+		// Act
+	value := Bytes_getLword(dat:=dat, offset:=0, big_endian:=false, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LWORD(lword#16#8877665544332211, value);
+
+	// Fact: The last offset at which the value fits (the end of dat) is read.
+		// Act
+	value := Bytes_getLword(dat:=dat, offset:=2, big_endian:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LWORD(lword#16#33445566778899AA, value);
+
+	// Fact: The offset counts from the lower bound of dat (array[1..8]).
+		// Act
+	value := Bytes_getLword(dat:=dat_one, offset:=0, big_endian:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LWORD(lword#16#FEDCBA9876543210, value);
+	value := Bytes_getLword(dat:=dat_one, offset:=0, big_endian:=false, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LWORD(lword#16#1032547698BADCFE, value);
+
+	// Fact: A negative offset, or an offset at which the value runs past the end, is an error.
+		// Act/Assert
+	value := Bytes_getLword(dat:=dat, offset:=-1, big_endian:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+	value := Bytes_getLword(dat:=dat, offset:=3, big_endian:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+	value := Bytes_getLword(dat:=dat_one, offset:=1, big_endian:=false, eno=>ok);
+	EXPECT_FALSE(ok);
+	value := Bytes_getLword(dat:=dat, offset:=2147483647, big_endian:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+END_TEST_S
+
+TEST_S(test_Bytes_getInt)
+	var
+		dat: array[0..3] of byte := [byte#16#11, byte#16#22, byte#16#99, byte#16#AA];
+		dat_one: array[1..2] of byte := [byte#16#FE, byte#16#DC];
+		dat_minus_one: array[0..1] of byte := [byte#16#FF, byte#16#FF];
+		dat_min: array[0..1] of byte := [byte#16#80, byte#16#00];
+		value: int;
+		ok: bool;
+	end
+	// Fact: Big-endian reads the most significant byte first.
+		// Arrange (dat starts with 11 22)
+		// Act
+	value := Bytes_getInt(dat:=dat, offset:=0, big_endian:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_INT(int#4386, value);
+
+	// Fact: The default offset is 0 and the default order is big-endian.
+		// Act
+	value := Bytes_getInt(dat:=dat);
+		// Assert
+	EXPECT_EQ_INT(int#4386, value);
+
+	// Fact: Little-endian reads the least significant byte first.
+		// Act
+	value := Bytes_getInt(dat:=dat, offset:=0, big_endian:=false, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_INT(int#8721, value);
+
+	// Fact: The last offset at which the value fits (the end of dat) is read.
+		// Act
+	value := Bytes_getInt(dat:=dat, offset:=2, big_endian:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_INT(int#-26198, value);
+
+	// Fact: The offset counts from the lower bound of dat (array[1..2]).
+		// Act
+	value := Bytes_getInt(dat:=dat_one, offset:=0, big_endian:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_INT(int#-292, value);
+	value := Bytes_getInt(dat:=dat_one, offset:=0, big_endian:=false, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_INT(int#-8962, value);
+
+	// Fact: All bytes 16#FF give -1, and 16#80 followed by zeros gives the smallest value.
+		// Act/Assert
+	value := Bytes_getInt(dat:=dat_minus_one, offset:=0, big_endian:=true, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_INT(int#-1, value);
+	value := Bytes_getInt(dat:=dat_min, offset:=0, big_endian:=true, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_INT((int#-32767 - int#1), value);
+	value := Bytes_getInt(dat:=dat_min, offset:=0, big_endian:=false, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_INT(int#128, value);
+
+	// Fact: A negative offset, or an offset at which the value runs past the end, is an error.
+		// Act/Assert
+	value := Bytes_getInt(dat:=dat, offset:=-1, big_endian:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+	value := Bytes_getInt(dat:=dat, offset:=3, big_endian:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+	value := Bytes_getInt(dat:=dat_one, offset:=1, big_endian:=false, eno=>ok);
+	EXPECT_FALSE(ok);
+	value := Bytes_getInt(dat:=dat, offset:=2147483647, big_endian:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+END_TEST_S
+
+TEST_S(test_Bytes_getUint)
+	var
+		dat: array[0..3] of byte := [byte#16#11, byte#16#22, byte#16#99, byte#16#AA];
+		dat_one: array[1..2] of byte := [byte#16#FE, byte#16#DC];
+		value: uint;
+		ok: bool;
+	end
+	// Fact: Big-endian reads the most significant byte first.
+		// Arrange (dat starts with 11 22)
+		// Act
+	value := Bytes_getUint(dat:=dat, offset:=0, big_endian:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_UINT(uint#4386, value);
+
+	// Fact: The default offset is 0 and the default order is big-endian.
+		// Act
+	value := Bytes_getUint(dat:=dat);
+		// Assert
+	EXPECT_EQ_UINT(uint#4386, value);
+
+	// Fact: Little-endian reads the least significant byte first.
+		// Act
+	value := Bytes_getUint(dat:=dat, offset:=0, big_endian:=false, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_UINT(uint#8721, value);
+
+	// Fact: The last offset at which the value fits (the end of dat) is read.
+		// Act
+	value := Bytes_getUint(dat:=dat, offset:=2, big_endian:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_UINT(uint#39338, value);
+
+	// Fact: The offset counts from the lower bound of dat (array[1..2]).
+		// Act
+	value := Bytes_getUint(dat:=dat_one, offset:=0, big_endian:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_UINT(uint#65244, value);
+	value := Bytes_getUint(dat:=dat_one, offset:=0, big_endian:=false, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_UINT(uint#56574, value);
+
+	// Fact: A negative offset, or an offset at which the value runs past the end, is an error.
+		// Act/Assert
+	value := Bytes_getUint(dat:=dat, offset:=-1, big_endian:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+	value := Bytes_getUint(dat:=dat, offset:=3, big_endian:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+	value := Bytes_getUint(dat:=dat_one, offset:=1, big_endian:=false, eno=>ok);
+	EXPECT_FALSE(ok);
+	value := Bytes_getUint(dat:=dat, offset:=2147483647, big_endian:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+END_TEST_S
+
+TEST_S(test_Bytes_getDint)
+	var
+		dat: array[0..5] of byte := [byte#16#11, byte#16#22, byte#16#33, byte#16#44, byte#16#99, byte#16#AA];
+		dat_one: array[1..4] of byte := [byte#16#FE, byte#16#DC, byte#16#BA, byte#16#98];
+		dat_minus_one: array[0..3] of byte := [byte#16#FF, byte#16#FF, byte#16#FF, byte#16#FF];
+		dat_min: array[0..3] of byte := [byte#16#80, byte#16#00, byte#16#00, byte#16#00];
+		value: dint;
+		ok: bool;
+	end
+	// Fact: Big-endian reads the most significant byte first.
+		// Arrange (dat starts with 11 22 33 44)
+		// Act
+	value := Bytes_getDint(dat:=dat, offset:=0, big_endian:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(dint#287454020, value);
+
+	// Fact: The default offset is 0 and the default order is big-endian.
+		// Act
+	value := Bytes_getDint(dat:=dat);
+		// Assert
+	EXPECT_EQ_DINT(dint#287454020, value);
+
+	// Fact: Little-endian reads the least significant byte first.
+		// Act
+	value := Bytes_getDint(dat:=dat, offset:=0, big_endian:=false, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(dint#1144201745, value);
+
+	// Fact: The last offset at which the value fits (the end of dat) is read.
+		// Act
+	value := Bytes_getDint(dat:=dat, offset:=2, big_endian:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(dint#860133802, value);
+
+	// Fact: The offset counts from the lower bound of dat (array[1..4]).
+		// Act
+	value := Bytes_getDint(dat:=dat_one, offset:=0, big_endian:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(dint#-19088744, value);
+	value := Bytes_getDint(dat:=dat_one, offset:=0, big_endian:=false, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(dint#-1732584194, value);
+
+	// Fact: All bytes 16#FF give -1, and 16#80 followed by zeros gives the smallest value.
+		// Act/Assert
+	value := Bytes_getDint(dat:=dat_minus_one, offset:=0, big_endian:=true, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(dint#-1, value);
+	value := Bytes_getDint(dat:=dat_min, offset:=0, big_endian:=true, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT((dint#-2147483647 - dint#1), value);
+	value := Bytes_getDint(dat:=dat_min, offset:=0, big_endian:=false, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(dint#128, value);
+
+	// Fact: A negative offset, or an offset at which the value runs past the end, is an error.
+		// Act/Assert
+	value := Bytes_getDint(dat:=dat, offset:=-1, big_endian:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+	value := Bytes_getDint(dat:=dat, offset:=3, big_endian:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+	value := Bytes_getDint(dat:=dat_one, offset:=1, big_endian:=false, eno=>ok);
+	EXPECT_FALSE(ok);
+	value := Bytes_getDint(dat:=dat, offset:=2147483647, big_endian:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+END_TEST_S
+
+TEST_S(test_Bytes_getUdint)
+	var
+		dat: array[0..5] of byte := [byte#16#11, byte#16#22, byte#16#33, byte#16#44, byte#16#99, byte#16#AA];
+		dat_one: array[1..4] of byte := [byte#16#FE, byte#16#DC, byte#16#BA, byte#16#98];
+		value: udint;
+		ok: bool;
+	end
+	// Fact: Big-endian reads the most significant byte first.
+		// Arrange (dat starts with 11 22 33 44)
+		// Act
+	value := Bytes_getUdint(dat:=dat, offset:=0, big_endian:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_UDINT(udint#287454020, value);
+
+	// Fact: The default offset is 0 and the default order is big-endian.
+		// Act
+	value := Bytes_getUdint(dat:=dat);
+		// Assert
+	EXPECT_EQ_UDINT(udint#287454020, value);
+
+	// Fact: Little-endian reads the least significant byte first.
+		// Act
+	value := Bytes_getUdint(dat:=dat, offset:=0, big_endian:=false, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_UDINT(udint#1144201745, value);
+
+	// Fact: The last offset at which the value fits (the end of dat) is read.
+		// Act
+	value := Bytes_getUdint(dat:=dat, offset:=2, big_endian:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_UDINT(udint#860133802, value);
+
+	// Fact: The offset counts from the lower bound of dat (array[1..4]).
+		// Act
+	value := Bytes_getUdint(dat:=dat_one, offset:=0, big_endian:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_UDINT(udint#4275878552, value);
+	value := Bytes_getUdint(dat:=dat_one, offset:=0, big_endian:=false, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_UDINT(udint#2562383102, value);
+
+	// Fact: A negative offset, or an offset at which the value runs past the end, is an error.
+		// Act/Assert
+	value := Bytes_getUdint(dat:=dat, offset:=-1, big_endian:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+	value := Bytes_getUdint(dat:=dat, offset:=3, big_endian:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+	value := Bytes_getUdint(dat:=dat_one, offset:=1, big_endian:=false, eno=>ok);
+	EXPECT_FALSE(ok);
+	value := Bytes_getUdint(dat:=dat, offset:=2147483647, big_endian:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+END_TEST_S
+
+TEST_S(test_Bytes_getLint)
+	var
+		dat: array[0..9] of byte := [byte#16#11, byte#16#22, byte#16#33, byte#16#44, byte#16#55, byte#16#66, byte#16#77, byte#16#88, byte#16#99, byte#16#AA];
+		dat_one: array[1..8] of byte := [byte#16#FE, byte#16#DC, byte#16#BA, byte#16#98, byte#16#76, byte#16#54, byte#16#32, byte#16#10];
+		dat_minus_one: array[0..7] of byte := [byte#16#FF, byte#16#FF, byte#16#FF, byte#16#FF, byte#16#FF, byte#16#FF, byte#16#FF, byte#16#FF];
+		dat_min: array[0..7] of byte := [byte#16#80, byte#16#00, byte#16#00, byte#16#00, byte#16#00, byte#16#00, byte#16#00, byte#16#00];
+		value: lint;
+		ok: bool;
+	end
+	// Fact: Big-endian reads the most significant byte first.
+		// Arrange (dat starts with 11 22 33 44 55 66 77 88)
+		// Act
+	value := Bytes_getLint(dat:=dat, offset:=0, big_endian:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LINT(lint#1234605616436508552, value);
+
+	// Fact: The default offset is 0 and the default order is big-endian.
+		// Act
+	value := Bytes_getLint(dat:=dat);
+		// Assert
+	EXPECT_EQ_LINT(lint#1234605616436508552, value);
+
+	// Fact: Little-endian reads the least significant byte first.
+		// Act
+	value := Bytes_getLint(dat:=dat, offset:=0, big_endian:=false, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LINT(lint#-8613303245920329199, value);
+
+	// Fact: The last offset at which the value fits (the end of dat) is read.
+		// Act
+	value := Bytes_getLint(dat:=dat, offset:=2, big_endian:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LINT(lint#3694171492931115434, value);
+
+	// Fact: The offset counts from the lower bound of dat (array[1..8]).
+		// Act
+	value := Bytes_getLint(dat:=dat_one, offset:=0, big_endian:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LINT(lint#-81985529216486896, value);
+	value := Bytes_getLint(dat:=dat_one, offset:=0, big_endian:=false, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LINT(lint#1167088121787636990, value);
+
+	// Fact: All bytes 16#FF give -1, and 16#80 followed by zeros gives the smallest value.
+		// Act/Assert
+	value := Bytes_getLint(dat:=dat_minus_one, offset:=0, big_endian:=true, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LINT(lint#-1, value);
+	value := Bytes_getLint(dat:=dat_min, offset:=0, big_endian:=true, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LINT((lint#-9223372036854775807 - lint#1), value);
+	value := Bytes_getLint(dat:=dat_min, offset:=0, big_endian:=false, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LINT(lint#128, value);
+
+	// Fact: A negative offset, or an offset at which the value runs past the end, is an error.
+		// Act/Assert
+	value := Bytes_getLint(dat:=dat, offset:=-1, big_endian:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+	value := Bytes_getLint(dat:=dat, offset:=3, big_endian:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+	value := Bytes_getLint(dat:=dat_one, offset:=1, big_endian:=false, eno=>ok);
+	EXPECT_FALSE(ok);
+	value := Bytes_getLint(dat:=dat, offset:=2147483647, big_endian:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+END_TEST_S
+
+TEST_S(test_Bytes_getUlint)
+	var
+		dat: array[0..9] of byte := [byte#16#11, byte#16#22, byte#16#33, byte#16#44, byte#16#55, byte#16#66, byte#16#77, byte#16#88, byte#16#99, byte#16#AA];
+		dat_one: array[1..8] of byte := [byte#16#FE, byte#16#DC, byte#16#BA, byte#16#98, byte#16#76, byte#16#54, byte#16#32, byte#16#10];
+		value: ulint;
+		ok: bool;
+	end
+	// Fact: Big-endian reads the most significant byte first.
+		// Arrange (dat starts with 11 22 33 44 55 66 77 88)
+		// Act
+	value := Bytes_getUlint(dat:=dat, offset:=0, big_endian:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_ULINT(ulint#1234605616436508552, value);
+
+	// Fact: The default offset is 0 and the default order is big-endian.
+		// Act
+	value := Bytes_getUlint(dat:=dat);
+		// Assert
+	EXPECT_EQ_ULINT(ulint#1234605616436508552, value);
+
+	// Fact: Little-endian reads the least significant byte first.
+		// Act
+	value := Bytes_getUlint(dat:=dat, offset:=0, big_endian:=false, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_ULINT(ulint#9833440827789222417, value);
+
+	// Fact: The last offset at which the value fits (the end of dat) is read.
+		// Act
+	value := Bytes_getUlint(dat:=dat, offset:=2, big_endian:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_ULINT(ulint#3694171492931115434, value);
+
+	// Fact: The offset counts from the lower bound of dat (array[1..8]).
+		// Act
+	value := Bytes_getUlint(dat:=dat_one, offset:=0, big_endian:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_ULINT(ulint#18364758544493064720, value);
+	value := Bytes_getUlint(dat:=dat_one, offset:=0, big_endian:=false, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_ULINT(ulint#1167088121787636990, value);
+
+	// Fact: A negative offset, or an offset at which the value runs past the end, is an error.
+		// Act/Assert
+	value := Bytes_getUlint(dat:=dat, offset:=-1, big_endian:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+	value := Bytes_getUlint(dat:=dat, offset:=3, big_endian:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+	value := Bytes_getUlint(dat:=dat_one, offset:=1, big_endian:=false, eno=>ok);
+	EXPECT_FALSE(ok);
+	value := Bytes_getUlint(dat:=dat, offset:=2147483647, big_endian:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+END_TEST_S
+
+TEST_S(test_Bytes_getReal)
+	var
+		dat: array[0..5] of byte := [byte#16#42, byte#16#F6, byte#16#E9, byte#16#79, byte#16#99, byte#16#AA];
+		dat_one: array[1..4] of byte := [byte#16#C2, byte#16#F6, byte#16#80, byte#16#00];
+		dat_special0: array[0..3] of byte := [byte#16#7F, byte#16#80, byte#16#00, byte#16#00];
+		dat_special1: array[0..3] of byte := [byte#16#FF, byte#16#80, byte#16#00, byte#16#00];
+		dat_special2: array[0..3] of byte := [byte#16#7F, byte#16#C0, byte#16#00, byte#16#00];
+		dat_special3: array[0..3] of byte := [byte#16#7F, byte#16#80, byte#16#00, byte#16#01];
+		value: real;
+		ok: bool;
+	end
+	// Fact: Big-endian reads the most significant byte first.
+		// Arrange (dat starts with 42 F6 E9 79)
+		// Act
+	value := Bytes_getReal(dat:=dat, offset:=0, big_endian:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LREAL(123.45600128173828, real_to_lreal(value));
+
+	// Fact: The default offset is 0 and the default order is big-endian.
+		// Act
+	value := Bytes_getReal(dat:=dat);
+		// Assert
+	EXPECT_EQ_LREAL(123.45600128173828, real_to_lreal(value));
+
+	// Fact: Little-endian reads the least significant byte first.
+		// Act
+	value := Bytes_getReal(dat:=dat, offset:=0, big_endian:=false, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LREAL(1.5184998373247989e35, real_to_lreal(value));
+
+	// Fact: The last offset at which the value fits (the end of dat) is read.
+		// Act
+	value := Bytes_getReal(dat:=dat, offset:=2, big_endian:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LREAL(-1.885926169390089e25, real_to_lreal(value));
+
+	// Fact: The offset counts from the lower bound of dat (array[1..4]).
+		// Act
+	value := Bytes_getReal(dat:=dat_one, offset:=0, big_endian:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LREAL(-123.25, real_to_lreal(value));
+	value := Bytes_getReal(dat:=dat_one, offset:=0, big_endian:=false, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LREAL(1.1843463532214274e-38, real_to_lreal(value));
+
+	// Fact: A negative offset, or an offset at which the value runs past the end, is an error.
+		// Act/Assert
+	value := Bytes_getReal(dat:=dat, offset:=-1, big_endian:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+	value := Bytes_getReal(dat:=dat, offset:=3, big_endian:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+	value := Bytes_getReal(dat:=dat_one, offset:=1, big_endian:=false, eno=>ok);
+	EXPECT_FALSE(ok);
+	value := Bytes_getReal(dat:=dat, offset:=2147483647, big_endian:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+
+	// Fact: An infinity or a NaN (the exponent bits are all 1) is an error.
+		// Act/Assert
+	value := Bytes_getReal(dat:=dat_special0, offset:=0, big_endian:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+	value := Bytes_getReal(dat:=dat_special1, offset:=0, big_endian:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+	value := Bytes_getReal(dat:=dat_special2, offset:=0, big_endian:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+	value := Bytes_getReal(dat:=dat_special3, offset:=0, big_endian:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+END_TEST_S
+
+TEST_S(test_Bytes_getLreal)
+	var
+		dat: array[0..9] of byte := [byte#16#40, byte#16#5E, byte#16#DD, byte#16#2F, byte#16#1A, byte#16#9F, byte#16#BE, byte#16#77, byte#16#99, byte#16#AA];
+		dat_one: array[1..8] of byte := [byte#16#BF, byte#16#B9, byte#16#99, byte#16#99, byte#16#99, byte#16#99, byte#16#99, byte#16#9A];
+		dat_special0: array[0..7] of byte := [byte#16#7F, byte#16#F0, byte#16#00, byte#16#00, byte#16#00, byte#16#00, byte#16#00, byte#16#00];
+		dat_special1: array[0..7] of byte := [byte#16#FF, byte#16#F0, byte#16#00, byte#16#00, byte#16#00, byte#16#00, byte#16#00, byte#16#00];
+		dat_special2: array[0..7] of byte := [byte#16#7F, byte#16#F8, byte#16#00, byte#16#00, byte#16#00, byte#16#00, byte#16#00, byte#16#00];
+		dat_special3: array[0..7] of byte := [byte#16#7F, byte#16#F0, byte#16#00, byte#16#00, byte#16#00, byte#16#00, byte#16#00, byte#16#01];
+		value: lreal;
+		ok: bool;
+	end
+	// Fact: Big-endian reads the most significant byte first.
+		// Arrange (dat starts with 40 5E DD 2F 1A 9F BE 77)
+		// Act
+	value := Bytes_getLreal(dat:=dat, offset:=0, big_endian:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LREAL(123.456, value);
+
+	// Fact: The default offset is 0 and the default order is big-endian.
+		// Act
+	value := Bytes_getLreal(dat:=dat);
+		// Assert
+	EXPECT_EQ_LREAL(123.456, value);
+
+	// Fact: Little-endian reads the least significant byte first.
+		// Act
+	value := Bytes_getLreal(dat:=dat, offset:=0, big_endian:=false, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LREAL(6.319206039931876e268, value);
+
+	// Fact: The last offset at which the value fits (the end of dat) is read.
+		// Act
+	value := Bytes_getLreal(dat:=dat, offset:=2, big_endian:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LREAL(-7.4080556419084095e140, value);
+
+	// Fact: The offset counts from the lower bound of dat (array[1..8]).
+		// Act
+	value := Bytes_getLreal(dat:=dat_one, offset:=0, big_endian:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LREAL(-0.1, value);
+	value := Bytes_getLreal(dat:=dat_one, offset:=0, big_endian:=false, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LREAL(-1.5423487136676073e-180, value);
+
+	// Fact: A negative offset, or an offset at which the value runs past the end, is an error.
+		// Act/Assert
+	value := Bytes_getLreal(dat:=dat, offset:=-1, big_endian:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+	value := Bytes_getLreal(dat:=dat, offset:=3, big_endian:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+	value := Bytes_getLreal(dat:=dat_one, offset:=1, big_endian:=false, eno=>ok);
+	EXPECT_FALSE(ok);
+	value := Bytes_getLreal(dat:=dat, offset:=2147483647, big_endian:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+
+	// Fact: An infinity or a NaN (the exponent bits are all 1) is an error.
+		// Act/Assert
+	value := Bytes_getLreal(dat:=dat_special0, offset:=0, big_endian:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+	value := Bytes_getLreal(dat:=dat_special1, offset:=0, big_endian:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+	value := Bytes_getLreal(dat:=dat_special2, offset:=0, big_endian:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+	value := Bytes_getLreal(dat:=dat_special3, offset:=0, big_endian:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+END_TEST_S
+
+TEST_S(test_Bytes_putWord)
+	var
+		dat_be: array[0..3] of byte;
+		dat_le: array[0..3] of byte;
+		expected_be: array[0..3] of byte := [byte#16#11, byte#16#22, byte#16#00, byte#16#00];
+		expected_le: array[0..3] of byte := [byte#16#22, byte#16#11, byte#16#00, byte#16#00];
+		packed: array[0..3] of byte;
+		expected_packed: array[0..3] of byte := [byte#16#11, byte#16#22, byte#16#DC, byte#16#FE];
+		dat_one: array[1..2] of byte;
+		guard: array[0..2] of byte := [byte#16#5A, byte#16#5A, byte#16#5A];
+		expected_guard: array[0..2] of byte := [byte#16#5A, byte#16#5A, byte#16#5A];
+		next_offset: dint;
+		ok: bool;
+	end
+	// Fact: Big-endian writes the most significant byte first and returns offset + 2.
+		// Act
+	next_offset := Bytes_putWord(dat:=dat_be, offset:=0, value:=word#16#1122, big_endian:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(2, next_offset);
+	EXPECT_EQ_ARRAY_BYTE(expected_be, dat_be, 4);
+
+	// Fact: Little-endian writes the least significant byte first.
+		// Act
+	next_offset := Bytes_putWord(dat:=dat_le, offset:=0, value:=word#16#1122, big_endian:=false, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(2, next_offset);
+	EXPECT_EQ_ARRAY_BYTE(expected_le, dat_le, 4);
+
+	// Fact: The return value is the offset of the next value, and Bytes_getWord reads the values back.
+		// Act
+	next_offset := Bytes_putWord(dat:=packed, value:=word#16#1122);
+	next_offset := Bytes_putWord(dat:=packed, offset:=next_offset, value:=word#16#FEDC, big_endian:=false, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(4, next_offset);
+	EXPECT_EQ_ARRAY_BYTE(expected_packed, packed, 4);
+	EXPECT_EQ_WORD(word#16#1122, Bytes_getWord(dat:=packed, offset:=0, big_endian:=true));
+	EXPECT_EQ_WORD(word#16#FEDC, Bytes_getWord(dat:=packed, offset:=2, big_endian:=false));
+
+	// Fact: The offset counts from the lower bound of dat (array[1..2]).
+		// Act
+	next_offset := Bytes_putWord(dat:=dat_one, offset:=0, value:=word#16#1122, big_endian:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(2, next_offset);
+	EXPECT_EQ_BYTE(byte#16#11, dat_one[1]);
+	EXPECT_EQ_BYTE(byte#16#22, dat_one[2]);
+
+	// Fact: Writing at the last offset that fits succeeds.
+		// Act
+	next_offset := Bytes_putWord(dat:=dat_be, offset:=2, value:=word#16#1122, big_endian:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(4, next_offset);
+	EXPECT_EQ_BYTE(byte#16#11, dat_be[2]);
+	EXPECT_EQ_BYTE(byte#16#22, dat_be[3]);
+
+	// Fact: A negative offset, or an offset at which the value runs past the end, is an error and dat is not changed.
+		// Act/Assert
+	next_offset := Bytes_putWord(dat:=guard, offset:=-1, value:=word#16#1122, big_endian:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+	next_offset := Bytes_putWord(dat:=guard, offset:=2, value:=word#16#1122, big_endian:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+	next_offset := Bytes_putWord(dat:=guard, offset:=2147483647, value:=word#16#1122, big_endian:=false, eno=>ok);
+	EXPECT_FALSE(ok);
+	EXPECT_EQ_ARRAY_BYTE(expected_guard, guard, 3);
+END_TEST_S
+
+TEST_S(test_Bytes_putDword)
+	var
+		dat_be: array[0..5] of byte;
+		dat_le: array[0..5] of byte;
+		expected_be: array[0..5] of byte := [byte#16#11, byte#16#22, byte#16#33, byte#16#44, byte#16#00, byte#16#00];
+		expected_le: array[0..5] of byte := [byte#16#44, byte#16#33, byte#16#22, byte#16#11, byte#16#00, byte#16#00];
+		packed: array[0..7] of byte;
+		expected_packed: array[0..7] of byte := [byte#16#11, byte#16#22, byte#16#33, byte#16#44, byte#16#98, byte#16#BA, byte#16#DC, byte#16#FE];
+		dat_one: array[1..4] of byte;
+		guard: array[0..4] of byte := [byte#16#5A, byte#16#5A, byte#16#5A, byte#16#5A, byte#16#5A];
+		expected_guard: array[0..4] of byte := [byte#16#5A, byte#16#5A, byte#16#5A, byte#16#5A, byte#16#5A];
+		next_offset: dint;
+		ok: bool;
+	end
+	// Fact: Big-endian writes the most significant byte first and returns offset + 4.
+		// Act
+	next_offset := Bytes_putDword(dat:=dat_be, offset:=0, value:=dword#16#11223344, big_endian:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(4, next_offset);
+	EXPECT_EQ_ARRAY_BYTE(expected_be, dat_be, 6);
+
+	// Fact: Little-endian writes the least significant byte first.
+		// Act
+	next_offset := Bytes_putDword(dat:=dat_le, offset:=0, value:=dword#16#11223344, big_endian:=false, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(4, next_offset);
+	EXPECT_EQ_ARRAY_BYTE(expected_le, dat_le, 6);
+
+	// Fact: The return value is the offset of the next value, and Bytes_getDword reads the values back.
+		// Act
+	next_offset := Bytes_putDword(dat:=packed, value:=dword#16#11223344);
+	next_offset := Bytes_putDword(dat:=packed, offset:=next_offset, value:=dword#16#FEDCBA98, big_endian:=false, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(8, next_offset);
+	EXPECT_EQ_ARRAY_BYTE(expected_packed, packed, 8);
+	EXPECT_EQ_DWORD(dword#16#11223344, Bytes_getDword(dat:=packed, offset:=0, big_endian:=true));
+	EXPECT_EQ_DWORD(dword#16#FEDCBA98, Bytes_getDword(dat:=packed, offset:=4, big_endian:=false));
+
+	// Fact: The offset counts from the lower bound of dat (array[1..4]).
+		// Act
+	next_offset := Bytes_putDword(dat:=dat_one, offset:=0, value:=dword#16#11223344, big_endian:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(4, next_offset);
+	EXPECT_EQ_BYTE(byte#16#11, dat_one[1]);
+	EXPECT_EQ_BYTE(byte#16#22, dat_one[2]);
+	EXPECT_EQ_BYTE(byte#16#33, dat_one[3]);
+	EXPECT_EQ_BYTE(byte#16#44, dat_one[4]);
+
+	// Fact: Writing at the last offset that fits succeeds.
+		// Act
+	next_offset := Bytes_putDword(dat:=dat_be, offset:=2, value:=dword#16#11223344, big_endian:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(6, next_offset);
+	EXPECT_EQ_BYTE(byte#16#11, dat_be[2]);
+	EXPECT_EQ_BYTE(byte#16#22, dat_be[3]);
+	EXPECT_EQ_BYTE(byte#16#33, dat_be[4]);
+	EXPECT_EQ_BYTE(byte#16#44, dat_be[5]);
+
+	// Fact: A negative offset, or an offset at which the value runs past the end, is an error and dat is not changed.
+		// Act/Assert
+	next_offset := Bytes_putDword(dat:=guard, offset:=-1, value:=dword#16#11223344, big_endian:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+	next_offset := Bytes_putDword(dat:=guard, offset:=2, value:=dword#16#11223344, big_endian:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+	next_offset := Bytes_putDword(dat:=guard, offset:=2147483647, value:=dword#16#11223344, big_endian:=false, eno=>ok);
+	EXPECT_FALSE(ok);
+	EXPECT_EQ_ARRAY_BYTE(expected_guard, guard, 5);
+END_TEST_S
+
+TEST_S(test_Bytes_putLword)
+	var
+		dat_be: array[0..9] of byte;
+		dat_le: array[0..9] of byte;
+		expected_be: array[0..9] of byte := [byte#16#11, byte#16#22, byte#16#33, byte#16#44, byte#16#55, byte#16#66, byte#16#77, byte#16#88, byte#16#00, byte#16#00];
+		expected_le: array[0..9] of byte := [byte#16#88, byte#16#77, byte#16#66, byte#16#55, byte#16#44, byte#16#33, byte#16#22, byte#16#11, byte#16#00, byte#16#00];
+		packed: array[0..15] of byte;
+		expected_packed: array[0..15] of byte := [byte#16#11, byte#16#22, byte#16#33, byte#16#44, byte#16#55, byte#16#66, byte#16#77, byte#16#88, byte#16#10, byte#16#32, byte#16#54, byte#16#76, byte#16#98, byte#16#BA, byte#16#DC, byte#16#FE];
+		dat_one: array[1..8] of byte;
+		guard: array[0..8] of byte := [byte#16#5A, byte#16#5A, byte#16#5A, byte#16#5A, byte#16#5A, byte#16#5A, byte#16#5A, byte#16#5A, byte#16#5A];
+		expected_guard: array[0..8] of byte := [byte#16#5A, byte#16#5A, byte#16#5A, byte#16#5A, byte#16#5A, byte#16#5A, byte#16#5A, byte#16#5A, byte#16#5A];
+		next_offset: dint;
+		ok: bool;
+	end
+	// Fact: Big-endian writes the most significant byte first and returns offset + 8.
+		// Act
+	next_offset := Bytes_putLword(dat:=dat_be, offset:=0, value:=lword#16#1122334455667788, big_endian:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(8, next_offset);
+	EXPECT_EQ_ARRAY_BYTE(expected_be, dat_be, 10);
+
+	// Fact: Little-endian writes the least significant byte first.
+		// Act
+	next_offset := Bytes_putLword(dat:=dat_le, offset:=0, value:=lword#16#1122334455667788, big_endian:=false, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(8, next_offset);
+	EXPECT_EQ_ARRAY_BYTE(expected_le, dat_le, 10);
+
+	// Fact: The return value is the offset of the next value, and Bytes_getLword reads the values back.
+		// Act
+	next_offset := Bytes_putLword(dat:=packed, value:=lword#16#1122334455667788);
+	next_offset := Bytes_putLword(dat:=packed, offset:=next_offset, value:=lword#16#FEDCBA9876543210, big_endian:=false, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(16, next_offset);
+	EXPECT_EQ_ARRAY_BYTE(expected_packed, packed, 16);
+	EXPECT_EQ_LWORD(lword#16#1122334455667788, Bytes_getLword(dat:=packed, offset:=0, big_endian:=true));
+	EXPECT_EQ_LWORD(lword#16#FEDCBA9876543210, Bytes_getLword(dat:=packed, offset:=8, big_endian:=false));
+
+	// Fact: The offset counts from the lower bound of dat (array[1..8]).
+		// Act
+	next_offset := Bytes_putLword(dat:=dat_one, offset:=0, value:=lword#16#1122334455667788, big_endian:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(8, next_offset);
+	EXPECT_EQ_BYTE(byte#16#11, dat_one[1]);
+	EXPECT_EQ_BYTE(byte#16#22, dat_one[2]);
+	EXPECT_EQ_BYTE(byte#16#33, dat_one[3]);
+	EXPECT_EQ_BYTE(byte#16#44, dat_one[4]);
+	EXPECT_EQ_BYTE(byte#16#55, dat_one[5]);
+	EXPECT_EQ_BYTE(byte#16#66, dat_one[6]);
+	EXPECT_EQ_BYTE(byte#16#77, dat_one[7]);
+	EXPECT_EQ_BYTE(byte#16#88, dat_one[8]);
+
+	// Fact: Writing at the last offset that fits succeeds.
+		// Act
+	next_offset := Bytes_putLword(dat:=dat_be, offset:=2, value:=lword#16#1122334455667788, big_endian:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(10, next_offset);
+	EXPECT_EQ_BYTE(byte#16#11, dat_be[2]);
+	EXPECT_EQ_BYTE(byte#16#22, dat_be[3]);
+	EXPECT_EQ_BYTE(byte#16#33, dat_be[4]);
+	EXPECT_EQ_BYTE(byte#16#44, dat_be[5]);
+	EXPECT_EQ_BYTE(byte#16#55, dat_be[6]);
+	EXPECT_EQ_BYTE(byte#16#66, dat_be[7]);
+	EXPECT_EQ_BYTE(byte#16#77, dat_be[8]);
+	EXPECT_EQ_BYTE(byte#16#88, dat_be[9]);
+
+	// Fact: A negative offset, or an offset at which the value runs past the end, is an error and dat is not changed.
+		// Act/Assert
+	next_offset := Bytes_putLword(dat:=guard, offset:=-1, value:=lword#16#1122334455667788, big_endian:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+	next_offset := Bytes_putLword(dat:=guard, offset:=2, value:=lword#16#1122334455667788, big_endian:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+	next_offset := Bytes_putLword(dat:=guard, offset:=2147483647, value:=lword#16#1122334455667788, big_endian:=false, eno=>ok);
+	EXPECT_FALSE(ok);
+	EXPECT_EQ_ARRAY_BYTE(expected_guard, guard, 9);
+END_TEST_S
+
+TEST_S(test_Bytes_putInt)
+	var
+		dat_be: array[0..3] of byte;
+		dat_le: array[0..3] of byte;
+		expected_be: array[0..3] of byte := [byte#16#11, byte#16#22, byte#16#00, byte#16#00];
+		expected_le: array[0..3] of byte := [byte#16#22, byte#16#11, byte#16#00, byte#16#00];
+		packed: array[0..3] of byte;
+		expected_packed: array[0..3] of byte := [byte#16#11, byte#16#22, byte#16#DC, byte#16#FE];
+		dat_one: array[1..2] of byte;
+		guard: array[0..2] of byte := [byte#16#5A, byte#16#5A, byte#16#5A];
+		expected_guard: array[0..2] of byte := [byte#16#5A, byte#16#5A, byte#16#5A];
+		dat_signed: array[0..3] of byte;
+		expected_signed: array[0..3] of byte := [byte#16#FF, byte#16#FF, byte#16#80, byte#16#00];
+		next_offset: dint;
+		ok: bool;
+	end
+	// Fact: Big-endian writes the most significant byte first and returns offset + 2.
+		// Act
+	next_offset := Bytes_putInt(dat:=dat_be, offset:=0, value:=int#4386, big_endian:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(2, next_offset);
+	EXPECT_EQ_ARRAY_BYTE(expected_be, dat_be, 4);
+
+	// Fact: Little-endian writes the least significant byte first.
+		// Act
+	next_offset := Bytes_putInt(dat:=dat_le, offset:=0, value:=int#4386, big_endian:=false, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(2, next_offset);
+	EXPECT_EQ_ARRAY_BYTE(expected_le, dat_le, 4);
+
+	// Fact: The return value is the offset of the next value, and Bytes_getInt reads the values back.
+		// Act
+	next_offset := Bytes_putInt(dat:=packed, value:=int#4386);
+	next_offset := Bytes_putInt(dat:=packed, offset:=next_offset, value:=int#-292, big_endian:=false, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(4, next_offset);
+	EXPECT_EQ_ARRAY_BYTE(expected_packed, packed, 4);
+	EXPECT_EQ_INT(int#4386, Bytes_getInt(dat:=packed, offset:=0, big_endian:=true));
+	EXPECT_EQ_INT(int#-292, Bytes_getInt(dat:=packed, offset:=2, big_endian:=false));
+
+	// Fact: The offset counts from the lower bound of dat (array[1..2]).
+		// Act
+	next_offset := Bytes_putInt(dat:=dat_one, offset:=0, value:=int#4386, big_endian:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(2, next_offset);
+	EXPECT_EQ_BYTE(byte#16#11, dat_one[1]);
+	EXPECT_EQ_BYTE(byte#16#22, dat_one[2]);
+
+	// Fact: -1 is written as all bytes 16#FF, and the smallest value as 16#80 followed by zeros.
+		// Act
+	next_offset := Bytes_putInt(dat:=dat_signed, offset:=0, value:=int#-1, big_endian:=true, eno=>ok);
+	EXPECT_TRUE(ok);
+	next_offset := Bytes_putInt(dat:=dat_signed, offset:=next_offset, value:=(int#-32767 - int#1), big_endian:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_ARRAY_BYTE(expected_signed, dat_signed, 4);
+
+	// Fact: Writing at the last offset that fits succeeds.
+		// Act
+	next_offset := Bytes_putInt(dat:=dat_be, offset:=2, value:=int#4386, big_endian:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(4, next_offset);
+	EXPECT_EQ_BYTE(byte#16#11, dat_be[2]);
+	EXPECT_EQ_BYTE(byte#16#22, dat_be[3]);
+
+	// Fact: A negative offset, or an offset at which the value runs past the end, is an error and dat is not changed.
+		// Act/Assert
+	next_offset := Bytes_putInt(dat:=guard, offset:=-1, value:=int#4386, big_endian:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+	next_offset := Bytes_putInt(dat:=guard, offset:=2, value:=int#4386, big_endian:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+	next_offset := Bytes_putInt(dat:=guard, offset:=2147483647, value:=int#4386, big_endian:=false, eno=>ok);
+	EXPECT_FALSE(ok);
+	EXPECT_EQ_ARRAY_BYTE(expected_guard, guard, 3);
+END_TEST_S
+
+TEST_S(test_Bytes_putUint)
+	var
+		dat_be: array[0..3] of byte;
+		dat_le: array[0..3] of byte;
+		expected_be: array[0..3] of byte := [byte#16#11, byte#16#22, byte#16#00, byte#16#00];
+		expected_le: array[0..3] of byte := [byte#16#22, byte#16#11, byte#16#00, byte#16#00];
+		packed: array[0..3] of byte;
+		expected_packed: array[0..3] of byte := [byte#16#11, byte#16#22, byte#16#DC, byte#16#FE];
+		dat_one: array[1..2] of byte;
+		guard: array[0..2] of byte := [byte#16#5A, byte#16#5A, byte#16#5A];
+		expected_guard: array[0..2] of byte := [byte#16#5A, byte#16#5A, byte#16#5A];
+		next_offset: dint;
+		ok: bool;
+	end
+	// Fact: Big-endian writes the most significant byte first and returns offset + 2.
+		// Act
+	next_offset := Bytes_putUint(dat:=dat_be, offset:=0, value:=uint#4386, big_endian:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(2, next_offset);
+	EXPECT_EQ_ARRAY_BYTE(expected_be, dat_be, 4);
+
+	// Fact: Little-endian writes the least significant byte first.
+		// Act
+	next_offset := Bytes_putUint(dat:=dat_le, offset:=0, value:=uint#4386, big_endian:=false, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(2, next_offset);
+	EXPECT_EQ_ARRAY_BYTE(expected_le, dat_le, 4);
+
+	// Fact: The return value is the offset of the next value, and Bytes_getUint reads the values back.
+		// Act
+	next_offset := Bytes_putUint(dat:=packed, value:=uint#4386);
+	next_offset := Bytes_putUint(dat:=packed, offset:=next_offset, value:=uint#65244, big_endian:=false, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(4, next_offset);
+	EXPECT_EQ_ARRAY_BYTE(expected_packed, packed, 4);
+	EXPECT_EQ_UINT(uint#4386, Bytes_getUint(dat:=packed, offset:=0, big_endian:=true));
+	EXPECT_EQ_UINT(uint#65244, Bytes_getUint(dat:=packed, offset:=2, big_endian:=false));
+
+	// Fact: The offset counts from the lower bound of dat (array[1..2]).
+		// Act
+	next_offset := Bytes_putUint(dat:=dat_one, offset:=0, value:=uint#4386, big_endian:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(2, next_offset);
+	EXPECT_EQ_BYTE(byte#16#11, dat_one[1]);
+	EXPECT_EQ_BYTE(byte#16#22, dat_one[2]);
+
+	// Fact: Writing at the last offset that fits succeeds.
+		// Act
+	next_offset := Bytes_putUint(dat:=dat_be, offset:=2, value:=uint#4386, big_endian:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(4, next_offset);
+	EXPECT_EQ_BYTE(byte#16#11, dat_be[2]);
+	EXPECT_EQ_BYTE(byte#16#22, dat_be[3]);
+
+	// Fact: A negative offset, or an offset at which the value runs past the end, is an error and dat is not changed.
+		// Act/Assert
+	next_offset := Bytes_putUint(dat:=guard, offset:=-1, value:=uint#4386, big_endian:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+	next_offset := Bytes_putUint(dat:=guard, offset:=2, value:=uint#4386, big_endian:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+	next_offset := Bytes_putUint(dat:=guard, offset:=2147483647, value:=uint#4386, big_endian:=false, eno=>ok);
+	EXPECT_FALSE(ok);
+	EXPECT_EQ_ARRAY_BYTE(expected_guard, guard, 3);
+END_TEST_S
+
+TEST_S(test_Bytes_putDint)
+	var
+		dat_be: array[0..5] of byte;
+		dat_le: array[0..5] of byte;
+		expected_be: array[0..5] of byte := [byte#16#11, byte#16#22, byte#16#33, byte#16#44, byte#16#00, byte#16#00];
+		expected_le: array[0..5] of byte := [byte#16#44, byte#16#33, byte#16#22, byte#16#11, byte#16#00, byte#16#00];
+		packed: array[0..7] of byte;
+		expected_packed: array[0..7] of byte := [byte#16#11, byte#16#22, byte#16#33, byte#16#44, byte#16#98, byte#16#BA, byte#16#DC, byte#16#FE];
+		dat_one: array[1..4] of byte;
+		guard: array[0..4] of byte := [byte#16#5A, byte#16#5A, byte#16#5A, byte#16#5A, byte#16#5A];
+		expected_guard: array[0..4] of byte := [byte#16#5A, byte#16#5A, byte#16#5A, byte#16#5A, byte#16#5A];
+		dat_signed: array[0..7] of byte;
+		expected_signed: array[0..7] of byte := [byte#16#FF, byte#16#FF, byte#16#FF, byte#16#FF, byte#16#80, byte#16#00, byte#16#00, byte#16#00];
+		next_offset: dint;
+		ok: bool;
+	end
+	// Fact: Big-endian writes the most significant byte first and returns offset + 4.
+		// Act
+	next_offset := Bytes_putDint(dat:=dat_be, offset:=0, value:=dint#287454020, big_endian:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(4, next_offset);
+	EXPECT_EQ_ARRAY_BYTE(expected_be, dat_be, 6);
+
+	// Fact: Little-endian writes the least significant byte first.
+		// Act
+	next_offset := Bytes_putDint(dat:=dat_le, offset:=0, value:=dint#287454020, big_endian:=false, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(4, next_offset);
+	EXPECT_EQ_ARRAY_BYTE(expected_le, dat_le, 6);
+
+	// Fact: The return value is the offset of the next value, and Bytes_getDint reads the values back.
+		// Act
+	next_offset := Bytes_putDint(dat:=packed, value:=dint#287454020);
+	next_offset := Bytes_putDint(dat:=packed, offset:=next_offset, value:=dint#-19088744, big_endian:=false, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(8, next_offset);
+	EXPECT_EQ_ARRAY_BYTE(expected_packed, packed, 8);
+	EXPECT_EQ_DINT(dint#287454020, Bytes_getDint(dat:=packed, offset:=0, big_endian:=true));
+	EXPECT_EQ_DINT(dint#-19088744, Bytes_getDint(dat:=packed, offset:=4, big_endian:=false));
+
+	// Fact: The offset counts from the lower bound of dat (array[1..4]).
+		// Act
+	next_offset := Bytes_putDint(dat:=dat_one, offset:=0, value:=dint#287454020, big_endian:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(4, next_offset);
+	EXPECT_EQ_BYTE(byte#16#11, dat_one[1]);
+	EXPECT_EQ_BYTE(byte#16#22, dat_one[2]);
+	EXPECT_EQ_BYTE(byte#16#33, dat_one[3]);
+	EXPECT_EQ_BYTE(byte#16#44, dat_one[4]);
+
+	// Fact: -1 is written as all bytes 16#FF, and the smallest value as 16#80 followed by zeros.
+		// Act
+	next_offset := Bytes_putDint(dat:=dat_signed, offset:=0, value:=dint#-1, big_endian:=true, eno=>ok);
+	EXPECT_TRUE(ok);
+	next_offset := Bytes_putDint(dat:=dat_signed, offset:=next_offset, value:=(dint#-2147483647 - dint#1), big_endian:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_ARRAY_BYTE(expected_signed, dat_signed, 8);
+
+	// Fact: Writing at the last offset that fits succeeds.
+		// Act
+	next_offset := Bytes_putDint(dat:=dat_be, offset:=2, value:=dint#287454020, big_endian:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(6, next_offset);
+	EXPECT_EQ_BYTE(byte#16#11, dat_be[2]);
+	EXPECT_EQ_BYTE(byte#16#22, dat_be[3]);
+	EXPECT_EQ_BYTE(byte#16#33, dat_be[4]);
+	EXPECT_EQ_BYTE(byte#16#44, dat_be[5]);
+
+	// Fact: A negative offset, or an offset at which the value runs past the end, is an error and dat is not changed.
+		// Act/Assert
+	next_offset := Bytes_putDint(dat:=guard, offset:=-1, value:=dint#287454020, big_endian:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+	next_offset := Bytes_putDint(dat:=guard, offset:=2, value:=dint#287454020, big_endian:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+	next_offset := Bytes_putDint(dat:=guard, offset:=2147483647, value:=dint#287454020, big_endian:=false, eno=>ok);
+	EXPECT_FALSE(ok);
+	EXPECT_EQ_ARRAY_BYTE(expected_guard, guard, 5);
+END_TEST_S
+
+TEST_S(test_Bytes_putUdint)
+	var
+		dat_be: array[0..5] of byte;
+		dat_le: array[0..5] of byte;
+		expected_be: array[0..5] of byte := [byte#16#11, byte#16#22, byte#16#33, byte#16#44, byte#16#00, byte#16#00];
+		expected_le: array[0..5] of byte := [byte#16#44, byte#16#33, byte#16#22, byte#16#11, byte#16#00, byte#16#00];
+		packed: array[0..7] of byte;
+		expected_packed: array[0..7] of byte := [byte#16#11, byte#16#22, byte#16#33, byte#16#44, byte#16#98, byte#16#BA, byte#16#DC, byte#16#FE];
+		dat_one: array[1..4] of byte;
+		guard: array[0..4] of byte := [byte#16#5A, byte#16#5A, byte#16#5A, byte#16#5A, byte#16#5A];
+		expected_guard: array[0..4] of byte := [byte#16#5A, byte#16#5A, byte#16#5A, byte#16#5A, byte#16#5A];
+		next_offset: dint;
+		ok: bool;
+	end
+	// Fact: Big-endian writes the most significant byte first and returns offset + 4.
+		// Act
+	next_offset := Bytes_putUdint(dat:=dat_be, offset:=0, value:=udint#287454020, big_endian:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(4, next_offset);
+	EXPECT_EQ_ARRAY_BYTE(expected_be, dat_be, 6);
+
+	// Fact: Little-endian writes the least significant byte first.
+		// Act
+	next_offset := Bytes_putUdint(dat:=dat_le, offset:=0, value:=udint#287454020, big_endian:=false, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(4, next_offset);
+	EXPECT_EQ_ARRAY_BYTE(expected_le, dat_le, 6);
+
+	// Fact: The return value is the offset of the next value, and Bytes_getUdint reads the values back.
+		// Act
+	next_offset := Bytes_putUdint(dat:=packed, value:=udint#287454020);
+	next_offset := Bytes_putUdint(dat:=packed, offset:=next_offset, value:=udint#4275878552, big_endian:=false, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(8, next_offset);
+	EXPECT_EQ_ARRAY_BYTE(expected_packed, packed, 8);
+	EXPECT_EQ_UDINT(udint#287454020, Bytes_getUdint(dat:=packed, offset:=0, big_endian:=true));
+	EXPECT_EQ_UDINT(udint#4275878552, Bytes_getUdint(dat:=packed, offset:=4, big_endian:=false));
+
+	// Fact: The offset counts from the lower bound of dat (array[1..4]).
+		// Act
+	next_offset := Bytes_putUdint(dat:=dat_one, offset:=0, value:=udint#287454020, big_endian:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(4, next_offset);
+	EXPECT_EQ_BYTE(byte#16#11, dat_one[1]);
+	EXPECT_EQ_BYTE(byte#16#22, dat_one[2]);
+	EXPECT_EQ_BYTE(byte#16#33, dat_one[3]);
+	EXPECT_EQ_BYTE(byte#16#44, dat_one[4]);
+
+	// Fact: Writing at the last offset that fits succeeds.
+		// Act
+	next_offset := Bytes_putUdint(dat:=dat_be, offset:=2, value:=udint#287454020, big_endian:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(6, next_offset);
+	EXPECT_EQ_BYTE(byte#16#11, dat_be[2]);
+	EXPECT_EQ_BYTE(byte#16#22, dat_be[3]);
+	EXPECT_EQ_BYTE(byte#16#33, dat_be[4]);
+	EXPECT_EQ_BYTE(byte#16#44, dat_be[5]);
+
+	// Fact: A negative offset, or an offset at which the value runs past the end, is an error and dat is not changed.
+		// Act/Assert
+	next_offset := Bytes_putUdint(dat:=guard, offset:=-1, value:=udint#287454020, big_endian:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+	next_offset := Bytes_putUdint(dat:=guard, offset:=2, value:=udint#287454020, big_endian:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+	next_offset := Bytes_putUdint(dat:=guard, offset:=2147483647, value:=udint#287454020, big_endian:=false, eno=>ok);
+	EXPECT_FALSE(ok);
+	EXPECT_EQ_ARRAY_BYTE(expected_guard, guard, 5);
+END_TEST_S
+
+TEST_S(test_Bytes_putLint)
+	var
+		dat_be: array[0..9] of byte;
+		dat_le: array[0..9] of byte;
+		expected_be: array[0..9] of byte := [byte#16#11, byte#16#22, byte#16#33, byte#16#44, byte#16#55, byte#16#66, byte#16#77, byte#16#88, byte#16#00, byte#16#00];
+		expected_le: array[0..9] of byte := [byte#16#88, byte#16#77, byte#16#66, byte#16#55, byte#16#44, byte#16#33, byte#16#22, byte#16#11, byte#16#00, byte#16#00];
+		packed: array[0..15] of byte;
+		expected_packed: array[0..15] of byte := [byte#16#11, byte#16#22, byte#16#33, byte#16#44, byte#16#55, byte#16#66, byte#16#77, byte#16#88, byte#16#10, byte#16#32, byte#16#54, byte#16#76, byte#16#98, byte#16#BA, byte#16#DC, byte#16#FE];
+		dat_one: array[1..8] of byte;
+		guard: array[0..8] of byte := [byte#16#5A, byte#16#5A, byte#16#5A, byte#16#5A, byte#16#5A, byte#16#5A, byte#16#5A, byte#16#5A, byte#16#5A];
+		expected_guard: array[0..8] of byte := [byte#16#5A, byte#16#5A, byte#16#5A, byte#16#5A, byte#16#5A, byte#16#5A, byte#16#5A, byte#16#5A, byte#16#5A];
+		dat_signed: array[0..15] of byte;
+		expected_signed: array[0..15] of byte := [byte#16#FF, byte#16#FF, byte#16#FF, byte#16#FF, byte#16#FF, byte#16#FF, byte#16#FF, byte#16#FF, byte#16#80, byte#16#00, byte#16#00, byte#16#00, byte#16#00, byte#16#00, byte#16#00, byte#16#00];
+		next_offset: dint;
+		ok: bool;
+	end
+	// Fact: Big-endian writes the most significant byte first and returns offset + 8.
+		// Act
+	next_offset := Bytes_putLint(dat:=dat_be, offset:=0, value:=lint#1234605616436508552, big_endian:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(8, next_offset);
+	EXPECT_EQ_ARRAY_BYTE(expected_be, dat_be, 10);
+
+	// Fact: Little-endian writes the least significant byte first.
+		// Act
+	next_offset := Bytes_putLint(dat:=dat_le, offset:=0, value:=lint#1234605616436508552, big_endian:=false, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(8, next_offset);
+	EXPECT_EQ_ARRAY_BYTE(expected_le, dat_le, 10);
+
+	// Fact: The return value is the offset of the next value, and Bytes_getLint reads the values back.
+		// Act
+	next_offset := Bytes_putLint(dat:=packed, value:=lint#1234605616436508552);
+	next_offset := Bytes_putLint(dat:=packed, offset:=next_offset, value:=lint#-81985529216486896, big_endian:=false, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(16, next_offset);
+	EXPECT_EQ_ARRAY_BYTE(expected_packed, packed, 16);
+	EXPECT_EQ_LINT(lint#1234605616436508552, Bytes_getLint(dat:=packed, offset:=0, big_endian:=true));
+	EXPECT_EQ_LINT(lint#-81985529216486896, Bytes_getLint(dat:=packed, offset:=8, big_endian:=false));
+
+	// Fact: The offset counts from the lower bound of dat (array[1..8]).
+		// Act
+	next_offset := Bytes_putLint(dat:=dat_one, offset:=0, value:=lint#1234605616436508552, big_endian:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(8, next_offset);
+	EXPECT_EQ_BYTE(byte#16#11, dat_one[1]);
+	EXPECT_EQ_BYTE(byte#16#22, dat_one[2]);
+	EXPECT_EQ_BYTE(byte#16#33, dat_one[3]);
+	EXPECT_EQ_BYTE(byte#16#44, dat_one[4]);
+	EXPECT_EQ_BYTE(byte#16#55, dat_one[5]);
+	EXPECT_EQ_BYTE(byte#16#66, dat_one[6]);
+	EXPECT_EQ_BYTE(byte#16#77, dat_one[7]);
+	EXPECT_EQ_BYTE(byte#16#88, dat_one[8]);
+
+	// Fact: -1 is written as all bytes 16#FF, and the smallest value as 16#80 followed by zeros.
+		// Act
+	next_offset := Bytes_putLint(dat:=dat_signed, offset:=0, value:=lint#-1, big_endian:=true, eno=>ok);
+	EXPECT_TRUE(ok);
+	next_offset := Bytes_putLint(dat:=dat_signed, offset:=next_offset, value:=(lint#-9223372036854775807 - lint#1), big_endian:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_ARRAY_BYTE(expected_signed, dat_signed, 16);
+
+	// Fact: Writing at the last offset that fits succeeds.
+		// Act
+	next_offset := Bytes_putLint(dat:=dat_be, offset:=2, value:=lint#1234605616436508552, big_endian:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(10, next_offset);
+	EXPECT_EQ_BYTE(byte#16#11, dat_be[2]);
+	EXPECT_EQ_BYTE(byte#16#22, dat_be[3]);
+	EXPECT_EQ_BYTE(byte#16#33, dat_be[4]);
+	EXPECT_EQ_BYTE(byte#16#44, dat_be[5]);
+	EXPECT_EQ_BYTE(byte#16#55, dat_be[6]);
+	EXPECT_EQ_BYTE(byte#16#66, dat_be[7]);
+	EXPECT_EQ_BYTE(byte#16#77, dat_be[8]);
+	EXPECT_EQ_BYTE(byte#16#88, dat_be[9]);
+
+	// Fact: A negative offset, or an offset at which the value runs past the end, is an error and dat is not changed.
+		// Act/Assert
+	next_offset := Bytes_putLint(dat:=guard, offset:=-1, value:=lint#1234605616436508552, big_endian:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+	next_offset := Bytes_putLint(dat:=guard, offset:=2, value:=lint#1234605616436508552, big_endian:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+	next_offset := Bytes_putLint(dat:=guard, offset:=2147483647, value:=lint#1234605616436508552, big_endian:=false, eno=>ok);
+	EXPECT_FALSE(ok);
+	EXPECT_EQ_ARRAY_BYTE(expected_guard, guard, 9);
+END_TEST_S
+
+TEST_S(test_Bytes_putUlint)
+	var
+		dat_be: array[0..9] of byte;
+		dat_le: array[0..9] of byte;
+		expected_be: array[0..9] of byte := [byte#16#11, byte#16#22, byte#16#33, byte#16#44, byte#16#55, byte#16#66, byte#16#77, byte#16#88, byte#16#00, byte#16#00];
+		expected_le: array[0..9] of byte := [byte#16#88, byte#16#77, byte#16#66, byte#16#55, byte#16#44, byte#16#33, byte#16#22, byte#16#11, byte#16#00, byte#16#00];
+		packed: array[0..15] of byte;
+		expected_packed: array[0..15] of byte := [byte#16#11, byte#16#22, byte#16#33, byte#16#44, byte#16#55, byte#16#66, byte#16#77, byte#16#88, byte#16#10, byte#16#32, byte#16#54, byte#16#76, byte#16#98, byte#16#BA, byte#16#DC, byte#16#FE];
+		dat_one: array[1..8] of byte;
+		guard: array[0..8] of byte := [byte#16#5A, byte#16#5A, byte#16#5A, byte#16#5A, byte#16#5A, byte#16#5A, byte#16#5A, byte#16#5A, byte#16#5A];
+		expected_guard: array[0..8] of byte := [byte#16#5A, byte#16#5A, byte#16#5A, byte#16#5A, byte#16#5A, byte#16#5A, byte#16#5A, byte#16#5A, byte#16#5A];
+		next_offset: dint;
+		ok: bool;
+	end
+	// Fact: Big-endian writes the most significant byte first and returns offset + 8.
+		// Act
+	next_offset := Bytes_putUlint(dat:=dat_be, offset:=0, value:=ulint#1234605616436508552, big_endian:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(8, next_offset);
+	EXPECT_EQ_ARRAY_BYTE(expected_be, dat_be, 10);
+
+	// Fact: Little-endian writes the least significant byte first.
+		// Act
+	next_offset := Bytes_putUlint(dat:=dat_le, offset:=0, value:=ulint#1234605616436508552, big_endian:=false, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(8, next_offset);
+	EXPECT_EQ_ARRAY_BYTE(expected_le, dat_le, 10);
+
+	// Fact: The return value is the offset of the next value, and Bytes_getUlint reads the values back.
+		// Act
+	next_offset := Bytes_putUlint(dat:=packed, value:=ulint#1234605616436508552);
+	next_offset := Bytes_putUlint(dat:=packed, offset:=next_offset, value:=ulint#18364758544493064720, big_endian:=false, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(16, next_offset);
+	EXPECT_EQ_ARRAY_BYTE(expected_packed, packed, 16);
+	EXPECT_EQ_ULINT(ulint#1234605616436508552, Bytes_getUlint(dat:=packed, offset:=0, big_endian:=true));
+	EXPECT_EQ_ULINT(ulint#18364758544493064720, Bytes_getUlint(dat:=packed, offset:=8, big_endian:=false));
+
+	// Fact: The offset counts from the lower bound of dat (array[1..8]).
+		// Act
+	next_offset := Bytes_putUlint(dat:=dat_one, offset:=0, value:=ulint#1234605616436508552, big_endian:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(8, next_offset);
+	EXPECT_EQ_BYTE(byte#16#11, dat_one[1]);
+	EXPECT_EQ_BYTE(byte#16#22, dat_one[2]);
+	EXPECT_EQ_BYTE(byte#16#33, dat_one[3]);
+	EXPECT_EQ_BYTE(byte#16#44, dat_one[4]);
+	EXPECT_EQ_BYTE(byte#16#55, dat_one[5]);
+	EXPECT_EQ_BYTE(byte#16#66, dat_one[6]);
+	EXPECT_EQ_BYTE(byte#16#77, dat_one[7]);
+	EXPECT_EQ_BYTE(byte#16#88, dat_one[8]);
+
+	// Fact: Writing at the last offset that fits succeeds.
+		// Act
+	next_offset := Bytes_putUlint(dat:=dat_be, offset:=2, value:=ulint#1234605616436508552, big_endian:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(10, next_offset);
+	EXPECT_EQ_BYTE(byte#16#11, dat_be[2]);
+	EXPECT_EQ_BYTE(byte#16#22, dat_be[3]);
+	EXPECT_EQ_BYTE(byte#16#33, dat_be[4]);
+	EXPECT_EQ_BYTE(byte#16#44, dat_be[5]);
+	EXPECT_EQ_BYTE(byte#16#55, dat_be[6]);
+	EXPECT_EQ_BYTE(byte#16#66, dat_be[7]);
+	EXPECT_EQ_BYTE(byte#16#77, dat_be[8]);
+	EXPECT_EQ_BYTE(byte#16#88, dat_be[9]);
+
+	// Fact: A negative offset, or an offset at which the value runs past the end, is an error and dat is not changed.
+		// Act/Assert
+	next_offset := Bytes_putUlint(dat:=guard, offset:=-1, value:=ulint#1234605616436508552, big_endian:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+	next_offset := Bytes_putUlint(dat:=guard, offset:=2, value:=ulint#1234605616436508552, big_endian:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+	next_offset := Bytes_putUlint(dat:=guard, offset:=2147483647, value:=ulint#1234605616436508552, big_endian:=false, eno=>ok);
+	EXPECT_FALSE(ok);
+	EXPECT_EQ_ARRAY_BYTE(expected_guard, guard, 9);
+END_TEST_S
+
+TEST_S(test_Bytes_putReal)
+	var
+		dat_be: array[0..5] of byte;
+		dat_le: array[0..5] of byte;
+		expected_be: array[0..5] of byte := [byte#16#42, byte#16#F6, byte#16#E9, byte#16#79, byte#16#00, byte#16#00];
+		expected_le: array[0..5] of byte := [byte#16#79, byte#16#E9, byte#16#F6, byte#16#42, byte#16#00, byte#16#00];
+		packed: array[0..7] of byte;
+		expected_packed: array[0..7] of byte := [byte#16#42, byte#16#F6, byte#16#E9, byte#16#79, byte#16#00, byte#16#80, byte#16#F6, byte#16#C2];
+		dat_one: array[1..4] of byte;
+		guard: array[0..4] of byte := [byte#16#5A, byte#16#5A, byte#16#5A, byte#16#5A, byte#16#5A];
+		expected_guard: array[0..4] of byte := [byte#16#5A, byte#16#5A, byte#16#5A, byte#16#5A, byte#16#5A];
+		next_offset: dint;
+		ok: bool;
+	end
+	// Fact: Big-endian writes the most significant byte first and returns offset + 4.
+		// Act
+	next_offset := Bytes_putReal(dat:=dat_be, offset:=0, value:=lreal_to_real(123.45600128173828), big_endian:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(4, next_offset);
+	EXPECT_EQ_ARRAY_BYTE(expected_be, dat_be, 6);
+
+	// Fact: Little-endian writes the least significant byte first.
+		// Act
+	next_offset := Bytes_putReal(dat:=dat_le, offset:=0, value:=lreal_to_real(123.45600128173828), big_endian:=false, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(4, next_offset);
+	EXPECT_EQ_ARRAY_BYTE(expected_le, dat_le, 6);
+
+	// Fact: The return value is the offset of the next value, and Bytes_getReal reads the values back.
+		// Act
+	next_offset := Bytes_putReal(dat:=packed, value:=lreal_to_real(123.45600128173828));
+	next_offset := Bytes_putReal(dat:=packed, offset:=next_offset, value:=lreal_to_real(-123.25), big_endian:=false, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(8, next_offset);
+	EXPECT_EQ_ARRAY_BYTE(expected_packed, packed, 8);
+	EXPECT_EQ_LREAL(123.45600128173828, real_to_lreal(Bytes_getReal(dat:=packed, offset:=0, big_endian:=true)));
+	EXPECT_EQ_LREAL(-123.25, real_to_lreal(Bytes_getReal(dat:=packed, offset:=4, big_endian:=false)));
+
+	// Fact: The offset counts from the lower bound of dat (array[1..4]).
+		// Act
+	next_offset := Bytes_putReal(dat:=dat_one, offset:=0, value:=lreal_to_real(123.45600128173828), big_endian:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(4, next_offset);
+	EXPECT_EQ_BYTE(byte#16#42, dat_one[1]);
+	EXPECT_EQ_BYTE(byte#16#F6, dat_one[2]);
+	EXPECT_EQ_BYTE(byte#16#E9, dat_one[3]);
+	EXPECT_EQ_BYTE(byte#16#79, dat_one[4]);
+
+	// Fact: Writing at the last offset that fits succeeds.
+		// Act
+	next_offset := Bytes_putReal(dat:=dat_be, offset:=2, value:=lreal_to_real(123.45600128173828), big_endian:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(6, next_offset);
+	EXPECT_EQ_BYTE(byte#16#42, dat_be[2]);
+	EXPECT_EQ_BYTE(byte#16#F6, dat_be[3]);
+	EXPECT_EQ_BYTE(byte#16#E9, dat_be[4]);
+	EXPECT_EQ_BYTE(byte#16#79, dat_be[5]);
+
+	// Fact: A negative offset, or an offset at which the value runs past the end, is an error and dat is not changed.
+		// Act/Assert
+	next_offset := Bytes_putReal(dat:=guard, offset:=-1, value:=lreal_to_real(123.45600128173828), big_endian:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+	next_offset := Bytes_putReal(dat:=guard, offset:=2, value:=lreal_to_real(123.45600128173828), big_endian:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+	next_offset := Bytes_putReal(dat:=guard, offset:=2147483647, value:=lreal_to_real(123.45600128173828), big_endian:=false, eno=>ok);
+	EXPECT_FALSE(ok);
+	EXPECT_EQ_ARRAY_BYTE(expected_guard, guard, 5);
+END_TEST_S
+
+TEST_S(test_Bytes_putLreal)
+	var
+		dat_be: array[0..9] of byte;
+		dat_le: array[0..9] of byte;
+		expected_be: array[0..9] of byte := [byte#16#40, byte#16#5E, byte#16#DD, byte#16#2F, byte#16#1A, byte#16#9F, byte#16#BE, byte#16#77, byte#16#00, byte#16#00];
+		expected_le: array[0..9] of byte := [byte#16#77, byte#16#BE, byte#16#9F, byte#16#1A, byte#16#2F, byte#16#DD, byte#16#5E, byte#16#40, byte#16#00, byte#16#00];
+		packed: array[0..15] of byte;
+		expected_packed: array[0..15] of byte := [byte#16#40, byte#16#5E, byte#16#DD, byte#16#2F, byte#16#1A, byte#16#9F, byte#16#BE, byte#16#77, byte#16#9A, byte#16#99, byte#16#99, byte#16#99, byte#16#99, byte#16#99, byte#16#B9, byte#16#BF];
+		dat_one: array[1..8] of byte;
+		guard: array[0..8] of byte := [byte#16#5A, byte#16#5A, byte#16#5A, byte#16#5A, byte#16#5A, byte#16#5A, byte#16#5A, byte#16#5A, byte#16#5A];
+		expected_guard: array[0..8] of byte := [byte#16#5A, byte#16#5A, byte#16#5A, byte#16#5A, byte#16#5A, byte#16#5A, byte#16#5A, byte#16#5A, byte#16#5A];
+		next_offset: dint;
+		ok: bool;
+	end
+	// Fact: Big-endian writes the most significant byte first and returns offset + 8.
+		// Act
+	next_offset := Bytes_putLreal(dat:=dat_be, offset:=0, value:=123.456, big_endian:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(8, next_offset);
+	EXPECT_EQ_ARRAY_BYTE(expected_be, dat_be, 10);
+
+	// Fact: Little-endian writes the least significant byte first.
+		// Act
+	next_offset := Bytes_putLreal(dat:=dat_le, offset:=0, value:=123.456, big_endian:=false, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(8, next_offset);
+	EXPECT_EQ_ARRAY_BYTE(expected_le, dat_le, 10);
+
+	// Fact: The return value is the offset of the next value, and Bytes_getLreal reads the values back.
+		// Act
+	next_offset := Bytes_putLreal(dat:=packed, value:=123.456);
+	next_offset := Bytes_putLreal(dat:=packed, offset:=next_offset, value:=-0.1, big_endian:=false, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(16, next_offset);
+	EXPECT_EQ_ARRAY_BYTE(expected_packed, packed, 16);
+	EXPECT_EQ_LREAL(123.456, Bytes_getLreal(dat:=packed, offset:=0, big_endian:=true));
+	EXPECT_EQ_LREAL(-0.1, Bytes_getLreal(dat:=packed, offset:=8, big_endian:=false));
+
+	// Fact: The offset counts from the lower bound of dat (array[1..8]).
+		// Act
+	next_offset := Bytes_putLreal(dat:=dat_one, offset:=0, value:=123.456, big_endian:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(8, next_offset);
+	EXPECT_EQ_BYTE(byte#16#40, dat_one[1]);
+	EXPECT_EQ_BYTE(byte#16#5E, dat_one[2]);
+	EXPECT_EQ_BYTE(byte#16#DD, dat_one[3]);
+	EXPECT_EQ_BYTE(byte#16#2F, dat_one[4]);
+	EXPECT_EQ_BYTE(byte#16#1A, dat_one[5]);
+	EXPECT_EQ_BYTE(byte#16#9F, dat_one[6]);
+	EXPECT_EQ_BYTE(byte#16#BE, dat_one[7]);
+	EXPECT_EQ_BYTE(byte#16#77, dat_one[8]);
+
+	// Fact: Writing at the last offset that fits succeeds.
+		// Act
+	next_offset := Bytes_putLreal(dat:=dat_be, offset:=2, value:=123.456, big_endian:=true, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(10, next_offset);
+	EXPECT_EQ_BYTE(byte#16#40, dat_be[2]);
+	EXPECT_EQ_BYTE(byte#16#5E, dat_be[3]);
+	EXPECT_EQ_BYTE(byte#16#DD, dat_be[4]);
+	EXPECT_EQ_BYTE(byte#16#2F, dat_be[5]);
+	EXPECT_EQ_BYTE(byte#16#1A, dat_be[6]);
+	EXPECT_EQ_BYTE(byte#16#9F, dat_be[7]);
+	EXPECT_EQ_BYTE(byte#16#BE, dat_be[8]);
+	EXPECT_EQ_BYTE(byte#16#77, dat_be[9]);
+
+	// Fact: A negative offset, or an offset at which the value runs past the end, is an error and dat is not changed.
+		// Act/Assert
+	next_offset := Bytes_putLreal(dat:=guard, offset:=-1, value:=123.456, big_endian:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+	next_offset := Bytes_putLreal(dat:=guard, offset:=2, value:=123.456, big_endian:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+	next_offset := Bytes_putLreal(dat:=guard, offset:=2147483647, value:=123.456, big_endian:=false, eno=>ok);
+	EXPECT_FALSE(ok);
+	EXPECT_EQ_ARRAY_BYTE(expected_guard, guard, 9);
+END_TEST_S

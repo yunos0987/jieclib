@@ -1,0 +1,200 @@
+{#ifndef __CONVERT_PRIVATE_IEC__}
+{#define __CONVERT_PRIVATE_IEC__}
+
+{#include <sys.iec>}
+{#include <string_lib/string_lib.iec>}
+
+// ASCII codes used by the parsers of the convert library (and by the
+// libraries that include it).
+{#define CONVERT_CODE_TAB 9}
+{#define CONVERT_CODE_SPACE 32}
+{#define CONVERT_CODE_HASH 35}
+{#define CONVERT_CODE_PLUS 43}
+{#define CONVERT_CODE_MINUS 45}
+{#define CONVERT_CODE_DOT 46}
+{#define CONVERT_CODE_0 48}
+{#define CONVERT_CODE_1 49}
+{#define CONVERT_CODE_6 54}
+{#define CONVERT_CODE_9 57}
+{#define CONVERT_CODE_UPPER_A 65}
+{#define CONVERT_CODE_UPPER_E 69}
+{#define CONVERT_CODE_UPPER_F 70}
+{#define CONVERT_CODE_UPPER_X 88}
+{#define CONVERT_CODE_UNDERSCORE 95}
+{#define CONVERT_CODE_LOWER_A 97}
+{#define CONVERT_CODE_LOWER_E 101}
+{#define CONVERT_CODE_LOWER_F 102}
+{#define CONVERT_CODE_LOWER_X 120}
+
+// The largest finite LREAL.
+{#define CONVERT_LREAL_MAX 1.7976931348623157e308}
+
+// Type and initial value of the table of the powers of ten 10^0 .. 10^22,
+// which are exact in LREAL. Declare it in var_temp as
+// `POW10: PRIVATE_CONVERT_POW10;`.
+{#define PRIVATE_CONVERT_POW10 array[0..22] of lreal constant := [1.0, 1.0e1, 1.0e2, 1.0e3, 1.0e4, 1.0e5, 1.0e6, 1.0e7, 1.0e8, 1.0e9, 1.0e10, 1.0e11, 1.0e12, 1.0e13, 1.0e14, 1.0e15, 1.0e16, 1.0e17, 1.0e18, 1.0e19, 1.0e20, 1.0e21, 1.0e22]}
+
+// Type and initial value of the table of the decimal digits (value 0..9 ->
+// character). Declare it in var_temp as `DIGITS: PRIVATE_CONVERT_DIGITS;`.
+{#define PRIVATE_CONVERT_DIGITS array[0..9] of string[1 + 1] constant := ['0','1','2','3','4','5','6','7','8','9']}
+
+(*{doc Internal helper of the convert library (and the libraries that include it): the ASCII code of a character.
+It gives the same result as String_asciiCharCodeAt, but with one call of the standard function FIND instead of
+comparing the character with up to 127 characters, which is much faster.
+@input txt The text.
+@input pos The 0-based position of the character.
+@return The ASCII code (1..127); -1 if pos is outside the text or the character is not ASCII.}*)
+function private_convert_char_code: dint
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The text.}*)
+		txt: STRING;
+		(*{doc The 0-based position of the character.}*)
+		pos: dint;
+	end
+	var_temp
+		// The character at position k (1-based) has the ASCII code k.
+		ASCIIS: string[16#7f + 1] :=
+			'$01$02$03$04$05$06$07$08$09'
+			'$0A$0B$0C$0D$0E$0F$10$11$12$13'
+			'$14$15$16$17$18$19$1A$1B$1C$1D'
+			'$1E$1F !"#$$%&$'()*+,-./0123456789:;<=>?'
+			'@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\]^_'
+			'`abcdefghijklmnopqrstuvwxyz{|}~$7F' constant;
+		code: dint;
+	end
+	if (pos < 0) or (pos >= uint_to_dint(len(txt))) then
+		private_convert_char_code := -1;
+		return;
+	end_if;
+	code := jiec_find(ASCIIS, mid(txt, 1, dint_to_uint(pos + 1)));
+	if code = 0 then
+		code := -1;
+	end_if;
+	private_convert_char_code := code;
+end
+
+(*{doc Internal helper of the convert library: the value of a decimal digit.
+@input code ASCII code of the character.
+@return 0..9 for the characters 0-9; -1 for any other character.}*)
+function private_convert_digit: dint
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc ASCII code of the character.}*)
+		code: dint;
+	end
+	if (code >= CONVERT_CODE_0) and (code <= CONVERT_CODE_9) then
+		private_convert_digit := code - CONVERT_CODE_0;
+	else
+		private_convert_digit := -1;
+	end_if;
+end
+
+(*{doc Internal helper of the convert library: the value of a hexadecimal digit.
+@input code ASCII code of the character.
+@return 0..15 for the characters 0-9, A-F and a-f; -1 for any other character.}*)
+function private_convert_hex_digit: dint
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc ASCII code of the character.}*)
+		code: dint;
+	end
+	if (code >= CONVERT_CODE_0) and (code <= CONVERT_CODE_9) then
+		private_convert_hex_digit := code - CONVERT_CODE_0;
+	elsif (code >= CONVERT_CODE_UPPER_A) and (code <= CONVERT_CODE_UPPER_F) then
+		private_convert_hex_digit := code - CONVERT_CODE_UPPER_A + 10;
+	elsif (code >= CONVERT_CODE_LOWER_A) and (code <= CONVERT_CODE_LOWER_F) then
+		private_convert_hex_digit := code - CONVERT_CODE_LOWER_A + 10;
+	else
+		private_convert_hex_digit := -1;
+	end_if;
+end
+
+(*{doc Internal helper of the convert library: skip spaces and tabs.
+@input txt The text.
+@input pos The 0-based position to start from.
+@return The position of the first character at or after pos that is neither a space nor a tab
+	(the length of txt if there is none).}*)
+function private_convert_skip_space: dint
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The text.}*)
+		txt: STRING;
+		(*{doc The 0-based position to start from.}*)
+		pos: dint;
+	end
+	var_temp
+		i: dint;
+		code: dint;
+	end
+	i := pos;
+	code := private_convert_char_code(txt, i);
+	while (code = CONVERT_CODE_SPACE) or (code = CONVERT_CODE_TAB) do
+		i := i + 1;
+		code := private_convert_char_code(txt, i);
+	end_while;
+	private_convert_skip_space := i;
+end
+
+(*{doc Internal helper of the convert library: the decimal text of an unsigned integer.
+@input value The value.
+@return The decimal digits, without a sign and without leading zeros ("0" for 0).}*)
+function private_convert_ulint_text: string[24]
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The value.}*)
+		value: ulint;
+	end
+	var_temp
+		DIGITS: PRIVATE_CONVERT_DIGITS;
+		rest: ulint;
+		text: string[24];
+	end
+	rest := value;
+	text := DIGITS[ulint_to_dint(rest mod ulint#10)];
+	rest := rest / ulint#10;
+	while rest > ulint#0 do
+		text := concat(DIGITS[ulint_to_dint(rest mod ulint#10)], text);
+		rest := rest / ulint#10;
+	end_while;
+	private_convert_ulint_text := text;
+end
+
+(*{doc Internal helper of the convert library: multiply a value by a power of ten.
+The power is applied in steps of 10^22, so the result has a rounding error of a few units in the last place
+when the exponent is outside -22..22.
+@input value The value.
+@input exponent The exponent of ten.
+@return value * 10^exponent.}*)
+function private_convert_scale10: lreal
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The value.}*)
+		value: lreal;
+		(*{doc The exponent of ten.}*)
+		exponent: dint;
+	end
+	var_temp
+		POW10: PRIVATE_CONVERT_POW10;
+		result: lreal;
+		rest: dint;
+	end
+	result := value;
+	rest := exponent;
+	while rest > 22 do
+		result := result * POW10[22];
+		rest := rest - 22;
+	end_while;
+	while rest < -22 do
+		result := result / POW10[22];
+		rest := rest + 22;
+	end_while;
+	if rest >= 0 then
+		result := result * POW10[rest];
+	else
+		result := result / POW10[-rest];
+	end_if;
+	private_convert_scale10 := result;
+end
+
+{#endif}

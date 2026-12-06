@@ -292,6 +292,17 @@ TEST_S(test_bitset_extract)
 	bitset_extract(val:=dword#16#FFFFFFFF, pos:=30, width:=3, eno=>ok);
 		// Assert
 	EXPECT_FALSE(ok);
+
+	// Fact: bitset_extract rejects a pos or width near the largest DINT (pos + width overflowed and passed the check).
+		// Act / Assert
+	bitset_extract(val:=dword#16#FFFFFFFF, pos:=2147483647, width:=2, eno=>ok);
+	EXPECT_FALSE(ok);
+	bitset_extract(val:=dword#16#FFFFFFFF, pos:=1, width:=2147483647, eno=>ok);
+	EXPECT_FALSE(ok);
+	bitset_extract(val:=dword#16#FFFFFFFF, pos:=32, width:=1, eno=>ok);
+	EXPECT_FALSE(ok);
+	bitset_extract(val:=dword#16#FFFFFFFF, pos:=-1, width:=1, eno=>ok);
+	EXPECT_FALSE(ok);
 END_TEST_S
 
 TEST_S(test_bitset_insert)
@@ -316,4 +327,15 @@ TEST_S(test_bitset_insert)
 	bitset_insert(val:=dword#16#FFFFFFFF, pos:=0, width:=0, field:=dword#1, eno=>ok);
 		// Assert
 	EXPECT_FALSE(ok);
+
+	// Fact: bitset_insert rejects a pos or width near the largest DINT (pos + width overflowed and passed the check).
+		// Act / Assert
+	bitset_insert(val:=dword#16#00000000, pos:=2147483647, width:=2, field:=dword#3, eno=>ok);
+	EXPECT_FALSE(ok);
+	bitset_insert(val:=dword#16#00000000, pos:=1, width:=2147483647, field:=dword#3, eno=>ok);
+	EXPECT_FALSE(ok);
+
+	// Fact: A field that ends at bit 31 is accepted.
+		// Act / Assert
+	EXPECT_EQ_DWORD(dword#16#C0000000, bitset_insert(val:=dword#16#00000000, pos:=30, width:=2, field:=dword#16#FFFFFFFF));
 END_TEST_S

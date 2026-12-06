@@ -13,7 +13,8 @@ DEFINE_CONFIGURATION(
 		test_array_copy_x_index_0,
 		test_array_copy_x_partial,
 		test_array_copy_dint,
-		test_array_copy_x_error
+		test_array_copy_x_error,
+		test_array_copy_x_overlap
 	)
 )
 {#endif}
@@ -473,4 +474,45 @@ TEST_S(test_array_copy_x_error)
 	EXPECT_FALSE(result_eno);
 	EXPECT_EQ_INT32(0, copied);
 	EXPECT_EQ_LREAL(-1.0, y_5[2]);
+END_TEST_S
+
+TEST_S(test_array_copy_x_overlap)
+	var
+		xs: array[0..5] of dint;
+		ys: array[0..5] of lreal;
+		copied: dint;
+		i: dint;
+		ok: bool;
+	end
+	// Fact: Copying inside one array to a later index (overlapping ranges) keeps the source values, as memmove does.
+		// Arrange
+	for i := 0 to 5 by 1 do
+		xs[i] := i + 1;
+	end_for;
+		// Act: [1, 2, 3, 4, 5, 6], copy 4 elements from index 0 to index 2.
+	copied := Array_copy_x_dint(src:=xs, src_index:=0, dst:=xs, dst_index:=2, n:=4, eno=>ok);
+		// Assert: [1, 2, 1, 2, 3, 4]; a forward copy gave [1, 2, 1, 2, 1, 2].
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_INT32(4, copied);
+	EXPECT_EQ_INT32(1, xs[0]);
+	EXPECT_EQ_INT32(2, xs[1]);
+	EXPECT_EQ_INT32(1, xs[2]);
+	EXPECT_EQ_INT32(2, xs[3]);
+	EXPECT_EQ_INT32(3, xs[4]);
+	EXPECT_EQ_INT32(4, xs[5]);
+
+	// Fact: Copying inside one array to an earlier index (overlapping ranges) keeps the source values.
+		// Arrange
+	for i := 0 to 5 by 1 do
+		ys[i] := dint_to_lreal(i + 1);
+	end_for;
+		// Act: [1, 2, 3, 4, 5, 6], copy the rest from index 1 to index 0.
+	copied := Array_copy_x_lreal(src:=ys, src_index:=1, dst:=ys, dst_index:=0, n:=-1, eno=>ok);
+		// Assert: [2, 3, 4, 5, 6, 6]
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_INT32(5, copied);
+	EXPECT_NEAR(2.0, ys[0], 0.0);
+	EXPECT_NEAR(4.0, ys[2], 0.0);
+	EXPECT_NEAR(6.0, ys[4], 0.0);
+	EXPECT_NEAR(6.0, ys[5], 0.0);
 END_TEST_S

@@ -19,4 +19,4 @@ $ jiecc ./samples/ringbuffer_recent_values/ringbuffer_recent_values.iec -I./src 
 
 1. 生成した `ringbuffer_recent_values.xml` を、[ ツール | IEC 61131-10 XML | インポート ] で取り込みます。
 2. タスク設定で、プログラム `RingBufferSample` をプライマリ定周期タスクに割り付けます。
-3. ビルドして、シミュレータで実行します。 変数 `measured` に測定値を入れ、`sample_now` を 1 周期だけ真にすると、値を取り込みます。`recent_average` に平均、`kept_count` に保持している個数が出ます。
+3. ビルドして、シミュレータで実行します。変数 `measured` に測定値を入れ、`sample_now` を 1 周期だけ真にすると、値を取り込みます。`recent_average` に平均、`kept_count` に保持している個数が出ます。

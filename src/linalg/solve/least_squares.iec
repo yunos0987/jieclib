@@ -8,42 +8,48 @@
 {#include <sys.iec>}
 {#include <array/array.iec>}
 
-(*{doc 最小二乗法。
-過設定方程式 Ax = b を最小二乗法で設き、最小与乗疑解xを求める。
-@in_out a 係数行列A。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@in_out b 右辺ベクトル。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@in_out x 結果の最小二乗疑解ベクトル。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@error 入力配列が正規配列でない場合、b_sizeとa_rowsまたはx_sizeとa_colsが一致しない場合、a_colsが10を超える場合、法方程式が不整合になる場合、または連立解法（通常系・正則化系）のピボットが0に近い場合。}*)
+(*{doc Least squares solution of a * x = b: the x that minimizes the length of a * x - b.
+When several x give the same minimum (the columns of a are linearly dependent, or a has fewer rows than columns),
+the one of the smallest length is returned (the minimum norm solution, x = pinv(a) * b).
+a is divided by its largest absolute element, the normal matrix a^T a is diagonalized by the Jacobi method, and
+x is built from its eigenvectors. An eigenvalue of a^T a that is at most 10 * (m + n) * 2.22e-16 times the largest one
+(m, n: the number of rows and columns of a; this is the level of the rounding errors) is taken as 0. A singular value of a
+below about 1e-7 times the largest one (for a small matrix) is therefore taken as 0, whatever the size of a.
+@in_out a Coefficient matrix (m rows and n columns). It is not changed.
+  It must be a regular array (every dimension starts at 0 and has 1 or more elements) with at most 10 columns.
+@in_out b Right-hand side. It is not changed.
+  It must be a regular array with as many elements as a has rows.
+@in_out x Resulting least squares solution.
+  It must be a regular array with as many elements as a has columns.
+@error If an array is not regular, the size of b or x does not match a, a has more than 10 columns,
+  a or b contains a NaN or an infinity, the iteration does not converge in 50 sweeps,
+  or an element of x is larger than the largest LREAL.}*)
 function Matrix_solve_least_squares
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc 係数行列A。}*)
+		(*{doc Coefficient matrix. It is not changed.}*)
 		a: array[*, *] of lreal;
-		(*{doc 右辺ベクトル。}*)
+		(*{doc Right-hand side. It is not changed.}*)
 		b: array[*] of lreal;
 	end
 	var_in_out
-		(*{doc 結果の最小二乗疑解ベクトル。}*)
+		(*{doc Resulting least squares solution.}*)
 		x: array[*] of lreal;
 	end
 	var_temp
-		i, j, k, col, row, pivot_row, pivot_count, free_count: dint;
+		i, j, k, p, q, sweep: dint;
 		m, n: dint;
 		a_size, b_size, x_size: dint;
 		a_rows, a_cols: dint;
-		max_val, factor, tmp, sum_val: lreal;
-		is_pivot: bool;
-		pivot_cols: array[0..9] of dint;
-		free_cols: array[0..9] of dint;
-		x_part: array[0..9] of lreal;
-		null_basis: array[0..9, 0..9] of lreal;
-		gram: array[0..9, 0..9] of lreal;
-		h_vec: array[0..9] of lreal;
-		w: array[0..9] of lreal;
+		scale, abs_elem, sum_val, tmp: lreal;
+		apq, app, aqq, zeta, tan_rot, cos_rot, sin_rot, off_sum: lreal;
+		lambda_max, tol: lreal;
+		converged: bool;
+		// The normal matrix (a / scale)^T (a / scale), diagonalized in place.
 		normal: array[0..9, 0..9] of lreal;
+		// The eigenvectors of the normal matrix (columns).
+		vec: array[0..9, 0..9] of lreal;
+		// (a / scale)^T b
 		rhs: array[0..9] of lreal;
 	end
 	a_size := Array_isRegular2d_lreal(a);
@@ -67,183 +73,148 @@ function Matrix_solve_least_squares
 
 	m := a_rows;
 	n := a_cols;
-	for i := 0 to n - 1 by 1 do
-		pivot_cols[i] := -1;
-		free_cols[i] := -1;
-		x_part[i] := 0.0;
-		h_vec[i] := 0.0;
-		w[i] := 0.0;
-		rhs[i] := 0.0;
+	scale := 0.0;
+	for k := 0 to m - 1 by 1 do
 		for j := 0 to n - 1 by 1 do
-			normal[i, j] := 0.0;
-			null_basis[i, j] := 0.0;
-			gram[i, j] := 0.0;
-		end_for;
-	end_for;
-
-	for i := 0 to n - 1 by 1 do
-		for j := 0 to n - 1 by 1 do
-			sum_val := 0.0;
-			for k := 0 to m - 1 by 1 do
-				sum_val := sum_val + a[k, i] * a[k, j];
-			end_for;
-			normal[i, j] := sum_val;
-		end_for;
-		sum_val := 0.0;
-		for k := 0 to m - 1 by 1 do
-			sum_val := sum_val + a[k, i] * b[k];
-		end_for;
-		rhs[i] := sum_val;
-	end_for;
-
-	row := 0;
-	for col := 0 to n - 1 by 1 do
-		if row >= n then
-			exit;
-		end_if;
-		pivot_row := row;
-		max_val := abs(normal[row, col]);
-		for k := row + 1 to n - 1 by 1 do
-			if abs(normal[k, col]) > max_val then
-				max_val := abs(normal[k, col]);
-				pivot_row := k;
+			// A NaN (the only value that differs from itself) or an infinity. Both tests are written out,
+			// because the environments do not agree on abs() and the comparisons of a NaN.
+			if (a[k, j] <> a[k, j]) or (not ((a[k, j] <= 1.7976931348623157e308) and (a[k, j] >= -1.7976931348623157e308))) then
+				eno := false;
+				return;
 			end_if;
+			// Sysmac Studio rejects a function call as an argument of max / min
+			// ("the combination of input parameter types is invalid"), so the inner call is separate.
+			abs_elem := abs(a[k, j]);
+			scale := max(scale, abs_elem);
 		end_for;
-		if max_val > 1e-15 then
-			if pivot_row <> row then
-				for j := 0 to n - 1 by 1 do
-					tmp := normal[row, j];
-					normal[row, j] := normal[pivot_row, j];
-					normal[pivot_row, j] := tmp;
-				end_for;
-				tmp := rhs[row];
-				rhs[row] := rhs[pivot_row];
-				rhs[pivot_row] := tmp;
-			end_if;
-			pivot_cols[row] := col;
-			for k := row + 1 to n - 1 by 1 do
-				factor := normal[k, col] / normal[row, col];
-				for j := 0 to n - 1 by 1 do
-					normal[k, j] := normal[k, j] - factor * normal[row, j];
-				end_for;
-				rhs[k] := rhs[k] - factor * rhs[row];
-			end_for;
-			row := row + 1;
-		end_if;
-	end_for;
-	pivot_count := row;
-
-	for i := pivot_count to n - 1 by 1 do
-		max_val := 0.0;
-		for j := 0 to n - 1 by 1 do
-			if abs(normal[i, j]) > max_val then
-				max_val := abs(normal[i, j]);
-			end_if;
-		end_for;
-		if (max_val < 1e-15) and (abs(rhs[i]) > 1e-12) then
+		if (b[k] <> b[k]) or (not ((b[k] <= 1.7976931348623157e308) and (b[k] >= -1.7976931348623157e308))) then
 			eno := false;
 			return;
 		end_if;
 	end_for;
 
-	free_count := 0;
-	for j := 0 to n - 1 by 1 do
-		is_pivot := false;
-		for i := 0 to pivot_count - 1 by 1 do
-			if pivot_cols[i] = j then
-				is_pivot := true;
-			end_if;
-		end_for;
-		if not is_pivot then
-			free_cols[free_count] := j;
-			free_count := free_count + 1;
-		end_if;
-	end_for;
-
-	for j := 0 to n - 1 by 1 do
-		x_part[j] := 0.0;
-	end_for;
-	for i := pivot_count - 1 to 0 by -1 do
-		col := pivot_cols[i];
-		sum_val := rhs[i];
-		for j := col + 1 to n - 1 by 1 do
-			sum_val := sum_val - normal[i, j] * x_part[j];
-		end_for;
-		if abs(normal[i, col]) < 1e-15 then
-			eno := false;
-			return;
-		end_if;
-		x_part[col] := sum_val / normal[i, col];
-	end_for;
-
-	if free_count = 0 then
+	// Every x gives the same a * x = 0 for the zero matrix; the shortest one is 0.
+	if scale = 0.0 then
 		for j := 0 to n - 1 by 1 do
-			x[j] := x_part[j];
+			x[j] := 0.0;
 		end_for;
 		return;
 	end_if;
 
+	// a is divided by scale, so that no product below overflows or underflows.
 	for i := 0 to n - 1 by 1 do
-		for j := 0 to n - 1 by 1 do
+		for j := i to n - 1 by 1 do
 			sum_val := 0.0;
 			for k := 0 to m - 1 by 1 do
-				sum_val := sum_val + a[k, i] * a[k, j];
+				sum_val := sum_val + (a[k, i] / scale) * (a[k, j] / scale);
 			end_for;
-			if i = j then
-				normal[i, j] := sum_val + 1e-7;
-			else
-				normal[i, j] := sum_val;
-			end_if;
+			normal[i, j] := sum_val;
+			normal[j, i] := sum_val;
+			vec[i, j] := 0.0;
+			vec[j, i] := 0.0;
 		end_for;
+		vec[i, i] := 1.0;
 		sum_val := 0.0;
 		for k := 0 to m - 1 by 1 do
-			sum_val := sum_val + a[k, i] * b[k];
+			sum_val := sum_val + (a[k, i] / scale) * b[k];
 		end_for;
 		rhs[i] := sum_val;
 	end_for;
 
-	for i := 0 to n - 1 by 1 do
-		pivot_row := i;
-		max_val := abs(normal[i, i]);
-		for k := i + 1 to n - 1 by 1 do
-			if abs(normal[k, i]) > max_val then
-				max_val := abs(normal[k, i]);
-				pivot_row := k;
-			end_if;
-		end_for;
-		if max_val < 1e-15 then
-			eno := false;
-			return;
-		end_if;
-		if pivot_row <> i then
-			for j := 0 to n - 1 by 1 do
-				tmp := normal[i, j];
-				normal[i, j] := normal[pivot_row, j];
-				normal[pivot_row, j] := tmp;
+	// Cyclic Jacobi sweeps (as in Matrix_eigenvalue_compute), with the rotations collected in vec:
+	// normal = vec * diag * vec^T. The iteration ends when every off-diagonal element is exactly 0.
+	converged := false;
+	sweep := 0;
+	while (not converged) and (sweep <= 50) do
+		off_sum := 0.0;
+		for i := 0 to n - 1 by 1 do
+			for j := i + 1 to n - 1 by 1 do
+				off_sum := off_sum + abs(normal[i, j]);
 			end_for;
-			tmp := rhs[i];
-			rhs[i] := rhs[pivot_row];
-			rhs[pivot_row] := tmp;
-		end_if;
-		for k := i + 1 to n - 1 by 1 do
-			factor := normal[k, i] / normal[i, i];
-			for j := 0 to n - 1 by 1 do
-				normal[k, j] := normal[k, j] - factor * normal[i, j];
-			end_for;
-			rhs[k] := rhs[k] - factor * rhs[i];
 		end_for;
-	end_for;
+		if off_sum = 0.0 then
+			converged := true;
+		elsif sweep < 50 then
+			for p := 0 to n - 2 by 1 do
+				for q := p + 1 to n - 1 by 1 do
+					apq := normal[p, q];
+					if apq <> 0.0 then
+						app := normal[p, p];
+						aqq := normal[q, q];
+						if (sweep > 3) and (abs(apq) <= 1.0e-18 * abs(app)) and (abs(apq) <= 1.0e-18 * abs(aqq)) then
+							normal[p, q] := 0.0;
+							normal[q, p] := 0.0;
+						else
+							// tan_rot is the smaller root of t^2 + 2 * zeta * t - 1 = 0.
+							zeta := (aqq - app) / (2.0 * apq);
+							if abs(zeta) > 1.0e150 then
+								tan_rot := 0.5 / zeta;
+							else
+								tan_rot := 1.0 / (abs(zeta) + sqrt(1.0 + zeta * zeta));
+								if zeta < 0.0 then
+									tan_rot := -tan_rot;
+								end_if;
+							end_if;
+							cos_rot := 1.0 / sqrt(1.0 + tan_rot * tan_rot);
+							sin_rot := cos_rot * tan_rot;
+							for k := 0 to n - 1 by 1 do
+								if (k <> p) and (k <> q) then
+									tmp := normal[p, k];
+									normal[p, k] := cos_rot * tmp - sin_rot * normal[q, k];
+									normal[k, p] := normal[p, k];
+									normal[q, k] := sin_rot * tmp + cos_rot * normal[q, k];
+									normal[k, q] := normal[q, k];
+								end_if;
+								tmp := vec[k, p];
+								vec[k, p] := cos_rot * tmp - sin_rot * vec[k, q];
+								vec[k, q] := sin_rot * tmp + cos_rot * vec[k, q];
+							end_for;
+							normal[p, p] := app - tan_rot * apq;
+							normal[q, q] := aqq + tan_rot * apq;
+							normal[p, q] := 0.0;
+							normal[q, p] := 0.0;
+						end_if;
+					end_if;
+				end_for;
+			end_for;
+		end_if;
+		sweep := sweep + 1;
+	end_while;
+	if not converged then
+		eno := false;
+		return;
+	end_if;
 
-	for i := n - 1 to 0 by -1 do
-		sum_val := rhs[i];
-		for j := i + 1 to n - 1 by 1 do
-			sum_val := sum_val - normal[i, j] * x[j];
-		end_for;
-		if abs(normal[i, i]) < 1e-15 then
+	// The eigenvalues are the squares of the singular values of a / scale. Those at the level of the
+	// rounding errors of forming and diagonalizing the normal matrix are taken as 0.
+	lambda_max := 0.0;
+	for i := 0 to n - 1 by 1 do
+		lambda_max := max(lambda_max, normal[i, i]);
+	end_for;
+	tol := lambda_max * dint_to_lreal(m + n) * 2.220446049250313e-15;
+
+	// y = sum of vec_i * (vec_i^T rhs) / lambda_i solves (a / scale) * y = b, and x = y / scale.
+	for j := 0 to n - 1 by 1 do
+		x[j] := 0.0;
+	end_for;
+	for i := 0 to n - 1 by 1 do
+		if normal[i, i] > tol then
+			sum_val := 0.0;
+			for k := 0 to n - 1 by 1 do
+				sum_val := sum_val + vec[k, i] * rhs[k];
+			end_for;
+			tmp := sum_val / normal[i, i];
+			for j := 0 to n - 1 by 1 do
+				x[j] := x[j] + vec[j, i] * tmp;
+			end_for;
+		end_if;
+	end_for;
+	for j := 0 to n - 1 by 1 do
+		x[j] := x[j] / scale;
+		if not ((x[j] <= 1.7976931348623157e308) and (x[j] >= -1.7976931348623157e308)) then
 			eno := false;
 			return;
 		end_if;
-		x[i] := sum_val / normal[i, i];
 	end_for;
 end
 

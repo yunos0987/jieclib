@@ -1,0 +1,12 @@
+(*
+ * $ cd <JiecLib Project Root>
+ * $ jiecc ./src/datetime/datetime.iec -I./src -o ./src/datetime/datetime.xml -t omron
+ *)
+{#ifndef __DATETIME_DATETIME_IEC__}
+{#define __DATETIME_DATETIME_IEC__}
+
+{#include "calendar.iec"}
+{#include "unix.iec"}
+{#include "iso8601.iec"}
+
+{#endif}

@@ -8,7 +8,8 @@
 {#ifdef _TEST_}
 DEFINE_CONFIGURATION(
 	_JIEC_TESTNAMES_LIST_(
-		test_matrix_qr_decompose
+		test_matrix_qr_decompose,
+		test_matrix_qr_decompose_scale
 	)
 )
 {#endif}
@@ -80,6 +81,33 @@ TEST_S(test_matrix_qr_decompose)
 	EXPECT_NEAR(5.47722558, r11[0, 0], 1.0e-7);
 	Matrix_qr_decompose(a:=a12, q:=q12, r:=r12);
 	EXPECT_NEAR(4.58257570, r12[0, 0], 1.0e-7);
+END_TEST_S
+
+TEST_S(test_matrix_qr_decompose_scale)
+	var
+		small: array[0..1, 0..1] of lreal := [1.0e-16, 0.0, 0.0, 2.0e-16];
+		q_small: array[0..1, 0..1] of lreal;
+		r_small: array[0..1, 0..1] of lreal;
+		near: array[0..1, 0..1] of lreal := [1.0e10, 1.0e10, 1.0e10, 1.0000000000000002e10];
+		q_near: array[0..1, 0..1] of lreal;
+		r_near: array[0..1, 0..1] of lreal;
+		ok: bool;
+	end
+	// Fact: A column is compared with its own norm, so a matrix of small elements is decomposed.
+		// Act
+	Matrix_qr_decompose(a:=small, q:=q_small, r:=r_small, eno=>ok);
+		// Assert: q = I and r = a; an absolute threshold of 1e-15 rejected the first column.
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(1.0, q_small[0, 0], 1.0e-12);
+	EXPECT_NEAR(1.0, q_small[1, 1], 1.0e-12);
+	EXPECT_NEAR(1.0e-16, r_small[0, 0], 1.0e-28);
+	EXPECT_NEAR(2.0e-16, r_small[1, 1], 1.0e-28);
+
+	// Fact: Columns of large elements that are dependent to working precision are an error.
+		// Act
+	Matrix_qr_decompose(a:=near, q:=q_near, r:=r_near, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
 END_TEST_S
 
 {#undef EPS}

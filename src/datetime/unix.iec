@@ -1,0 +1,141 @@
+(*
+ * $ cd <JiecLib Project Root>
+ * $ jiecc ./src/datetime/unix.iec -I./src -o ./src/datetime/unix.xml -t omron
+ *)
+{#ifndef __DATETIME_UNIX_IEC__}
+{#define __DATETIME_UNIX_IEC__}
+
+{#include <sys.iec>}
+{#include "calendar.iec"}
+
+// The Unix time of 2399-12-31T23:59:59 in seconds (157053 * 86400 + 86399).
+{#define PRIVATE_DATETIME_MAX_UNIX_SECONDS lint#13569465599}
+
+(*{doc Convert a DT to Unix time in seconds.
+Unix time is the number of seconds from 1970-01-01T00:00:00 (without leap seconds). The fraction of a second is
+dropped.
+@input value The date and time.
+@return The number of seconds from 1970-01-01T00:00:00 (0..13569465599).
+@error If value is outside the range of the datetime library.}*)
+function DateTime_toUnixSeconds: lint
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The date and time.}*)
+		value: dt;
+	end
+	var_temp
+		days, seconds_of_day, nanosecond: dint;
+		ok: bool;
+	end
+	private_datetime_to_count(value := value, days => days, seconds_of_day => seconds_of_day, nanosecond => nanosecond, eno => ok);
+	if not ok then
+		eno := false;
+		return;
+	end_if;
+	DateTime_toUnixSeconds := dint_to_lint(days) * lint#86400 + dint_to_lint(seconds_of_day);
+end
+
+(*{doc Convert Unix time in seconds to a DT.
+@input seconds The number of seconds from 1970-01-01T00:00:00 (0..13569465599).
+@return The date and time.
+@error If seconds is outside 0..13569465599 (the range of the datetime library).}*)
+function DateTime_fromUnixSeconds: dt
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The number of seconds from 1970-01-01T00:00:00 (0..13569465599).}*)
+		seconds: lint;
+	end
+	if (seconds < lint#0) or (seconds > PRIVATE_DATETIME_MAX_UNIX_SECONDS) then
+		eno := false;
+		return;
+	end_if;
+	DateTime_fromUnixSeconds := private_datetime_from_count(days := lint_to_dint(seconds / lint#86400), seconds_of_day := lint_to_dint(seconds mod lint#86400), nanosecond := 0);
+end
+
+(*{doc Convert a DT to Unix time in milliseconds.
+The fraction of a millisecond is dropped.
+@input value The date and time.
+@return The number of milliseconds from 1970-01-01T00:00:00 (0..13569465599999).
+@error If value is outside the range of the datetime library.}*)
+function DateTime_toUnixMillis: lint
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The date and time.}*)
+		value: dt;
+	end
+	var_temp
+		days, seconds_of_day, nanosecond: dint;
+		ok: bool;
+	end
+	private_datetime_to_count(value := value, days => days, seconds_of_day => seconds_of_day, nanosecond => nanosecond, eno => ok);
+	if not ok then
+		eno := false;
+		return;
+	end_if;
+	DateTime_toUnixMillis := (dint_to_lint(days) * lint#86400 + dint_to_lint(seconds_of_day)) * lint#1000 + dint_to_lint(nanosecond / 1000000);
+end
+
+(*{doc Convert Unix time in milliseconds to a DT.
+@input millis The number of milliseconds from 1970-01-01T00:00:00 (0..13569465599999).
+@return The date and time.
+@error If millis is outside 0..13569465599999 (the range of the datetime library).}*)
+function DateTime_fromUnixMillis: dt
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The number of milliseconds from 1970-01-01T00:00:00 (0..13569465599999).}*)
+		millis: lint;
+	end
+	var_temp
+		seconds: lint;
+	end
+	if (millis < lint#0) or (millis > PRIVATE_DATETIME_MAX_UNIX_SECONDS * lint#1000 + lint#999) then
+		eno := false;
+		return;
+	end_if;
+	seconds := millis / lint#1000;
+	DateTime_fromUnixMillis := private_datetime_from_count(days := lint_to_dint(seconds / lint#86400), seconds_of_day := lint_to_dint(seconds mod lint#86400), nanosecond := lint_to_dint(millis mod lint#1000) * 1000000);
+end
+
+(*{doc The difference of two DT values in seconds.
+The fraction of a second is dropped toward zero, so swapping the two values only changes the sign of the result.
+@input value_a The first date and time.
+@input value_b The second date and time.
+@return value_a - value_b in seconds.
+@error If value_a or value_b is outside the range of the datetime library.}*)
+function DateTime_diffSeconds: lint
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The first date and time.}*)
+		value_a: dt;
+		(*{doc The second date and time.}*)
+		value_b: dt;
+	end
+	var_temp
+		days_a, seconds_a, nanosecond_a: dint;
+		days_b, seconds_b, nanosecond_b: dint;
+		difference: lint;
+		nanosecond_difference: dint;
+		ok: bool;
+	end
+	private_datetime_to_count(value := value_a, days => days_a, seconds_of_day => seconds_a, nanosecond => nanosecond_a, eno => ok);
+	if not ok then
+		eno := false;
+		return;
+	end_if;
+	private_datetime_to_count(value := value_b, days => days_b, seconds_of_day => seconds_b, nanosecond => nanosecond_b, eno => ok);
+	if not ok then
+		eno := false;
+		return;
+	end_if;
+	difference := dint_to_lint(days_a - days_b) * lint#86400 + dint_to_lint(seconds_a - seconds_b);
+	nanosecond_difference := nanosecond_a - nanosecond_b;
+	// Move the whole seconds toward zero when the nanoseconds have the other sign.
+	if (difference > lint#0) and (nanosecond_difference < 0) then
+		difference := difference - lint#1;
+	elsif (difference < lint#0) and (nanosecond_difference > 0) then
+		difference := difference + lint#1;
+	end_if;
+	DateTime_diffSeconds := difference;
+end
+
+{#endif}

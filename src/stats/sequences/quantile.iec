@@ -123,7 +123,8 @@ Below, x(1) <= ... <= x(n) are the sorted data, x(0) is read as x(1)
 and x(n+1) as x(n).
 @inout data Array of the sample data.
   It must be a regular array (lower bound 0, 1 or more elements).
-@input n Number of leading elements to use. -1 uses all the elements.
+@input n Number of leading elements to use. -1 uses all the elements; 0 and the other negative values are
+  errors.
   0 is an error.
   Default: -1
 @input p Probability (0..1). Example: 0.25 = first quartile, 0.5 = median,
@@ -167,7 +168,7 @@ function Stats_quantile: lreal
 		actual_n: dint;
 	end
 	actual_n := Array_isRegular_lreal(data);
-	if (actual_n = 0) or (n > actual_n) or (n = 0) then
+	if (actual_n = 0) or (n > actual_n) or (n = 0) or (n < -1) then
 		eno := false;
 		return;
 	end_if;
@@ -179,7 +180,9 @@ function Stats_quantile: lreal
 		eno := false;
 		return;
 	end_if;
-	if (p < 0.0) or (p > 1.0) then
+	// A NaN p (the only value that differs from itself) is rejected too: it would reach lreal_to_dint.
+	// Both tests are written out, because the environments do not agree on the comparisons of a NaN.
+	if (p <> p) or (not ((p >= 0.0) and (p <= 1.0))) then
 		eno := false;
 		return;
 	end_if;

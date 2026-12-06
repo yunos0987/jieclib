@@ -17,4 +17,4 @@ $ jiecc ./samples/random_process_variation/random_process_variation.iec -I./src 
 
 1. 生成した `random_process_variation.xml` を、[ ツール | IEC 61131-10 XML | インポート ] で取り込みます。
 2. タスク設定で、プログラム `RandomSample` をプライマリ定周期タスクに割り付けます。
-3. ビルドして、シミュレータで実行します。 変数 `target`・`variation`・`defect_rate` を変えると、`process_value` と `defect` が変わります。
+3. ビルドして、シミュレータで実行します。変数 `target`・`variation`・`defect_rate` を変えると、`process_value` と `defect` が変わります。

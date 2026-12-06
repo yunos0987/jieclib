@@ -1,0 +1,34 @@
+(*
+ * $ cd <JiecLib Project Root>
+ * $ jiecc ./test/datetime/test_datetime.iec -I. -I./src -I./vendor/jiecunit -D_TEST_ -o ./test/datetime/test_datetime.xml -t omron
+ *)
+{#include <jiecunit.iec>}
+{#ifdef _TEST_}
+DEFINE_CONFIGURATION(
+	_JIEC_TESTNAMES_LIST_(
+		test_datetime_private_days_from_civil,
+		test_datetime_private_civil_from_days,
+		test_datetime_isLeapYear,
+		test_datetime_daysInMonth,
+		test_datetime_make,
+		test_datetime_split,
+		test_datetime_dayOfWeek,
+		test_datetime_dayOfYear,
+		test_datetime_addDays,
+		test_datetime_addMonths,
+		test_datetime_toUtc,
+		test_datetime_toUnixSeconds,
+		test_datetime_fromUnixSeconds,
+		test_datetime_toUnixMillis,
+		test_datetime_fromUnixMillis,
+		test_datetime_diffSeconds,
+		test_datetime_toIso8601,
+		test_datetime_fromIso8601
+	)
+)
+{#undef _TEST_}
+{#endif}
+
+{#include "test_calendar.iec"}
+{#include "test_unix.iec"}
+{#include "test_iso8601.iec"}

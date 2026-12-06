@@ -1,0 +1,27 @@
+(*
+ * $ cd <JiecLib Project Root>
+ * $ jiecc ./test/json/test_json.iec -I. -I./src -I./vendor/jiecunit -D_TEST_ -o ./test/json/test_json.xml -t omron
+ *)
+{#include <jiecunit.iec>}
+{#ifdef _TEST_}
+DEFINE_CONFIGURATION(
+	_JIEC_TESTNAMES_LIST_(
+		test_json_writer_document,
+		test_json_writer_scalars,
+		test_json_writer_errors,
+		test_json_writer_limits,
+		test_json_exists,
+		test_json_getString,
+		test_json_getNumbers,
+		test_json_getBool_isNull,
+		test_json_count,
+		test_json_getRaw,
+		test_json_validate,
+		test_json_round_trip
+	)
+)
+{#undef _TEST_}
+{#endif}
+
+{#include "test_writer.iec"}
+{#include "test_reader.iec"}

@@ -8,7 +8,8 @@
 {#ifdef _TEST_}
 DEFINE_CONFIGURATION(
 	_JIEC_TESTNAMES_LIST_(
-		test_matrix_lu_decompose
+		test_matrix_lu_decompose,
+		test_matrix_lu_decompose_scale
 	)
 )
 {#endif}
@@ -88,6 +89,33 @@ TEST_S(test_matrix_lu_decompose)
 	EXPECT_FALSE(result_eno);
 	Matrix_lu_decompose(a:=a12, l:=l12, u:=u12, eno=>result_eno);
 	EXPECT_FALSE(result_eno);
+END_TEST_S
+
+TEST_S(test_matrix_lu_decompose_scale)
+	var
+		small: array[0..1, 0..1] of lreal := [1.0e-16, 2.0e-16, 3.0e-16, 4.0e-16];
+		l_small: array[0..1, 0..1] of lreal;
+		u_small: array[0..1, 0..1] of lreal;
+		near: array[0..1, 0..1] of lreal := [1.0e10, 1.0e10, 1.0e10, 1.0000000000000002e10];
+		l_near: array[0..1, 0..1] of lreal;
+		u_near: array[0..1, 0..1] of lreal;
+		ok: bool;
+	end
+	// Fact: The diagonal of u is compared with the size of the matrix, so a matrix of small elements is decomposed.
+		// Act
+	Matrix_lu_decompose(a:=small, l:=l_small, u:=u_small, eno=>ok);
+		// Assert: l = [[1, 0], [3, 1]] and u = [[1, 2], [0, -2]] * 1e-16.
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(3.0, l_small[1, 0], 1.0e-12);
+	EXPECT_NEAR(1.0e-16, u_small[0, 0], 1.0e-28);
+	EXPECT_NEAR(2.0e-16, u_small[0, 1], 1.0e-28);
+	EXPECT_NEAR(-2.0e-16, u_small[1, 1], 1.0e-28);
+
+	// Fact: A matrix of large elements that is singular to working precision is an error.
+		// Act
+	Matrix_lu_decompose(a:=near, l:=l_near, u:=u_near, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
 END_TEST_S
 
 {#undef EPS}

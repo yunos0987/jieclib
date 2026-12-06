@@ -55,6 +55,8 @@ TEST_S(test_stats_quantile)
 		work_even: array[0..5] of lreal;
 		work_extremes: array[0..4] of lreal;
 		work_single_b: array[0..0] of lreal;
+		big_val, inf_val, nan_val, q: lreal;
+		ok: bool;
 	end
 		// Medians (p = 0.5)
 		EXPECT_NEAR(3.0, Stats_quantile(data:=x_1, work:=work_1, p:=0.5, quantile_type:=7), EPS);
@@ -106,6 +108,27 @@ TEST_S(test_stats_quantile)
 		EXPECT_NEAR(42.0, Stats_quantile(data:=x_single_b, work:=work_single_b, p:=0.25, quantile_type:=7), EPS);
 		EXPECT_NEAR(42.0, Stats_quantile(data:=x_single_b, work:=work_single_b, p:=0.50, quantile_type:=7), EPS);
 		EXPECT_NEAR(42.0, Stats_quantile(data:=x_single_b, work:=work_single_b, p:=0.75, quantile_type:=7), EPS);
+
+	// Fact: p outside 0..1 is an error.
+		// Act / Assert
+	q := Stats_quantile(data:=x_1, work:=work_1, p:=-0.1, eno=>ok);
+	EXPECT_FALSE(ok);
+	q := Stats_quantile(data:=x_1, work:=work_1, p:=1.1, eno=>ok);
+	EXPECT_FALSE(ok);
+
+	// Fact: A NaN p is an error (it passed the range check and reached lreal_to_dint).
+	// Only on jier: an overflow to make an infinity (and a NaN from it) cannot be made in the same way on every PLC tool.
+{#ifdef _JIER}
+		// Arrange
+	big_val := 1.0e308;
+	inf_val := big_val * 10.0;
+	nan_val := inf_val - inf_val;
+		// Act / Assert
+	q := Stats_quantile(data:=x_1, work:=work_1, p:=nan_val, quantile_type:=1, eno=>ok);
+	EXPECT_FALSE(ok);
+	q := Stats_quantile(data:=x_1, work:=work_1, p:=nan_val, quantile_type:=7, eno=>ok);
+	EXPECT_FALSE(ok);
+{#endif}
 END_TEST_S
 
 TEST_S(test_stats_quantile_types)
@@ -209,6 +232,13 @@ TEST_S(test_stats_quantile_types)
 			// Act
 		type_result := Stats_quantile(data:=x, n:=0, work:=work, p:=0.5, eno=>type_eno);
 			// Assert
+		EXPECT_FALSE(type_eno);
+
+		// Fact: Only -1 means all the elements; n below -1 is an error.
+			// Act/Assert
+		type_result := Stats_quantile(data:=x, n:=-2, work:=work, p:=0.5, eno=>type_eno);
+		EXPECT_FALSE(type_eno);
+		type_result := Stats_quantile(data:=x, n:=-5, work:=work, p:=0.5, eno=>type_eno);
 		EXPECT_FALSE(type_eno);
 END_TEST_S
 
@@ -315,6 +345,8 @@ TEST_S(test_stats_quantiles)
 		// Fact: n = 0, a work array that is too small and a result array with fewer than 3 elements are errors.
 			// Act/Assert
 		Stats_quantiles(data:=x_1, n:=0, work:=work_1, result:=result_n, eno=>invalid_eno);
+		EXPECT_FALSE(invalid_eno);
+		Stats_quantiles(data:=x_1, n:=-5, work:=work_1, result:=result_n, eno=>invalid_eno);
 		EXPECT_FALSE(invalid_eno);
 		Stats_quantiles(data:=x_1, work:=work_4, result:=result_n, eno=>invalid_eno);
 		EXPECT_FALSE(invalid_eno);

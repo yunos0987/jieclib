@@ -9,6 +9,7 @@
 DEFINE_CONFIGURATION(
 	_JIEC_TESTNAMES_LIST_(
 		test_matrix_determinant,
+		test_matrix_determinant_scale,
 		test_matrix_trace,
 		test_matrix_norm_frobenius,
 		test_matrix_norm_spectral,
@@ -502,6 +503,28 @@ TEST_S(test_matrix_norm_linf)
 	EXPECT_NEAR(15.0, n9, EPS);
 	n10 := Matrix_norm_linf(a:=a10);
 	EXPECT_NEAR(6.0, n10, EPS);
+END_TEST_S
+
+TEST_S(test_matrix_determinant_scale)
+	var
+		small: array[0..1, 0..1] of lreal := [1.0e-16, 2.0e-16, 3.0e-16, 4.0e-16];
+		near: array[0..1, 0..1] of lreal := [1.0e10, 1.0e10, 1.0e10, 1.0000000000000002e10];
+		det_val: lreal;
+		ok: bool;
+	end
+	// Fact: The pivots are compared with the size of the matrix, so a matrix of small elements has its determinant.
+		// Act
+	det_val := Matrix_determinant(a:=small, eno=>ok);
+		// Assert: -2e-32; an absolute threshold of 1e-15 returned 0.
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(-2.0e-32, det_val, 1.0e-44);
+
+	// Fact: A matrix of large elements that is singular to working precision has the determinant 0.
+		// Act
+	det_val := Matrix_determinant(a:=near, eno=>ok);
+		// Assert: an absolute threshold returned about 1.9e4.
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(0.0, det_val, 0.0);
 END_TEST_S
 
 {#undef EPS}

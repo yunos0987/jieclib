@@ -770,6 +770,28 @@ TEST_S(test_stats_lgamma)
 		result := Stats_lgamma(x:=3.1830988618379067e-16, eno=>ok);
 		EXPECT_TRUE(ok);
 		EXPECT_NEAR(35.6835062807600853, result, 3.6e-9);
+
+	// Fact: lgamma(x) stays finite up to 2.5599e305 and is an error above it (it exceeds the largest LREAL).
+		// Act/Assert
+		// Reference: (x - 0.5) * ln(x) - x + ln(2 * pi) / 2 + 1 / (12 * x) with 60 digits (Python decimal);
+		// the next term of the Stirling series is below 1e-900.
+		result := Stats_lgamma(x:=1.0e300, eno=>ok);
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(6.897755278982137429e302, result, 6.9e287);
+		result := Stats_lgamma(x:=1.0000000000000002e300, eno=>ok);
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(6.897755278982138952e302, result, 6.9e287);
+		result := Stats_lgamma(x:=2.5e305, eno=>ok);
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(1.755511860237645196e308, result, 1.8e293);
+		result := Stats_lgamma(x:=2.5599e305, eno=>ok);
+		EXPECT_TRUE(ok);
+		EXPECT_NEAR(1.797634536347380030e308, result, 1.8e293);
+		result := Stats_lgamma(x:=2.56e305, eno=>ok);
+		EXPECT_FALSE(ok);
+		EXPECT_EQ_LREAL(0.0, result);
+		result := Stats_lgamma(x:=1.0e308, eno=>ok);
+		EXPECT_FALSE(ok);
 END_TEST_S
 
 TEST_S(test_stats_beta)

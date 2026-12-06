@@ -1,0 +1,265 @@
+(*
+ * $ cd <JiecLib Project Root>
+ * $ jiecc ./test/datetime/test_iso8601.iec -I. -I./src -I./vendor/jiecunit -D_TEST_ -o ./test/datetime/test_iso8601.xml -t omron
+ *)
+{#include <jiecunit.iec>}
+{#include <datetime/iso8601.iec>}
+
+{#ifdef _TEST_}
+DEFINE_CONFIGURATION(
+	_JIEC_TESTNAMES_LIST_(
+		test_datetime_toIso8601,
+		test_datetime_fromIso8601
+	)
+)
+{#endif}
+
+TEST_S(test_datetime_toIso8601)
+	var
+		text: string[40];
+		ok: bool;
+	end
+	// Fact: The time is written with the offset, without converting it.
+		// Act
+	text := DateTime_toIso8601(value := dt#2026-12-02-09:30:00, fraction_digits := 0, offset_minutes := 540, use_z := true, eno => ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_STRING('2026-12-02T09:30:00+09:00', text);
+
+	// Fact: By default, there is no fraction and the offset 0 is written as Z.
+		// Act/Assert
+	EXPECT_EQ_STRING('1970-01-01T00:00:00Z', DateTime_toIso8601(value := dt#1970-01-01-00:00:00));
+
+	// Fact: The fraction has 3, 6 or 9 digits, and is cut off, not rounded.
+		// Act/Assert
+	EXPECT_EQ_STRING('2026-12-02T00:30:00.250Z', DateTime_toIso8601(value := dt#2026-12-02-00:30:00.25, fraction_digits := 3));
+	EXPECT_EQ_STRING('2026-12-02T00:30:00.123456Z', DateTime_toIso8601(value := dt#2026-12-02-00:30:00.123456789, fraction_digits := 6));
+	EXPECT_EQ_STRING('2026-12-02T00:30:00.123456789Z', DateTime_toIso8601(value := dt#2026-12-02-00:30:00.123456789, fraction_digits := 9));
+	EXPECT_EQ_STRING('2026-12-02T00:30:00.000Z', DateTime_toIso8601(value := dt#2026-12-02-00:30:00.000999999, fraction_digits := 3));
+
+	// Fact: Without use_z, the offset 0 is written as +00:00.
+		// Act/Assert
+	EXPECT_EQ_STRING('2026-12-02T09:30:00+00:00', DateTime_toIso8601(value := dt#2026-12-02-09:30:00, fraction_digits := 0, offset_minutes := 0, use_z := false));
+
+	// Fact: A negative offset and an offset with minutes are written as -hh:mm.
+		// Act/Assert
+	EXPECT_EQ_STRING('2026-12-02T09:30:00-05:30', DateTime_toIso8601(value := dt#2026-12-02-09:30:00, fraction_digits := 0, offset_minutes := -330, use_z := true));
+	EXPECT_EQ_STRING('2399-12-31T23:59:59.999999999+23:59', DateTime_toIso8601(value := dt#2399-12-31-23:59:59.999999999, fraction_digits := 9, offset_minutes := 1439, use_z := true));
+	EXPECT_EQ_STRING('2026-12-02T09:30:00-23:59', DateTime_toIso8601(value := dt#2026-12-02-09:30:00, fraction_digits := 0, offset_minutes := -1439, use_z := true));
+
+	// Fact: A number of fraction digits other than 0, 3, 6 and 9 is an error.
+		// Act
+	text := DateTime_toIso8601(value := dt#2026-12-02-09:30:00, fraction_digits := 2, offset_minutes := 0, use_z := true, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+
+	// Fact: An offset outside -1439..1439 is an error.
+		// Act
+	text := DateTime_toIso8601(value := dt#2026-12-02-09:30:00, fraction_digits := 0, offset_minutes := 1440, use_z := true, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Act
+	text := DateTime_toIso8601(value := dt#2026-12-02-09:30:00, fraction_digits := 0, offset_minutes := -1440, use_z := true, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+
+	// Fact: A DT after the range is an error.
+		// Act
+	text := DateTime_toIso8601(value := dt#2400-01-01-00:00:00, fraction_digits := 0, offset_minutes := 0, use_z := true, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+END_TEST_S
+
+TEST_S(test_datetime_fromIso8601)
+	var
+		value: dt;
+		offset_minutes: dint;
+		has_offset: bool;
+		text: string[40];
+		ok: bool;
+	end
+	// Fact: A date alone is read as 00:00:00 without an offset.
+		// Act
+	value := DateTime_fromIso8601(txt := '2026-12-02', offset_minutes => offset_minutes, has_offset => has_offset, eno => ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DT(dt#2026-12-02-00:00:00, value);
+	EXPECT_EQ_INT32(0, offset_minutes);
+	EXPECT_FALSE(has_offset);
+
+	// Fact: Hours and minutes without seconds are read.
+		// Act
+	value := DateTime_fromIso8601(txt := '2026-12-02T09:30', offset_minutes => offset_minutes, has_offset => has_offset, eno => ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DT(dt#2026-12-02-09:30:00, value);
+	EXPECT_FALSE(has_offset);
+
+	// Fact: Seconds and a fraction of 1 to 9 digits are read, and a space may separate the date and the time.
+		// Act
+	value := DateTime_fromIso8601(txt := '2026-12-02 09:30:15.5', offset_minutes => offset_minutes, has_offset => has_offset, eno => ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DT(dt#2026-12-02-09:30:15.5, value);
+	EXPECT_EQ_DT(dt#2026-12-02-09:30:15, DateTime_fromIso8601(txt := '2026-12-02T09:30:15'));
+	EXPECT_EQ_DT(dt#2399-12-31-23:59:59.999999999, DateTime_fromIso8601(txt := '2399-12-31T23:59:59.999999999'));
+
+	// Fact: Z is read as the offset 0.
+		// Act
+	value := DateTime_fromIso8601(txt := '2026-12-02T09:30:15.123456789Z', offset_minutes => offset_minutes, has_offset => has_offset, eno => ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DT(dt#2026-12-02-09:30:15.123456789, value);
+	EXPECT_EQ_INT32(0, offset_minutes);
+	EXPECT_TRUE(has_offset);
+
+	// Fact: An offset +hh:mm is read in minutes, and the time is not converted.
+		// Act
+	value := DateTime_fromIso8601(txt := '2026-12-02T09:30:00+09:00', offset_minutes => offset_minutes, has_offset => has_offset, eno => ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DT(dt#2026-12-02-09:30:00, value);
+	EXPECT_EQ_INT32(540, offset_minutes);
+	EXPECT_TRUE(has_offset);
+
+	// Fact: An offset -hhmm without a colon is read as a negative number of minutes.
+		// Act
+	value := DateTime_fromIso8601(txt := '2026-12-02T09:30-0530', offset_minutes => offset_minutes, has_offset => has_offset, eno => ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DT(dt#2026-12-02-09:30:00, value);
+	EXPECT_EQ_INT32(-330, offset_minutes);
+	EXPECT_TRUE(has_offset);
+
+	// Fact: Dates and times that do not exist are errors.
+		// Act
+	value := DateTime_fromIso8601(txt := '2026-02-30', offset_minutes => offset_minutes, has_offset => has_offset, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Act
+	value := DateTime_fromIso8601(txt := '2026-13-01', offset_minutes => offset_minutes, has_offset => has_offset, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Act
+	value := DateTime_fromIso8601(txt := '2026-12-02T24:00', offset_minutes => offset_minutes, has_offset => has_offset, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Act
+	value := DateTime_fromIso8601(txt := '2026-12-31T23:59:60', offset_minutes => offset_minutes, has_offset => has_offset, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+
+	// Fact: An offset of 24 hours or more, or of 60 minutes or more, is an error.
+		// Act
+	value := DateTime_fromIso8601(txt := '2026-12-02T09:30+25:00', offset_minutes => offset_minutes, has_offset => has_offset, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Act
+	value := DateTime_fromIso8601(txt := '2026-12-02T09:30+09:60', offset_minutes => offset_minutes, has_offset => has_offset, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+
+	// Fact: Extra characters, spaces around the text and an empty text are errors.
+		// Act
+	value := DateTime_fromIso8601(txt := '2026-12-02T09:30:00Zx', offset_minutes => offset_minutes, has_offset => has_offset, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Act
+	value := DateTime_fromIso8601(txt := ' 2026-12-02', offset_minutes => offset_minutes, has_offset => has_offset, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Act
+	value := DateTime_fromIso8601(txt := '2026-12-02 ', offset_minutes => offset_minutes, has_offset => has_offset, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Act
+	value := DateTime_fromIso8601(txt := '', offset_minutes => offset_minutes, has_offset => has_offset, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+
+	// Fact: Parts with too few or too many digits are errors.
+		// Act
+	value := DateTime_fromIso8601(txt := '2026-12-2', offset_minutes => offset_minutes, has_offset => has_offset, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Act
+	value := DateTime_fromIso8601(txt := '2026-12-02T9:30', offset_minutes => offset_minutes, has_offset => has_offset, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Act
+	value := DateTime_fromIso8601(txt := '2026-12-02T09:30:00.', offset_minutes => offset_minutes, has_offset => has_offset, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Act
+	value := DateTime_fromIso8601(txt := '2026-12-02T09:30:00.1234567890', offset_minutes => offset_minutes, has_offset => has_offset, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Act
+	value := DateTime_fromIso8601(txt := '2026-12-02T09:30+09', offset_minutes => offset_minutes, has_offset => has_offset, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+
+	// Fact: On an error, the outputs are 0 and false, even when an offset was read.
+		// Act
+	value := DateTime_fromIso8601(txt := '2026-02-30T10:00+09:00', offset_minutes => offset_minutes, has_offset => has_offset, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+	EXPECT_EQ_INT32(0, offset_minutes);
+	EXPECT_FALSE(has_offset);
+
+	// Fact: A text cut short in the date, the time or the offset is an error.
+		// Act/Assert
+	value := DateTime_fromIso8601(txt := '2026-12-0', offset_minutes => offset_minutes, has_offset => has_offset, eno => ok);
+	EXPECT_FALSE(ok);
+	value := DateTime_fromIso8601(txt := '2026-12-02T09:3', offset_minutes => offset_minutes, has_offset => has_offset, eno => ok);
+	EXPECT_FALSE(ok);
+	value := DateTime_fromIso8601(txt := '2026-12-02T09:30+0', offset_minutes => offset_minutes, has_offset => has_offset, eno => ok);
+	EXPECT_FALSE(ok);
+	value := DateTime_fromIso8601(txt := '2026-12-02T09:30:0', offset_minutes => offset_minutes, has_offset => has_offset, eno => ok);
+	EXPECT_FALSE(ok);
+
+	// Fact: A non-ASCII character is an error.
+		// Act/Assert
+	value := DateTime_fromIso8601(txt := '2026-12-02T09:30あ', offset_minutes => offset_minutes, has_offset => has_offset, eno => ok);
+	EXPECT_FALSE(ok);
+
+	// Fact: An offset after a date without a time, and a lowercase separator, are errors.
+		// Act
+	value := DateTime_fromIso8601(txt := '2026-12-02Z', offset_minutes => offset_minutes, has_offset => has_offset, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Act
+	value := DateTime_fromIso8601(txt := '2026-12-02t09:30', offset_minutes => offset_minutes, has_offset => has_offset, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+
+	// Fact: A date outside the range is an error.
+		// Act
+	value := DateTime_fromIso8601(txt := '1969-12-31T23:59:59', offset_minutes => offset_minutes, has_offset => has_offset, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Act
+	value := DateTime_fromIso8601(txt := '2400-01-01', offset_minutes => offset_minutes, has_offset => has_offset, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+
+	// Fact: A text written by DateTime_toIso8601 is read back to the same DT and offset.
+		// Arrange
+	text := DateTime_toIso8601(value := dt#2000-02-29-12:34:56.789012345, fraction_digits := 9, offset_minutes := -480, use_z := true);
+		// Act
+	value := DateTime_fromIso8601(txt := text, offset_minutes => offset_minutes, has_offset => has_offset, eno => ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DT(dt#2000-02-29-12:34:56.789012345, value);
+	EXPECT_EQ_INT32(-480, offset_minutes);
+	EXPECT_TRUE(has_offset);
+		// Arrange
+	text := DateTime_toIso8601(value := dt#1970-01-01-00:00:00, fraction_digits := 3, offset_minutes := 0, use_z := true);
+		// Act
+	value := DateTime_fromIso8601(txt := text, offset_minutes => offset_minutes, has_offset => has_offset, eno => ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DT(dt#1970-01-01-00:00:00, value);
+	EXPECT_EQ_INT32(0, offset_minutes);
+	EXPECT_TRUE(has_offset);
+END_TEST_S

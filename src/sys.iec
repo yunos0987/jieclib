@@ -1,8 +1,8 @@
 {#ifndef __SYS_IEC__}
 {#define __SYS_IEC__}
 
-{#if _JIECC and (_JIECC_FULL_VER < 90400)}
-{#error JiecLib requires Jiecc 9.4.0 or later.}
+{#if _JIECC and (_JIECC_FULL_VER < 90600)}
+{#error JiecLib requires Jiecc 9.6.0 or later.}
 {#endif}
 
 // note: This program does not fully support Mitsubishi, especially the handling of VAR_IN_OUT parameters in functions.
@@ -79,7 +79,23 @@
 {#define puts(line) Console_puts(_CONSOLE_, line)}
 {#define print(text) Console_print(_CONSOLE_, text)}
 
-{#define jiec_concat(...) _jiec_concat_n(__VA_ARGC__, __VA_ARGS__)}
+// _jiec_fit(s, size) is s cut to size characters on jier. jier (Jiecc 9.10.0
+// and later) stops on a string that is longer than the declared size of the
+// variable or the input it is stored to; older versions of jier cut it.
+// Elsewhere it is s itself, so the code for the PLCs does not change.
+// The length is limited (sel picks size when len(s) is larger) because left on
+// jier returns an empty string when the length is larger than the length of s.
+// sel instead of min: lint (omron-nested-minmax) rejects a call in the
+// arguments of min, although this branch is for jier only. s is evaluated
+// three times.
+{#ifdef _JIER}
+	{#define _jiec_fit(s_, size_) left(s_, sel(len(s_) > size_, len(s_), size_))}
+{#else}
+	{#define _jiec_fit(s_, size_) s_}
+{#endif}
+
+// The result is cut to STRING_MAX_SIZE characters on jier (see _jiec_fit).
+{#define jiec_concat(...) _jiec_fit(_jiec_concat_n(__VA_ARGC__, __VA_ARGS__), STRING_MAX_SIZE)}
 	{#define jiec_concat_0() ''}
 	{#define jiec_concat_1(s1) s1}
 {#if not (_OMRON or _KEYENCE or _CODESYS)}
@@ -201,7 +217,7 @@ function Console_print: bool
 {#ifdef _JIER}
 	PRINT(txt);
 {#endif}
-	self.rows[self.row_index] := jiec_concat(self.rows[self.row_index], txt);
+	self.rows[self.row_index] := _jiec_fit(jiec_concat(self.rows[self.row_index], txt), CONSOLE_MAX_COLS);
 	Console_print := true;
 end
 
@@ -225,7 +241,7 @@ function Console_puts: dint
 	if self.full then
 		self.wrapped := true;
 	end_if;
-	self.rows[self.row_index] := line;
+	self.rows[self.row_index] := _jiec_fit(line, CONSOLE_MAX_COLS);
 	self.row_index := (self.row_index + 1) mod CONSOLE_MAX_ROWS;
 	if self.row_index = 0 then
 		self.full := true;
@@ -245,11 +261,95 @@ end
 	{#define _jiec_to_strpos(value_) value_}
 {#endif}
 
+(*{doc Match a string against a pattern with wildcards.
+A star character in the pattern matches any sequence of characters (also an
+empty one), a question mark matches any one character, and every other
+character matches itself (upper and lower case differ). The whole string must
+match: an empty pattern matches only an empty string.
+@input pattern_str The pattern.
+@input text_str The string to match.
+@return True if text_str matches the pattern.}*)
+function jiec_wildcard_match: bool
+	_PROLOGUE_OF_FUNCTION_FOR_SYS_();
+	var_input
+		(*{doc The pattern.}*)
+		pattern_str: string[STRING_MAX_SIZE];
+		(*{doc The string to match. (Not named s as in JiecUnit: KEYENCE does
+		not allow one-letter names.)}*)
+		text_str: string[STRING_MAX_SIZE];
+	end
+	var_temp
+		pattern_size: dint;
+		s_size: dint;
+		// The 1-based positions of the next characters to match.
+		pattern_index: dint;
+		s_index: dint;
+		// The position of the last star in the pattern (0 before the first
+		// one), and the position in text_str where the part after it starts.
+		star_index: dint;
+		star_s_index: dint;
+		pattern_char: string[8];
+		advanced: bool;
+	end
+	// A pattern without wildcards: compare the strings (no loop over the characters).
+	if (jiec_find(pattern_str, '*') = 0) and (jiec_find(pattern_str, '?') = 0) then
+		jiec_wildcard_match := pattern_str = text_str;
+		return;
+	end_if;
+	pattern_size := len(pattern_str);
+	s_size := len(text_str);
+	pattern_index := 1;
+	s_index := 1;
+	star_index := 0;
+	star_s_index := 0;
+	while s_index <= s_size do
+		advanced := false;
+		// (Nested: `and` does not short-circuit, and mid is not called out of range.)
+		if pattern_index <= pattern_size then
+			pattern_char := mid(pattern_str, 1, _jiec_to_strpos(pattern_index));
+			if pattern_char = '*' then
+				star_index := pattern_index;
+				star_s_index := s_index;
+				pattern_index := pattern_index + 1;
+				advanced := true;
+			elsif (pattern_char = '?') or (pattern_char = mid(text_str, 1, _jiec_to_strpos(s_index))) then
+				pattern_index := pattern_index + 1;
+				s_index := s_index + 1;
+				advanced := true;
+			end_if;
+		end_if;
+		if not advanced then
+			if star_index = 0 then
+				jiec_wildcard_match := false;
+				return;
+			end_if;
+			// Let the last star match one more character, and match the part
+			// of the pattern after it again from there.
+			pattern_index := star_index + 1;
+			star_s_index := star_s_index + 1;
+			s_index := star_s_index;
+		end_if;
+	end_while;
+	// The rest of the pattern must be stars only.
+	while pattern_index <= pattern_size do
+		if mid(pattern_str, 1, _jiec_to_strpos(pattern_index)) <> '*' then
+			jiec_wildcard_match := false;
+			return;
+		end_if;
+		pattern_index := pattern_index + 1;
+	end_while;
+	jiec_wildcard_match := true;
+end
+
 (*{doc Quote a string the way it is written as an ST literal.
 Encloses the string in quote characters, and escapes every quote character and
-every dollar sign in it with a dollar sign. If the result does not fit in
-STRING_MAX_SIZE characters, the quoted part is cut off and followed by three
-dots after the closing quote character.
+every dollar sign in it with a dollar sign. A carriage return, a line feed, a
+tab and a form feed are written as a dollar sign followed by R, L, T and P
+respectively, so the result is a valid ST literal. The result is at most
+STRING_MAX_SIZE - 1 characters long (the size of a STRING includes the
+terminator on OMRON). If the whole result does not fit, the quoted part is cut
+off before an escape sequence or a character, never inside an escape sequence,
+and followed by three dots after the closing quote character.
 @input source_text The string to quote.
 @return The quoted string.}*)
 function jiec_quote: string[STRING_MAX_SIZE]
@@ -263,9 +363,11 @@ function jiec_quote: string[STRING_MAX_SIZE]
 		size: dint;
 		piece: string[8]; // a character (multi-byte ones too) or its two-character escape
 		quoted: string[STRING_MAX_SIZE];
+		cut_size: dint; // the length of the longest part of quoted that leaves room for the three dots
 		cut: bool;
 	end
 	quoted := '$'';
+	cut_size := 1;
 	cut := false;
 	size := len(source_text);
 	for index := 1 to size do
@@ -274,18 +376,31 @@ function jiec_quote: string[STRING_MAX_SIZE]
 			piece := '$$$'';
 		elsif piece = '$$' then
 			piece := '$$$$';
+		elsif piece = '$R' then
+			piece := '$$R';
+		elsif piece = '$L' then
+			piece := '$$L';
+		elsif piece = '$T' then
+			piece := '$$T';
+		elsif piece = '$P' then
+			piece := '$$P';
 		end_if;
-		// Keep room for the closing quote, the three dots and the terminator
-		// (the size of a STRING includes it on OMRON).
-		if len(quoted) + len(piece) > STRING_MAX_SIZE - 5 then
+		// Keep room for the closing quote and the terminator (the size of a
+		// STRING includes it on OMRON).
+		if len(quoted) + len(piece) > STRING_MAX_SIZE - 2 then
 			cut := true;
 			exit;
 		end_if;
 		quoted := concat(quoted, piece);
+		// Keep room for the closing quote, the three dots and the terminator.
+		if len(quoted) <= STRING_MAX_SIZE - 5 then
+			cut_size := len(quoted);
+		end_if;
 	end_for;
-	quoted := concat(quoted, '$'');
 	if cut then
-		quoted := concat(quoted, '...');
+		quoted := concat(left(quoted, _jiec_to_strpos(cut_size)), '$'...');
+	else
+		quoted := concat(quoted, '$'');
 	end_if;
 	jiec_quote := quoted;
 end

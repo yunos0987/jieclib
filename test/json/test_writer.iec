@@ -1,0 +1,273 @@
+(*
+ * $ cd <JiecLib Project Root>
+ * $ jiecc ./test/json/test_writer.iec -I. -I./src -I./vendor/jiecunit -D_TEST_ -o ./test/json/test_writer.xml -t omron
+ *)
+{#include <jiecunit.iec>}
+{#include <json/writer.iec>}
+
+{#ifdef _TEST_}
+DEFINE_CONFIGURATION(
+	_JIEC_TESTNAMES_LIST_(
+		test_json_writer_document,
+		test_json_writer_scalars,
+		test_json_writer_errors,
+		test_json_writer_limits
+	)
+)
+{#endif}
+
+TEST_S(test_json_writer_document)
+	var
+		w: JsonWriter_t;
+		text: STRING;
+		ok: bool;
+	end
+	// Fact: Nested objects and arrays with every kind of value are written in order, with commas and keys.
+		// Arrange
+	Json_writerInit(w := w);
+		// Act
+	Json_beginObject(w := w);
+	Json_addString(w := w, key := 'name', value := 'line "A"');
+	Json_addDint(w := w, key := 'count', value := -42);
+	Json_addLreal(w := w, key := 'temp', value := 21.5);
+	Json_addBool(w := w, key := 'ok', value := true);
+	Json_addBool(w := w, key := 'off', value := false);
+	Json_addNull(w := w, key := 'note');
+	Json_beginArray(w := w, key := 'values');
+	Json_addDint(w := w, value := 1);
+	Json_addLreal(w := w, value := 0.1);
+	Json_beginObject(w := w);
+	Json_endObject(w := w);
+	Json_endArray(w := w);
+	Json_beginArray(w := w, key := 'empty');
+	Json_endArray(w := w);
+	Json_beginObject(w := w, key := 'inner');
+	Json_addLint(w := w, key := 'big', value := lint#9007199254740993);
+	Json_endObject(w := w);
+	Json_endObject(w := w);
+	text := Json_writerText(w := w, eno => ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_STRING('{"name":"line \"A\"","count":-42,"temp":21.5,"ok":true,"off":false,"note":null,"values":[1,0.1,{}],"empty":[],"inner":{"big":9007199254740993}}', text);
+
+	// Fact: An array can be the top-level value.
+		// Arrange
+	Json_writerInit(w := w);
+		// Act
+	Json_beginArray(w := w);
+	Json_addLreal(w := w, value := 1.0e20);
+	Json_addLreal(w := w, value := 3.14159, digits := 3);
+	Json_endArray(w := w);
+	text := Json_writerText(w := w, eno => ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_STRING('[1e+20,3.14]', text);
+END_TEST_S
+
+TEST_S(test_json_writer_scalars)
+	var
+		w: JsonWriter_t;
+		text: STRING;
+		ok: bool;
+	end
+	// Fact: A string is the top-level value, with the quotation mark, the backslash and control characters escaped.
+		// Arrange
+	Json_writerInit(w := w);
+		// Act
+	Json_addString(w := w, value := 'a"b\c$09$0A$0D$08$0C$01/');
+		// Assert
+	text := Json_writerText(w := w, eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_STRING('"a\"b\\c\t\n\r\b\f\u0001/"', text);
+
+	// Fact: Keys are escaped like strings.
+		// Arrange
+	Json_writerInit(w := w);
+		// Act
+	Json_beginObject(w := w);
+	Json_addDint(w := w, key := 'k"1', value := 0);
+	Json_endObject(w := w);
+		// Assert
+	text := Json_writerText(w := w, eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_STRING('{"k\"1":0}', text);
+
+	// Fact: Non-ASCII characters (UTF-8) are written as they are.
+		// Arrange
+	Json_writerInit(w := w);
+		// Act
+	Json_addString(w := w, value := 'あい');
+		// Assert
+	text := Json_writerText(w := w, eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_STRING('"あい"', text);
+
+	// Fact: The minimum of LINT is written.
+		// Arrange
+	Json_writerInit(w := w);
+		// Act
+	Json_addLint(w := w, value := lint#-9223372036854775807 - lint#1);
+		// Assert
+	text := Json_writerText(w := w, eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_STRING('-9223372036854775808', text);
+END_TEST_S
+
+TEST_S(test_json_writer_errors)
+	var
+		w: JsonWriter_t;
+		text: STRING;
+		ok: bool;
+		infinity: lreal;
+	end
+	// Fact: A value without a key in an object is an error, and the writer stays failed.
+		// Arrange
+	Json_writerInit(w := w);
+	Json_beginObject(w := w);
+		// Act
+	Json_addDint(w := w, value := 1, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+	EXPECT_TRUE(w.failed);
+	Json_addDint(w := w, key := 'a', value := 1, eno => ok);
+	EXPECT_FALSE(ok);
+	Json_endObject(w := w, eno => ok);
+	EXPECT_FALSE(ok);
+	text := Json_writerText(w := w, eno => ok);
+	EXPECT_FALSE(ok);
+	EXPECT_EQ_STRING('{', w.text);
+
+	// Fact: A key in an array, or at the top level, is an error.
+		// Arrange
+	Json_writerInit(w := w);
+	Json_beginArray(w := w);
+		// Act
+	Json_addDint(w := w, key := 'a', value := 1, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Arrange
+	Json_writerInit(w := w);
+		// Act
+	Json_beginObject(w := w, key := 'a', eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+
+	// Fact: A second top-level value is an error.
+		// Arrange
+	Json_writerInit(w := w);
+	Json_addDint(w := w, value := 1);
+		// Act
+	Json_addDint(w := w, value := 2, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+
+	// Fact: Closing a container of the other kind, or with nothing open, is an error.
+		// Arrange
+	Json_writerInit(w := w);
+	Json_beginObject(w := w);
+		// Act
+	Json_endArray(w := w, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Arrange
+	Json_writerInit(w := w);
+		// Act
+	Json_endObject(w := w, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+
+	// Fact: The text cannot be taken while nothing is written or a container is open.
+		// Arrange
+	Json_writerInit(w := w);
+		// Act/Assert
+	text := Json_writerText(w := w, eno => ok);
+	EXPECT_FALSE(ok);
+	Json_beginArray(w := w);
+	text := Json_writerText(w := w, eno => ok);
+	EXPECT_FALSE(ok);
+
+	// Fact: The number of significant digits must be within 1..15.
+		// Arrange
+	Json_writerInit(w := w);
+		// Act
+	Json_addLreal(w := w, value := 1.0, digits := 0, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+	EXPECT_TRUE(w.failed);
+
+{#ifdef _JIER}
+	// Fact: Infinity and NaN are errors (made only on jier, by an overflow).
+		// Arrange
+	infinity := 1.0e308;
+	infinity := infinity * 10.0;
+	Json_writerInit(w := w);
+		// Act
+	Json_addLreal(w := w, value := infinity, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Arrange
+	Json_writerInit(w := w);
+		// Act
+	Json_addLreal(w := w, value := infinity - infinity, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+{#endif}
+END_TEST_S
+
+TEST_S(test_json_writer_limits)
+	var
+		w: JsonWriter_t;
+		text: STRING;
+		long_value: STRING;
+		ok: bool;
+		i: dint;
+	end
+	// Fact: Containers can be nested JSON_MAX_DEPTH deep, and one more level is an error.
+		// Arrange
+	Json_writerInit(w := w);
+	for i := 1 to JSON_MAX_DEPTH by 1 do
+		Json_beginArray(w := w, eno => ok);
+		EXPECT_TRUE(ok);
+	end_for;
+		// Act
+	Json_beginArray(w := w, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+
+	// Fact: A text of exactly STRING_MAX_SIZE characters is written, and one more character is an error.
+		// Arrange
+	long_value := '';
+	for i := 1 to STRING_MAX_SIZE - 2 by 1 do
+		long_value := concat(long_value, 'a');
+	end_for;
+	Json_writerInit(w := w);
+		// Act
+	Json_addString(w := w, value := long_value, eno => ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	text := Json_writerText(w := w, eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_INT32(STRING_MAX_SIZE, uint_to_dint(len(text)));
+		// Arrange
+	long_value := concat(long_value, 'a');
+	Json_writerInit(w := w);
+		// Act
+	Json_addString(w := w, value := long_value, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+
+	// Fact: When a value does not fit, the text written so far is not changed.
+		// Arrange
+	long_value := '';
+	for i := 1 to STRING_MAX_SIZE - 6 by 1 do
+		long_value := concat(long_value, 'a');
+	end_for;
+	Json_writerInit(w := w);
+	Json_beginArray(w := w);
+	Json_addString(w := w, value := long_value);
+		// Act
+	Json_addDint(w := w, value := 12345, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+	EXPECT_EQ_INT32(STRING_MAX_SIZE - 3, uint_to_dint(len(w.text)));
+END_TEST_S

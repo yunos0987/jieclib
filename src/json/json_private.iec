@@ -1,0 +1,505 @@
+{#ifndef __JSON_PRIVATE_IEC__}
+{#define __JSON_PRIVATE_IEC__}
+
+{#include <sys.iec>}
+{#include <string_lib/string_lib.iec>}
+{#include <convert/convert.iec>}
+
+{#define STRING string[STRING_MAX_SIZE]}
+
+// The maximum depth of nested objects and arrays (both for writing and reading).
+{#ifndef JSON_MAX_DEPTH}
+{#define JSON_MAX_DEPTH 16}
+{#endif}
+
+// ASCII codes used by the JSON library.
+{#define JSON_CODE_TAB 9}
+{#define JSON_CODE_LF 10}
+{#define JSON_CODE_CR 13}
+{#define JSON_CODE_SPACE 32}
+{#define JSON_CODE_QUOTE 34}
+{#define JSON_CODE_PLUS 43}
+{#define JSON_CODE_COMMA 44}
+{#define JSON_CODE_MINUS 45}
+{#define JSON_CODE_DOT 46}
+{#define JSON_CODE_0 48}
+{#define JSON_CODE_9 57}
+{#define JSON_CODE_COLON 58}
+{#define JSON_CODE_UPPER_E 69}
+{#define JSON_CODE_LBRACKET 91}
+{#define JSON_CODE_BACKSLASH 92}
+{#define JSON_CODE_RBRACKET 93}
+{#define JSON_CODE_LOWER_E 101}
+{#define JSON_CODE_LOWER_F 102}
+{#define JSON_CODE_LOWER_N 110}
+{#define JSON_CODE_LOWER_T 116}
+{#define JSON_CODE_LOWER_U 117}
+{#define JSON_CODE_LBRACE 123}
+{#define JSON_CODE_RBRACE 125}
+
+// Type and initial value of the table of the upper-case hexadecimal digits.
+// Declare it in var_temp as `HEX: PRIVATE_JSON_HEX_DIGITS;`.
+{#define PRIVATE_JSON_HEX_DIGITS array[0..15] of string[1 + 1] constant := ['0','1','2','3','4','5','6','7','8','9','A','B','C','D','E','F']}
+
+(*{doc Internal helper of the JSON library: the length of a text as a DINT.
+@input txt The text.
+@return The length.}*)
+function private_json_length: dint
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The text.}*)
+		txt: STRING;
+	end
+	private_json_length := uint_to_dint(len(txt));
+end
+
+(*{doc Internal helper of the JSON library: skip the white space of JSON (space, tab, LF and CR).
+@input txt The text.
+@input pos The 0-based position to start from.
+@return The position of the first other character (the length of txt if there is none).}*)
+function private_json_skip_ws: dint
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The text.}*)
+		txt: STRING;
+		(*{doc The 0-based position to start from.}*)
+		pos: dint;
+	end
+	var_temp
+		i, code: dint;
+	end
+	i := pos;
+	code := private_convert_char_code(txt, i);
+	while (code = JSON_CODE_SPACE) or (code = JSON_CODE_TAB) or (code = JSON_CODE_LF) or (code = JSON_CODE_CR) do
+		i := i + 1;
+		code := private_convert_char_code(txt, i);
+	end_while;
+	private_json_skip_ws := i;
+end
+
+(*{doc Internal helper of the JSON library: escape a text as the content of a JSON string (RFC 8259).
+The quotation mark, the backslash and the control characters (0x01-0x1F) are escaped; \b, \t, \n, \f and \r are
+used where they exist, and \u00XX otherwise. Other characters, including non-ASCII characters (UTF-8), are copied.
+@input txt The text.
+@return The escaped text (without the surrounding quotation marks).
+@error If the escaped text does not fit in a STRING.}*)
+function private_json_escape: STRING
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The text.}*)
+		txt: STRING;
+	end
+	var_temp
+		HEX: PRIVATE_JSON_HEX_DIGITS;
+		i, length, code: dint;
+		piece: string[8];
+		out: STRING;
+	end
+	out := '';
+	length := private_json_length(txt);
+	for i := 0 to length - 1 by 1 do
+		code := private_convert_char_code(txt, i);
+		if code = JSON_CODE_QUOTE then
+			piece := '\"';
+		elsif code = JSON_CODE_BACKSLASH then
+			piece := '\\';
+		elsif code = 8 then
+			piece := '\b';
+		elsif code = JSON_CODE_TAB then
+			piece := '\t';
+		elsif code = JSON_CODE_LF then
+			piece := '\n';
+		elsif code = 12 then
+			piece := '\f';
+		elsif code = JSON_CODE_CR then
+			piece := '\r';
+		elsif (code >= 1) and (code < 32) then
+			piece := concat('\u00', HEX[code / 16], HEX[code mod 16]);
+		else
+			// Any other character, ASCII or not, is copied as it is.
+			piece := mid(txt, 1, dint_to_uint(i + 1));
+		end_if;
+		if private_json_length(out) + uint_to_dint(len(piece)) > STRING_MAX_SIZE then
+			eno := false;
+			return;
+		end_if;
+		out := concat(out, piece);
+	end_for;
+	private_json_escape := out;
+end
+
+(*{doc Internal helper of the JSON library: the value of a hexadecimal digit.
+@input code ASCII code of the character.
+@return 0..15, or -1 if the character is not a hexadecimal digit.}*)
+function private_json_hex_digit: dint
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc ASCII code of the character.}*)
+		code: dint;
+	end
+	private_json_hex_digit := private_convert_hex_digit(code);
+end
+
+(*{doc Internal helper of the JSON library: find the end of a JSON string.
+@input txt The text.
+@input pos The position of the opening quotation mark.
+@return The position just after the closing quotation mark.
+@error If there is no quotation mark at pos, the string is not closed, it has a control character, or an escape
+	sequence is invalid.}*)
+function private_json_skip_string: dint
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The text.}*)
+		txt: STRING;
+		(*{doc The position of the opening quotation mark.}*)
+		pos: dint;
+	end
+	var_temp
+		i, length, code, k: dint;
+	end
+	length := private_json_length(txt);
+	if private_convert_char_code(txt, pos) <> JSON_CODE_QUOTE then
+		eno := false;
+		return;
+	end_if;
+	i := pos + 1;
+	while true do
+		if i >= length then
+			eno := false;
+			return;
+		end_if;
+		code := private_convert_char_code(txt, i);
+		if code = JSON_CODE_QUOTE then
+			exit;
+		elsif code = JSON_CODE_BACKSLASH then
+			code := private_convert_char_code(txt, i + 1);
+			if (code = JSON_CODE_QUOTE) or (code = JSON_CODE_BACKSLASH) or (code = 47) or (code = 98)
+					or (code = JSON_CODE_LOWER_F) or (code = JSON_CODE_LOWER_N) or (code = 114) or (code = JSON_CODE_LOWER_T) then
+				i := i + 2;
+			elsif code = JSON_CODE_LOWER_U then
+				for k := 2 to 5 by 1 do
+					if private_json_hex_digit(private_convert_char_code(txt, i + k)) < 0 then
+						eno := false;
+						return;
+					end_if;
+				end_for;
+				i := i + 6;
+			else
+				eno := false;
+				return;
+			end_if;
+		elsif (code >= 1) and (code < 32) then
+			eno := false;
+			return;
+		else
+			// Any other character, ASCII or not (code -1).
+			i := i + 1;
+		end_if;
+	end_while;
+	private_json_skip_string := i + 1;
+end
+
+(*{doc Internal helper of the JSON library: decode a JSON string.
+The escape sequences are decoded; \uXXXX is supported for U+0001 to U+007F only. Other characters, including
+non-ASCII characters (UTF-8), are copied.
+@input txt The text.
+@input pos The position of the opening quotation mark.
+@return The decoded content.
+@error If the string is invalid (see private_json_skip_string), or a \uXXXX value is 0 or above U+007F.}*)
+function private_json_decode_string: STRING
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The text.}*)
+		txt: STRING;
+		(*{doc The position of the opening quotation mark.}*)
+		pos: dint;
+	end
+	var_temp
+		finish, i, code, value, run_start: dint;
+		ok: bool;
+		piece: string[8];
+		out: STRING;
+	end
+	finish := private_json_skip_string(txt := txt, pos := pos, eno => ok);
+	if not ok then
+		eno := false;
+		return;
+	end_if;
+	out := '';
+	i := pos + 1;
+	run_start := i;
+	// finish - 1 is the closing quotation mark.
+	while i < finish - 1 do
+		code := private_convert_char_code(txt, i);
+		if code = JSON_CODE_BACKSLASH then
+			if i > run_start then
+				out := concat(out, mid(txt, dint_to_uint(i - run_start), dint_to_uint(run_start + 1)));
+			end_if;
+			code := private_convert_char_code(txt, i + 1);
+			if code = JSON_CODE_LOWER_U then
+				value := private_json_hex_digit(private_convert_char_code(txt, i + 2)) * 4096
+					+ private_json_hex_digit(private_convert_char_code(txt, i + 3)) * 256
+					+ private_json_hex_digit(private_convert_char_code(txt, i + 4)) * 16
+					+ private_json_hex_digit(private_convert_char_code(txt, i + 5));
+				if (value < 1) or (value > 127) then
+					eno := false;
+					return;
+				end_if;
+				piece := String_fromAsciiCharCode1(value);
+				i := i + 6;
+			else
+				if code = 98 then
+					piece := '$08';
+				elsif code = JSON_CODE_LOWER_F then
+					piece := '$0C';
+				elsif code = JSON_CODE_LOWER_N then
+					piece := '$0A';
+				elsif code = 114 then
+					piece := '$0D';
+				elsif code = JSON_CODE_LOWER_T then
+					piece := '$09';
+				else
+					// \" \\ \/
+					piece := mid(txt, 1, dint_to_uint(i + 2));
+				end_if;
+				i := i + 2;
+			end_if;
+			out := concat(out, piece);
+			run_start := i;
+		else
+			i := i + 1;
+		end_if;
+	end_while;
+	if i > run_start then
+		out := concat(out, mid(txt, dint_to_uint(i - run_start), dint_to_uint(run_start + 1)));
+	end_if;
+	private_json_decode_string := out;
+end
+
+(*{doc Internal helper of the JSON library: find the end of a JSON number.
+The grammar of RFC 8259 is checked: an optional minus sign, 0 or digits not starting with 0, an optional fraction,
+and an optional exponent. A plus sign, a leading point, a trailing point and underscores are not accepted.
+@input txt The text.
+@input pos The position of the first character of the number.
+@return The position just after the number.
+@error If the text at pos is not a JSON number.}*)
+function private_json_skip_number: dint
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The text.}*)
+		txt: STRING;
+		(*{doc The position of the first character of the number.}*)
+		pos: dint;
+	end
+	var_temp
+		i, code, count: dint;
+	end
+	i := pos;
+	code := private_convert_char_code(txt, i);
+	if code = JSON_CODE_MINUS then
+		i := i + 1;
+		code := private_convert_char_code(txt, i);
+	end_if;
+	if code = JSON_CODE_0 then
+		i := i + 1;
+		code := private_convert_char_code(txt, i);
+	elsif (code > JSON_CODE_0) and (code <= JSON_CODE_9) then
+		while (code >= JSON_CODE_0) and (code <= JSON_CODE_9) do
+			i := i + 1;
+			code := private_convert_char_code(txt, i);
+		end_while;
+	else
+		eno := false;
+		return;
+	end_if;
+	if code = JSON_CODE_DOT then
+		i := i + 1;
+		code := private_convert_char_code(txt, i);
+		count := 0;
+		while (code >= JSON_CODE_0) and (code <= JSON_CODE_9) do
+			i := i + 1;
+			count := count + 1;
+			code := private_convert_char_code(txt, i);
+		end_while;
+		if count = 0 then
+			eno := false;
+			return;
+		end_if;
+	end_if;
+	if (code = JSON_CODE_LOWER_E) or (code = JSON_CODE_UPPER_E) then
+		i := i + 1;
+		code := private_convert_char_code(txt, i);
+		if (code = JSON_CODE_PLUS) or (code = JSON_CODE_MINUS) then
+			i := i + 1;
+			code := private_convert_char_code(txt, i);
+		end_if;
+		count := 0;
+		while (code >= JSON_CODE_0) and (code <= JSON_CODE_9) do
+			i := i + 1;
+			count := count + 1;
+			code := private_convert_char_code(txt, i);
+		end_while;
+		if count = 0 then
+			eno := false;
+			return;
+		end_if;
+	end_if;
+	// A number must not run into letters or digits-like characters (1_000, 1x).
+	if (code = 95) or ((code >= 65) and (code <= 90)) or ((code >= 97) and (code <= 122)) then
+		eno := false;
+		return;
+	end_if;
+	private_json_skip_number := i;
+end
+
+(*{doc Internal helper of the JSON library: whether a literal (true, false or null) is at a position.
+@input txt The text.
+@input pos The position.
+@input literal The literal.
+@return true if the literal is at pos and is not followed by a letter, a digit or an underscore.}*)
+function private_json_is_literal: bool
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The text.}*)
+		txt: STRING;
+		(*{doc The position.}*)
+		pos: dint;
+		(*{doc The literal.}*)
+		literal: string[8];
+	end
+	var_temp
+		size, code: dint;
+	end
+	size := uint_to_dint(len(literal));
+	if mid(txt, dint_to_uint(size), dint_to_uint(pos + 1)) <> literal then
+		private_json_is_literal := false;
+		return;
+	end_if;
+	code := private_convert_char_code(txt, pos + size);
+	private_json_is_literal := not ((code = 95) or ((code >= JSON_CODE_0) and (code <= JSON_CODE_9))
+		or ((code >= 65) and (code <= 90)) or ((code >= 97) and (code <= 122)));
+end
+
+(*{doc Internal helper of the JSON library: check one JSON value and find its end.
+The value (with nested objects and arrays) is checked against the grammar of RFC 8259, without recursion: the
+kinds of the open containers are kept in an array of JSON_MAX_DEPTH elements.
+@input txt The text.
+@input pos The position of the value (white space before it is skipped).
+@return The position just after the value.
+@error If the value is not valid JSON, or it is nested deeper than JSON_MAX_DEPTH.}*)
+function private_json_skip_value: dint
+	{#define _JSON_EXPECT_VALUE_ 0}
+	{#define _JSON_EXPECT_KEY_ 1}
+	{#define _JSON_AFTER_VALUE_ 2}
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The text.}*)
+		txt: STRING;
+		(*{doc The position of the value.}*)
+		pos: dint;
+	end
+	var_temp
+		in_array: array[1..JSON_MAX_DEPTH] of bool;
+		depth, state, i, code: dint;
+		ok: bool;
+	end
+	depth := 0;
+	state := _JSON_EXPECT_VALUE_;
+	i := pos;
+	while true do
+		// After the outermost value, stop at its end (do not skip the white space after it).
+		if (state <> _JSON_AFTER_VALUE_) or (depth > 0) then
+			i := private_json_skip_ws(txt, i);
+		end_if;
+		code := private_convert_char_code(txt, i);
+		if state = _JSON_EXPECT_VALUE_ then
+			if (code = JSON_CODE_LBRACE) or (code = JSON_CODE_LBRACKET) then
+				if depth >= JSON_MAX_DEPTH then
+					eno := false;
+					return;
+				end_if;
+				depth := depth + 1;
+				in_array[depth] := code = JSON_CODE_LBRACKET;
+				i := private_json_skip_ws(txt, i + 1);
+				code := private_convert_char_code(txt, i);
+				if (in_array[depth] and (code = JSON_CODE_RBRACKET)) or ((not in_array[depth]) and (code = JSON_CODE_RBRACE)) then
+					// An empty container.
+					i := i + 1;
+					depth := depth - 1;
+					state := _JSON_AFTER_VALUE_;
+				elsif in_array[depth] then
+					state := _JSON_EXPECT_VALUE_;
+				else
+					state := _JSON_EXPECT_KEY_;
+				end_if;
+			elsif code = JSON_CODE_QUOTE then
+				i := private_json_skip_string(txt := txt, pos := i, eno => ok);
+				if not ok then
+					eno := false;
+					return;
+				end_if;
+				state := _JSON_AFTER_VALUE_;
+			elsif (code = JSON_CODE_MINUS) or ((code >= JSON_CODE_0) and (code <= JSON_CODE_9)) then
+				i := private_json_skip_number(txt := txt, pos := i, eno => ok);
+				if not ok then
+					eno := false;
+					return;
+				end_if;
+				state := _JSON_AFTER_VALUE_;
+			elsif private_json_is_literal(txt, i, 'true') then
+				i := i + 4;
+				state := _JSON_AFTER_VALUE_;
+			elsif private_json_is_literal(txt, i, 'false') then
+				i := i + 5;
+				state := _JSON_AFTER_VALUE_;
+			elsif private_json_is_literal(txt, i, 'null') then
+				i := i + 4;
+				state := _JSON_AFTER_VALUE_;
+			else
+				eno := false;
+				return;
+			end_if;
+		elsif state = _JSON_EXPECT_KEY_ then
+			i := private_json_skip_string(txt := txt, pos := i, eno => ok);
+			if not ok then
+				eno := false;
+				return;
+			end_if;
+			i := private_json_skip_ws(txt, i);
+			if private_convert_char_code(txt, i) <> JSON_CODE_COLON then
+				eno := false;
+				return;
+			end_if;
+			i := i + 1;
+			state := _JSON_EXPECT_VALUE_;
+		else
+			// _JSON_AFTER_VALUE_
+			if depth = 0 then
+				exit;
+			end_if;
+			if code = JSON_CODE_COMMA then
+				i := i + 1;
+				if in_array[depth] then
+					state := _JSON_EXPECT_VALUE_;
+				else
+					state := _JSON_EXPECT_KEY_;
+				end_if;
+			elsif (code = JSON_CODE_RBRACKET) and in_array[depth] then
+				i := i + 1;
+				depth := depth - 1;
+			elsif (code = JSON_CODE_RBRACE) and not in_array[depth] then
+				i := i + 1;
+				depth := depth - 1;
+			else
+				eno := false;
+				return;
+			end_if;
+		end_if;
+	end_while;
+	private_json_skip_value := i;
+	{#undef _JSON_EXPECT_VALUE_}
+	{#undef _JSON_EXPECT_KEY_}
+	{#undef _JSON_AFTER_VALUE_}
+end
+
+{#endif}

@@ -271,6 +271,12 @@ TEST_S(test_stats_rankdata)
 		Stats_rankdata(data:=x_single, n:=3, rank:=result_basic, work1:=work_basic, work2:=idx_basic, eno=>rank_eno);
 			// Assert
 		EXPECT_FALSE(rank_eno);
+
+		// Fact: Only -1 means all the elements; n below -1 is an error.
+			// Act
+		Stats_rankdata(data:=x_basic, n:=-2, rank:=result_basic, work1:=work_basic, work2:=idx_basic, eno=>rank_eno);
+			// Assert
+		EXPECT_FALSE(rank_eno);
 END_TEST_S
 
 {#undef EPS}

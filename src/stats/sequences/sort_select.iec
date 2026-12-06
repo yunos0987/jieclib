@@ -57,7 +57,7 @@ is invalid, work is not written.
 @inout work Work array. It receives the sorted copy of the data.
   It must be a regular array with at least as many elements as are used.
 @return The k-th smallest element.
-@error data or work is not a regular array, n is larger than data, work has
+@error data or work is not a regular array, n is larger than data or below -1, work has
   fewer elements than are used, or k is out of range.}*)
 function Stats_select_kth: lreal
 	_PROLOGUE_OF_FUNCTION_()
@@ -80,7 +80,7 @@ function Stats_select_kth: lreal
 		nwork: dint;
 	end
 	actual_n := Array_isRegular_lreal(data);
-	if (actual_n = 0) or (n > actual_n) then
+	if (actual_n = 0) or (n > actual_n) or (n < -1) then
 		eno := false;
 		return;
 	end_if;

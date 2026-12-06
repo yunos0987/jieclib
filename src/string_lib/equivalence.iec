@@ -29,7 +29,7 @@ function String_asciiCharCodeAt: dint
 	var_temp
 		l: dint;
 		c_x: string[CHAR_MAX_BYTE + 1];
-		asciicode: uint;
+		asciicode: dint;
 		ASCIIs: string[16#7f + 1] := (*'$00'*)
 			'$01$02$03$04$05$06$07$08$09'
 			'$0A$0B$0C$0D$0E$0F$10$11$12$13'
@@ -41,13 +41,16 @@ function String_asciiCharCodeAt: dint
 	l := len(self);
 	if (0 <= p) and (p < l) then
 		c_x := mid(self, 1, dint_to_uint(p + 1));
-		// note: Poor performance. Should be optimize.
-		for asciicode := 1 to 127 by 1 do
-			if c_x = mid(ASCIIs, 1, asciicode) then
+		// ASCIIs holds the code k at position k, so the position found is the code. One find
+		// replaces up to 127 comparisons with mid. The found character is compared again, so a
+		// target whose find matches differently (for example a non-ASCII c_x) still gives -1.
+		asciicode := find(ASCIIs, c_x);
+		if (asciicode >= 1) and (asciicode <= 127) then
+			if c_x = mid(ASCIIs, 1, dint_to_uint(asciicode)) then
 				String_asciiCharCodeAt := asciicode;
 				return;
 			end_if;
-		end_for;
+		end_if;
 	end_if;
 	String_asciiCharCodeAt := -1;
 end

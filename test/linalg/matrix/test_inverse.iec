@@ -8,7 +8,8 @@
 {#ifdef _TEST_}
 DEFINE_CONFIGURATION(
 	_JIEC_TESTNAMES_LIST_(
-		test_matrix_inverse
+		test_matrix_inverse,
+		test_matrix_inverse_scale
 	)
 )
 {#endif}
@@ -101,6 +102,48 @@ TEST_S(test_matrix_inverse)
 	EXPECT_NEAR(-1.0, r10[0, 1], EPS);
 	EXPECT_NEAR(-2.0, r10[1, 0], EPS);
 	EXPECT_NEAR(3.0, r10[1, 1], EPS);
+END_TEST_S
+
+TEST_S(test_matrix_inverse_scale)
+	var
+		tiny: array[0..1, 0..1] of lreal := [2.0e-16, 0.0, 0.0, 4.0e-16];
+		r_tiny: array[0..1, 0..1] of lreal;
+		small: array[0..1, 0..1] of lreal := [1.0e-10, 2.0e-10, 3.0e-10, 4.0e-10];
+		r_small: array[0..1, 0..1] of lreal;
+		near: array[0..1, 0..1] of lreal := [1.0e10, 1.0e10, 1.0e10, 1.0000000000000002e10];
+		r_near: array[0..1, 0..1] of lreal;
+		zero: array[0..1, 0..1] of lreal;
+		r_zero: array[0..1, 0..1] of lreal;
+		ok: bool;
+	end
+	// Fact: The pivots are compared with the size of the matrix, so a regular matrix of small elements is inverted.
+		// Act
+	Matrix_inverse(a:=tiny, result:=r_tiny, eno=>ok);
+		// Assert: an absolute threshold of 1e-15 took it as singular.
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(5.0e15, r_tiny[0, 0], 1.0);
+	EXPECT_NEAR(2.5e15, r_tiny[1, 1], 1.0);
+	EXPECT_NEAR(0.0, r_tiny[0, 1], 0.0);
+		// Act: the inverse of [[1, 2], [3, 4]] is [[-2, 1], [1.5, -0.5]].
+	Matrix_inverse(a:=small, result:=r_small, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(-2.0e10, r_small[0, 0], 1.0e-3);
+	EXPECT_NEAR(1.0e10, r_small[0, 1], 1.0e-3);
+	EXPECT_NEAR(1.5e10, r_small[1, 0], 1.0e-3);
+	EXPECT_NEAR(-0.5e10, r_small[1, 1], 1.0e-3);
+
+	// Fact: A matrix of large elements that is singular to working precision is an error.
+		// Act: the rows differ only in the last bit of one element.
+	Matrix_inverse(a:=near, result:=r_near, eno=>ok);
+		// Assert: an absolute threshold of 1e-15 accepted the pivot of about 2e-6.
+	EXPECT_FALSE(ok);
+
+	// Fact: The zero matrix is singular.
+		// Act
+	Matrix_inverse(a:=zero, result:=r_zero, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
 END_TEST_S
 
 {#undef EPS}

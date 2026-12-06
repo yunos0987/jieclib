@@ -186,7 +186,8 @@ function bitset_extract: dword
 		mask: dword;
 		ii: dint;
 	end
-	if (pos < 0) or (width < 1) or ((pos + width) > 32) then
+	// Written without pos + width so that a large pos or width cannot overflow.
+	if (pos < 0) or (pos > 31) or (width < 1) or (width > 32 - pos) then
 		eno := false;
 		return;
 	end_if;
@@ -222,7 +223,8 @@ function bitset_insert: dword
 		mask: dword;
 		ii: dint;
 	end
-	if (pos < 0) or (width < 1) or ((pos + width) > 32) then
+	// Written without pos + width so that a large pos or width cannot overflow.
+	if (pos < 0) or (pos > 31) or (width < 1) or (width > 32 - pos) then
 		eno := false;
 		return;
 	end_if;

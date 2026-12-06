@@ -1,0 +1,291 @@
+(*
+ * $ cd <JiecLib Project Root>
+ * $ jiecc ./src/datetime/iso8601.iec -I./src -o ./src/datetime/iso8601.xml -t omron
+ *)
+{#ifndef __DATETIME_ISO8601_IEC__}
+{#define __DATETIME_ISO8601_IEC__}
+
+{#include <sys.iec>}
+{#include <convert/convert_private.iec>}
+{#include "calendar.iec"}
+
+{#define STRING string[STRING_MAX_SIZE]}
+
+// ASCII codes used by the ISO 8601 parser (the others are CONVERT_CODE_*).
+{#define PRIVATE_DATETIME_CODE_COLON 58}
+{#define PRIVATE_DATETIME_CODE_UPPER_T 84}
+{#define PRIVATE_DATETIME_CODE_UPPER_Z 90}
+
+(*{doc Internal helper of the datetime library: the decimal text of a number with a fixed number of digits.
+@input value The value; must not be negative and must have at most width digits.
+@input width The number of digits (1..9).
+@return The decimal digits of value, with leading zeros to make width digits.}*)
+function private_datetime_digits: string[16]
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The value; must not be negative.}*)
+		value: dint;
+		(*{doc The number of digits (1..9).}*)
+		width: dint;
+	end
+	var_temp
+		DIGITS: PRIVATE_CONVERT_DIGITS;
+		rest, digit_index: dint;
+		text: string[16];
+	end
+	text := '';
+	rest := value;
+	for digit_index := 1 to width by 1 do
+		text := concat(DIGITS[rest mod 10], text);
+		rest := rest / 10;
+	end_for;
+	private_datetime_digits := text;
+end
+
+(*{doc Internal helper of the datetime library: read a fixed number of decimal digits.
+@input txt The text.
+@input pos The 0-based position of the first digit.
+@input count The number of digits (1..9).
+@return The value of the digits; -1 if one of them is not a decimal digit (or is outside the text).}*)
+function private_datetime_read_digits: dint
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The text.}*)
+		txt: STRING;
+		(*{doc The 0-based position of the first digit.}*)
+		pos: dint;
+		(*{doc The number of digits (1..9).}*)
+		count: dint;
+	end
+	var_temp
+		digit_index, digit, value: dint;
+	end
+	value := 0;
+	for digit_index := 0 to count - 1 by 1 do
+		digit := private_convert_digit(code := private_convert_char_code(txt := txt, pos := pos + digit_index));
+		if digit < 0 then
+			private_datetime_read_digits := -1;
+			return;
+		end_if;
+		value := value * 10 + digit;
+	end_for;
+	private_datetime_read_digits := value;
+end
+
+(*{doc Convert a DT to a text in the extended format of ISO 8601 (RFC 3339).
+The text is YYYY-MM-DDThh:mm:ss, an optional fraction of a second, and the offset from UTC, for example
+2026-12-02T09:30:00+09:00 or 2026-12-02T00:30:00.250Z. The fraction is cut off (not rounded) to
+fraction_digits digits. The time is not converted: value must already be the local time at offset_minutes
+(use DateTime_toUtc to convert a time to UTC).
+@input value The date and time.
+@input fraction_digits The number of digits of the fraction of a second (0, 3, 6 or 9; no fraction when 0).
+	Default value: 0
+@input offset_minutes The offset of value from UTC in minutes (-1439..1439; 540 for +09:00).
+	Default value: 0
+@input use_z Write Z instead of +00:00 when offset_minutes is 0.
+	Default value: true
+@return The text.
+@error If value is outside the range of the datetime library, fraction_digits is not 0, 3, 6 or 9, or
+	offset_minutes is outside -1439..1439.}*)
+function DateTime_toIso8601: string[40]
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The date and time.}*)
+		value: dt;
+		(*{doc The number of digits of the fraction of a second (0, 3, 6 or 9).}*)
+		fraction_digits: dint := 0;
+		(*{doc The offset of value from UTC in minutes (-1439..1439).}*)
+		offset_minutes: dint := 0;
+		(*{doc Write Z instead of +00:00 when offset_minutes is 0.}*)
+		use_z: bool := true;
+	end
+	var_temp
+		year, month, day, hour_of_day, minute, second, nanosecond: dint;
+		divisor, magnitude: dint;
+		text: string[40];
+		sign: string[2];
+		ok: bool;
+	end
+	case fraction_digits of
+	0:
+		divisor := 0;
+	3:
+		divisor := 1000000;
+	6:
+		divisor := 1000;
+	9:
+		divisor := 1;
+	else
+		eno := false;
+		return;
+	end_case;
+	if (offset_minutes < -PRIVATE_DATETIME_MAX_OFFSET) or (offset_minutes > PRIVATE_DATETIME_MAX_OFFSET) then
+		eno := false;
+		return;
+	end_if;
+	private_datetime_split(value := value, year => year, month => month, day => day, hour_of_day => hour_of_day, minute => minute, second => second, nanosecond => nanosecond, eno => ok);
+	if not ok then
+		eno := false;
+		return;
+	end_if;
+	text := concat(private_datetime_digits(value := year, width := 4), '-', private_datetime_digits(value := month, width := 2), '-', private_datetime_digits(value := day, width := 2));
+	text := concat(text, 'T', private_datetime_digits(value := hour_of_day, width := 2), ':', private_datetime_digits(value := minute, width := 2), ':', private_datetime_digits(value := second, width := 2));
+	if divisor > 0 then
+		text := concat(text, '.', private_datetime_digits(value := nanosecond / divisor, width := fraction_digits));
+	end_if;
+	if (offset_minutes = 0) and use_z then
+		text := concat(text, 'Z');
+	else
+		if offset_minutes < 0 then
+			sign := '-';
+			magnitude := -offset_minutes;
+		else
+			sign := '+';
+			magnitude := offset_minutes;
+		end_if;
+		text := concat(text, sign, private_datetime_digits(value := magnitude / 60, width := 2), ':', private_datetime_digits(value := magnitude mod 60, width := 2));
+	end_if;
+	DateTime_toIso8601 := text;
+end
+
+(*{doc Read a date and time in the extended format of ISO 8601.
+The accepted forms are YYYY-MM-DD, YYYY-MM-DDThh:mm, YYYY-MM-DDThh:mm:ss and YYYY-MM-DDThh:mm:ss.f (1 to 9
+digits of the fraction). A space may be used instead of T. A time may be followed by an offset from UTC: Z,
++hh:mm, -hh:mm, +hhmm or -hhmm. The time is returned as it is written, without converting it by the offset
+(use DateTime_toUtc to convert it). A missing time is 00:00:00. Spaces before or after the text are not
+accepted.
+@input txt The text.
+@output offset_minutes The offset from UTC in minutes (-1439..1439; 540 for +09:00); 0 without an offset or on
+	an error.
+@output has_offset true if the text has an offset (Z, +hh:mm, ...); false on an error.
+@return The date and time as written.
+@error If the text is not in one of the forms, has extra characters, a part is outside its range (month 13,
+	2026-02-30, hour 24, second 60, offset +24:00), or the date and time is outside the range of the datetime
+	library.}*)
+function DateTime_fromIso8601: dt
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The text.}*)
+		txt: STRING;
+	end
+	var_output
+		(*{doc The offset from UTC in minutes (-1439..1439); 0 without an offset.}*)
+		offset_minutes: dint;
+		(*{doc true if the text has an offset.}*)
+		has_offset: bool;
+	end
+	var_temp
+		year, month, day, hour_of_day, minute, second, nanosecond: dint;
+		offset_hours, offset_rest: dint;
+		pos, total, code, digit, fraction_count: dint;
+		offset_negative: bool;
+		parsed_offset: dint;
+		parsed_has_offset: bool;
+	end
+	offset_minutes := 0;
+	has_offset := false;
+	parsed_offset := 0;
+	parsed_has_offset := false;
+	total := uint_to_dint(len(txt));
+
+	// Date: YYYY-MM-DD.
+	year := private_datetime_read_digits(txt := txt, pos := 0, count := 4);
+	month := private_datetime_read_digits(txt := txt, pos := 5, count := 2);
+	day := private_datetime_read_digits(txt := txt, pos := 8, count := 2);
+	if (year < 0) or (month < 0) or (day < 0) then
+		eno := false;
+		return;
+	end_if;
+	if (private_convert_char_code(txt := txt, pos := 4) <> CONVERT_CODE_MINUS) or (private_convert_char_code(txt := txt, pos := 7) <> CONVERT_CODE_MINUS) then
+		eno := false;
+		return;
+	end_if;
+	hour_of_day := 0;
+	minute := 0;
+	second := 0;
+	nanosecond := 0;
+	pos := 10;
+
+	if pos < total then
+		// Time: Thh:mm, then :ss and .f.
+		code := private_convert_char_code(txt := txt, pos := pos);
+		if (code <> PRIVATE_DATETIME_CODE_UPPER_T) and (code <> CONVERT_CODE_SPACE) then
+			eno := false;
+			return;
+		end_if;
+		hour_of_day := private_datetime_read_digits(txt := txt, pos := pos + 1, count := 2);
+		minute := private_datetime_read_digits(txt := txt, pos := pos + 4, count := 2);
+		if (hour_of_day < 0) or (minute < 0) or (private_convert_char_code(txt := txt, pos := pos + 3) <> PRIVATE_DATETIME_CODE_COLON) then
+			eno := false;
+			return;
+		end_if;
+		pos := pos + 6;
+		if private_convert_char_code(txt := txt, pos := pos) = PRIVATE_DATETIME_CODE_COLON then
+			second := private_datetime_read_digits(txt := txt, pos := pos + 1, count := 2);
+			if second < 0 then
+				eno := false;
+				return;
+			end_if;
+			pos := pos + 3;
+			if private_convert_char_code(txt := txt, pos := pos) = CONVERT_CODE_DOT then
+				pos := pos + 1;
+				fraction_count := 0;
+				digit := private_convert_digit(code := private_convert_char_code(txt := txt, pos := pos));
+				while (digit >= 0) and (fraction_count < 9) do
+					nanosecond := nanosecond * 10 + digit;
+					fraction_count := fraction_count + 1;
+					pos := pos + 1;
+					digit := private_convert_digit(code := private_convert_char_code(txt := txt, pos := pos));
+				end_while;
+				// A tenth digit is left unread and makes the text an error below.
+				if fraction_count = 0 then
+					eno := false;
+					return;
+				end_if;
+				while fraction_count < 9 do
+					nanosecond := nanosecond * 10;
+					fraction_count := fraction_count + 1;
+				end_while;
+			end_if;
+		end_if;
+
+		// Offset: Z, +hh:mm, -hh:mm, +hhmm or -hhmm.
+		code := private_convert_char_code(txt := txt, pos := pos);
+		if code = PRIVATE_DATETIME_CODE_UPPER_Z then
+			parsed_has_offset := true;
+			pos := pos + 1;
+		elsif (code = CONVERT_CODE_PLUS) or (code = CONVERT_CODE_MINUS) then
+			offset_negative := code = CONVERT_CODE_MINUS;
+			offset_hours := private_datetime_read_digits(txt := txt, pos := pos + 1, count := 2);
+			pos := pos + 3;
+			if private_convert_char_code(txt := txt, pos := pos) = PRIVATE_DATETIME_CODE_COLON then
+				pos := pos + 1;
+			end_if;
+			offset_rest := private_datetime_read_digits(txt := txt, pos := pos, count := 2);
+			pos := pos + 2;
+			if (offset_hours < 0) or (offset_hours > 23) or (offset_rest < 0) or (offset_rest > 59) then
+				eno := false;
+				return;
+			end_if;
+			parsed_offset := offset_hours * 60 + offset_rest;
+			if offset_negative then
+				parsed_offset := -parsed_offset;
+			end_if;
+			parsed_has_offset := true;
+		end_if;
+	end_if;
+
+	if pos <> total then
+		eno := false;
+		return;
+	end_if;
+	if not private_datetime_is_valid(year := year, month := month, day := day, hour_of_day := hour_of_day, minute := minute, second := second, nanosecond := nanosecond) then
+		eno := false;
+		return;
+	end_if;
+	offset_minutes := parsed_offset;
+	has_offset := parsed_has_offset;
+	DateTime_fromIso8601 := private_datetime_join(year := year, month := month, day := day, hour_of_day := hour_of_day, minute := minute, second := second, nanosecond := nanosecond);
+end
+
+{#endif}

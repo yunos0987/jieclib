@@ -1,0 +1,371 @@
+(*
+ * $ cd <JiecLib Project Root>
+ * $ jiecc ./test/bytes/test_ieee754.iec -I. -I./src -I./vendor/jiecunit -D_TEST_ -o ./test/bytes/test_ieee754.xml -t omron
+ *)
+{#include <jiecunit.iec>}
+{#include <bytes/ieee754.iec>}
+
+{#ifdef _TEST_}
+DEFINE_CONFIGURATION(
+	_JIEC_TESTNAMES_LIST_(
+		test_private_bytes_real_to_dword,
+		test_private_bytes_dword_to_real,
+		test_private_bytes_lreal_to_lword,
+		test_private_bytes_lword_to_lreal
+	)
+)
+{#endif}
+
+// The expected bits were computed with Python 3:
+//   REAL:  struct.pack('>f', x).hex()  (x is a REAL value, written below as an exact LREAL literal)
+//   LREAL: struct.pack('>d', x).hex()
+// The values are boundaries (0, 1, -1, 0.1, the largest value, the smallest normal
+// value, the neighbors of 2^64 and 2^-64) and one value with a random significand
+// and sign for exponent fields spread evenly over 1..254 (REAL) and 1..2046 (LREAL)
+// (random.Random(20261202) and random.Random(20261203)).
+// Subnormal values cannot be written as literals on OMRON, so they are made at
+// run time: numerator / 2^23 (REAL; numerator = k * 2^-126) and numerator / 2^52
+// (LREAL; numerator = k * 2^-1022); the expected bits are k in the significand.
+// real_to_dword and the other conversion functions are not used: they convert
+// the value as a number on some targets.
+
+{#define REAL_CASE_COUNT 114}
+{#define REAL_CASE_VALUES [
+	0.0, 1.0, -1.0, 0.10000000149011612,
+	-0.10000000149011612, 2.0, 0.5, 3.0,
+	123.45600128173828, -10000000000.0, 3.4028234663852886e38, -3.4028234663852886e38,
+	1.1754943508222875e-38, -1.1754943508222875e-38, 1.175494490952134e-38, 1.7014118346046923e38,
+	1.8446744073709552e19, 1.8446742974197924e19, 1.8446746272732807e19, 5.421010862427522e-20,
+	5.4210105393100954e-20, 5.421011508662376e-20, 9.223372036854776e18, 1.0842021724855044e-19,
+	-1.372498838156167e-38, 1.2325387450196536e-37, -1.3016339024362554e-36, -6.816973273611355e-36,
+	3.6263573113838584e-35, 2.9785107487967063e-34, 1.5538580643611498e-33, -1.8171026773881085e-32,
+	-1.0216939630044853e-31, -1.0517846670649135e-30, 3.63228281025556e-30, -2.7133331613815896e-29,
+	-2.1546264215634426e-28, 2.1548299923585643e-27, -2.1517392214652128e-26, 1.4177752082682894e-25,
+	5.840610278310917e-25, -4.7716839316062024e-24, 4.0544522276679826e-23, 3.020197520760612e-22,
+	-2.3437615376548433e-21, -2.266956808037336e-20, -1.70199416218598e-19, 4.923663349251186e-19,
+	5.112718166587171e-18, 3.743382039307085e-17, -2.8394558742191836e-16, 2.6107224089283627e-15,
+	2.7633045523545e-14, 8.116045406266273e-14, -5.545610086594988e-13, 3.924245910863489e-12,
+	-5.400804456434649e-11, 2.9720428895707585e-10, 2.662404963160725e-9, -1.0301381969668455e-8,
+	1.0725777599418507e-7, -6.09355311098625e-7, 4.815634838450933e-6, 3.514584022923373e-5,
+	-0.00035815927549265325, 0.0019531375728547573, 0.009339000098407269, 0.0817389264702797,
+	0.8423351049423218, -6.143646717071533, -60.4498405456543, 443.3373718261719,
+	-1137.2529296875, -8738.556640625, 86687.171875, -806890.5,
+	-4494539.5, -64649116.0, 437218912.0, -1684952576.0,
+	10720588800.0, 114639781888.0, 730154532864.0, 7937621229568.0,
+	-66040801263616.0, -200610188099584.0, 1635615485460480.0, -1.3785990321668096e16,
+	1.345620727079895e17, 8.145789618738954e17, 4.916917593123586e18, -2.975128711278153e19,
+	2.7819911815513925e20, 1.9719292443418427e21, 1.424481356377884e22, -8.435927549928225e22,
+	-7.75931304695156e23, 6.112441635131111e24, -2.3285182081976996e25, 1.6581553197579817e26,
+	1.2957462322542824e27, 1.4255191653572007e28, 8.118251388319994e28, 7.793006330388038e29,
+	4.5364448743767467e30, 2.858034102979469e31, 2.3137099334243757e32, -1.7037081703962885e33,
+	-1.447641387416143e34, 1.5590112765576082e35, -3.347425915041612e35, 4.7894333779178456e36,
+	-3.4322230726359017e37, 2.9449567910189817e38
+]}
+{#define REAL_CASE_BITS [
+	dword#16#00000000, dword#16#3F800000, dword#16#BF800000, dword#16#3DCCCCCD, dword#16#BDCCCCCD, dword#16#40000000,
+	dword#16#3F000000, dword#16#40400000, dword#16#42F6E979, dword#16#D01502F9, dword#16#7F7FFFFF, dword#16#FF7FFFFF,
+	dword#16#00800000, dword#16#80800000, dword#16#00800001, dword#16#7F000000, dword#16#5F800000, dword#16#5F7FFFFF,
+	dword#16#5F800001, dword#16#1F800000, dword#16#1F7FFFFF, dword#16#1F800001, dword#16#5F000000, dword#16#20000000,
+	dword#16#809573AF, dword#16#0227C3B5, dword#16#83DD7627, dword#16#8510FB22, dword#16#0640CF6B, dword#16#07C5F4BC,
+	dword#16#090116E8, dword#16#8ABCB2E0, dword#16#8C049F9B, dword#16#8DAAA96D, dword#16#0E9357C8, dword#16#90099514,
+	dword#16#918890D0, dword#16#132AB925, dword#16#94D51912, dword#16#162F8317, dword#16#1734C215, dword#16#98B89878,
+	dword#16#1A440FB0, dword#16#1BB68F4B, dword#16#9D3116F1, dword#16#9ED61BA7, dword#16#A048EF9E, dword#16#21115226,
+	dword#16#22BCA042, dword#16#242CA20E, dword#16#A5A3AEF9, dword#16#273C1F54, dword#16#28F8E577, dword#16#29B6C1D1,
+	dword#16#AB1C1855, dword#16#2C8A1277, dword#16#AE6D87A7, dword#16#2FA363C9, dword#16#3136F586, dword#16#B230F9F5,
+	dword#16#33E65596, dword#16#B5239294, dword#16#36A195FD, dword#16#3813698F, dword#16#B9BBC753, dword#16#3B000036,
+	dword#16#3C19029B, dword#16#3DA766BD, dword#16#3F57A346, dword#16#C0C498C1, dword#16#C271CCA3, dword#16#43DDAB2F,
+	dword#16#C48E2818, dword#16#C6088A3A, dword#16#47A94F96, dword#16#C944FEA8, dword#16#CA892997, dword#16#CC769DE7,
+	dword#16#4DD07B73, dword#16#CEC8DCAC, dword#16#501FBFCD, dword#16#51D58882, dword#16#532A009A, dword#16#54E703E3,
+	dword#16#D670414A, dword#16#D7367433, dword#16#58B9F2AD, dword#16#DA43E924, dword#16#5BEF07BF, dword#16#5D34DF74,
+	dword#16#5E8878CD, dword#16#DFCE70E7, dword#16#61714C9D, dword#16#62D5CC08, dword#16#64410DA0, dword#16#E58EE901,
+	dword#16#E7244F52, dword#16#68A1CB84, dword#16#E99A16A2, dword#16#6B0928CE, dword#16#6C85FA1E, dword#16#6E383E79,
+	dword#16#6F83284D, dword#16#711D60E6, dword#16#7265082D, dword#16#73B45E08, dword#16#75368500, dword#16#F6A7FFA4,
+	dword#16#F8326F82, dword#16#79F03427, dword#16#FA80F02B, dword#16#7C669A53, dword#16#FDCE91C5, dword#16#7F5D8DCE
+]}
+{#define REAL_SUBNORMAL_COUNT 11}
+{#define REAL_SUBNORMAL_NUMERATORS [
+	1.1754943508222875e-38, 2.350988701644575e-38, 3.5264830524668625e-38, 3.230258476059646e-35,
+	1.4024188332711268e-32, 4.930380657631324e-32, 9.860758964273946e-32, 9.860760139768297e-32,
+	-1.1754943508222875e-38, -4.930380657631324e-32, -9.860760139768297e-32
+]}
+{#define REAL_SUBNORMAL_BITS [
+	dword#16#00000001, dword#16#00000002, dword#16#00000003, dword#16#00000ABC, dword#16#00123456, dword#16#00400000,
+	dword#16#007FFFFE, dword#16#007FFFFF, dword#16#80000001, dword#16#80400000, dword#16#807FFFFF
+]}
+{#define LREAL_CASE_COUNT 117}
+{#define LREAL_CASE_VALUES [
+	0.0, 1.0, -1.0, 0.1,
+	-0.1, 2.0, 0.5, 3.0,
+	123.456, -1.0e300, 1.0e-300, 1.7976931348623157e308,
+	-1.7976931348623157e308, 2.2250738585072014e-308, -2.2250738585072014e-308, 2.225073858507202e-308,
+	8.98846567431158e307, 1.8446744073709552e19, 1.844674407370955e19, 1.8446744073709556e19,
+	5.421010862427522e-20, 5.4210108624275216e-20, 5.421010862427523e-20, 9.223372036854776e18,
+	1.0842021724855044e-19, 9007199254740991.0, 9007199254740992.0, 2.5044322288961595e-308,
+	2.192908004966451e-301, 2.0500893963132345e-294, 2.4904955245799377e-287, 2.0376577004035686e-280,
+	1.4199763265609629e-273, -1.1172980776240394e-266, 1.0931995195462601e-259, 7.763665528044623e-253,
+	7.12826326894872e-246, -5.532330880938954e-239, 5.285800792009347e-232, -3.766886949423526e-225,
+	3.3122831399941524e-218, 2.757262278004749e-211, -2.9965749233074262e-204, 1.5605819768803084e-197,
+	-2.0130081090985343e-190, -1.200846347331435e-183, 1.51221065471859e-176, 7.08466798429406e-170,
+	7.946882788005744e-163, 8.155591298882205e-156, -2.135902383279038e-149, 3.1040911413720453e-142,
+	2.3863303713322938e-135, 1.8435063669517877e-128, 1.8341622348593274e-121, -1.2715268879318948e-114,
+	6.960590867139552e-108, 6.348610862748419e-101, 4.810631167691681e-94, 5.607118969493893e-87,
+	3.836889082038706e-80, -3.9339027304954604e-73, 4.556635695571056e-66, -2.977426356823423e-59,
+	-2.166824422301374e-52, 1.6915908138701354e-45, -1.221193684368709e-38, -1.1512397927085155e-31,
+	-1.4257495945016748e-24, -9.013973798729488e-18, 6.926546496462695e-11, -0.0008416211992509628,
+	4860.836343112888, 66717043238.168434, 5.2770739571451565e17, -3.030450326257097e24,
+	-3.783517173472863e31, -2.8794618758968527e38, 2.715632281704651e45, 1.5738745483214768e52,
+	1.3604698149470129e59, -1.4515778637559841e66, 1.1367382598460177e73, -1.0272788492476592e80,
+	-7.367730730811647e86, -4.348236207525891e93, 4.023090959252975e100, 5.333370735914166e107,
+	-3.608990766471216e114, 2.1794981149710576e121, -1.8313573676312846e128, 2.1687036343169047e135,
+	2.3492652939293817e142, 1.041600216916238e149, -6.5349020082163045e155, 6.589605168212272e162,
+	3.9956146625942365e169, -4.0219316453291465e176, 3.4206628615496696e183, -3.532424275657764e190,
+	2.701877147463921e197, -1.8819792226356958e204, -1.2162830283526402e211, 9.884174483209187e217,
+	1.1224483977264801e225, 9.987051059654402e231, -8.82208223183138e238, 6.616367219566874e245,
+	4.797538833291787e252, 4.966833298459432e259, 2.60675420846955e266, 3.4886063142898127e273,
+	-1.9989666797027797e280, 2.8022213036748554e287, -2.3269601047997358e294, 1.283416541526566e301,
+	1.3619605540608544e308
+]}
+{#define LREAL_CASE_BITS [
+	lword#16#0000000000000000, lword#16#3FF0000000000000, lword#16#BFF0000000000000, lword#16#3FB999999999999A,
+	lword#16#BFB999999999999A, lword#16#4000000000000000, lword#16#3FE0000000000000, lword#16#4008000000000000,
+	lword#16#405EDD2F1A9FBE77, lword#16#FE37E43C8800759C, lword#16#01A56E1FC2F8F359, lword#16#7FEFFFFFFFFFFFFF,
+	lword#16#FFEFFFFFFFFFFFFF, lword#16#0010000000000000, lword#16#8010000000000000, lword#16#0010000000000001,
+	lword#16#7FE0000000000000, lword#16#43F0000000000000, lword#16#43EFFFFFFFFFFFFF, lword#16#43F0000000000001,
+	lword#16#3BF0000000000000, lword#16#3BEFFFFFFFFFFFFF, lword#16#3BF0000000000001, lword#16#43E0000000000000,
+	lword#16#3C00000000000000, lword#16#433FFFFFFFFFFFFF, lword#16#4340000000000000, lword#16#00120240E16B004A,
+	lword#16#0182CC39E545E4EF, lword#16#02F4F30245625792, lword#16#046E569C8B20C884, lword#16#05DD971421745A1C,
+	lword#16#074894D8A229B752, lword#16#88B70E9FE871CB4B, lword#16#0A2AE4B5BDB34903, lword#16#0B96C495BFF8AB80,
+	lword#16#0D08EB8D2CC790DB, lword#16#8E770E588FE8439F, lword#16#0FEA429A21A16D70, lword#16#91564F1809001B0D,
+	lword#16#12C762848479DD9E, lword#16#143734A9FE0B9599, lword#16#95AE107AEABE9E8A, lword#16#1712AA3170B30F9C,
+	lword#16#988CB3624BC18241, lword#16#99F468FB40696939, lword#16#1B6EA3AD54647E3B, lword#16#1CD11CA26ACCF3CB,
+	lword#16#1E46E1A9DA10DBB6, lword#16#1FBBFE451C1FC6F3, lword#16#A1117AA6C1A8F782, lword#16#228E482753693A24,
+	lword#16#23FBC06B4B14817B, lword#16#25698EA2C51D941C, lword#16#26DE4FE59C450052, lword#16#A8490CE4135F514D,
+	lword#16#29B058E4FC7A43F5, lword#16#2B21C62A6B0D70E2, lword#16#2C900E2DA69C1F51, lword#16#2E064EF3979DA42F,
+	lword#16#2F7232A0CF5D2DAF, lword#16#B0E63DEF6948B13D, lword#16#325EB62F99DAE043, lword#16#B3C7EC35F6ED3851,
+	lword#16#B534C109BBF14B86, lword#16#36A35086866738CA, lword#16#B8109F3D2AF01EFD, lword#16#B982AE10213EC174,
+	lword#16#BAFB93F8544969E2, lword#16#BC64C8E9353421F0, lword#16#3DD30A1FB0565581, lword#16#BF4B9407C3612DF8,
+	lword#16#40B2FCD61A950E17, lword#16#422F114A944C563D, lword#16#439D4B2C526BA40B, lword#16#C5040DC854B826F9,
+	lword#16#C67DD8C088815BF2, lword#16#C7EB140D6464D51C, lword#16#495E717B80F7FD93, lword#16#4AC508717E0435F1,
+	lword#16#4C35AC6CC30DB8F7, lword#16#CDAB912E3EA02EF7, lword#16#4F19BC1E9E38FC3A, lword#16#D08BB9671329A41C,
+	lword#16#D1F7B42183DFBDE0, lword#16#D360AD2DF9A2B7FA, lword#16#54D264B3D40977F4, lword#16#564D11605855AEF3,
+	lword#16#D7B772B5C6501535, lword#16#5920E16FE3DB7076, lword#16#DA90E8AC95674EC6, lword#16#5C07DEB74DADE2EE,
+	lword#16#5D7ED3095E3D0169, lword#16#5EE04ABD890C953A, lword#16#E0485EA8C83A9FAA, lword#16#61BD4B5106493A8F,
+	lword#16#63252CB52A08BA01, lword#16#E499688C7C0B419B, lword#16#6609C2D196AEEC47, lword#16#E77FB67ED29E11A9,
+	lword#16#68ECEA7FDE8CFBE6, lword#16#EA5802A39A2A4FE7, lword#16#EBC27F850184A468, lword#16#6D31EB940BFF4201,
+	lword#16#6EA8426664AAB395, lword#16#7019BB32103F8723, lword#16#F18B1890C0E71B81, lword#16#72F839972C98597C,
+	lword#16#7464F0956FF55A6B, lword#16#75D9D7D05139429C, lword#16#77402B2CFF045F79, lword#16#78B9CB867B8F506C,
+	lword#16#FA219EA77D8FE6B5, lword#16#7B9D71D543790FBE, lword#16#FD0D25CAAD53DA16, lword#16#7E732A0CA527AB81,
+	lword#16#7FE83E634B2E67FC
+]}
+{#define LREAL_SUBNORMAL_COUNT 11}
+{#define LREAL_SUBNORMAL_NUMERATORS [
+	2.2250738585072014e-308, 4.450147717014403e-308, 6.675221575521604e-308, 6.114502963177789e-305,
+	7.125931946698549e-294, 5.010420900022432e-293, 1.0020841800044859e-292, 1.0020841800044862e-292,
+	-2.2250738585072014e-308, -5.010420900022432e-293, -1.0020841800044862e-292
+]}
+{#define LREAL_SUBNORMAL_BITS [
+	lword#16#0000000000000001, lword#16#0000000000000002, lword#16#0000000000000003, lword#16#0000000000000ABC,
+	lword#16#000123456789ABCD, lword#16#0008000000000000, lword#16#000FFFFFFFFFFFFE, lword#16#000FFFFFFFFFFFFF,
+	lword#16#8000000000000001, lword#16#8008000000000000, lword#16#800FFFFFFFFFFFFF
+]}
+
+TEST_S(test_private_bytes_real_to_dword)
+	var
+		values: array[0..REAL_CASE_COUNT - 1] of lreal := REAL_CASE_VALUES;
+		bits: array[0..REAL_CASE_COUNT - 1] of dword := REAL_CASE_BITS;
+		numerators: array[0..REAL_SUBNORMAL_COUNT - 1] of lreal := REAL_SUBNORMAL_NUMERATORS;
+		subnormal_bits: array[0..REAL_SUBNORMAL_COUNT - 1] of dword := REAL_SUBNORMAL_BITS;
+		idx: dint;
+		value, big_val, inf_val, nan_val, zero_val: real;
+	end
+	// Fact: Every value of the table is encoded to its IEEE 754 binary32 bits.
+	for idx := 0 to REAL_CASE_COUNT - 1 by 1 do
+			// Arrange
+		value := lreal_to_real(values[idx]);
+			// Act/Assert
+		EXPECT_EQ_DWORD(bits[idx], private_bytes_real_to_dword(value));
+	end_for;
+
+	// Fact: Subnormal values (made at run time) are encoded with the exponent field 0.
+	for idx := 0 to REAL_SUBNORMAL_COUNT - 1 by 1 do
+			// Arrange
+		value := lreal_to_real(numerators[idx] / 8388608.0);
+			// Act/Assert
+		EXPECT_EQ_DWORD(subnormal_bits[idx], private_bytes_real_to_dword(value));
+	end_for;
+
+	// Fact: Infinities have all exponent bits 1 and a zero significand; a NaN is 16#7FC00000.
+		// Arrange
+	big_val := 3.0e38;
+	inf_val := big_val * 10.0;
+	nan_val := inf_val - inf_val;
+		// Act/Assert
+	EXPECT_EQ_DWORD(dword#16#7F800000, private_bytes_real_to_dword(inf_val));
+	EXPECT_EQ_DWORD(dword#16#FF800000, private_bytes_real_to_dword(-inf_val));
+	EXPECT_EQ_DWORD(dword#16#7FC00000, private_bytes_real_to_dword(nan_val));
+
+	// Fact: -0.0 is encoded as +0.0.
+		// Arrange
+	zero_val := 0.0;
+		// Act/Assert
+	EXPECT_EQ_DWORD(dword#16#00000000, private_bytes_real_to_dword(-zero_val));
+END_TEST_S
+
+TEST_S(test_private_bytes_dword_to_real)
+	var
+		values: array[0..REAL_CASE_COUNT - 1] of lreal := REAL_CASE_VALUES;
+		bits: array[0..REAL_CASE_COUNT - 1] of dword := REAL_CASE_BITS;
+		numerators: array[0..REAL_SUBNORMAL_COUNT - 1] of lreal := REAL_SUBNORMAL_NUMERATORS;
+		subnormal_bits: array[0..REAL_SUBNORMAL_COUNT - 1] of dword := REAL_SUBNORMAL_BITS;
+		specials: array[0..5] of dword := [dword#16#7F800000, dword#16#FF800000, dword#16#7FC00000, dword#16#7F800001, dword#16#FFFFFFFF, dword#16#7FFFFFFF];
+		idx: dint;
+		value: real;
+		expected: lreal;
+		ok: bool;
+	end
+	// Fact: The bits of every value of the table are decoded to the value.
+	for idx := 0 to REAL_CASE_COUNT - 1 by 1 do
+			// Act
+		value := private_bytes_dword_to_real(bits:=bits[idx], eno=>ok);
+			// Assert
+		EXPECT_TRUE(ok);
+		EXPECT_EQ_LREAL(values[idx], real_to_lreal(value));
+	end_for;
+
+	// Fact: Subnormal bits are decoded to the subnormal values.
+	for idx := 0 to REAL_SUBNORMAL_COUNT - 1 by 1 do
+			// Arrange
+		expected := real_to_lreal(lreal_to_real(numerators[idx] / 8388608.0));
+			// Act
+		value := private_bytes_dword_to_real(bits:=subnormal_bits[idx], eno=>ok);
+			// Assert
+		EXPECT_TRUE(ok);
+		EXPECT_EQ_LREAL(expected, real_to_lreal(value));
+	end_for;
+
+	// Fact: The sign bit with a zero value is decoded to +0.0.
+		// Act
+	value := private_bytes_dword_to_real(bits:=dword#16#80000000, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LREAL(0.0, real_to_lreal(value));
+{#ifdef _JIER}
+	// real_to_dword of jier copies the bits, so it shows the sign of a zero.
+	EXPECT_EQ_DWORD(dword#16#00000000, real_to_dword(value));
+{#endif}
+
+	// Fact: Infinities and NaNs (all exponent bits 1) are errors.
+	for idx := 0 to 5 by 1 do
+			// Act
+		value := private_bytes_dword_to_real(bits:=specials[idx], eno=>ok);
+			// Assert
+		EXPECT_FALSE(ok);
+	end_for;
+END_TEST_S
+
+TEST_S(test_private_bytes_lreal_to_lword)
+	var
+		values: array[0..LREAL_CASE_COUNT - 1] of lreal := LREAL_CASE_VALUES;
+		bits: array[0..LREAL_CASE_COUNT - 1] of lword := LREAL_CASE_BITS;
+		numerators: array[0..LREAL_SUBNORMAL_COUNT - 1] of lreal := LREAL_SUBNORMAL_NUMERATORS;
+		subnormal_bits: array[0..LREAL_SUBNORMAL_COUNT - 1] of lword := LREAL_SUBNORMAL_BITS;
+		idx: dint;
+		value, big_val, inf_val, nan_val, zero_val: lreal;
+	end
+	// Fact: Every value of the table is encoded to its IEEE 754 binary64 bits.
+	for idx := 0 to LREAL_CASE_COUNT - 1 by 1 do
+			// Arrange
+		value := values[idx];
+			// Act/Assert
+		EXPECT_EQ_LWORD(bits[idx], private_bytes_lreal_to_lword(value));
+	end_for;
+
+	// Fact: Subnormal values (made at run time) are encoded with the exponent field 0.
+	for idx := 0 to LREAL_SUBNORMAL_COUNT - 1 by 1 do
+			// Arrange
+		value := numerators[idx] / 4503599627370496.0;
+			// Act/Assert
+		EXPECT_EQ_LWORD(subnormal_bits[idx], private_bytes_lreal_to_lword(value));
+	end_for;
+
+	// Fact: Infinities have all exponent bits 1 and a zero significand; a NaN is 16#7FF8000000000000.
+		// Arrange
+	big_val := 1.7e308;
+	inf_val := big_val * 10.0;
+	nan_val := inf_val - inf_val;
+		// Act/Assert
+	EXPECT_EQ_LWORD(lword#16#7FF0000000000000, private_bytes_lreal_to_lword(inf_val));
+	EXPECT_EQ_LWORD(lword#16#FFF0000000000000, private_bytes_lreal_to_lword(-inf_val));
+	EXPECT_EQ_LWORD(lword#16#7FF8000000000000, private_bytes_lreal_to_lword(nan_val));
+
+	// Fact: -0.0 is encoded as +0.0.
+		// Arrange
+	zero_val := 0.0;
+		// Act/Assert
+	EXPECT_EQ_LWORD(lword#16#0000000000000000, private_bytes_lreal_to_lword(-zero_val));
+END_TEST_S
+
+TEST_S(test_private_bytes_lword_to_lreal)
+	var
+		values: array[0..LREAL_CASE_COUNT - 1] of lreal := LREAL_CASE_VALUES;
+		bits: array[0..LREAL_CASE_COUNT - 1] of lword := LREAL_CASE_BITS;
+		numerators: array[0..LREAL_SUBNORMAL_COUNT - 1] of lreal := LREAL_SUBNORMAL_NUMERATORS;
+		subnormal_bits: array[0..LREAL_SUBNORMAL_COUNT - 1] of lword := LREAL_SUBNORMAL_BITS;
+		specials: array[0..5] of lword := [lword#16#7FF0000000000000, lword#16#FFF0000000000000, lword#16#7FF8000000000000, lword#16#7FF0000000000001, lword#16#FFFFFFFFFFFFFFFF, lword#16#7FFFFFFFFFFFFFFF];
+		idx: dint;
+		value: lreal;
+		expected: lreal;
+		ok: bool;
+	end
+	// Fact: The bits of every value of the table are decoded to the value.
+	for idx := 0 to LREAL_CASE_COUNT - 1 by 1 do
+			// Act
+		value := private_bytes_lword_to_lreal(bits:=bits[idx], eno=>ok);
+			// Assert
+		EXPECT_TRUE(ok);
+		EXPECT_EQ_LREAL(values[idx], value);
+	end_for;
+
+	// Fact: Subnormal bits are decoded to the subnormal values.
+	for idx := 0 to LREAL_SUBNORMAL_COUNT - 1 by 1 do
+			// Arrange
+		expected := numerators[idx] / 4503599627370496.0;
+			// Act
+		value := private_bytes_lword_to_lreal(bits:=subnormal_bits[idx], eno=>ok);
+			// Assert
+		EXPECT_TRUE(ok);
+		EXPECT_EQ_LREAL(expected, value);
+	end_for;
+
+	// Fact: The sign bit with a zero value is decoded to +0.0.
+		// Act
+	value := private_bytes_lword_to_lreal(bits:=lword#16#8000000000000000, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LREAL(0.0, value);
+{#ifdef _JIER}
+	// lreal_to_lword of jier copies the bits, so it shows the sign of a zero.
+	EXPECT_EQ_LWORD(lword#16#0000000000000000, lreal_to_lword(value));
+{#endif}
+
+	// Fact: Infinities and NaNs (all exponent bits 1) are errors.
+	for idx := 0 to 5 by 1 do
+			// Act
+		value := private_bytes_lword_to_lreal(bits:=specials[idx], eno=>ok);
+			// Assert
+		EXPECT_FALSE(ok);
+	end_for;
+END_TEST_S
+
+{#undef REAL_CASE_COUNT}
+{#undef REAL_CASE_VALUES}
+{#undef REAL_CASE_BITS}
+{#undef REAL_SUBNORMAL_COUNT}
+{#undef REAL_SUBNORMAL_NUMERATORS}
+{#undef REAL_SUBNORMAL_BITS}
+{#undef LREAL_CASE_COUNT}
+{#undef LREAL_CASE_VALUES}
+{#undef LREAL_CASE_BITS}
+{#undef LREAL_SUBNORMAL_COUNT}
+{#undef LREAL_SUBNORMAL_NUMERATORS}
+{#undef LREAL_SUBNORMAL_BITS}

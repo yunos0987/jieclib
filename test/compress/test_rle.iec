@@ -9,7 +9,8 @@
 DEFINE_CONFIGURATION(
 	_JIEC_TESTNAMES_LIST_(
 		test_rle_encode,
-		test_rle_decode
+		test_rle_decode,
+		test_rle_bounds
 	)
 )
 {#endif}
@@ -173,6 +174,86 @@ TEST_S(test_rle_decode)
 	// Fact: A negative length returns an error.
 		// Act
 	rle_decode(dat:=src, length:=-1, dst:=dst, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+END_TEST_S
+
+TEST_S(test_rle_bounds)
+	var
+		src: array[0..3] of byte := [1, 2, 3, 4];
+		dst: array[0..15] of byte;
+		small: array[0..2] of byte;
+		pkt: array[0..3] of byte;
+		nn: dint;
+		ok: bool;
+	end
+	// Fact: rle_encode rejects a length below -1 (it returned 0 without an error).
+		// Act
+	nn := rle_encode(dat:=src, dst:=dst, length:=-2, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+
+	// Fact: rle_encode rejects an offset past the end of dat, also with the default length -1 and with length 0
+	// (it returned 0 without an error).
+		// Act / Assert
+	nn := rle_encode(dat:=src, dst:=dst, offset:=5, eno=>ok);
+	EXPECT_FALSE(ok);
+	nn := rle_encode(dat:=src, dst:=dst, offset:=300, length:=0, eno=>ok);
+	EXPECT_FALSE(ok);
+
+	// Fact: rle_encode returns 0 for an offset at the end of dat with length -1 (an empty input).
+		// Act
+	nn := rle_encode(dat:=src, dst:=dst, offset:=4, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_INT32(0, nn);
+
+	// Fact: rle_encode rejects a length past the end of dat, and an offset, length or dst_offset near the largest DINT
+	// (i0 + offset + length overflowed and passed the check).
+		// Act / Assert
+	nn := rle_encode(dat:=src, dst:=dst, offset:=1, length:=4, eno=>ok);
+	EXPECT_FALSE(ok);
+	nn := rle_encode(dat:=src, dst:=dst, offset:=2147483647, length:=1, eno=>ok);
+	EXPECT_FALSE(ok);
+	nn := rle_encode(dat:=src, dst:=dst, offset:=1, length:=2147483647, eno=>ok);
+	EXPECT_FALSE(ok);
+	nn := rle_encode(dat:=src, dst:=dst, dst_offset:=2147483647, eno=>ok);
+	EXPECT_FALSE(ok);
+	nn := rle_encode(dat:=src, dst:=dst, dst_offset:=16, eno=>ok);
+	EXPECT_FALSE(ok);
+
+	// Fact: rle_encode reports a dst that is too small (4 literals need 5 bytes).
+		// Act
+	nn := rle_encode(dat:=src, dst:=small, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+
+	// Fact: rle_decode rejects an offset or length near the largest DINT, and a dst_offset outside dst.
+		// Arrange: a run of 3 bytes
+	pkt[0] := byte#16#FE;
+	pkt[1] := byte#16#AA;
+		// Act / Assert
+	nn := rle_decode(dat:=pkt, offset:=2147483647, length:=2, dst:=dst, eno=>ok);
+	EXPECT_FALSE(ok);
+	nn := rle_decode(dat:=pkt, offset:=1, length:=2147483647, dst:=dst, eno=>ok);
+	EXPECT_FALSE(ok);
+	nn := rle_decode(dat:=pkt, length:=2, dst:=dst, dst_offset:=2147483647, eno=>ok);
+	EXPECT_FALSE(ok);
+	nn := rle_decode(dat:=pkt, length:=5, dst:=dst, eno=>ok);
+	EXPECT_FALSE(ok);
+
+	// Fact: rle_decode reports a dst that is too small for a run.
+		// Act: 3 bytes from dst_offset 1 of a 3-byte array
+	nn := rle_decode(dat:=pkt, length:=2, dst:=small, dst_offset:=1, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+
+	// Fact: rle_decode reports a literal packet that ends early.
+		// Arrange: 3 literals announced, 1 given
+	pkt[0] := byte#16#02;
+	pkt[1] := byte#16#01;
+		// Act
+	nn := rle_decode(dat:=pkt, length:=2, dst:=dst, eno=>ok);
 		// Assert
 	EXPECT_FALSE(ok);
 END_TEST_S

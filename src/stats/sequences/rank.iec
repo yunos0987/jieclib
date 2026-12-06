@@ -13,7 +13,7 @@ The rank of data[k] (1 for the smallest value) is stored in rank[k].
 @inout data Array of the sample data.
   It must be a regular array (lower bound 0, 1 or more elements).
 @input n Number of leading elements to use. -1 uses all the elements.
-  0 or more than the number of elements is an error.
+  0, a negative value other than -1, or more than the number of elements is an error.
   Default: -1
 @input rank_type Ranks given to equal values (ties).
 	0: average. The mean of the ranks the tied values span.
@@ -82,8 +82,11 @@ function Stats_rankdata
 
 		if n >= 0 then
 			actual_n := n;
-		else
+		elsif n = -1 then
 			actual_n := ndata;
+		else
+			eno := false;
+			return;
 		end_if;
 
 		if (actual_n < 1) or (actual_n > ndata) then

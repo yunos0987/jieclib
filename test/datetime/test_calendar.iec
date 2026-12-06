@@ -1,0 +1,591 @@
+(*
+ * $ cd <JiecLib Project Root>
+ * $ jiecc ./test/datetime/test_calendar.iec -I. -I./src -I./vendor/jiecunit -D_TEST_ -o ./test/datetime/test_calendar.xml -t omron
+ *)
+{#include <jiecunit.iec>}
+{#include <datetime/calendar.iec>}
+
+{#ifdef _TEST_}
+DEFINE_CONFIGURATION(
+	_JIEC_TESTNAMES_LIST_(
+		test_datetime_private_days_from_civil,
+		test_datetime_private_civil_from_days,
+		test_datetime_isLeapYear,
+		test_datetime_daysInMonth,
+		test_datetime_make,
+		test_datetime_split,
+		test_datetime_dayOfWeek,
+		test_datetime_dayOfYear,
+		test_datetime_addDays,
+		test_datetime_addMonths,
+		test_datetime_toUtc
+	)
+)
+{#endif}
+
+// The expected numbers of days, days of the week and days of the year come from Python:
+//   (datetime.date(y, m, d) - datetime.date(1970, 1, 1)).days
+//   datetime.date(y, m, d).isoweekday()
+//   datetime.date(y, m, d).timetuple().tm_yday
+
+// TEST_CALENDAR_STEP is the step in days of the loop over the whole range that makes and splits a DT.
+// jier takes about 40 ms for a make and a split, so it uses every 740 days (213 samples, about 9 s)
+// instead of every 37 days (4245 samples).
+// TEST_CALENDAR_NEXT_STEP is the step in days of the loop that compares each date with the next one: jier takes about 2 ms for one
+// comparison, so it uses every 41 days (3831 samples) instead of every 13 days (12081 samples).
+{#ifdef _JIER}
+	{#define TEST_CALENDAR_STEP 740}
+	{#define TEST_CALENDAR_NEXT_STEP 41}
+{#else}
+	{#define TEST_CALENDAR_STEP 37}
+	{#define TEST_CALENDAR_NEXT_STEP 13}
+{#endif}
+
+TEST_S(test_datetime_private_days_from_civil)
+	var
+		days: dint;
+	end
+	// Fact: 1970-01-01 is day 0.
+		// Act
+	days := private_datetime_days_from_civil(year := 1970, month := 1, day := 1);
+		// Assert
+	EXPECT_EQ_INT32(0, days);
+
+	// Fact: The days of known dates match Python, across leap days and century years.
+		// Act/Assert
+	EXPECT_EQ_INT32(364, private_datetime_days_from_civil(year := 1970, month := 12, day := 31));
+	EXPECT_EQ_INT32(365, private_datetime_days_from_civil(year := 1971, month := 1, day := 1));
+	EXPECT_EQ_INT32(789, private_datetime_days_from_civil(year := 1972, month := 2, day := 29));
+	EXPECT_EQ_INT32(11016, private_datetime_days_from_civil(year := 2000, month := 2, day := 29));
+	EXPECT_EQ_INT32(11017, private_datetime_days_from_civil(year := 2000, month := 3, day := 1));
+	EXPECT_EQ_INT32(20789, private_datetime_days_from_civil(year := 2026, month := 12, day := 2));
+	EXPECT_EQ_INT32(24855, private_datetime_days_from_civil(year := 2038, month := 1, day := 19));
+	EXPECT_EQ_INT32(47540, private_datetime_days_from_civil(year := 2100, month := 2, day := 28));
+	EXPECT_EQ_INT32(47541, private_datetime_days_from_civil(year := 2100, month := 3, day := 1));
+	EXPECT_EQ_INT32(157053, private_datetime_days_from_civil(year := 2399, month := 12, day := 31));
+
+	// Fact: A date before 1970 has a negative number of days.
+		// Act/Assert
+	EXPECT_EQ_INT32(-1, private_datetime_days_from_civil(year := 1969, month := 12, day := 31));
+END_TEST_S
+
+TEST_S(test_datetime_private_civil_from_days)
+	var
+		year, month, day: dint;
+		days, back, mismatches, last_days: dint;
+		next_year, next_month, next_day: dint;
+	end
+	// Fact: Day 0 is 1970-01-01.
+		// Act
+	private_datetime_civil_from_days(days := 0, year => year, month => month, day => day);
+		// Assert
+	EXPECT_EQ_INT32(1970, year);
+	EXPECT_EQ_INT32(1, month);
+	EXPECT_EQ_INT32(1, day);
+
+	// Fact: Day 11016 is the leap day 2000-02-29.
+		// Act
+	private_datetime_civil_from_days(days := 11016, year => year, month => month, day => day);
+		// Assert
+	EXPECT_EQ_INT32(2000, year);
+	EXPECT_EQ_INT32(2, month);
+	EXPECT_EQ_INT32(29, day);
+
+	// Fact: Day 47541 is 2100-03-01 (2100 is not a leap year).
+		// Act
+	private_datetime_civil_from_days(days := 47541, year => year, month => month, day => day);
+		// Assert
+	EXPECT_EQ_INT32(2100, year);
+	EXPECT_EQ_INT32(3, month);
+	EXPECT_EQ_INT32(1, day);
+
+	// Fact: Day 157053 is the last day of the range, 2399-12-31.
+		// Act
+	private_datetime_civil_from_days(days := 157053, year => year, month => month, day => day);
+		// Assert
+	EXPECT_EQ_INT32(2399, year);
+	EXPECT_EQ_INT32(12, month);
+	EXPECT_EQ_INT32(31, day);
+
+	// Fact: Over the whole range, every 37 days, days -> date -> days gives the same days.
+		// Arrange
+	mismatches := 0;
+	last_days := -1;
+		// Act
+	days := 0;
+	while days <= 157053 do
+		private_datetime_civil_from_days(days := days, year => year, month => month, day => day);
+		back := private_datetime_days_from_civil(year := year, month := month, day := day);
+		if back <> days then
+			mismatches := mismatches + 1;
+		end_if;
+		last_days := days;
+		days := days + 37;
+	end_while;
+		// Assert
+	EXPECT_EQ_INT32(0, mismatches);
+	EXPECT_EQ_INT32(157028, last_days);
+
+	// Fact: Over the whole range every 13 days, the next day is the next date of the calendar.
+		// Arrange
+	mismatches := 0;
+		// Act
+	days := 0;
+	while days < 157053 do
+		private_datetime_civil_from_days(days := days, year => year, month => month, day => day);
+		private_datetime_civil_from_days(days := days + 1, year => next_year, month => next_month, day => next_day);
+		if day < private_datetime_days_in_month(year := year, month := month) then
+			if (next_year <> year) or (next_month <> month) or (next_day <> day + 1) then
+				mismatches := mismatches + 1;
+			end_if;
+		elsif month < 12 then
+			if (next_year <> year) or (next_month <> month + 1) or (next_day <> 1) then
+				mismatches := mismatches + 1;
+			end_if;
+		else
+			if (next_year <> year + 1) or (next_month <> 1) or (next_day <> 1) then
+				mismatches := mismatches + 1;
+			end_if;
+		end_if;
+		days := days + TEST_CALENDAR_NEXT_STEP;
+	end_while;
+		// Assert
+	EXPECT_EQ_INT32(0, mismatches);
+END_TEST_S
+
+TEST_S(test_datetime_isLeapYear)
+	var
+		leap: bool;
+		ok: bool;
+	end
+	// Fact: A year divisible by 4 and not by 100 is a leap year.
+		// Act
+	leap := DateTime_isLeapYear(year := 2024, eno => ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_TRUE(leap);
+
+	// Fact: A year divisible by 400 is a leap year.
+		// Act/Assert
+	EXPECT_TRUE(DateTime_isLeapYear(year := 2000));
+
+	// Fact: A year divisible by 100 and not by 400 is not a leap year.
+		// Act/Assert
+	EXPECT_FALSE(DateTime_isLeapYear(year := 2100));
+	EXPECT_FALSE(DateTime_isLeapYear(year := 2300));
+
+	// Fact: A year not divisible by 4 is not a leap year.
+		// Act/Assert
+	EXPECT_FALSE(DateTime_isLeapYear(year := 2026));
+
+	// Fact: A year outside 1970..2399 is an error.
+		// Act
+	leap := DateTime_isLeapYear(year := 1969, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Act
+	leap := DateTime_isLeapYear(year := 2400, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+END_TEST_S
+
+TEST_S(test_datetime_daysInMonth)
+	var
+		days: dint;
+		ok: bool;
+	end
+	// Fact: January has 31 days.
+		// Act
+	days := DateTime_daysInMonth(year := 2026, month := 1, eno => ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_INT32(31, days);
+
+	// Fact: April, June, September and November have 30 days.
+		// Act/Assert
+	EXPECT_EQ_INT32(30, DateTime_daysInMonth(year := 2026, month := 4));
+	EXPECT_EQ_INT32(30, DateTime_daysInMonth(year := 2026, month := 11));
+
+	// Fact: February has 29 days in a leap year and 28 days otherwise.
+		// Act/Assert
+	EXPECT_EQ_INT32(29, DateTime_daysInMonth(year := 2000, month := 2));
+	EXPECT_EQ_INT32(28, DateTime_daysInMonth(year := 2100, month := 2));
+	EXPECT_EQ_INT32(28, DateTime_daysInMonth(year := 2026, month := 2));
+
+	// Fact: December has 31 days.
+		// Act/Assert
+	EXPECT_EQ_INT32(31, DateTime_daysInMonth(year := 2399, month := 12));
+
+	// Fact: A month outside 1..12 is an error.
+		// Act
+	days := DateTime_daysInMonth(year := 2026, month := 13, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Act
+	days := DateTime_daysInMonth(year := 2026, month := 0, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+
+	// Fact: A year outside 1970..2399 is an error.
+		// Act
+	days := DateTime_daysInMonth(year := 2400, month := 1, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+END_TEST_S
+
+TEST_S(test_datetime_make)
+	var
+		value: dt;
+		ok: bool;
+	end
+	// Fact: The parts make the DT of that date and time.
+		// Act
+	value := DateTime_make(year := 2026, month := 12, day := 2, hour_of_day := 9, minute := 30, second := 15, nanosecond := 0, eno => ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DT(dt#2026-12-02-09:30:15, value);
+
+	// Fact: The nanosecond is optional and is kept to the last digit.
+		// Act
+	value := DateTime_make(year := 2399, month := 12, day := 31, hour_of_day := 23, minute := 59, second := 59, nanosecond := 999999999, eno => ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DT(dt#2399-12-31-23:59:59.999999999, value);
+	EXPECT_EQ_DT(dt#1970-01-01-00:00:00, DateTime_make(year := 1970, month := 1, day := 1, hour_of_day := 0, minute := 0, second := 0));
+
+	// Fact: The leap day of a leap year is accepted.
+		// Act
+	value := DateTime_make(year := 2000, month := 2, day := 29, hour_of_day := 12, minute := 0, second := 0, eno => ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DT(dt#2000-02-29-12:00:00, value);
+
+	// Fact: A date that does not exist is an error.
+		// Act
+	value := DateTime_make(year := 2026, month := 2, day := 30, hour_of_day := 0, minute := 0, second := 0, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Act
+	value := DateTime_make(year := 2100, month := 2, day := 29, hour_of_day := 0, minute := 0, second := 0, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Act
+	value := DateTime_make(year := 2026, month := 13, day := 1, hour_of_day := 0, minute := 0, second := 0, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+
+	// Fact: Hour 24, minute 60, a leap second and a nanosecond of one second are errors.
+		// Act
+	value := DateTime_make(year := 2026, month := 12, day := 2, hour_of_day := 24, minute := 0, second := 0, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Act
+	value := DateTime_make(year := 2026, month := 12, day := 2, hour_of_day := 0, minute := 60, second := 0, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Act
+	value := DateTime_make(year := 2026, month := 12, day := 31, hour_of_day := 23, minute := 59, second := 60, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Act
+	value := DateTime_make(year := 2026, month := 12, day := 2, hour_of_day := 0, minute := 0, second := 0, nanosecond := 1000000000, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+
+	// Fact: A year outside 1970..2399 is an error.
+		// Act
+	value := DateTime_make(year := 1969, month := 12, day := 31, hour_of_day := 23, minute := 59, second := 59, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Act
+	value := DateTime_make(year := 2400, month := 1, day := 1, hour_of_day := 0, minute := 0, second := 0, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+END_TEST_S
+
+TEST_S(test_datetime_split)
+	var
+		year, month, day, hour_of_day, minute, second, nanosecond: dint;
+		split_year, split_month, split_day: dint;
+		value: dt;
+		days, mismatches: dint;
+		ok: bool;
+	end
+	// Fact: A DT is split into its date and time.
+		// Act
+	DateTime_split(value := dt#2026-12-02-09:30:15.123456789, year => year, month => month, day => day, hour_of_day => hour_of_day, minute => minute, second => second, nanosecond => nanosecond, eno => ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_INT32(2026, year);
+	EXPECT_EQ_INT32(12, month);
+	EXPECT_EQ_INT32(2, day);
+	EXPECT_EQ_INT32(9, hour_of_day);
+	EXPECT_EQ_INT32(30, minute);
+	EXPECT_EQ_INT32(15, second);
+	EXPECT_EQ_INT32(123456789, nanosecond);
+
+	// Fact: The first moment of the range is split.
+		// Act
+	DateTime_split(value := dt#1970-01-01-00:00:00, year => year, month => month, day => day, hour_of_day => hour_of_day, minute => minute, second => second, nanosecond => nanosecond, eno => ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_INT32(1970, year);
+	EXPECT_EQ_INT32(1, month);
+	EXPECT_EQ_INT32(1, day);
+	EXPECT_EQ_INT32(0, hour_of_day);
+	EXPECT_EQ_INT32(0, minute);
+	EXPECT_EQ_INT32(0, second);
+	EXPECT_EQ_INT32(0, nanosecond);
+
+	// Fact: The last moment of the range is split.
+		// Act
+	DateTime_split(value := dt#2399-12-31-23:59:59.999999999, year => year, month => month, day => day, hour_of_day => hour_of_day, minute => minute, second => second, nanosecond => nanosecond, eno => ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_INT32(2399, year);
+	EXPECT_EQ_INT32(12, month);
+	EXPECT_EQ_INT32(31, day);
+	EXPECT_EQ_INT32(23, hour_of_day);
+	EXPECT_EQ_INT32(59, minute);
+	EXPECT_EQ_INT32(59, second);
+	EXPECT_EQ_INT32(999999999, nanosecond);
+
+	// Fact: A DT after the range is an error.
+		// Act
+	DateTime_split(value := dt#2400-01-01-00:00:00, year => year, month => month, day => day, hour_of_day => hour_of_day, minute => minute, second => second, nanosecond => nanosecond, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+{#ifdef _JIER}
+
+	// Fact: A DT before the range is an error (jier only: OMRON has no DT before 1970).
+		// Act
+	DateTime_split(value := dt#1969-12-31-23:59:59, year => year, month => month, day => day, hour_of_day => hour_of_day, minute => minute, second => second, nanosecond => nanosecond, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+{#endif}
+
+	// Fact: Over the whole range, every 37 days at a different time of day, make then split gives the same parts.
+		// Arrange
+	mismatches := 0;
+		// Act
+	days := 0;
+	while days <= 157053 do
+		private_datetime_civil_from_days(days := days, year => year, month => month, day => day);
+		value := DateTime_make(year := year, month := month, day := day, hour_of_day := days mod 24, minute := days mod 60, second := (days / 60) mod 60, nanosecond := days * 6367);
+		DateTime_split(value := value, year => split_year, month => split_month, day => split_day, hour_of_day => hour_of_day, minute => minute, second => second, nanosecond => nanosecond);
+		if (split_year <> year) or (split_month <> month) or (split_day <> day) or (hour_of_day <> days mod 24) or (minute <> days mod 60) or (second <> (days / 60) mod 60) or (nanosecond <> days * 6367) then
+			mismatches := mismatches + 1;
+		end_if;
+		days := days + TEST_CALENDAR_STEP;
+	end_while;
+		// Assert
+	EXPECT_EQ_INT32(0, mismatches);
+END_TEST_S
+
+TEST_S(test_datetime_dayOfWeek)
+	var
+		weekday: dint;
+		ok: bool;
+	end
+	// Fact: 1970-01-01 is a Thursday (4).
+		// Act
+	weekday := DateTime_dayOfWeek(value := dt#1970-01-01-00:00:00, eno => ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_INT32(4, weekday);
+
+	// Fact: The days of the week of known dates match Python (Monday 1 .. Sunday 7).
+		// Act/Assert
+	EXPECT_EQ_INT32(6, DateTime_dayOfWeek(value := dt#2000-01-01-12:00:00));
+	EXPECT_EQ_INT32(3, DateTime_dayOfWeek(value := dt#2026-12-02-23:59:59.999999999));
+	EXPECT_EQ_INT32(2, DateTime_dayOfWeek(value := dt#2038-01-19-03:14:08));
+	EXPECT_EQ_INT32(7, DateTime_dayOfWeek(value := dt#2100-02-28-00:00:00));
+	EXPECT_EQ_INT32(1, DateTime_dayOfWeek(value := dt#2100-03-01-00:00:00));
+	EXPECT_EQ_INT32(5, DateTime_dayOfWeek(value := dt#2399-12-31-23:59:59.999999999));
+
+	// Fact: A DT after the range is an error.
+		// Act
+	weekday := DateTime_dayOfWeek(value := dt#2400-01-01-00:00:00, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+END_TEST_S
+
+TEST_S(test_datetime_dayOfYear)
+	var
+		yday: dint;
+		ok: bool;
+	end
+	// Fact: January 1 is day 1.
+		// Act
+	yday := DateTime_dayOfYear(value := dt#1970-01-01-00:00:00, eno => ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_INT32(1, yday);
+
+	// Fact: The days of the year of known dates match Python.
+		// Act/Assert
+	EXPECT_EQ_INT32(60, DateTime_dayOfYear(value := dt#2000-02-29-00:00:00));
+	EXPECT_EQ_INT32(61, DateTime_dayOfYear(value := dt#2000-03-01-00:00:00));
+	EXPECT_EQ_INT32(366, DateTime_dayOfYear(value := dt#2000-12-31-23:59:59));
+	EXPECT_EQ_INT32(60, DateTime_dayOfYear(value := dt#2100-03-01-00:00:00));
+	EXPECT_EQ_INT32(336, DateTime_dayOfYear(value := dt#2026-12-02-09:30:00));
+	EXPECT_EQ_INT32(365, DateTime_dayOfYear(value := dt#2399-12-31-23:59:59.999999999));
+
+	// Fact: A DT after the range is an error.
+		// Act
+	yday := DateTime_dayOfYear(value := dt#2400-01-01-00:00:00, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+END_TEST_S
+
+TEST_S(test_datetime_addDays)
+	var
+		value: dt;
+		ok: bool;
+	end
+	// Fact: Adding days moves the date and keeps the time of the day.
+		// Act
+	value := DateTime_addDays(value := dt#2026-12-02-09:30:00.5, days := 30, eno => ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DT(dt#2027-01-01-09:30:00.5, value);
+
+	// Fact: Negative days move the date back (Python: date(2026, 12, 2) - timedelta(20425) = 1970-12-31).
+		// Act
+	value := DateTime_addDays(value := dt#2026-12-02-00:00:00, days := -20425, eno => ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DT(dt#1970-12-31-00:00:00, value);
+
+	// Fact: The leap day is counted.
+		// Act/Assert
+	EXPECT_EQ_DT(dt#2000-02-29-00:00:00, DateTime_addDays(value := dt#2000-02-28-00:00:00, days := 1));
+	EXPECT_EQ_DT(dt#2100-03-01-00:00:00, DateTime_addDays(value := dt#2100-02-28-00:00:00, days := 1));
+
+	// Fact: The whole range can be crossed.
+		// Act
+	value := DateTime_addDays(value := dt#1970-01-01-23:59:59.999999999, days := 157053, eno => ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DT(dt#2399-12-31-23:59:59.999999999, value);
+
+	// Fact: A result outside the range is an error.
+		// Act
+	value := DateTime_addDays(value := dt#1970-01-01-00:00:00, days := 157054, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Act
+	value := DateTime_addDays(value := dt#1970-01-01-00:00:00, days := -1, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Act
+	value := DateTime_addDays(value := dt#2026-12-02-00:00:00, days := 2147483647, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Act
+	value := DateTime_addDays(value := dt#2026-12-02-00:00:00, days := -2147483647 - 1, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+
+	// Fact: A DT after the range is an error.
+		// Act
+	value := DateTime_addDays(value := dt#2400-01-01-00:00:00, days := -1, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+END_TEST_S
+
+TEST_S(test_datetime_addMonths)
+	var
+		value: dt;
+		ok: bool;
+	end
+	// Fact: Adding a month keeps the day and the time of the day.
+		// Act
+	value := DateTime_addMonths(value := dt#2026-11-15-12:34:56.789, months := 1, eno => ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DT(dt#2026-12-15-12:34:56.789, value);
+
+	// Fact: A day after the end of the new month becomes the last day of the month.
+		// Act/Assert
+	EXPECT_EQ_DT(dt#2026-02-28-12:00:00, DateTime_addMonths(value := dt#2026-01-31-12:00:00, months := 1));
+	EXPECT_EQ_DT(dt#2024-02-29-12:00:00, DateTime_addMonths(value := dt#2024-01-31-12:00:00, months := 1));
+	EXPECT_EQ_DT(dt#2026-04-30-00:00:00, DateTime_addMonths(value := dt#2026-03-31-00:00:00, months := 1));
+
+	// Fact: December + 1 month is January of the next year.
+		// Act/Assert
+	EXPECT_EQ_DT(dt#2027-01-15-00:00:00, DateTime_addMonths(value := dt#2026-12-15-00:00:00, months := 1));
+
+	// Fact: Negative months move the date back, across years.
+		// Act/Assert
+	EXPECT_EQ_DT(dt#2026-02-28-00:00:00, DateTime_addMonths(value := dt#2026-03-31-00:00:00, months := -1));
+	EXPECT_EQ_DT(dt#2024-12-10-00:00:00, DateTime_addMonths(value := dt#2026-05-10-00:00:00, months := -17));
+	EXPECT_EQ_DT(dt#1970-01-31-00:00:00, DateTime_addMonths(value := dt#2399-12-31-00:00:00, months := -5159));
+
+	// Fact: A result outside the range is an error.
+		// Act
+	value := DateTime_addMonths(value := dt#2399-12-01-00:00:00, months := 1, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Act
+	value := DateTime_addMonths(value := dt#1970-01-15-00:00:00, months := -1, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Act
+	value := DateTime_addMonths(value := dt#2026-12-02-00:00:00, months := 2147483647, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Act
+	value := DateTime_addMonths(value := dt#2026-12-02-00:00:00, months := -2147483647 - 1, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+
+	// Fact: A DT after the range is an error.
+		// Act
+	value := DateTime_addMonths(value := dt#2400-01-01-00:00:00, months := -1, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+END_TEST_S
+
+TEST_S(test_datetime_toUtc)
+	var
+		value: dt;
+		ok: bool;
+	end
+	// Fact: A time at +09:00 becomes UTC by subtracting 9 hours.
+		// Act
+	value := DateTime_toUtc(value := dt#2026-12-02-09:30:00.25, offset_minutes := 540, eno => ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DT(dt#2026-12-02-00:30:00.25, value);
+
+	// Fact: The date changes when the subtraction crosses midnight, in both directions.
+		// Act/Assert
+	EXPECT_EQ_DT(dt#2025-12-31-23:15:00, DateTime_toUtc(value := dt#2026-01-01-00:15:00, offset_minutes := 60));
+	EXPECT_EQ_DT(dt#2026-12-03-00:30:00, DateTime_toUtc(value := dt#2026-12-02-23:30:00, offset_minutes := -60));
+	EXPECT_EQ_DT(dt#2026-12-03-05:29:00, DateTime_toUtc(value := dt#2026-12-02-05:30:00, offset_minutes := -1439));
+
+	// Fact: An offset of 0 keeps the time.
+		// Act/Assert
+	EXPECT_EQ_DT(dt#2026-12-02-09:30:00, DateTime_toUtc(value := dt#2026-12-02-09:30:00, offset_minutes := 0));
+
+	// Fact: A result outside the range is an error (Python: 1969-12-31T23:30 and 2400-01-01T01:00).
+		// Act
+	value := DateTime_toUtc(value := dt#1970-01-01-05:00:00, offset_minutes := 330, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Act
+	value := DateTime_toUtc(value := dt#2399-12-31-20:00:00, offset_minutes := -300, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+
+	// Fact: An offset outside -1439..1439 is an error.
+		// Act
+	value := DateTime_toUtc(value := dt#2026-12-02-09:30:00, offset_minutes := 1440, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Act
+	value := DateTime_toUtc(value := dt#2026-12-02-09:30:00, offset_minutes := -1440, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+END_TEST_S

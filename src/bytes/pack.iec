@@ -1,0 +1,999 @@
+(*
+ * Read and write integers, bit strings and floating-point numbers in byte
+ * arrays, in big-endian or little-endian order.
+ * $ cd <JiecLib Project Root>
+ * $ jiecc ./src/bytes/pack.iec -I./src -o ./src/bytes/pack.xml -t omron
+ *
+ * Signed integers are converted to and from bit strings with the arithmetic
+ * of the two complement; a negative number is never passed to
+ * int_to_word, dint_to_dword or lint_to_lword (a target may convert it as a
+ * number).
+ *)
+{#ifndef __BYTES_PACK_IEC__}
+{#define __BYTES_PACK_IEC__}
+
+{#include <sys.iec>}
+{#include <bytes/ieee754.iec>}
+
+(*{doc Internal helper of the bytes library: the two complement bits of an INT.
+@input value Value to convert.
+@return Bits of value.}*)
+function private_bytes_int_to_word: word
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc Value to convert.}*)
+		value: int;
+	end
+	if value < 0 then
+		// value + 32768 is in 0..32767; the sign bit is set separately.
+		private_bytes_int_to_word := int_to_word(value + int#32767 + int#1) or word#16#8000;
+	else
+		private_bytes_int_to_word := int_to_word(value);
+	end_if;
+end
+
+(*{doc Internal helper of the bytes library: the INT of two complement bits.
+@input bits Bits to convert.
+@return Value of bits.}*)
+function private_bytes_word_to_int: int
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc Bits to convert.}*)
+		bits: word;
+	end
+	if (bits and word#16#8000) <> word#16#0000 then
+		private_bytes_word_to_int := word_to_int(bits and word#16#7FFF) - int#32767 - int#1;
+	else
+		private_bytes_word_to_int := word_to_int(bits);
+	end_if;
+end
+
+(*{doc Internal helper of the bytes library: the two complement bits of a DINT.
+@input value Value to convert.
+@return Bits of value.}*)
+function private_bytes_dint_to_dword: dword
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc Value to convert.}*)
+		value: dint;
+	end
+	if value < 0 then
+		private_bytes_dint_to_dword := dint_to_dword(value + dint#2147483647 + dint#1) or dword#16#80000000;
+	else
+		private_bytes_dint_to_dword := dint_to_dword(value);
+	end_if;
+end
+
+(*{doc Internal helper of the bytes library: the DINT of two complement bits.
+@input bits Bits to convert.
+@return Value of bits.}*)
+function private_bytes_dword_to_dint: dint
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc Bits to convert.}*)
+		bits: dword;
+	end
+	if (bits and dword#16#80000000) <> dword#16#00000000 then
+		private_bytes_dword_to_dint := dword_to_dint(bits and dword#16#7FFFFFFF) - dint#2147483647 - dint#1;
+	else
+		private_bytes_dword_to_dint := dword_to_dint(bits);
+	end_if;
+end
+
+(*{doc Internal helper of the bytes library: the two complement bits of a LINT.
+@input value Value to convert.
+@return Bits of value.}*)
+function private_bytes_lint_to_lword: lword
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc Value to convert.}*)
+		value: lint;
+	end
+	if value < 0 then
+		private_bytes_lint_to_lword := lint_to_lword(value + lint#9223372036854775807 + lint#1) or lword#16#8000000000000000;
+	else
+		private_bytes_lint_to_lword := lint_to_lword(value);
+	end_if;
+end
+
+(*{doc Internal helper of the bytes library: the LINT of two complement bits.
+@input bits Bits to convert.
+@return Value of bits.}*)
+function private_bytes_lword_to_lint: lint
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc Bits to convert.}*)
+		bits: lword;
+	end
+	if (bits and lword#16#8000000000000000) <> lword#16#0000000000000000 then
+		private_bytes_lword_to_lint := lword_to_lint(bits and lword#16#7FFFFFFFFFFFFFFF) - lint#9223372036854775807 - lint#1;
+	else
+		private_bytes_lword_to_lint := lword_to_lint(bits);
+	end_if;
+end
+
+(*{doc Internal helper of the bytes library: read size bytes from a byte array.
+@inout dat Byte array to read.
+@input offset Position of the first byte, counted from the lower bound of dat.
+@input size Number of bytes (1 to 8).
+@input big_endian TRUE when the first byte is the most significant one.
+@return The bytes as an unsigned number in the low size bytes.
+@error If offset < 0 or the size bytes from offset do not fit in dat.}*)
+function private_bytes_read: lword
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc Byte array to read.}*)
+		dat: array[*] of byte;
+	end
+	var_input
+		(*{doc Position of the first byte, counted from the lower bound of dat.}*)
+		offset: dint;
+		(*{doc Number of bytes.}*)
+		size: dint;
+		(*{doc TRUE when the first byte is the most significant one.}*)
+		big_endian: bool;
+	end
+	var_temp
+		i0, i1: dint;
+		start, pos, idx: dint;
+		acc: lword;
+	end
+	i0 := lower_bound(dat, 1);
+	i1 := upper_bound(dat, 1);
+	// Written without i0 + offset so that a large offset cannot overflow.
+	if (offset < 0) or (offset > i1 - i0 + 1 - size) then
+		eno := false;
+		return;
+	end_if;
+	start := i0 + offset;
+	acc := lword#16#0000000000000000;
+	for idx := 0 to size - 1 by 1 do
+		if big_endian then
+			pos := start + idx;
+		else
+			pos := start + size - 1 - idx;
+		end_if;
+		acc := shl(acc, 8) or byte_to_lword(dat[pos]);
+	end_for;
+	private_bytes_read := acc;
+end
+
+(*{doc Internal helper of the bytes library: write the low size bytes of bits into a byte array.
+@inout dat Byte array to write.
+@input offset Position of the first byte, counted from the lower bound of dat.
+@input size Number of bytes (1 to 8).
+@input bits Value to write; its low size bytes are written.
+@input big_endian TRUE when the first byte is the most significant one.
+@return offset + size.
+@error If offset < 0 or the size bytes from offset do not fit in dat. dat is not changed.}*)
+function private_bytes_write: dint
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc Byte array to write.}*)
+		dat: array[*] of byte;
+	end
+	var_input
+		(*{doc Position of the first byte, counted from the lower bound of dat.}*)
+		offset: dint;
+		(*{doc Number of bytes.}*)
+		size: dint;
+		(*{doc Value to write.}*)
+		bits: lword;
+		(*{doc TRUE when the first byte is the most significant one.}*)
+		big_endian: bool;
+	end
+	var_temp
+		i0, i1: dint;
+		start, pos, idx: dint;
+	end
+	i0 := lower_bound(dat, 1);
+	i1 := upper_bound(dat, 1);
+	if (offset < 0) or (offset > i1 - i0 + 1 - size) then
+		eno := false;
+		return;
+	end_if;
+	start := i0 + offset;
+	for idx := 0 to size - 1 by 1 do
+		if big_endian then
+			pos := start + size - 1 - idx;
+		else
+			pos := start + idx;
+		end_if;
+		// idx counts from the least significant byte.
+		dat[pos] := lword_to_byte(shr(bits, idx * 8) and lword#16#00000000000000FF);
+	end_for;
+	private_bytes_write := offset + size;
+end
+
+(*{doc Read a WORD from a byte array.
+The 2 bytes from offset are read in big-endian (most significant byte first) or little-endian order.
+@inout dat Byte array to read.
+@input offset Position of the first byte, counted from the lower bound of dat.
+	Default value: 0
+@input big_endian TRUE for big-endian (network byte order), FALSE for little-endian.
+	Default value: TRUE
+@return Value read.
+@error If offset < 0 or the 2 bytes from offset do not fit in dat.}*)
+function Bytes_getWord: word
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc Byte array to read.}*)
+		dat: array[*] of byte;
+	end
+	var_input
+		(*{doc Position of the first byte, counted from the lower bound of dat.}*)
+		offset: dint := 0;
+		(*{doc TRUE for big-endian, FALSE for little-endian.}*)
+		big_endian: bool := true;
+	end
+	var_temp
+		bits: lword;
+		ok: bool;
+	end
+	bits := private_bytes_read(dat:=dat, offset:=offset, size:=2, big_endian:=big_endian, eno=>ok);
+	if not ok then
+		eno := false;
+		return;
+	end_if;
+	Bytes_getWord := lword_to_word(bits);
+end
+
+(*{doc Read a DWORD from a byte array.
+The 4 bytes from offset are read in big-endian (most significant byte first) or little-endian order.
+@inout dat Byte array to read.
+@input offset Position of the first byte, counted from the lower bound of dat.
+	Default value: 0
+@input big_endian TRUE for big-endian (network byte order), FALSE for little-endian.
+	Default value: TRUE
+@return Value read.
+@error If offset < 0 or the 4 bytes from offset do not fit in dat.}*)
+function Bytes_getDword: dword
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc Byte array to read.}*)
+		dat: array[*] of byte;
+	end
+	var_input
+		(*{doc Position of the first byte, counted from the lower bound of dat.}*)
+		offset: dint := 0;
+		(*{doc TRUE for big-endian, FALSE for little-endian.}*)
+		big_endian: bool := true;
+	end
+	var_temp
+		bits: lword;
+		ok: bool;
+	end
+	bits := private_bytes_read(dat:=dat, offset:=offset, size:=4, big_endian:=big_endian, eno=>ok);
+	if not ok then
+		eno := false;
+		return;
+	end_if;
+	Bytes_getDword := lword_to_dword(bits);
+end
+
+(*{doc Read an LWORD from a byte array.
+The 8 bytes from offset are read in big-endian (most significant byte first) or little-endian order.
+@inout dat Byte array to read.
+@input offset Position of the first byte, counted from the lower bound of dat.
+	Default value: 0
+@input big_endian TRUE for big-endian (network byte order), FALSE for little-endian.
+	Default value: TRUE
+@return Value read.
+@error If offset < 0 or the 8 bytes from offset do not fit in dat.}*)
+function Bytes_getLword: lword
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc Byte array to read.}*)
+		dat: array[*] of byte;
+	end
+	var_input
+		(*{doc Position of the first byte, counted from the lower bound of dat.}*)
+		offset: dint := 0;
+		(*{doc TRUE for big-endian, FALSE for little-endian.}*)
+		big_endian: bool := true;
+	end
+	var_temp
+		bits: lword;
+		ok: bool;
+	end
+	bits := private_bytes_read(dat:=dat, offset:=offset, size:=8, big_endian:=big_endian, eno=>ok);
+	if not ok then
+		eno := false;
+		return;
+	end_if;
+	Bytes_getLword := bits;
+end
+
+(*{doc Read an INT from a byte array.
+The 2 bytes from offset are read in big-endian (most significant byte first) or little-endian order.
+@inout dat Byte array to read.
+@input offset Position of the first byte, counted from the lower bound of dat.
+	Default value: 0
+@input big_endian TRUE for big-endian (network byte order), FALSE for little-endian.
+	Default value: TRUE
+@return Value read.
+@error If offset < 0 or the 2 bytes from offset do not fit in dat.}*)
+function Bytes_getInt: int
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc Byte array to read.}*)
+		dat: array[*] of byte;
+	end
+	var_input
+		(*{doc Position of the first byte, counted from the lower bound of dat.}*)
+		offset: dint := 0;
+		(*{doc TRUE for big-endian, FALSE for little-endian.}*)
+		big_endian: bool := true;
+	end
+	var_temp
+		bits: lword;
+		ok: bool;
+	end
+	bits := private_bytes_read(dat:=dat, offset:=offset, size:=2, big_endian:=big_endian, eno=>ok);
+	if not ok then
+		eno := false;
+		return;
+	end_if;
+	Bytes_getInt := private_bytes_word_to_int(lword_to_word(bits));
+end
+
+(*{doc Read a UINT from a byte array.
+The 2 bytes from offset are read in big-endian (most significant byte first) or little-endian order.
+@inout dat Byte array to read.
+@input offset Position of the first byte, counted from the lower bound of dat.
+	Default value: 0
+@input big_endian TRUE for big-endian (network byte order), FALSE for little-endian.
+	Default value: TRUE
+@return Value read.
+@error If offset < 0 or the 2 bytes from offset do not fit in dat.}*)
+function Bytes_getUint: uint
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc Byte array to read.}*)
+		dat: array[*] of byte;
+	end
+	var_input
+		(*{doc Position of the first byte, counted from the lower bound of dat.}*)
+		offset: dint := 0;
+		(*{doc TRUE for big-endian, FALSE for little-endian.}*)
+		big_endian: bool := true;
+	end
+	var_temp
+		bits: lword;
+		ok: bool;
+	end
+	bits := private_bytes_read(dat:=dat, offset:=offset, size:=2, big_endian:=big_endian, eno=>ok);
+	if not ok then
+		eno := false;
+		return;
+	end_if;
+	Bytes_getUint := word_to_uint(lword_to_word(bits));
+end
+
+(*{doc Read a DINT from a byte array.
+The 4 bytes from offset are read in big-endian (most significant byte first) or little-endian order.
+@inout dat Byte array to read.
+@input offset Position of the first byte, counted from the lower bound of dat.
+	Default value: 0
+@input big_endian TRUE for big-endian (network byte order), FALSE for little-endian.
+	Default value: TRUE
+@return Value read.
+@error If offset < 0 or the 4 bytes from offset do not fit in dat.}*)
+function Bytes_getDint: dint
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc Byte array to read.}*)
+		dat: array[*] of byte;
+	end
+	var_input
+		(*{doc Position of the first byte, counted from the lower bound of dat.}*)
+		offset: dint := 0;
+		(*{doc TRUE for big-endian, FALSE for little-endian.}*)
+		big_endian: bool := true;
+	end
+	var_temp
+		bits: lword;
+		ok: bool;
+	end
+	bits := private_bytes_read(dat:=dat, offset:=offset, size:=4, big_endian:=big_endian, eno=>ok);
+	if not ok then
+		eno := false;
+		return;
+	end_if;
+	Bytes_getDint := private_bytes_dword_to_dint(lword_to_dword(bits));
+end
+
+(*{doc Read a UDINT from a byte array.
+The 4 bytes from offset are read in big-endian (most significant byte first) or little-endian order.
+@inout dat Byte array to read.
+@input offset Position of the first byte, counted from the lower bound of dat.
+	Default value: 0
+@input big_endian TRUE for big-endian (network byte order), FALSE for little-endian.
+	Default value: TRUE
+@return Value read.
+@error If offset < 0 or the 4 bytes from offset do not fit in dat.}*)
+function Bytes_getUdint: udint
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc Byte array to read.}*)
+		dat: array[*] of byte;
+	end
+	var_input
+		(*{doc Position of the first byte, counted from the lower bound of dat.}*)
+		offset: dint := 0;
+		(*{doc TRUE for big-endian, FALSE for little-endian.}*)
+		big_endian: bool := true;
+	end
+	var_temp
+		bits: lword;
+		ok: bool;
+	end
+	bits := private_bytes_read(dat:=dat, offset:=offset, size:=4, big_endian:=big_endian, eno=>ok);
+	if not ok then
+		eno := false;
+		return;
+	end_if;
+	Bytes_getUdint := dword_to_udint(lword_to_dword(bits));
+end
+
+(*{doc Read an LINT from a byte array.
+The 8 bytes from offset are read in big-endian (most significant byte first) or little-endian order.
+@inout dat Byte array to read.
+@input offset Position of the first byte, counted from the lower bound of dat.
+	Default value: 0
+@input big_endian TRUE for big-endian (network byte order), FALSE for little-endian.
+	Default value: TRUE
+@return Value read.
+@error If offset < 0 or the 8 bytes from offset do not fit in dat.}*)
+function Bytes_getLint: lint
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc Byte array to read.}*)
+		dat: array[*] of byte;
+	end
+	var_input
+		(*{doc Position of the first byte, counted from the lower bound of dat.}*)
+		offset: dint := 0;
+		(*{doc TRUE for big-endian, FALSE for little-endian.}*)
+		big_endian: bool := true;
+	end
+	var_temp
+		bits: lword;
+		ok: bool;
+	end
+	bits := private_bytes_read(dat:=dat, offset:=offset, size:=8, big_endian:=big_endian, eno=>ok);
+	if not ok then
+		eno := false;
+		return;
+	end_if;
+	Bytes_getLint := private_bytes_lword_to_lint(bits);
+end
+
+(*{doc Read a ULINT from a byte array.
+The 8 bytes from offset are read in big-endian (most significant byte first) or little-endian order.
+@inout dat Byte array to read.
+@input offset Position of the first byte, counted from the lower bound of dat.
+	Default value: 0
+@input big_endian TRUE for big-endian (network byte order), FALSE for little-endian.
+	Default value: TRUE
+@return Value read.
+@error If offset < 0 or the 8 bytes from offset do not fit in dat.}*)
+function Bytes_getUlint: ulint
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc Byte array to read.}*)
+		dat: array[*] of byte;
+	end
+	var_input
+		(*{doc Position of the first byte, counted from the lower bound of dat.}*)
+		offset: dint := 0;
+		(*{doc TRUE for big-endian, FALSE for little-endian.}*)
+		big_endian: bool := true;
+	end
+	var_temp
+		bits: lword;
+		ok: bool;
+	end
+	bits := private_bytes_read(dat:=dat, offset:=offset, size:=8, big_endian:=big_endian, eno=>ok);
+	if not ok then
+		eno := false;
+		return;
+	end_if;
+	Bytes_getUlint := lword_to_ulint(bits);
+end
+
+(*{doc Read a REAL from a byte array.
+The 4 bytes from offset are read in big-endian (most significant byte first) or little-endian order.
+The value is built from the IEEE 754 binary32 bits with arithmetic, so the result is the same on every target.
+@inout dat Byte array to read.
+@input offset Position of the first byte, counted from the lower bound of dat.
+	Default value: 0
+@input big_endian TRUE for big-endian (network byte order), FALSE for little-endian.
+	Default value: TRUE
+@return Value read.
+@error If offset < 0 or the 4 bytes from offset do not fit in dat, or if the exponent bits are all 1 (an infinity or a NaN).}*)
+function Bytes_getReal: real
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc Byte array to read.}*)
+		dat: array[*] of byte;
+	end
+	var_input
+		(*{doc Position of the first byte, counted from the lower bound of dat.}*)
+		offset: dint := 0;
+		(*{doc TRUE for big-endian, FALSE for little-endian.}*)
+		big_endian: bool := true;
+	end
+	var_temp
+		bits: lword;
+		result: real;
+		ok: bool;
+	end
+	bits := private_bytes_read(dat:=dat, offset:=offset, size:=4, big_endian:=big_endian, eno=>ok);
+	if not ok then
+		eno := false;
+		return;
+	end_if;
+	result := private_bytes_dword_to_real(bits:=lword_to_dword(bits), eno=>ok);
+	if not ok then
+		eno := false;
+		return;
+	end_if;
+	Bytes_getReal := result;
+end
+
+(*{doc Read an LREAL from a byte array.
+The 8 bytes from offset are read in big-endian (most significant byte first) or little-endian order.
+The value is built from the IEEE 754 binary64 bits with arithmetic, so the result is the same on every target.
+@inout dat Byte array to read.
+@input offset Position of the first byte, counted from the lower bound of dat.
+	Default value: 0
+@input big_endian TRUE for big-endian (network byte order), FALSE for little-endian.
+	Default value: TRUE
+@return Value read.
+@error If offset < 0 or the 8 bytes from offset do not fit in dat, or if the exponent bits are all 1 (an infinity or a NaN).}*)
+function Bytes_getLreal: lreal
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc Byte array to read.}*)
+		dat: array[*] of byte;
+	end
+	var_input
+		(*{doc Position of the first byte, counted from the lower bound of dat.}*)
+		offset: dint := 0;
+		(*{doc TRUE for big-endian, FALSE for little-endian.}*)
+		big_endian: bool := true;
+	end
+	var_temp
+		bits: lword;
+		result: lreal;
+		ok: bool;
+	end
+	bits := private_bytes_read(dat:=dat, offset:=offset, size:=8, big_endian:=big_endian, eno=>ok);
+	if not ok then
+		eno := false;
+		return;
+	end_if;
+	result := private_bytes_lword_to_lreal(bits:=bits, eno=>ok);
+	if not ok then
+		eno := false;
+		return;
+	end_if;
+	Bytes_getLreal := result;
+end
+
+(*{doc Write a WORD into a byte array.
+The 2 bytes are written from offset in big-endian (most significant byte first) or little-endian order.
+The return value is the offset just after the written bytes, so that the next value can be packed after it.
+@inout dat Byte array to write.
+@input offset Position of the first byte, counted from the lower bound of dat.
+	Default value: 0
+@input value Value to write.
+@input big_endian TRUE for big-endian (network byte order), FALSE for little-endian.
+	Default value: TRUE
+@return offset + 2.
+@error If offset < 0 or the 2 bytes from offset do not fit in dat. dat is not changed.}*)
+function Bytes_putWord: dint
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc Byte array to write.}*)
+		dat: array[*] of byte;
+	end
+	var_input
+		(*{doc Position of the first byte, counted from the lower bound of dat.}*)
+		offset: dint := 0;
+		(*{doc Value to write.}*)
+		value: word;
+		(*{doc TRUE for big-endian, FALSE for little-endian.}*)
+		big_endian: bool := true;
+	end
+	var_temp
+		next_offset: dint;
+		ok: bool;
+	end
+	next_offset := private_bytes_write(dat:=dat, offset:=offset, size:=2, bits:=word_to_lword(value), big_endian:=big_endian, eno=>ok);
+	if not ok then
+		eno := false;
+		return;
+	end_if;
+	Bytes_putWord := next_offset;
+end
+
+(*{doc Write a DWORD into a byte array.
+The 4 bytes are written from offset in big-endian (most significant byte first) or little-endian order.
+The return value is the offset just after the written bytes, so that the next value can be packed after it.
+@inout dat Byte array to write.
+@input offset Position of the first byte, counted from the lower bound of dat.
+	Default value: 0
+@input value Value to write.
+@input big_endian TRUE for big-endian (network byte order), FALSE for little-endian.
+	Default value: TRUE
+@return offset + 4.
+@error If offset < 0 or the 4 bytes from offset do not fit in dat. dat is not changed.}*)
+function Bytes_putDword: dint
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc Byte array to write.}*)
+		dat: array[*] of byte;
+	end
+	var_input
+		(*{doc Position of the first byte, counted from the lower bound of dat.}*)
+		offset: dint := 0;
+		(*{doc Value to write.}*)
+		value: dword;
+		(*{doc TRUE for big-endian, FALSE for little-endian.}*)
+		big_endian: bool := true;
+	end
+	var_temp
+		next_offset: dint;
+		ok: bool;
+	end
+	next_offset := private_bytes_write(dat:=dat, offset:=offset, size:=4, bits:=dword_to_lword(value), big_endian:=big_endian, eno=>ok);
+	if not ok then
+		eno := false;
+		return;
+	end_if;
+	Bytes_putDword := next_offset;
+end
+
+(*{doc Write an LWORD into a byte array.
+The 8 bytes are written from offset in big-endian (most significant byte first) or little-endian order.
+The return value is the offset just after the written bytes, so that the next value can be packed after it.
+@inout dat Byte array to write.
+@input offset Position of the first byte, counted from the lower bound of dat.
+	Default value: 0
+@input value Value to write.
+@input big_endian TRUE for big-endian (network byte order), FALSE for little-endian.
+	Default value: TRUE
+@return offset + 8.
+@error If offset < 0 or the 8 bytes from offset do not fit in dat. dat is not changed.}*)
+function Bytes_putLword: dint
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc Byte array to write.}*)
+		dat: array[*] of byte;
+	end
+	var_input
+		(*{doc Position of the first byte, counted from the lower bound of dat.}*)
+		offset: dint := 0;
+		(*{doc Value to write.}*)
+		value: lword;
+		(*{doc TRUE for big-endian, FALSE for little-endian.}*)
+		big_endian: bool := true;
+	end
+	var_temp
+		next_offset: dint;
+		ok: bool;
+	end
+	next_offset := private_bytes_write(dat:=dat, offset:=offset, size:=8, bits:=value, big_endian:=big_endian, eno=>ok);
+	if not ok then
+		eno := false;
+		return;
+	end_if;
+	Bytes_putLword := next_offset;
+end
+
+(*{doc Write an INT into a byte array.
+The 2 bytes are written from offset in big-endian (most significant byte first) or little-endian order.
+The return value is the offset just after the written bytes, so that the next value can be packed after it.
+@inout dat Byte array to write.
+@input offset Position of the first byte, counted from the lower bound of dat.
+	Default value: 0
+@input value Value to write.
+@input big_endian TRUE for big-endian (network byte order), FALSE for little-endian.
+	Default value: TRUE
+@return offset + 2.
+@error If offset < 0 or the 2 bytes from offset do not fit in dat. dat is not changed.}*)
+function Bytes_putInt: dint
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc Byte array to write.}*)
+		dat: array[*] of byte;
+	end
+	var_input
+		(*{doc Position of the first byte, counted from the lower bound of dat.}*)
+		offset: dint := 0;
+		(*{doc Value to write.}*)
+		value: int;
+		(*{doc TRUE for big-endian, FALSE for little-endian.}*)
+		big_endian: bool := true;
+	end
+	var_temp
+		next_offset: dint;
+		ok: bool;
+	end
+	next_offset := private_bytes_write(dat:=dat, offset:=offset, size:=2, bits:=word_to_lword(private_bytes_int_to_word(value)), big_endian:=big_endian, eno=>ok);
+	if not ok then
+		eno := false;
+		return;
+	end_if;
+	Bytes_putInt := next_offset;
+end
+
+(*{doc Write a UINT into a byte array.
+The 2 bytes are written from offset in big-endian (most significant byte first) or little-endian order.
+The return value is the offset just after the written bytes, so that the next value can be packed after it.
+@inout dat Byte array to write.
+@input offset Position of the first byte, counted from the lower bound of dat.
+	Default value: 0
+@input value Value to write.
+@input big_endian TRUE for big-endian (network byte order), FALSE for little-endian.
+	Default value: TRUE
+@return offset + 2.
+@error If offset < 0 or the 2 bytes from offset do not fit in dat. dat is not changed.}*)
+function Bytes_putUint: dint
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc Byte array to write.}*)
+		dat: array[*] of byte;
+	end
+	var_input
+		(*{doc Position of the first byte, counted from the lower bound of dat.}*)
+		offset: dint := 0;
+		(*{doc Value to write.}*)
+		value: uint;
+		(*{doc TRUE for big-endian, FALSE for little-endian.}*)
+		big_endian: bool := true;
+	end
+	var_temp
+		next_offset: dint;
+		ok: bool;
+	end
+	next_offset := private_bytes_write(dat:=dat, offset:=offset, size:=2, bits:=word_to_lword(uint_to_word(value)), big_endian:=big_endian, eno=>ok);
+	if not ok then
+		eno := false;
+		return;
+	end_if;
+	Bytes_putUint := next_offset;
+end
+
+(*{doc Write a DINT into a byte array.
+The 4 bytes are written from offset in big-endian (most significant byte first) or little-endian order.
+The return value is the offset just after the written bytes, so that the next value can be packed after it.
+@inout dat Byte array to write.
+@input offset Position of the first byte, counted from the lower bound of dat.
+	Default value: 0
+@input value Value to write.
+@input big_endian TRUE for big-endian (network byte order), FALSE for little-endian.
+	Default value: TRUE
+@return offset + 4.
+@error If offset < 0 or the 4 bytes from offset do not fit in dat. dat is not changed.}*)
+function Bytes_putDint: dint
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc Byte array to write.}*)
+		dat: array[*] of byte;
+	end
+	var_input
+		(*{doc Position of the first byte, counted from the lower bound of dat.}*)
+		offset: dint := 0;
+		(*{doc Value to write.}*)
+		value: dint;
+		(*{doc TRUE for big-endian, FALSE for little-endian.}*)
+		big_endian: bool := true;
+	end
+	var_temp
+		next_offset: dint;
+		ok: bool;
+	end
+	next_offset := private_bytes_write(dat:=dat, offset:=offset, size:=4, bits:=dword_to_lword(private_bytes_dint_to_dword(value)), big_endian:=big_endian, eno=>ok);
+	if not ok then
+		eno := false;
+		return;
+	end_if;
+	Bytes_putDint := next_offset;
+end
+
+(*{doc Write a UDINT into a byte array.
+The 4 bytes are written from offset in big-endian (most significant byte first) or little-endian order.
+The return value is the offset just after the written bytes, so that the next value can be packed after it.
+@inout dat Byte array to write.
+@input offset Position of the first byte, counted from the lower bound of dat.
+	Default value: 0
+@input value Value to write.
+@input big_endian TRUE for big-endian (network byte order), FALSE for little-endian.
+	Default value: TRUE
+@return offset + 4.
+@error If offset < 0 or the 4 bytes from offset do not fit in dat. dat is not changed.}*)
+function Bytes_putUdint: dint
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc Byte array to write.}*)
+		dat: array[*] of byte;
+	end
+	var_input
+		(*{doc Position of the first byte, counted from the lower bound of dat.}*)
+		offset: dint := 0;
+		(*{doc Value to write.}*)
+		value: udint;
+		(*{doc TRUE for big-endian, FALSE for little-endian.}*)
+		big_endian: bool := true;
+	end
+	var_temp
+		next_offset: dint;
+		ok: bool;
+	end
+	next_offset := private_bytes_write(dat:=dat, offset:=offset, size:=4, bits:=dword_to_lword(udint_to_dword(value)), big_endian:=big_endian, eno=>ok);
+	if not ok then
+		eno := false;
+		return;
+	end_if;
+	Bytes_putUdint := next_offset;
+end
+
+(*{doc Write an LINT into a byte array.
+The 8 bytes are written from offset in big-endian (most significant byte first) or little-endian order.
+The return value is the offset just after the written bytes, so that the next value can be packed after it.
+@inout dat Byte array to write.
+@input offset Position of the first byte, counted from the lower bound of dat.
+	Default value: 0
+@input value Value to write.
+@input big_endian TRUE for big-endian (network byte order), FALSE for little-endian.
+	Default value: TRUE
+@return offset + 8.
+@error If offset < 0 or the 8 bytes from offset do not fit in dat. dat is not changed.}*)
+function Bytes_putLint: dint
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc Byte array to write.}*)
+		dat: array[*] of byte;
+	end
+	var_input
+		(*{doc Position of the first byte, counted from the lower bound of dat.}*)
+		offset: dint := 0;
+		(*{doc Value to write.}*)
+		value: lint;
+		(*{doc TRUE for big-endian, FALSE for little-endian.}*)
+		big_endian: bool := true;
+	end
+	var_temp
+		next_offset: dint;
+		ok: bool;
+	end
+	next_offset := private_bytes_write(dat:=dat, offset:=offset, size:=8, bits:=private_bytes_lint_to_lword(value), big_endian:=big_endian, eno=>ok);
+	if not ok then
+		eno := false;
+		return;
+	end_if;
+	Bytes_putLint := next_offset;
+end
+
+(*{doc Write a ULINT into a byte array.
+The 8 bytes are written from offset in big-endian (most significant byte first) or little-endian order.
+The return value is the offset just after the written bytes, so that the next value can be packed after it.
+@inout dat Byte array to write.
+@input offset Position of the first byte, counted from the lower bound of dat.
+	Default value: 0
+@input value Value to write.
+@input big_endian TRUE for big-endian (network byte order), FALSE for little-endian.
+	Default value: TRUE
+@return offset + 8.
+@error If offset < 0 or the 8 bytes from offset do not fit in dat. dat is not changed.}*)
+function Bytes_putUlint: dint
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc Byte array to write.}*)
+		dat: array[*] of byte;
+	end
+	var_input
+		(*{doc Position of the first byte, counted from the lower bound of dat.}*)
+		offset: dint := 0;
+		(*{doc Value to write.}*)
+		value: ulint;
+		(*{doc TRUE for big-endian, FALSE for little-endian.}*)
+		big_endian: bool := true;
+	end
+	var_temp
+		next_offset: dint;
+		ok: bool;
+	end
+	next_offset := private_bytes_write(dat:=dat, offset:=offset, size:=8, bits:=ulint_to_lword(value), big_endian:=big_endian, eno=>ok);
+	if not ok then
+		eno := false;
+		return;
+	end_if;
+	Bytes_putUlint := next_offset;
+end
+
+(*{doc Write a REAL into a byte array.
+The 4 bytes are written from offset in big-endian (most significant byte first) or little-endian order.
+The return value is the offset just after the written bytes, so that the next value can be packed after it.
+The IEEE 754 binary32 bits are built with arithmetic, so the result is the same on every target.
+-0.0 is written as +0.0 (it cannot be told from +0.0 by comparison), a NaN as 16#7FC00000, and an infinity as
+16#7F800000 or 16#FF800000. A NaN or an infinity cannot be read back (the get functions make it an error).
+@inout dat Byte array to write.
+@input offset Position of the first byte, counted from the lower bound of dat.
+	Default value: 0
+@input value Value to write.
+@input big_endian TRUE for big-endian (network byte order), FALSE for little-endian.
+	Default value: TRUE
+@return offset + 4.
+@error If offset < 0 or the 4 bytes from offset do not fit in dat. dat is not changed.}*)
+function Bytes_putReal: dint
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc Byte array to write.}*)
+		dat: array[*] of byte;
+	end
+	var_input
+		(*{doc Position of the first byte, counted from the lower bound of dat.}*)
+		offset: dint := 0;
+		(*{doc Value to write.}*)
+		value: real;
+		(*{doc TRUE for big-endian, FALSE for little-endian.}*)
+		big_endian: bool := true;
+	end
+	var_temp
+		next_offset: dint;
+		ok: bool;
+	end
+	next_offset := private_bytes_write(dat:=dat, offset:=offset, size:=4, bits:=dword_to_lword(private_bytes_real_to_dword(value)), big_endian:=big_endian, eno=>ok);
+	if not ok then
+		eno := false;
+		return;
+	end_if;
+	Bytes_putReal := next_offset;
+end
+
+(*{doc Write an LREAL into a byte array.
+The 8 bytes are written from offset in big-endian (most significant byte first) or little-endian order.
+The return value is the offset just after the written bytes, so that the next value can be packed after it.
+The IEEE 754 binary64 bits are built with arithmetic, so the result is the same on every target.
+-0.0 is written as +0.0 (it cannot be told from +0.0 by comparison), a NaN as 16#7FF8000000000000, and an
+infinity as 16#7FF0000000000000 or 16#FFF0000000000000. A NaN or an infinity cannot be read back (the get
+functions make it an error).
+@inout dat Byte array to write.
+@input offset Position of the first byte, counted from the lower bound of dat.
+	Default value: 0
+@input value Value to write.
+@input big_endian TRUE for big-endian (network byte order), FALSE for little-endian.
+	Default value: TRUE
+@return offset + 8.
+@error If offset < 0 or the 8 bytes from offset do not fit in dat. dat is not changed.}*)
+function Bytes_putLreal: dint
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc Byte array to write.}*)
+		dat: array[*] of byte;
+	end
+	var_input
+		(*{doc Position of the first byte, counted from the lower bound of dat.}*)
+		offset: dint := 0;
+		(*{doc Value to write.}*)
+		value: lreal;
+		(*{doc TRUE for big-endian, FALSE for little-endian.}*)
+		big_endian: bool := true;
+	end
+	var_temp
+		next_offset: dint;
+		ok: bool;
+	end
+	next_offset := private_bytes_write(dat:=dat, offset:=offset, size:=8, bits:=private_bytes_lreal_to_lword(value), big_endian:=big_endian, eno=>ok);
+	if not ok then
+		eno := false;
+		return;
+	end_if;
+	Bytes_putLreal := next_offset;
+end
+
+{#endif}

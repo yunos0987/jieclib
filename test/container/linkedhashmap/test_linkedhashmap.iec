@@ -20,6 +20,7 @@ DEFINE_CONFIGURATION(
 		test_linkedhashmap_dint_values,
 		test_linkedhashmap_dint_items,
 		test_linkedhashmap_dint_delete,
+		test_linkedhashmap_dint_delete_ends,
 		test_linkedhashmap_dint_copy,
 		test_linkedhashmap_dint_equals,
 		test_linkedhashmap_dint_hash,
@@ -447,6 +448,74 @@ TEST_S(test_linkedhashmap_dint_delete)
 	ASSERT_TRUE(result_eno);
 		// Assert
 	EXPECT_TRUE(String_equals(map_remove_head.nodes[map_remove_head.head_idx].key, 'h2'));
+END_TEST_S
+
+TEST_S(test_linkedhashmap_dint_delete_ends)
+	var
+		result_eno: bool;
+		map: LinkedHashMap_dint_t;
+		replaced: bool;
+		keys: array[8] of string[16 + 1];
+		written: dint;
+		value: dint;
+		idx: dint;
+	end
+
+	// Fact: delete of the tail updates the tail, and the next upsert is appended after the new tail.
+		// Arrange
+	LinkedHashMap_dint_init(map);
+	ASSERT_TRUE(LinkedHashMap_dint_upsert(self:=map, key:='t1', value:=1, replaced=>replaced, eno=>result_eno));
+	ASSERT_TRUE(LinkedHashMap_dint_upsert(self:=map, key:='t2', value:=2, replaced=>replaced, eno=>result_eno));
+	ASSERT_TRUE(LinkedHashMap_dint_upsert(self:=map, key:='t3', value:=3, replaced=>replaced, eno=>result_eno));
+		// Act
+	ASSERT_TRUE(LinkedHashMap_dint_delete(self:=map, key:='t3', eno=>result_eno));
+	ASSERT_TRUE(result_eno);
+	ASSERT_TRUE(LinkedHashMap_dint_upsert(self:=map, key:='t4', value:=4, replaced=>replaced, eno=>result_eno));
+		// Assert
+	EXPECT_TRUE(String_equals(map.nodes[map.tail_idx].key, 't4'));
+	ASSERT_TRUE(LinkedHashMap_dint_keys(self:=map, keys:=keys, written=>written, eno=>result_eno));
+	EXPECT_EQ_INT32(3, written);
+	EXPECT_TRUE(String_equals(keys[0], 't1'));
+	EXPECT_TRUE(String_equals(keys[1], 't2'));
+	EXPECT_TRUE(String_equals(keys[2], 't4'));
+
+	// Fact: delete of the only element empties the map, and the map can be filled again.
+		// Arrange
+	LinkedHashMap_dint_init(map);
+	ASSERT_TRUE(LinkedHashMap_dint_upsert(self:=map, key:='only', value:=1, replaced=>replaced, eno=>result_eno));
+		// Act
+	ASSERT_TRUE(LinkedHashMap_dint_delete(self:=map, key:='only', eno=>result_eno));
+		// Assert
+	EXPECT_EQ_INT32(0, map.count);
+	EXPECT_EQ_INT32(-1, map.head_idx);
+	EXPECT_EQ_INT32(-1, map.tail_idx);
+	EXPECT_FALSE(LinkedHashMap_dint_contains(self:=map, key:='only'));
+		// Act
+	ASSERT_TRUE(LinkedHashMap_dint_upsert(self:=map, key:='again', value:=2, replaced=>replaced, eno=>result_eno));
+		// Assert
+	EXPECT_EQ_INT32(1, map.count);
+	EXPECT_EQ_INT32(map.head_idx, map.tail_idx);
+	LinkedHashMap_dint_lookup(self:=map, key:='again', value:=value, eno=>result_eno);
+	EXPECT_TRUE(result_eno);
+	EXPECT_EQ_INT32(2, value);
+
+	// Fact: Repeated upsert and delete reuse the freed nodes (more cycles than the capacity of 8).
+		// Arrange
+	LinkedHashMap_dint_init(map);
+		// Act
+	for idx := 1 to 20 by 1 do
+		ASSERT_TRUE(LinkedHashMap_dint_upsert(self:=map, key:='cycle', value:=idx, replaced=>replaced, eno=>result_eno));
+		ASSERT_TRUE(LinkedHashMap_dint_delete(self:=map, key:='cycle', eno=>result_eno));
+	end_for;
+		// Assert: the map is empty and still takes new keys in order.
+	EXPECT_EQ_INT32(0, map.count);
+	ASSERT_TRUE(LinkedHashMap_dint_upsert(self:=map, key:='a', value:=1, replaced=>replaced, eno=>result_eno));
+	ASSERT_TRUE(LinkedHashMap_dint_upsert(self:=map, key:='b', value:=2, replaced=>replaced, eno=>result_eno));
+	ASSERT_TRUE(LinkedHashMap_dint_upsert(self:=map, key:='c', value:=3, replaced=>replaced, eno=>result_eno));
+	ASSERT_TRUE(LinkedHashMap_dint_keys(self:=map, keys:=keys, written=>written, eno=>result_eno));
+	EXPECT_EQ_INT32(3, written);
+	EXPECT_TRUE(String_equals(keys[0], 'a'));
+	EXPECT_TRUE(String_equals(keys[2], 'c'));
 END_TEST_S
 
 TEST_S(test_linkedhashmap_dint_copy)

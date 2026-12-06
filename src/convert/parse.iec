@@ -1,0 +1,652 @@
+(*
+ * $ cd <JiecLib Project Root>
+ * $ jiecc ./src/convert/parse.iec -I./src -o ./src/convert/parse.xml -t omron
+ *)
+{#ifndef __CONVERT_PARSE_IEC__}
+{#define __CONVERT_PARSE_IEC__}
+
+{#include <sys.iec>}
+{#include <string_lib/string_lib.iec>}
+{#include "convert_private.iec"}
+
+{#define STRING string[STRING_MAX_SIZE]}
+
+(*{doc Read a decimal integer (DINT) from a position in a text.
+The number is an optional sign (+ or -) followed by decimal digits.
+A single underscore may separate two digits, as in the integer literals of IEC 61131-3 (1_000).
+Spaces are not skipped.
+@input txt The text.
+@inout pos The 0-based position to read from.
+	On success, it is moved to the position just after the number.
+	On error, it is not changed.
+@return The value.
+@error If there is no digit at pos, an underscore is not between two digits, or the value is outside the range of DINT.}*)
+function Convert_scanDint: dint
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The text.}*)
+		txt: STRING;
+	end
+	var_in_out
+		(*{doc The 0-based position to read from; moved past the number on success.}*)
+		pos: dint;
+	end
+	var_temp
+		i, code, digit: dint;
+		value: dint;
+		negative, any_digit, pending_separator: bool;
+	end
+	i := pos;
+	code := private_convert_char_code(txt, i);
+	negative := false;
+	if (code = CONVERT_CODE_PLUS) or (code = CONVERT_CODE_MINUS) then
+		negative := code = CONVERT_CODE_MINUS;
+		i := i + 1;
+	end_if;
+
+	// Accumulate the negated value, so that -2147483648 can be read.
+	value := 0;
+	any_digit := false;
+	pending_separator := false;
+	while true do
+		code := private_convert_char_code(txt, i);
+		digit := private_convert_digit(code);
+		if digit >= 0 then
+			if value < (-2147483647 - 1 + digit) / 10 then
+				eno := false;
+				return;
+			end_if;
+			value := value * 10 - digit;
+			any_digit := true;
+			pending_separator := false;
+			i := i + 1;
+		elsif code = CONVERT_CODE_UNDERSCORE then
+			if pending_separator or not any_digit then
+				eno := false;
+				return;
+			end_if;
+			pending_separator := true;
+			i := i + 1;
+		else
+			exit;
+		end_if;
+	end_while;
+	if (not any_digit) or pending_separator then
+		eno := false;
+		return;
+	end_if;
+	if not negative then
+		if value = -2147483647 - 1 then
+			eno := false;
+			return;
+		end_if;
+		value := -value;
+	end_if;
+	pos := i;
+	Convert_scanDint := value;
+end
+
+(*{doc Read a decimal integer (LINT) from a position in a text.
+The number is an optional sign (+ or -) followed by decimal digits.
+A single underscore may separate two digits, as in the integer literals of IEC 61131-3 (1_000).
+Spaces are not skipped.
+@input txt The text.
+@inout pos The 0-based position to read from.
+	On success, it is moved to the position just after the number.
+	On error, it is not changed.
+@return The value.
+@error If there is no digit at pos, an underscore is not between two digits, or the value is outside the range of LINT.}*)
+function Convert_scanLint: lint
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The text.}*)
+		txt: STRING;
+	end
+	var_in_out
+		(*{doc The 0-based position to read from; moved past the number on success.}*)
+		pos: dint;
+	end
+	var_temp
+		i, code, digit: dint;
+		value: lint;
+		lint_min: lint;
+		negative, any_digit, pending_separator: bool;
+	end
+	lint_min := lint#-9223372036854775807 - lint#1;
+	i := pos;
+	code := private_convert_char_code(txt, i);
+	negative := false;
+	if (code = CONVERT_CODE_PLUS) or (code = CONVERT_CODE_MINUS) then
+		negative := code = CONVERT_CODE_MINUS;
+		i := i + 1;
+	end_if;
+
+	// Accumulate the negated value, so that the minimum of LINT can be read.
+	value := 0;
+	any_digit := false;
+	pending_separator := false;
+	while true do
+		code := private_convert_char_code(txt, i);
+		digit := private_convert_digit(code);
+		if digit >= 0 then
+			if value < (lint_min + dint_to_lint(digit)) / lint#10 then
+				eno := false;
+				return;
+			end_if;
+			value := value * lint#10 - dint_to_lint(digit);
+			any_digit := true;
+			pending_separator := false;
+			i := i + 1;
+		elsif code = CONVERT_CODE_UNDERSCORE then
+			if pending_separator or not any_digit then
+				eno := false;
+				return;
+			end_if;
+			pending_separator := true;
+			i := i + 1;
+		else
+			exit;
+		end_if;
+	end_while;
+	if (not any_digit) or pending_separator then
+		eno := false;
+		return;
+	end_if;
+	if not negative then
+		if value = lint_min then
+			eno := false;
+			return;
+		end_if;
+		value := -value;
+	end_if;
+	pos := i;
+	Convert_scanLint := value;
+end
+
+(*{doc Read a decimal real number (LREAL) from a position in a text.
+The number is an optional sign, an integer part, an optional fraction part (a point and digits), and an optional
+exponent (e or E, an optional sign, and digits), for example -1.5e-3. Either the integer part or the fraction part
+must have a digit (.5 and 5. are accepted). A single underscore may separate two digits of the same part, as in the
+literals of IEC 61131-3 (1_000.000_1e1_0). nan and inf are not accepted. Spaces are not skipped.
+The result is correctly rounded when the number has at most 15 significant digits and the decimal exponent of its
+last digit is between -22 and 22. Otherwise the result can be 1 unit in the last place off (9e100 is read as
+8.999999999999999e100); the relative error is about 1e-15 or less. 1.7976931348623158e308, which rounds to the
+largest LREAL, is an error.
+A number whose magnitude is below the range of LREAL is read as 0.0.
+@input txt The text.
+@inout pos The 0-based position to read from.
+	On success, it is moved to the position just after the number.
+	On error, it is not changed.
+@return The value.
+@error If there is no digit in the integer part or the fraction part, the exponent has no digit, an underscore is
+	not between two digits, or the magnitude is larger than the largest LREAL.}*)
+function Convert_scanLreal: lreal
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The text.}*)
+		txt: STRING;
+	end
+	var_in_out
+		(*{doc The 0-based position to read from; moved past the number on success.}*)
+		pos: dint;
+	end
+	var_temp
+		POW10: PRIVATE_CONVERT_POW10;
+		i, code, digit: dint;
+		negative, exponent_negative: bool;
+		any_digit, any_in_part, pending_separator: bool;
+		mantissa: ulint;
+		mantissa_digits: dint;
+		exponent_shift: dint;
+		exponent_value: dint;
+		exponent10: dint;
+		magnitude: dint;
+		result: lreal;
+	end
+	i := pos;
+	code := private_convert_char_code(txt, i);
+	negative := false;
+	if (code = CONVERT_CODE_PLUS) or (code = CONVERT_CODE_MINUS) then
+		negative := code = CONVERT_CODE_MINUS;
+		i := i + 1;
+	end_if;
+
+	// The significant digits (at most 19) are kept exactly in mantissa; the
+	// value is mantissa * 10^(exponent_value + exponent_shift).
+	mantissa := 0;
+	mantissa_digits := 0;
+	exponent_shift := 0;
+	any_digit := false;
+
+	// Integer part.
+	any_in_part := false;
+	pending_separator := false;
+	while true do
+		code := private_convert_char_code(txt, i);
+		digit := private_convert_digit(code);
+		if digit >= 0 then
+			if (mantissa = ulint#0) and (digit = 0) then
+				; // a leading zero
+			elsif mantissa_digits < 19 then
+				mantissa := mantissa * ulint#10 + dint_to_ulint(digit);
+				mantissa_digits := mantissa_digits + 1;
+			else
+				exponent_shift := exponent_shift + 1;
+			end_if;
+			any_in_part := true;
+			pending_separator := false;
+			i := i + 1;
+		elsif code = CONVERT_CODE_UNDERSCORE then
+			if pending_separator or not any_in_part then
+				eno := false;
+				return;
+			end_if;
+			pending_separator := true;
+			i := i + 1;
+		else
+			exit;
+		end_if;
+	end_while;
+	if pending_separator then
+		eno := false;
+		return;
+	end_if;
+	any_digit := any_in_part;
+
+	// Fraction part.
+	if code = CONVERT_CODE_DOT then
+		i := i + 1;
+		any_in_part := false;
+		while true do
+			code := private_convert_char_code(txt, i);
+			digit := private_convert_digit(code);
+			if digit >= 0 then
+				if (mantissa = ulint#0) and (digit = 0) then
+					exponent_shift := exponent_shift - 1;
+				elsif mantissa_digits < 19 then
+					mantissa := mantissa * ulint#10 + dint_to_ulint(digit);
+					mantissa_digits := mantissa_digits + 1;
+					exponent_shift := exponent_shift - 1;
+				else
+					; // a digit beyond the precision of LREAL
+				end_if;
+				any_in_part := true;
+				pending_separator := false;
+				i := i + 1;
+			elsif code = CONVERT_CODE_UNDERSCORE then
+				if pending_separator or not any_in_part then
+					eno := false;
+					return;
+				end_if;
+				pending_separator := true;
+				i := i + 1;
+			else
+				exit;
+			end_if;
+		end_while;
+		if pending_separator then
+			eno := false;
+			return;
+		end_if;
+		any_digit := any_digit or any_in_part;
+	end_if;
+	if not any_digit then
+		eno := false;
+		return;
+	end_if;
+
+	// Exponent.
+	exponent_value := 0;
+	if (code = CONVERT_CODE_LOWER_E) or (code = CONVERT_CODE_UPPER_E) then
+		i := i + 1;
+		code := private_convert_char_code(txt, i);
+		exponent_negative := false;
+		if (code = CONVERT_CODE_PLUS) or (code = CONVERT_CODE_MINUS) then
+			exponent_negative := code = CONVERT_CODE_MINUS;
+			i := i + 1;
+		end_if;
+		any_in_part := false;
+		pending_separator := false;
+		while true do
+			code := private_convert_char_code(txt, i);
+			digit := private_convert_digit(code);
+			if digit >= 0 then
+				// Saturate: such an exponent overflows or underflows anyway.
+				if exponent_value < 100000 then
+					exponent_value := exponent_value * 10 + digit;
+				end_if;
+				any_in_part := true;
+				pending_separator := false;
+				i := i + 1;
+			elsif code = CONVERT_CODE_UNDERSCORE then
+				if pending_separator or not any_in_part then
+					eno := false;
+					return;
+				end_if;
+				pending_separator := true;
+				i := i + 1;
+			else
+				exit;
+			end_if;
+		end_while;
+		if (not any_in_part) or pending_separator then
+			eno := false;
+			return;
+		end_if;
+		if exponent_negative then
+			exponent_value := -exponent_value;
+		end_if;
+	end_if;
+
+	if mantissa = ulint#0 then
+		result := 0.0;
+	else
+		exponent10 := exponent_value + exponent_shift;
+		// The decimal exponent of the leading digit.
+		magnitude := mantissa_digits - 1 + exponent10;
+		if magnitude > 308 then
+			eno := false;
+			return;
+		end_if;
+		if magnitude < -325 then
+			result := 0.0;
+		else
+			result := ulint_to_lreal(mantissa);
+			if (mantissa <= ulint#9007199254740992) and (exponent10 >= -22) and (exponent10 <= 22) then
+				// One correctly rounded operation on exact operands.
+				if exponent10 >= 0 then
+					result := result * POW10[exponent10];
+				else
+					result := result / POW10[-exponent10];
+				end_if;
+			else
+				result := private_convert_scale10(result, exponent10);
+				if result > CONVERT_LREAL_MAX then
+					eno := false;
+					return;
+				end_if;
+			end_if;
+		end_if;
+	end_if;
+	if negative then
+		result := -result;
+	end_if;
+	pos := i;
+	Convert_scanLreal := result;
+end
+
+(*{doc Convert a text to a DINT.
+The text is a decimal integer as read by Convert_scanDint, with optional spaces and tabs before and after it.
+@input txt The text.
+@return The value.
+@error If the text is empty, has other characters, or the value is outside the range of DINT.}*)
+function Convert_stringToDint: dint
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The text.}*)
+		txt: STRING;
+	end
+	var_temp
+		i: dint;
+		ok: bool;
+		value: dint;
+	end
+	i := private_convert_skip_space(txt, 0);
+	value := Convert_scanDint(txt := txt, pos := i, eno => ok);
+	if not ok then
+		eno := false;
+		return;
+	end_if;
+	i := private_convert_skip_space(txt, i);
+	if i <> uint_to_dint(len(txt)) then
+		eno := false;
+		return;
+	end_if;
+	Convert_stringToDint := value;
+end
+
+(*{doc Convert a text to a LINT.
+The text is a decimal integer as read by Convert_scanLint, with optional spaces and tabs before and after it.
+@input txt The text.
+@return The value.
+@error If the text is empty, has other characters, or the value is outside the range of LINT.}*)
+function Convert_stringToLint: lint
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The text.}*)
+		txt: STRING;
+	end
+	var_temp
+		i: dint;
+		ok: bool;
+		value: lint;
+	end
+	i := private_convert_skip_space(txt, 0);
+	value := Convert_scanLint(txt := txt, pos := i, eno => ok);
+	if not ok then
+		eno := false;
+		return;
+	end_if;
+	i := private_convert_skip_space(txt, i);
+	if i <> uint_to_dint(len(txt)) then
+		eno := false;
+		return;
+	end_if;
+	Convert_stringToLint := value;
+end
+
+(*{doc Convert a text to an LREAL.
+The text is a decimal real number as read by Convert_scanLreal, with optional spaces and tabs before and after it.
+@input txt The text.
+@return The value.
+@error If the text is empty, has other characters, or the magnitude is larger than the largest LREAL.}*)
+function Convert_stringToLreal: lreal
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The text.}*)
+		txt: STRING;
+	end
+	var_temp
+		i: dint;
+		ok: bool;
+		value: lreal;
+	end
+	i := private_convert_skip_space(txt, 0);
+	value := Convert_scanLreal(txt := txt, pos := i, eno => ok);
+	if not ok then
+		eno := false;
+		return;
+	end_if;
+	i := private_convert_skip_space(txt, i);
+	if i <> uint_to_dint(len(txt)) then
+		eno := false;
+		return;
+	end_if;
+	Convert_stringToLreal := value;
+end
+
+(*{doc Convert a text to a BOOL.
+The text is true, false, 1 or 0 (in any case), with optional spaces and tabs before and after it.
+@input txt The text.
+@return The value.
+@error If the text is anything else.}*)
+function Convert_stringToBool: bool
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The text.}*)
+		txt: STRING;
+	end
+	var_temp
+		first, last: dint;
+		code: dint;
+		token: string[8];
+	end
+	first := private_convert_skip_space(txt, 0);
+	last := uint_to_dint(len(txt));
+	code := private_convert_char_code(txt, last - 1);
+	while (last > first) and ((code = CONVERT_CODE_SPACE) or (code = CONVERT_CODE_TAB)) do
+		last := last - 1;
+		code := private_convert_char_code(txt, last - 1);
+	end_while;
+	if (last - first < 1) or (last - first > 5) then
+		eno := false;
+		return;
+	end_if;
+	token := String_lower(mid(txt, dint_to_uint(last - first), dint_to_uint(first + 1)));
+	if (token = 'true') or (token = '1') then
+		Convert_stringToBool := true;
+	elsif (token = 'false') or (token = '0') then
+		Convert_stringToBool := false;
+	else
+		eno := false;
+	end_if;
+end
+
+(*{doc Internal helper of Convert_hexToDword and Convert_hexToLword: find the hexadecimal digits of a text.
+The text may have spaces and tabs before and after it, and the prefix 0x, 0X or 16# before the digits.
+@input txt The text.
+@output first The position of the first digit.
+@output last The position just after the last digit or underscore.
+@return true if the text has this form (the digits themselves are checked by the caller).}*)
+function private_convert_hex_span: bool
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The text.}*)
+		txt: STRING;
+	end
+	var_output
+		(*{doc The position of the first digit.}*)
+		first: dint;
+		(*{doc The position just after the last digit or underscore.}*)
+		last: dint;
+	end
+	var_temp
+		i, code, code1, code2: dint;
+	end
+	i := private_convert_skip_space(txt, 0);
+	code := private_convert_char_code(txt, i);
+	code1 := private_convert_char_code(txt, i + 1);
+	code2 := private_convert_char_code(txt, i + 2);
+	if (code = CONVERT_CODE_0) and ((code1 = CONVERT_CODE_LOWER_X) or (code1 = CONVERT_CODE_UPPER_X)) then
+		i := i + 2;
+	elsif (code = CONVERT_CODE_1) and (code1 = CONVERT_CODE_6) and (code2 = CONVERT_CODE_HASH) then
+		i := i + 3;
+	end_if;
+	first := i;
+	code := private_convert_char_code(txt, i);
+	while (private_convert_hex_digit(code) >= 0) or (code = CONVERT_CODE_UNDERSCORE) do
+		i := i + 1;
+		code := private_convert_char_code(txt, i);
+	end_while;
+	last := i;
+	i := private_convert_skip_space(txt, i);
+	private_convert_hex_span := (last > first) and (i = uint_to_dint(len(txt)));
+end
+
+(*{doc Convert a hexadecimal text to a DWORD.
+The text is hexadecimal digits (0-9, A-F, a-f), optionally after the prefix 0x, 0X or 16#, with optional spaces and
+tabs before and after it. A single underscore may separate two digits, as in the literals of IEC 61131-3
+(16#FF_FF). Leading zeros are allowed.
+@input txt The text.
+@return The value.
+@error If the text has no digit, has other characters, an underscore is not between two digits, or the value does
+	not fit in 32 bits.}*)
+function Convert_hexToDword: dword
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The text.}*)
+		txt: STRING;
+	end
+	var_temp
+		first, last, i, code, digit: dint;
+		value: dword;
+		any_digit, pending_separator, ok: bool;
+	end
+	ok := private_convert_hex_span(txt := txt, first => first, last => last);
+	if not ok then
+		eno := false;
+		return;
+	end_if;
+	value := 0;
+	any_digit := false;
+	pending_separator := false;
+	for i := first to last - 1 by 1 do
+		code := private_convert_char_code(txt, i);
+		digit := private_convert_hex_digit(code);
+		if digit >= 0 then
+			if (value and dword#16#F0000000) <> dword#0 then
+				eno := false;
+				return;
+			end_if;
+			value := shl(value, 4) or dint_to_dword(digit);
+			any_digit := true;
+			pending_separator := false;
+		else
+			if pending_separator or not any_digit then
+				eno := false;
+				return;
+			end_if;
+			pending_separator := true;
+		end_if;
+	end_for;
+	if pending_separator then
+		eno := false;
+		return;
+	end_if;
+	Convert_hexToDword := value;
+end
+
+(*{doc Convert a hexadecimal text to an LWORD.
+The text is hexadecimal digits (0-9, A-F, a-f), optionally after the prefix 0x, 0X or 16#, with optional spaces and
+tabs before and after it. A single underscore may separate two digits, as in the literals of IEC 61131-3
+(16#FF_FF). Leading zeros are allowed.
+@input txt The text.
+@return The value.
+@error If the text has no digit, has other characters, an underscore is not between two digits, or the value does
+	not fit in 64 bits.}*)
+function Convert_hexToLword: lword
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The text.}*)
+		txt: STRING;
+	end
+	var_temp
+		first, last, i, code, digit: dint;
+		value: lword;
+		any_digit, pending_separator, ok: bool;
+	end
+	ok := private_convert_hex_span(txt := txt, first => first, last => last);
+	if not ok then
+		eno := false;
+		return;
+	end_if;
+	value := 0;
+	any_digit := false;
+	pending_separator := false;
+	for i := first to last - 1 by 1 do
+		code := private_convert_char_code(txt, i);
+		digit := private_convert_hex_digit(code);
+		if digit >= 0 then
+			if (value and lword#16#F000000000000000) <> lword#0 then
+				eno := false;
+				return;
+			end_if;
+			value := shl(value, 4) or dint_to_lword(digit);
+			any_digit := true;
+			pending_separator := false;
+		else
+			if pending_separator or not any_digit then
+				eno := false;
+				return;
+			end_if;
+			pending_separator := true;
+		end_if;
+	end_for;
+	if pending_separator then
+		eno := false;
+		return;
+	end_if;
+	Convert_hexToLword := value;
+end
+
+{#endif}

@@ -1,0 +1,14 @@
+(*
+ * Bytes library: byte order reversal, reading and writing values in byte
+ * arrays (big-endian and little-endian) and in Modbus registers.
+ * $ cd <JiecLib Project Root>
+ * $ jiecc ./src/bytes/bytes.iec -I./src -o ./src/bytes/bytes.xml -t omron
+ *)
+{#ifndef __BYTES_BYTES_IEC__}
+{#define __BYTES_BYTES_IEC__}
+
+{#include "swap.iec"}
+{#include "pack.iec"}
+{#include "register.iec"}
+
+{#endif}

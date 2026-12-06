@@ -1,0 +1,11 @@
+(*
+ * $ cd <JiecLib Project Root>
+ * $ jiecc ./src/json/json.iec -I./src -o ./src/json/json.xml -t omron
+ *)
+{#ifndef __JSON_JSON_IEC__}
+{#define __JSON_JSON_IEC__}
+
+{#include "writer.iec"}
+{#include "reader.iec"}
+
+{#endif}

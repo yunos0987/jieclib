@@ -67,22 +67,27 @@ function Random_nextIntInRange: dint
 		max_val: dint;
 	end
 	var_temp
-		range, min_bits, offset: udint;
+		offset: udint;
+		width, value: lint;
 	end
 	if min_val > max_val then
 		eno := false;
 	else
-		// The width and the result are computed modulo 2^32 on the bit patterns:
-		// max_val - min_val does not fit in a DINT when the range is wider than 2^31.
-		min_bits := dword_to_udint(dint_to_dword(min_val));
-		range := dword_to_udint(dint_to_dword(max_val)) - min_bits + udint#1;
+		// The width (1 .. 2^32) and the result are computed in LINT with numeric conversions only:
+		// a negative DINT is not passed to dint_to_dword, because a target may convert it as a number
+		// instead of copying its bits.
+		width := dint_to_lint(max_val) - dint_to_lint(min_val) + lint#1;
 		offset := Random_nextUint32(self);
-		if range = udint#0 then
-			// 2^32 values (the full DINT range): the output is returned as it is.
-			Random_nextIntInRange := dword_to_dint(udint_to_dword(offset));
+		if width = lint#4294967296 then
+			// 2^32 values (the full DINT range): the output is read as a two complement DINT.
+			value := udint_to_lint(offset);
+			if value > lint#2147483647 then
+				value := value - lint#4294967296;
+			end_if;
 		else
-			Random_nextIntInRange := dword_to_dint(udint_to_dword(min_bits + (offset mod range)));
+			value := dint_to_lint(min_val) + (udint_to_lint(offset) mod width);
 		end_if;
+		Random_nextIntInRange := lint_to_dint(value);
 	end_if;
 end
 

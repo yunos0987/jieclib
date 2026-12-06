@@ -4,6 +4,52 @@
 
 ## [Unreleased]
 
+## [8.0.0] - 2026-12-06
+
+### 互換性に影響する変更 / Breaking changes
+
+- `Stats_lgamma`（`src/stats/distributions/core/special_functions.iec`）で、x が 2.5599e305 より大きいときをエラー（`eno = false`、結果 0）にしました。ln Γ(x) が約 2.55998e305 から LREAL に収まらないためです。これまでは、doc に「すべての正の LREAL で有限」とありましたが、無限大を `eno = true` で返していました。x が 1e300 を超えるときは、途中の値があふれない式で計算するので、2.5599e305 までは有限の値を返します（1e300 以下の結果は変わりません）。
+- `Stats_quantile`・`Stats_quantiles`（`src/stats/sequences/quantile.iec`）、`Stats_rankdata`（`src/stats/sequences/rank.iec`）、`Stats_select_kth`（`src/stats/sequences/sort_select.iec`）で、`n` が -1 より小さいときをエラーにしました。これまでは、-1 と同じく全要素を使っていました（doc では、全要素は -1 だけでした）。`src/stats/descriptive/` の関数（`Stats_mean` など）の `n` は変えていません。
+- `src/linalg/` の `Matrix_inverse`・`Matrix_solve_gaussian`・`Matrix_lu_decompose`・`Matrix_cholesky_decompose`・`Matrix_qr_decompose`・`Matrix_determinant`・`Matrix_solve_iterative` で、特異（0 に近いピボット・対角要素・列のノルム）の判定を、絶対値の 1e-15 から、行列の要素の絶対値の最大（QR は、その列のもとのノルム）の n × 2.22e-16 倍（丸め誤差の大きさ）にしました。これまでは、要素の小さい正則な行列（`diag(2e-16, 4e-16)` など）を特異としてエラー（行列式は 0）にし、要素の大きい、丸め誤差の範囲で特異な行列（`[[1e10, 1e10], [1e10, 1.0000000000000002e10]]` など）を、エラーにせず誤差だらけの結果を返していました。要素の大きさの比が約 1e15 を超える行列（`diag(1e10, 1e-10)` など）も、新たに特異になります。
+- `Matrix_eigenvector_compute`（`src/linalg/eigenvalue/eigenvector.iec`）で、0 とみなすピボットを、絶対値の 1e-12 以下から、a − λI の要素の絶対値の最大の 1e-10 倍以下にしました。これまでは、要素の小さい行列で誤った固有ベクトルを `eno = true` で返し（`diag(2e-13, 1e-13)` と λ = 2e-13 で 2 番目の単位ベクトル）、要素の大きい行列では、`Matrix_eigenvalue_compute` で求めた固有値をエラーにしていました（要素が 1e6 程度の 4 × 4 の行列で、4 つのうち 2 つ）。
+- `rle_encode`（`src/compress/rle.iec`）で、`length` が -1 より小さいとき、`offset` が `dat` の末尾より後ろのとき（`length` が既定の -1 や 0 のときも）をエラーにしました。これまでは、エラーにせず 0 を返していました（doc では範囲外はエラーでした）。`offset` が `dat` の末尾ちょうどで `length` が -1 のときは、空の入力として 0 を返します。
+- `Matrix_solve_least_squares`（`src/linalg/solve/least_squares.iec`）を、正規行列 aᵀa を Jacobi 法で対角化して解を組み立てる方法（最小ノルム解 pinv(a) b）に作り直しました。これまでは、階数の判定が絶対値の 1e-15 で、階数が落ちたときは対角に 1e-7 を足して解いていたので、要素の小さい行列で誤った解を `eno = true` で返していました（a = [[1e-8], [2e-8]]、b = [1e-8, 2e-8] で、解 1 に対して約 5e-9）。aᵀa の固有値が最大の 10 × (m + n) × 2.22e-16 倍以下の方向は 0 とみなします（小さい行列では、特異値が最大の約 1e-7 倍以下）。a・b の NaN・無限大と、解のあふれをエラーにし、「法方程式が不整合」のエラーはなくしました（起きないためです）。列より行の少ない a も、最小ノルム解を返します。
+- `jiec_quote`（`src/sys.iec`）は、復帰（CR）・改行（LF）・タブ・改ページを、ST のリテラルのエスケープ（`$R`・`$L`・`$T`・`$P`）で書くようにしました。これまでは、その文字をそのまま入れていたので、結果が ST のリテラルとして正しくありませんでした。
+- `jiec_quote` は、クォートした結果が収まるとき（`STRING_MAX_SIZE` - 1 文字以下）、切らずに返すようにしました。これまでは、収まる文字列でも `...` の分の余白を常に取っていたので、上限に近い長さの文字列を切っていました。切るときは、これまでどおり閉じの `'` の後ろに `...` を付け、エスケープの途中では切りません。
+- 必要な Jiecc を 9.4.0 以降から 9.6.0 以降にしました。`src/bytes/`・`src/convert/`（`src/json/` も使います）が使う `dint_to_lword` が、Jiecc 9.4.0 の jier（`jiecc --run`）にないためです。Jiecc 9.4.0 では、`src/sys.iec` の `{#error}` でコンパイルを止めます。
+
+### 追加 / Added
+
+- 文字列と数値の変換のライブラリ `src/convert/` を追加しました。10 進の整数・実数の文字列の変換（`Convert_stringToDint`・`Convert_stringToLint`・`Convert_stringToLreal`）、真偽値（`Convert_stringToBool`）、16 進（`Convert_hexToDword`・`Convert_hexToLword`）、文字列の途中から読む `Convert_scanDint`・`Convert_scanLint`・`Convert_scanLreal`、実数の文字列化（固定小数点の `Convert_lrealToFixed`、`%g` に近い `Convert_lrealToGeneral`）です。不正な文字列・範囲外の値は、どのターゲットでも `eno = false` にします。数字の間の `_` は、IEC 61131-3 のリテラルと同じ規則で許します。テスト（`test/convert/test_parse.iec`・`test/convert/test_format.iec`）は jier で実行できます。
+- バイト列のライブラリ `src/bytes/` を追加しました。エンディアンの入れ替え（`Bytes_swapWord`・`Bytes_swapDword`・`Bytes_swapLword`）、バイト配列からの読み書き（`Bytes_get<型>`・`Bytes_put<型>`。WORD〜LWORD、INT〜ULINT、REAL・LREAL）、Modbus のレジスタの 4 つの語順（ABCD・CDAB・BADC・DCBA）での読み書き（`Bytes_getReg<型>`・`Bytes_putReg<型>`。DINT・UDINT・REAL・LINT・LREAL）です。REAL・LREAL のビット列は、`real_to_dword` などに頼らず演算で組み立てるので、ターゲットによらず同じ結果になります。テスト（`test/bytes/test_swap.iec`・`test/bytes/test_pack.iec`・`test/bytes/test_register.iec`・`test/bytes/test_ieee754.iec`）は jier で実行できます。
+- JSON のライブラリ `src/json/` を追加しました。組み立て（`JsonWriter_t` と `Json_writerInit`・`Json_beginObject`・`Json_endObject`・`Json_beginArray`・`Json_endArray`・`Json_add<型>`・`Json_writerText`。途中の失敗は最後の `Json_writerText` の `eno` で分かります）と、パス（`a.b[2].c`）で値を 1 つ取り出す読み取り（`Json_exists`・`Json_get<型>`・`Json_isNull`・`Json_count`・`Json_getRaw`）、全体の検査（`Json_validate`）です。文字列の UTF-8 の文字はそのまま通します。テスト（`test/json/test_writer.iec`・`test/json/test_reader.iec`）は jier で実行できます。
+- 日付と時刻のライブラリ `src/datetime/` を追加しました。年月日・時分秒との変換（`DateTime_make`・`DateTime_split`）、閏年・月の日数・曜日・年内の日（`DateTime_isLeapYear`・`DateTime_daysInMonth`・`DateTime_dayOfWeek`・`DateTime_dayOfYear`）、日・月の加算（`DateTime_addDays`・`DateTime_addMonths`）、UTC への変換（`DateTime_toUtc`）、Unix 時刻（`DateTime_toUnixSeconds`・`DateTime_fromUnixSeconds`・`DateTime_toUnixMillis`・`DateTime_fromUnixMillis`）、差（`DateTime_diffSeconds`）、ISO 8601 の文字列との変換（`DateTime_toIso8601`・`DateTime_fromIso8601`）です。範囲は 1970-01-01〜2399-12-31 で、範囲外はエラーにします。暦は整数だけで計算し、DT との変換だけをターゲットごとに分けています（OMRON は `DtToDateStruct`・`DateStructToDt`）。テスト（`test/datetime/test_calendar.iec`・`test/datetime/test_unix.iec`・`test/datetime/test_iso8601.iec`）は jier で実行できます。
+- これらのライブラリは、jier でだけ確かめました。OMRON の実機・Sysmac Studio での確認はまだです。特に datetime の OMRON の分岐（`_sDT` の `Nsec` の型、`DtToDateStruct`・`DateStructToDt` の引数名）は、jier では通らないので確かめていません。
+- `jiec_wildcard_match`（`src/sys.iec`）を追加しました。文字列がワイルドカードのパターン（`*` は 0 文字以上の任意の文字列、`?` は任意の 1 文字）に一致するかを返します。大文字と小文字は区別し、パターンは文字列の全体に一致する必要があります。JiecUnit 8.4.0 がテストの絞り込み（`JIECUNIT_FILTER`）に使うため、JiecUnit の `sys/sys.iec` と同じものです。
+
+### 修正 / Fixed
+
+- `rle_encode`・`rle_decode`・`huffman_encode`・`huffman_decode`（`src/compress/`）、`hexdecode`（`src/encoding/hex.iec`）、`bitset_extract`・`bitset_insert`（`src/bitset/bitset.iec`）の範囲の検査を、`i0 + offset + length` や `pos + width` を作らない形にしました（`offset > i1 - i0 + 1 - length` など。`src/bytes/` と同じ書き方です）。これまでは、DINT の最大に近い `offset`・`length`・`dst_offset`・`pos`・`width`（`2147483647` など）で和があふれて負になり、検査を通って配列の範囲の外を読み書きしていました（bitset の 2 つは、`width` が大きいと約 21 億回のループになりました）。
+- `Stats_quantile`・`Stats_quantiles`（`src/stats/sequences/quantile.iec`）で、`p` が NaN のときをエラーにしました。これまでは、範囲（0〜1）の検査を通って、`lreal_to_dint` に NaN を渡していました（結果はターゲットによります）。
+- `Array_copy_x_<型>`（`src/array/copy_template.iec`）で、`src` と `dst` に同じ配列を渡し、`dst_index` が `src_index` より後ろで範囲が重なるときに、後ろから写すようにしました（memmove と同じ結果）。これまでは前から写したので、写す前の値が上書きされていました（[1, 2, 3, 4, 5, 6] の 0 から 4 個を 2 へ写すと、[1, 2, 1, 2, 3, 4] ではなく [1, 2, 1, 2, 1, 2]）。
+- `src/vector/dot.iec` の `Vector_angle_from_cross_product`、`src/linalg/` の `Matrix_eigenvalue_compute`・SVD・行列のノルム（`svd.iec`・`eigenvalue.iec`・`properties.iec`）で、NaN・無限大の判定の上限を `1.7e308` から LREAL の最大値（`1.7976931348623157e308`）にしました。これまでは、1.7e308 より大きい有限の値（入力と結果）もエラーにしていました。
+- `src/random/int_in_range_template.iec` の `<接頭辞>_nextIntInRange` で、負の DINT を `dint_to_dword` に、最上位ビットの立った DWORD を `dword_to_dint` に渡すのをやめ、LINT の数値の演算で計算するようにしました。ビットをそのまま移さず、数値として変換するターゲットでも、範囲の中の値を返します。jier での結果は変わりません。
+- `jiec_time_remainder`（`src/sys_conv.iec`）は、単位を 2 倍ずつ大きくする回数に DINT の範囲の上限を付けていたため、小さい単位でとても遅くなっていました（`jiec_time_remainder(T#1d, T#0.000001ms)` は jier で 150 秒以内に終わりませんでした）。上限を外しました。結果は変わりません。`jiec_time_quotient` は変わりません。
+- `time_to_literal` は、TIME の最小値（-2^63 ns）の符号を反転する計算で TIME の範囲を超えていました。先に 1 日を取り出してから反転します。jier の TIME はあふれないので、jier ではこれまでも正しい結果でした（PLC では確かめていません）。
+- `samples/fft_vibration`: 窓を掛ける前に信号の平均（直流）を引くようにしました。これまでは直流がビン 1 に漏れるため、オフセットが大きいと（例: 2.0）64 Hz のピークではなく 4 Hz を報告していました。`dc_amplitude` は平均から求めます。
+- Jiecc 9.10.0 の jier（`jiecc --run`）で、`src/sys_conv.iec` を取り込むプログラムが実行できなかったのを直しました。Jiecc 9.10.0 の jier は `bool_to_string`・`uint_to_uint`・`udint_to_udint` を標準の関数として持ち、同じ名前の定義をエラー（DUPLICATE_SYMBOL）にします。Jiecc 9.10.0 以降の jier では、これらを定義しません（jier の `bool_to_string` も `'true'`・`'false'` を返します）。Jiecc 9.8.0 以前の jier の `bool_to_string` は `'TRUE'`・`'FALSE'` を返すので、これまでどおり定義します。PLC 向けのコードは変わりません。
+- Jiecc 9.10.0 の jier は、宣言した長さより長い文字列を変数や入力に入れると、実行を止めます（9.8.0 以前は切っていました）。jier では、`jiec_concat` の結果を `STRING_MAX_SIZE` 文字に、コンソール（`Console_print`・`Console_puts`）の行を `CONSOLE_MAX_COLS` 文字に切ってから入れるようにしました。PLC 向けのコードは変わりません。
+
+### その他 / Other
+
+- テストの JiecUnit を v8.4.0（256bd36）にしました。Jiecc 9.10.0 の jier で、長い失敗のメッセージやコンソールの行を切ってから出すので、実行が止まりません。
+- `SHA512_bytes`・`SHA512_string`（`src/hash/sha512.iec`）の計算を、64 ビットの値を DWORD 2 つに分けて小さな関数で回す形から、LWORD で回す形に書き直しました。1 ブロック（128 バイト）あたりの関数の呼び出しが約 3,400 回から 8 回になり、jier では 1 ブロックの計算が約 0.7 秒から約 0.1 秒になりました。足し算は、これまでと同じく上位・下位の 32 ビットを ULINT で別々に足すので、あふれた足し算の扱いにはよりません。ダイジェストは変わりません。
+- `String_asciiCharCodeAt`（`src/string_lib/equivalence.iec`）で、文字を ASCII の表から `mid` で 1 つずつ（最大 127 回）比べて探すのをやめ、`find` 1 回で探すようにしました（見つけた文字をもう一度比べて確かめます）。jier では 1 文字あたり約 8 ms から約 0.25 ms になりました。結果は変わりません。この関数は、hash・encoding の文字列版の関数や `String_lower`・`String_upper` などが使います。
+- `src/linalg/` の上の関数の doc を英語で書き直しました。崩れていた日本語（「設き、逆速を求める」「反複接触法」など）を直し、引数の配列を書き換えるかどうか（`Matrix_inverse`・`Matrix_solve_gaussian`・`Matrix_determinant`・`Matrix_eigenvector_compute` は `a` を書き換えます）と、0 とみなす判定の基準を書きました。
+- README.md の構成を揃えました。ライブラリの節は、どれも説明・XML の生成コマンド・POU の表・補足の順にし、表の見出しを `POU`（ファイルごとに分けるライブラリは `ファイル`・`POU`・`説明`）にしました。ファイルごとに取り込むライブラリ（compress・encoding・hash・math・random）と container のテストの生成コマンドは、`<ファイル>`・`<コンテナ>` を置き換える 1 行にしました。取り込み方の節を、Releases の zip・Jiecc で XML を作る・テンプレートの 3 つに分け、zip を使うときは Jiecc が要らないことと、`sys` の説明を足しました。hash・random の節に、利用例（`samples/modbus_crc`・`samples/random_process_variation`）へのリンクを足しました。
+- README.md に、載せていなかった POU を足しました（array の `_n` のソート、random の `init`・`initByArray`・`next`、stats の `cv.iec`・`mad.iec`・`standard_error.iec`・`sums.iec` などのファイルの POU）。stats の表は、ファイル名ではなく POU の名前を書きました。container の表の名前が、生成される POU の名前の末尾であることを書きました。hash の「すべての関数に文字列版とバイト配列版がある」という誤りを直しました（CRC-16・チェックサムはバイト配列だけです）。
+- CONTRIBUTING.md の「ドキュメント」に、README.md のライブラリの節の書き方を足しました。samples の README.md と CONTRIBUTING.md の、句点の後の余分な空白を消しました。リリースの zip の `IMPORT_NOTES.txt`（`scripts/package_release.py`）が指す README.md の節の名前を、新しい見出しに合わせました。
+
 ## [7.0.0] - 2026-11-28
 
 ### 互換性に影響する変更 / Breaking changes

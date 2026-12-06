@@ -1,0 +1,504 @@
+(*
+ * $ cd <JiecLib Project Root>
+ * $ jiecc ./test/convert/test_parse.iec -I. -I./src -I./vendor/jiecunit -D_TEST_ -o ./test/convert/test_parse.xml -t omron
+ *)
+{#include <jiecunit.iec>}
+{#include <convert/parse.iec>}
+
+{#ifdef _TEST_}
+DEFINE_CONFIGURATION(
+	_JIEC_TESTNAMES_LIST_(
+		test_convert_scanDint,
+		test_convert_scanLint,
+		test_convert_scanLreal,
+		test_convert_stringToDint,
+		test_convert_stringToLint,
+		test_convert_stringToLreal,
+		test_convert_stringToBool,
+		test_convert_hexToDword,
+		test_convert_hexToLword
+	)
+)
+{#endif}
+
+TEST_S(test_convert_scanDint)
+	var
+		pos: dint;
+		value: dint;
+		ok: bool;
+	end
+	// Fact: A number in the middle of a text is read, and pos moves just after it.
+		// Arrange
+	pos := 2;
+		// Act
+	value := Convert_scanDint(txt := 'ab-12_3cd', pos := pos, eno => ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_INT32(-123, value);
+	EXPECT_EQ_INT32(7, pos);
+
+	// Fact: A leading plus sign is accepted.
+		// Arrange
+	pos := 0;
+		// Act
+	value := Convert_scanDint(txt := '+42', pos := pos, eno => ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_INT32(42, value);
+	EXPECT_EQ_INT32(3, pos);
+
+	// Fact: Without a digit at pos, it is an error and pos does not change.
+		// Arrange
+	pos := 1;
+		// Act
+	value := Convert_scanDint(txt := 'abc', pos := pos, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+	EXPECT_EQ_INT32(1, pos);
+
+	// Fact: Spaces are not skipped.
+		// Arrange
+	pos := 0;
+		// Act
+	value := Convert_scanDint(txt := ' 1', pos := pos, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+	EXPECT_EQ_INT32(0, pos);
+
+	// Fact: An underscore after the last digit is an error and pos does not change.
+		// Arrange
+	pos := 0;
+		// Act
+	value := Convert_scanDint(txt := '12_x', pos := pos, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+	EXPECT_EQ_INT32(0, pos);
+
+	// Fact: A position outside the text is an error.
+		// Arrange
+	pos := 5;
+		// Act
+	value := Convert_scanDint(txt := '123', pos := pos, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+	EXPECT_EQ_INT32(5, pos);
+END_TEST_S
+
+TEST_S(test_convert_scanLint)
+	var
+		pos: dint;
+		value: lint;
+		ok: bool;
+	end
+	// Fact: A number beyond the range of DINT is read as LINT, and pos moves just after it.
+		// Arrange
+	pos := 3;
+		// Act
+	value := Convert_scanLint(txt := 'id=-9_000_000_000;', pos := pos, eno => ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LINT(lint#-9000000000, value);
+	EXPECT_EQ_INT32(17, pos);
+
+	// Fact: A value beyond the range of LINT is an error and pos does not change.
+		// Arrange
+	pos := 0;
+		// Act
+	value := Convert_scanLint(txt := '9223372036854775808', pos := pos, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+	EXPECT_EQ_INT32(0, pos);
+END_TEST_S
+
+TEST_S(test_convert_scanLreal)
+	var
+		pos: dint;
+		value: lreal;
+		ok: bool;
+	end
+	// Fact: A number with a fraction and an exponent is read, and pos moves just after it.
+		// Arrange
+	pos := 2;
+		// Act
+	value := Convert_scanLreal(txt := 'x=1.5e3;', pos := pos, eno => ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LREAL(1500.0, value);
+	EXPECT_EQ_INT32(7, pos);
+
+	// Fact: Underscores between digits of each part are accepted.
+		// Arrange
+	pos := 0;
+		// Act
+	value := Convert_scanLreal(txt := '1_0.2_5e1_0', pos := pos, eno => ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LREAL(102500000000.0, value);
+	EXPECT_EQ_INT32(11, pos);
+
+	// Fact: An exponent without digits is an error and pos does not change.
+		// Arrange
+	pos := 0;
+		// Act
+	value := Convert_scanLreal(txt := '1.5e', pos := pos, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+	EXPECT_EQ_INT32(0, pos);
+
+	// Fact: A point without any digit is an error.
+		// Arrange
+	pos := 0;
+		// Act
+	value := Convert_scanLreal(txt := '.e1', pos := pos, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+	EXPECT_EQ_INT32(0, pos);
+END_TEST_S
+
+TEST_S(test_convert_stringToDint)
+	var
+		value: dint;
+		ok: bool;
+	end
+	// Fact: Zero, positive and negative numbers are converted.
+		// Act/Assert
+	value := Convert_stringToDint(txt := '0', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_INT32(0, value);
+	value := Convert_stringToDint(txt := '123', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_INT32(123, value);
+	value := Convert_stringToDint(txt := '-45', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_INT32(-45, value);
+
+	// Fact: The maximum and the minimum of DINT are converted.
+		// Act/Assert
+	value := Convert_stringToDint(txt := '2147483647', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_INT32(2147483647, value);
+	value := Convert_stringToDint(txt := '-2147483648', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_INT32(-2147483647 - 1, value);
+
+	// Fact: Values just outside the range of DINT are errors.
+		// Act/Assert
+	value := Convert_stringToDint(txt := '2147483648', eno => ok);
+	EXPECT_FALSE(ok);
+	value := Convert_stringToDint(txt := '-2147483649', eno => ok);
+	EXPECT_FALSE(ok);
+	value := Convert_stringToDint(txt := '99999999999', eno => ok);
+	EXPECT_FALSE(ok);
+
+	// Fact: A plus sign, and spaces and tabs before and after the number, are accepted.
+		// Act/Assert
+	value := Convert_stringToDint(txt := '+7', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_INT32(7, value);
+	value := Convert_stringToDint(txt := ' $T 42 $T', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_INT32(42, value);
+
+	// Fact: Underscores between digits are accepted, as in the literals of IEC 61131-3.
+		// Act/Assert
+	value := Convert_stringToDint(txt := '1_000', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_INT32(1000, value);
+	value := Convert_stringToDint(txt := '-2_147_483_648', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_INT32(-2147483647 - 1, value);
+
+	// Fact: An underscore that is not between two digits is an error.
+		// Act/Assert
+	value := Convert_stringToDint(txt := '_1', eno => ok);
+	EXPECT_FALSE(ok);
+	value := Convert_stringToDint(txt := '1_', eno => ok);
+	EXPECT_FALSE(ok);
+	value := Convert_stringToDint(txt := '1__0', eno => ok);
+	EXPECT_FALSE(ok);
+	value := Convert_stringToDint(txt := '-_1', eno => ok);
+	EXPECT_FALSE(ok);
+	value := Convert_stringToDint(txt := '_', eno => ok);
+	EXPECT_FALSE(ok);
+
+	// Fact: Empty texts and texts with other characters are errors.
+		// Act/Assert
+	value := Convert_stringToDint(txt := '', eno => ok);
+	EXPECT_FALSE(ok);
+	value := Convert_stringToDint(txt := '   ', eno => ok);
+	EXPECT_FALSE(ok);
+	value := Convert_stringToDint(txt := '12x', eno => ok);
+	EXPECT_FALSE(ok);
+	value := Convert_stringToDint(txt := '1 2', eno => ok);
+	EXPECT_FALSE(ok);
+	value := Convert_stringToDint(txt := '--1', eno => ok);
+	EXPECT_FALSE(ok);
+	value := Convert_stringToDint(txt := '0x10', eno => ok);
+	EXPECT_FALSE(ok);
+	value := Convert_stringToDint(txt := '1,000', eno => ok);
+	EXPECT_FALSE(ok);
+	value := Convert_stringToDint(txt := '1.0', eno => ok);
+	EXPECT_FALSE(ok);
+END_TEST_S
+
+TEST_S(test_convert_stringToLint)
+	var
+		value: lint;
+		ok: bool;
+	end
+	// Fact: The maximum and the minimum of LINT are converted.
+		// Act/Assert
+	value := Convert_stringToLint(txt := '9223372036854775807', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LINT(lint#9223372036854775807, value);
+	value := Convert_stringToLint(txt := '-9223372036854775808', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LINT(lint#-9223372036854775807 - lint#1, value);
+
+	// Fact: Values just outside the range of LINT are errors.
+		// Act/Assert
+	value := Convert_stringToLint(txt := '9223372036854775808', eno => ok);
+	EXPECT_FALSE(ok);
+	value := Convert_stringToLint(txt := '-9223372036854775809', eno => ok);
+	EXPECT_FALSE(ok);
+
+	// Fact: Spaces around the number are accepted, and other characters are errors.
+		// Act/Assert
+	value := Convert_stringToLint(txt := ' 12_345 ', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LINT(lint#12345, value);
+	value := Convert_stringToLint(txt := '12a', eno => ok);
+	EXPECT_FALSE(ok);
+	value := Convert_stringToLint(txt := '', eno => ok);
+	EXPECT_FALSE(ok);
+END_TEST_S
+
+TEST_S(test_convert_stringToLreal)
+	var
+		value: lreal;
+		ok: bool;
+	end
+	// Fact: Numbers with at most 15 significant digits and a small exponent are correctly rounded.
+		// Act/Assert
+	value := Convert_stringToLreal(txt := '0', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LREAL(0.0, value);
+	value := Convert_stringToLreal(txt := '-0', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LREAL(0.0, value);
+	value := Convert_stringToLreal(txt := '1.5', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LREAL(1.5, value);
+	value := Convert_stringToLreal(txt := '0.1', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LREAL(0.1, value);
+	value := Convert_stringToLreal(txt := '.5', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LREAL(0.5, value);
+	value := Convert_stringToLreal(txt := '5.', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LREAL(5.0, value);
+	value := Convert_stringToLreal(txt := '1e3', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LREAL(1000.0, value);
+	value := Convert_stringToLreal(txt := '1E-3', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LREAL(0.001, value);
+	value := Convert_stringToLreal(txt := '-1.25e+2', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LREAL(-125.0, value);
+	value := Convert_stringToLreal(txt := '123456789012345', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LREAL(123456789012345.0, value);
+	value := Convert_stringToLreal(txt := '0.000123456789012345', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LREAL(0.000123456789012345, value);
+	value := Convert_stringToLreal(txt := ' 2.5 ', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LREAL(2.5, value);
+
+	// Fact: Numbers outside the correctly rounded range have a relative error of about 1e-15 or less.
+		// Act/Assert
+	value := Convert_stringToLreal(txt := '1.7976931348623157e308', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR_REL(1.7976931348623157e308, value, 1.0e-15);
+	value := Convert_stringToLreal(txt := '2.2250738585072014e-308', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR_REL(2.2250738585072014e-308, value, 1.0e-15);
+	value := Convert_stringToLreal(txt := '12345678901234567890', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR_REL(1.2345678901234567e19, value, 1.0e-15);
+	value := Convert_stringToLreal(txt := '6.02214076e23', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR_REL(6.02214076e23, value, 1.0e-15);
+	value := Convert_stringToLreal(txt := '-1.602176634e-19', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR_REL(-1.602176634e-19, value, 1.0e-15);
+
+	// Fact: A magnitude below the range of LREAL is read as 0.
+		// Act/Assert
+	value := Convert_stringToLreal(txt := '1e-400', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LREAL(0.0, value);
+
+	// Fact: A magnitude above the largest LREAL is an error.
+		// Act/Assert
+	value := Convert_stringToLreal(txt := '1e309', eno => ok);
+	EXPECT_FALSE(ok);
+	value := Convert_stringToLreal(txt := '1.8e308', eno => ok);
+	EXPECT_FALSE(ok);
+	value := Convert_stringToLreal(txt := '1e99999999', eno => ok);
+	EXPECT_FALSE(ok);
+
+	// Fact: Underscores between digits of a part are accepted.
+		// Act/Assert
+	value := Convert_stringToLreal(txt := '1_000.000_5', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LREAL(1000.0005, value);
+
+	// Fact: An underscore next to the point, the exponent mark or the sign is an error.
+		// Act/Assert
+	value := Convert_stringToLreal(txt := '1_.5', eno => ok);
+	EXPECT_FALSE(ok);
+	value := Convert_stringToLreal(txt := '1._5', eno => ok);
+	EXPECT_FALSE(ok);
+	value := Convert_stringToLreal(txt := '1_e3', eno => ok);
+	EXPECT_FALSE(ok);
+	value := Convert_stringToLreal(txt := '1e_3', eno => ok);
+	EXPECT_FALSE(ok);
+	value := Convert_stringToLreal(txt := '1e-_3', eno => ok);
+	EXPECT_FALSE(ok);
+	value := Convert_stringToLreal(txt := '-_1.0', eno => ok);
+	EXPECT_FALSE(ok);
+
+	// Fact: Texts without digits, with other characters, nan and inf are errors.
+		// Act/Assert
+	value := Convert_stringToLreal(txt := '', eno => ok);
+	EXPECT_FALSE(ok);
+	value := Convert_stringToLreal(txt := '.', eno => ok);
+	EXPECT_FALSE(ok);
+	value := Convert_stringToLreal(txt := '1e', eno => ok);
+	EXPECT_FALSE(ok);
+	value := Convert_stringToLreal(txt := 'e3', eno => ok);
+	EXPECT_FALSE(ok);
+	value := Convert_stringToLreal(txt := '1.2.3', eno => ok);
+	EXPECT_FALSE(ok);
+	value := Convert_stringToLreal(txt := 'nan', eno => ok);
+	EXPECT_FALSE(ok);
+	value := Convert_stringToLreal(txt := 'inf', eno => ok);
+	EXPECT_FALSE(ok);
+	value := Convert_stringToLreal(txt := '1,5', eno => ok);
+	EXPECT_FALSE(ok);
+END_TEST_S
+
+TEST_S(test_convert_stringToBool)
+	var
+		value: bool;
+		ok: bool;
+	end
+	// Fact: true and 1 are TRUE, in any case and with spaces around them.
+		// Act/Assert
+	value := Convert_stringToBool(txt := 'true', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_TRUE(value);
+	value := Convert_stringToBool(txt := ' TRUE ', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_TRUE(value);
+	value := Convert_stringToBool(txt := '1', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_TRUE(value);
+
+	// Fact: false and 0 are FALSE, in any case.
+		// Act/Assert
+	value := Convert_stringToBool(txt := 'False', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_FALSE(value);
+	value := Convert_stringToBool(txt := '0', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_FALSE(value);
+
+	// Fact: Other texts are errors.
+		// Act/Assert
+	value := Convert_stringToBool(txt := '', eno => ok);
+	EXPECT_FALSE(ok);
+	value := Convert_stringToBool(txt := 'yes', eno => ok);
+	EXPECT_FALSE(ok);
+	value := Convert_stringToBool(txt := 'truee', eno => ok);
+	EXPECT_FALSE(ok);
+	value := Convert_stringToBool(txt := '2', eno => ok);
+	EXPECT_FALSE(ok);
+	value := Convert_stringToBool(txt := 't rue', eno => ok);
+	EXPECT_FALSE(ok);
+END_TEST_S
+
+TEST_S(test_convert_hexToDword)
+	var
+		value: dword;
+		ok: bool;
+	end
+	// Fact: Hexadecimal digits in either case are converted, with or without a prefix.
+		// Act/Assert
+	value := Convert_hexToDword(txt := '1A', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DWORD(dword#16#1A, value);
+	value := Convert_hexToDword(txt := '0xdeadBEEF', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DWORD(dword#16#DEADBEEF, value);
+	value := Convert_hexToDword(txt := '16#FF_FF', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DWORD(dword#16#FFFF, value);
+	value := Convert_hexToDword(txt := ' 0XFFFFFFFF ', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DWORD(dword#16#FFFFFFFF, value);
+
+	// Fact: Leading zeros are allowed while the value fits in 32 bits.
+		// Act/Assert
+	value := Convert_hexToDword(txt := '000000001', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DWORD(dword#1, value);
+	value := Convert_hexToDword(txt := '100000000', eno => ok);
+	EXPECT_FALSE(ok);
+
+	// Fact: Texts without digits, with other characters, or with a misplaced underscore are errors.
+		// Act/Assert
+	value := Convert_hexToDword(txt := '', eno => ok);
+	EXPECT_FALSE(ok);
+	value := Convert_hexToDword(txt := '0x', eno => ok);
+	EXPECT_FALSE(ok);
+	value := Convert_hexToDword(txt := '16#', eno => ok);
+	EXPECT_FALSE(ok);
+	value := Convert_hexToDword(txt := 'G1', eno => ok);
+	EXPECT_FALSE(ok);
+	value := Convert_hexToDword(txt := '12 34', eno => ok);
+	EXPECT_FALSE(ok);
+	value := Convert_hexToDword(txt := '16#_FF', eno => ok);
+	EXPECT_FALSE(ok);
+	value := Convert_hexToDword(txt := 'FF_', eno => ok);
+	EXPECT_FALSE(ok);
+	value := Convert_hexToDword(txt := 'F__F', eno => ok);
+	EXPECT_FALSE(ok);
+	value := Convert_hexToDword(txt := '-1', eno => ok);
+	EXPECT_FALSE(ok);
+END_TEST_S
+
+TEST_S(test_convert_hexToLword)
+	var
+		value: lword;
+		ok: bool;
+	end
+	// Fact: Up to 64 bits are converted.
+		// Act/Assert
+	value := Convert_hexToLword(txt := 'FFFFFFFFFFFFFFFF', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LWORD(lword#16#FFFFFFFFFFFFFFFF, value);
+	value := Convert_hexToLword(txt := '16#0123_4567_89ab_cdef', eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LWORD(lword#16#0123456789ABCDEF, value);
+
+	// Fact: A value that does not fit in 64 bits, and a misplaced underscore, are errors.
+		// Act/Assert
+	value := Convert_hexToLword(txt := '10000000000000000', eno => ok);
+	EXPECT_FALSE(ok);
+	value := Convert_hexToLword(txt := '_1', eno => ok);
+	EXPECT_FALSE(ok);
+END_TEST_S

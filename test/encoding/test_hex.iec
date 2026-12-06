@@ -72,4 +72,28 @@ TEST_S(test_hexdecode)
 	EXPECT_FALSE(o);
 	hexdecode(txt:='001122334455667788', dat:=d, eno=>o);
 	EXPECT_FALSE(o);
+
+	// Fact: An offset near the largest DINT is an error (i0 + offset + count - 1 overflowed and passed the check).
+		// Act / Assert
+	hexdecode(txt:='0102', offset:=2147483647, dat:=d, eno=>o);
+	EXPECT_FALSE(o);
+	hexdecode(txt:='0102', offset:=2147483600, dat:=d, eno=>o);
+	EXPECT_FALSE(o);
+
+	// Fact: The last bytes of dat can be written, and one more byte is an error.
+		// Act / Assert
+	n := hexdecode(txt:='C0FFEE', offset:=5, dat:=d, eno=>o);
+	EXPECT_TRUE(o);
+	EXPECT_EQ_INT32(3, n);
+	EXPECT_EQ_BYTE(byte#16#EE, d[7]);
+	hexdecode(txt:='C0FFEE', offset:=6, dat:=d, eno=>o);
+	EXPECT_FALSE(o);
+
+	// Fact: An empty text writes nothing, also at the end of dat; past the end is an error.
+		// Act / Assert
+	n := hexdecode(txt:='', offset:=8, dat:=d, eno=>o);
+	EXPECT_TRUE(o);
+	EXPECT_EQ_INT32(0, n);
+	hexdecode(txt:='', offset:=9, dat:=d, eno=>o);
+	EXPECT_FALSE(o);
 END_TEST_S

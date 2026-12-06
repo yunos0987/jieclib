@@ -1,0 +1,56 @@
+(*
+ * $ cd <JiecLib Project Root>
+ * $ jiecc ./test/bytes/test_bytes.iec -I. -I./src -I./vendor/jiecunit -D_TEST_ -o ./test/bytes/test_bytes.xml -t omron
+ *)
+{#include <jiecunit.iec>}
+{#ifdef _TEST_}
+DEFINE_CONFIGURATION(
+	_JIEC_TESTNAMES_LIST_(
+		test_Bytes_swapWord,
+		test_Bytes_swapDword,
+		test_Bytes_swapLword,
+		test_Bytes_getWord,
+		test_Bytes_getDword,
+		test_Bytes_getLword,
+		test_Bytes_getInt,
+		test_Bytes_getUint,
+		test_Bytes_getDint,
+		test_Bytes_getUdint,
+		test_Bytes_getLint,
+		test_Bytes_getUlint,
+		test_Bytes_getReal,
+		test_Bytes_getLreal,
+		test_Bytes_putWord,
+		test_Bytes_putDword,
+		test_Bytes_putLword,
+		test_Bytes_putInt,
+		test_Bytes_putUint,
+		test_Bytes_putDint,
+		test_Bytes_putUdint,
+		test_Bytes_putLint,
+		test_Bytes_putUlint,
+		test_Bytes_putReal,
+		test_Bytes_putLreal,
+		test_Bytes_getRegDint,
+		test_Bytes_getRegUdint,
+		test_Bytes_getRegReal,
+		test_Bytes_getRegLint,
+		test_Bytes_getRegLreal,
+		test_Bytes_putRegDint,
+		test_Bytes_putRegUdint,
+		test_Bytes_putRegReal,
+		test_Bytes_putRegLint,
+		test_Bytes_putRegLreal,
+		test_private_bytes_real_to_dword,
+		test_private_bytes_dword_to_real,
+		test_private_bytes_lreal_to_lword,
+		test_private_bytes_lword_to_lreal
+	)
+)
+{#undef _TEST_}
+{#endif}
+
+{#include "test_swap.iec"}
+{#include "test_pack.iec"}
+{#include "test_register.iec"}
+{#include "test_ieee754.iec"}

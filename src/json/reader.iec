@@ -1,0 +1,646 @@
+(*
+ * $ cd <JiecLib Project Root>
+ * $ jiecc ./src/json/reader.iec -I./src -o ./src/json/reader.xml -t omron
+ *)
+{#ifndef __JSON_READER_IEC__}
+{#define __JSON_READER_IEC__}
+
+{#include <sys.iec>}
+{#include <string_lib/string_lib.iec>}
+{#include <convert/convert.iec>}
+{#include "json_private.iec"}
+
+{#define STRING string[STRING_MAX_SIZE]}
+
+(*{doc Internal helper of the JSON reader: read the next segment of a path.
+A path is a sequence of segments: a key (name), a key after a point (.name), or an index ([2]). The first segment
+has no point. A key ends at a point or an opening bracket, so keys with a point or a bracket cannot be used.
+@input path The path.
+@inout ppos The position in path; moved past the segment.
+@output is_index TRUE for an index, FALSE for a key.
+@output key The key.
+@output index The index (0 or more).
+@return TRUE if a segment was read, FALSE at the end of the path.
+@error If the path is malformed (an empty key, a point before an index, a bracket without digits or without the
+	closing bracket, or an index larger than 99999999).}*)
+function private_json_next_segment: bool
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The path.}*)
+		path: STRING;
+	end
+	var_in_out
+		(*{doc The position in path; moved past the segment.}*)
+		ppos: dint;
+	end
+	var_output
+		(*{doc TRUE for an index, FALSE for a key.}*)
+		is_index: bool;
+		(*{doc The key.}*)
+		key: STRING;
+		(*{doc The index (0 or more).}*)
+		index: dint;
+	end
+	var_temp
+		length, i, code, digit, count, start: dint;
+	end
+	private_json_next_segment := false;
+	is_index := false;
+	key := '';
+	index := 0;
+	length := private_json_length(path);
+	if ppos >= length then
+		return;
+	end_if;
+	code := private_convert_char_code(path, ppos);
+	if code = JSON_CODE_LBRACKET then
+		i := ppos + 1;
+		count := 0;
+		digit := private_convert_digit(private_convert_char_code(path, i));
+		while digit >= 0 do
+			if index > 9999999 then
+				eno := false;
+				return;
+			end_if;
+			index := index * 10 + digit;
+			count := count + 1;
+			i := i + 1;
+			digit := private_convert_digit(private_convert_char_code(path, i));
+		end_while;
+		if (count = 0) or (private_convert_char_code(path, i) <> JSON_CODE_RBRACKET) then
+			eno := false;
+			return;
+		end_if;
+		ppos := i + 1;
+		is_index := true;
+		private_json_next_segment := true;
+		return;
+	end_if;
+	if code = JSON_CODE_DOT then
+		if ppos = 0 then
+			eno := false;
+			return;
+		end_if;
+		start := ppos + 1;
+	elsif ppos = 0 then
+		start := 0;
+	else
+		// A key right after an index without a point.
+		eno := false;
+		return;
+	end_if;
+	i := start;
+	code := private_convert_char_code(path, i);
+	while (i < length) and (code <> JSON_CODE_DOT) and (code <> JSON_CODE_LBRACKET) and (code <> JSON_CODE_RBRACKET) do
+		i := i + 1;
+		code := private_convert_char_code(path, i);
+	end_while;
+	if (i = start) or (code = JSON_CODE_RBRACKET) then
+		eno := false;
+		return;
+	end_if;
+	key := mid(path, dint_to_uint(i - start), dint_to_uint(start + 1));
+	ppos := i;
+	private_json_next_segment := true;
+end
+
+(*{doc Internal helper of the JSON reader: find the value at a path.
+Only the parts of the text on the way to the value are read (and checked).
+@input txt The JSON text.
+@input path The path ('' for the whole text).
+@output start The position of the value, when it is found.
+@return TRUE if the value is found, FALSE if it does not exist (a missing key, an index out of range, or a
+	container of the other kind).
+@error If the path is malformed, or the text read on the way is not valid JSON.}*)
+function private_json_locate: bool
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The JSON text.}*)
+		txt: STRING;
+		(*{doc The path.}*)
+		path: STRING;
+	end
+	var_output
+		(*{doc The position of the value, when it is found.}*)
+		start: dint;
+	end
+	var_temp
+		pos, ppos, i, code, count, finish: dint;
+		has_segment, is_index, ok, matched, name_ok: bool;
+		key: STRING;
+		name: STRING;
+		index: dint;
+	end
+	private_json_locate := false;
+	start := 0;
+	pos := private_json_skip_ws(txt, 0);
+	ppos := 0;
+	while true do
+		has_segment := private_json_next_segment(path := path, ppos := ppos, is_index => is_index, key => key, index => index, eno => ok);
+		if not ok then
+			eno := false;
+			return;
+		end_if;
+		if not has_segment then
+			exit;
+		end_if;
+		code := private_convert_char_code(txt, pos);
+		matched := false;
+		if is_index then
+			if code <> JSON_CODE_LBRACKET then
+				return;
+			end_if;
+			i := private_json_skip_ws(txt, pos + 1);
+			if private_convert_char_code(txt, i) = JSON_CODE_RBRACKET then
+				return;
+			end_if;
+			count := 0;
+			while not matched do
+				if count = index then
+					matched := true;
+				else
+					finish := private_json_skip_value(txt := txt, pos := i, eno => ok);
+					if not ok then
+						eno := false;
+						return;
+					end_if;
+					i := private_json_skip_ws(txt, finish);
+					code := private_convert_char_code(txt, i);
+					if code = JSON_CODE_COMMA then
+						i := private_json_skip_ws(txt, i + 1);
+						count := count + 1;
+					elsif code = JSON_CODE_RBRACKET then
+						return;
+					else
+						eno := false;
+						return;
+					end_if;
+				end_if;
+			end_while;
+		else
+			if code <> JSON_CODE_LBRACE then
+				return;
+			end_if;
+			i := private_json_skip_ws(txt, pos + 1);
+			if private_convert_char_code(txt, i) = JSON_CODE_RBRACE then
+				return;
+			end_if;
+			while not matched do
+				finish := private_json_skip_string(txt := txt, pos := i, eno => ok);
+				if not ok then
+					eno := false;
+					return;
+				end_if;
+				// A valid key that cannot be decoded (such as \u00e9) cannot equal the key of the path.
+				name := private_json_decode_string(txt := txt, pos := i, eno => name_ok);
+				i := private_json_skip_ws(txt, finish);
+				if private_convert_char_code(txt, i) <> JSON_CODE_COLON then
+					eno := false;
+					return;
+				end_if;
+				i := private_json_skip_ws(txt, i + 1);
+				if name_ok and (name = key) then
+					matched := true;
+				else
+					finish := private_json_skip_value(txt := txt, pos := i, eno => ok);
+					if not ok then
+						eno := false;
+						return;
+					end_if;
+					i := private_json_skip_ws(txt, finish);
+					code := private_convert_char_code(txt, i);
+					if code = JSON_CODE_COMMA then
+						i := private_json_skip_ws(txt, i + 1);
+					elsif code = JSON_CODE_RBRACE then
+						return;
+					else
+						eno := false;
+						return;
+					end_if;
+				end_if;
+			end_while;
+		end_if;
+		pos := i;
+		if pos >= private_json_length(txt) then
+			// The text ends where the value of the segment should be (as in '{"a":' or '[1,'):
+			// it is not valid JSON, and the value is not just missing.
+			eno := false;
+			return;
+		end_if;
+	end_while;
+	if pos >= private_json_length(txt) then
+		// The text is empty (or only white space), and the path is '' (a segment ends above).
+		return;
+	end_if;
+	start := pos;
+	private_json_locate := true;
+end
+
+(*{doc Internal helper of the JSON reader: find the number at a path and check it.
+@input txt The JSON text.
+@input path The path.
+@input integer_only TRUE if the number must not have a fraction or an exponent.
+@output finish The position just after the number.
+@return The position of the number.
+@error If the path is malformed, the value does not exist, it is not a number (or not an integer when integer_only is
+	TRUE), or the text read on the way is not valid JSON.}*)
+function private_json_locate_number: dint
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The JSON text.}*)
+		txt: STRING;
+		(*{doc The path.}*)
+		path: STRING;
+		(*{doc TRUE if the number must not have a fraction or an exponent.}*)
+		integer_only: bool;
+	end
+	var_output
+		(*{doc The position just after the number.}*)
+		finish: dint;
+	end
+	var_temp
+		start, i, code: dint;
+		found, ok: bool;
+	end
+	found := private_json_locate(txt := txt, path := path, start => start, eno => ok);
+	if not (ok and found) then
+		eno := false;
+		return;
+	end_if;
+	finish := private_json_skip_number(txt := txt, pos := start, eno => ok);
+	if not ok then
+		eno := false;
+		return;
+	end_if;
+	if integer_only then
+		for i := start to finish - 1 by 1 do
+			code := private_convert_char_code(txt, i);
+			if (code = JSON_CODE_DOT) or (code = JSON_CODE_LOWER_E) or (code = JSON_CODE_UPPER_E) then
+				eno := false;
+				return;
+			end_if;
+		end_for;
+	end_if;
+	private_json_locate_number := start;
+end
+
+(*{doc Find whether a value exists at a path of a JSON text.
+The path is a sequence of keys and indexes: '' for the whole text, name, a.b, items[2], items[2].id, [0].
+Keys that contain a point or a bracket cannot be used. When an object has the same key more than once, the first
+one is used. Only the parts of the text on the way to the value are read; use Json_validate to check the whole text.
+@input txt The JSON text.
+@input path The path.
+@return TRUE if the value exists; FALSE for a missing key, an index out of range, or a container of the other kind.
+@error If the path is malformed, or the text read on the way (including the value) is not valid JSON.}*)
+function Json_exists: bool
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The JSON text.}*)
+		txt: STRING;
+		(*{doc The path.}*)
+		path: STRING;
+	end
+	var_temp
+		start: dint;
+		found, ok: bool;
+	end
+	found := private_json_locate(txt := txt, path := path, start => start, eno => ok);
+	if not ok then
+		eno := false;
+		return;
+	end_if;
+	if found then
+		start := private_json_skip_value(txt := txt, pos := start, eno => ok);
+		if not ok then
+			eno := false;
+			return;
+		end_if;
+	end_if;
+	Json_exists := found;
+end
+
+(*{doc Get the string value at a path of a JSON text.
+The escape sequences are decoded; \uXXXX is supported for U+0001 to U+007F only. Non-ASCII characters (UTF-8)
+are returned as they are. See Json_exists for the paths.
+@input txt The JSON text.
+@input path The path.
+@return The string.
+@error If the path is malformed, the value does not exist, it is not a string, it has \uXXXX outside U+0001 to
+	U+007F, or the text read on the way is not valid JSON.}*)
+function Json_getString: STRING
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The JSON text.}*)
+		txt: STRING;
+		(*{doc The path.}*)
+		path: STRING;
+	end
+	var_temp
+		start: dint;
+		found, ok: bool;
+		value: STRING;
+	end
+	found := private_json_locate(txt := txt, path := path, start => start, eno => ok);
+	if not (ok and found) then
+		eno := false;
+		return;
+	end_if;
+	if private_convert_char_code(txt, start) <> JSON_CODE_QUOTE then
+		eno := false;
+		return;
+	end_if;
+	value := private_json_decode_string(txt := txt, pos := start, eno => ok);
+	if not ok then
+		eno := false;
+		return;
+	end_if;
+	Json_getString := value;
+end
+
+(*{doc Get the integer value (DINT) at a path of a JSON text.
+See Json_exists for the paths.
+@input txt The JSON text.
+@input path The path.
+@return The value.
+@error If the path is malformed, the value does not exist, it is not a number, it has a fraction or an exponent
+	(1.0 and 1e2 are errors), it is outside the range of DINT, or the text read on the way is not valid JSON.}*)
+function Json_getDint: dint
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The JSON text.}*)
+		txt: STRING;
+		(*{doc The path.}*)
+		path: STRING;
+	end
+	var_temp
+		start, finish: dint;
+		ok: bool;
+		value: dint;
+	end
+	start := private_json_locate_number(txt := txt, path := path, integer_only := true, finish => finish, eno => ok);
+	if not ok then
+		eno := false;
+		return;
+	end_if;
+	value := Convert_scanDint(txt := txt, pos := start, eno => ok);
+	if (not ok) or (start <> finish) then
+		eno := false;
+		return;
+	end_if;
+	Json_getDint := value;
+end
+
+(*{doc Get the integer value (LINT) at a path of a JSON text.
+See Json_exists for the paths.
+@input txt The JSON text.
+@input path The path.
+@return The value.
+@error If the path is malformed, the value does not exist, it is not a number, it has a fraction or an exponent,
+	it is outside the range of LINT, or the text read on the way is not valid JSON.}*)
+function Json_getLint: lint
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The JSON text.}*)
+		txt: STRING;
+		(*{doc The path.}*)
+		path: STRING;
+	end
+	var_temp
+		start, finish: dint;
+		ok: bool;
+		value: lint;
+	end
+	start := private_json_locate_number(txt := txt, path := path, integer_only := true, finish => finish, eno => ok);
+	if not ok then
+		eno := false;
+		return;
+	end_if;
+	value := Convert_scanLint(txt := txt, pos := start, eno => ok);
+	if (not ok) or (start <> finish) then
+		eno := false;
+		return;
+	end_if;
+	Json_getLint := value;
+end
+
+(*{doc Get the number value (LREAL) at a path of a JSON text.
+The number is read by Convert_scanLreal. See Json_exists for the paths.
+@input txt The JSON text.
+@input path The path.
+@return The value.
+@error If the path is malformed, the value does not exist, it is not a number, its magnitude is larger than the
+	largest LREAL, or the text read on the way is not valid JSON.}*)
+function Json_getLreal: lreal
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The JSON text.}*)
+		txt: STRING;
+		(*{doc The path.}*)
+		path: STRING;
+	end
+	var_temp
+		start, finish: dint;
+		ok: bool;
+		value: lreal;
+	end
+	start := private_json_locate_number(txt := txt, path := path, integer_only := false, finish => finish, eno => ok);
+	if not ok then
+		eno := false;
+		return;
+	end_if;
+	value := Convert_scanLreal(txt := txt, pos := start, eno => ok);
+	if (not ok) or (start <> finish) then
+		eno := false;
+		return;
+	end_if;
+	Json_getLreal := value;
+end
+
+(*{doc Get the boolean value (true or false) at a path of a JSON text.
+See Json_exists for the paths.
+@input txt The JSON text.
+@input path The path.
+@return The value.
+@error If the path is malformed, the value does not exist, it is not true or false, or the text read on the way
+	is not valid JSON.}*)
+function Json_getBool: bool
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The JSON text.}*)
+		txt: STRING;
+		(*{doc The path.}*)
+		path: STRING;
+	end
+	var_temp
+		start: dint;
+		found, ok: bool;
+	end
+	found := private_json_locate(txt := txt, path := path, start => start, eno => ok);
+	if not (ok and found) then
+		eno := false;
+		return;
+	end_if;
+	if private_json_is_literal(txt, start, 'true') then
+		Json_getBool := true;
+	elsif private_json_is_literal(txt, start, 'false') then
+		Json_getBool := false;
+	else
+		eno := false;
+	end_if;
+end
+
+(*{doc Find whether the value at a path of a JSON text is null.
+See Json_exists for the paths.
+@input txt The JSON text.
+@input path The path.
+@return TRUE if the value is null, FALSE for any other value.
+@error If the path is malformed, the value does not exist, or the text read on the way (including the value) is not
+	valid JSON.}*)
+function Json_isNull: bool
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The JSON text.}*)
+		txt: STRING;
+		(*{doc The path.}*)
+		path: STRING;
+	end
+	var_temp
+		start, finish: dint;
+		found, ok: bool;
+	end
+	found := private_json_locate(txt := txt, path := path, start => start, eno => ok);
+	if not (ok and found) then
+		eno := false;
+		return;
+	end_if;
+	finish := private_json_skip_value(txt := txt, pos := start, eno => ok);
+	if not ok then
+		eno := false;
+		return;
+	end_if;
+	Json_isNull := private_json_is_literal(txt, start, 'null');
+end
+
+(*{doc Count the elements of the array, or the members of the object, at a path of a JSON text.
+The whole array or object is checked. See Json_exists for the paths.
+@input txt The JSON text.
+@input path The path.
+@return The number of elements or members.
+@error If the path is malformed, the value does not exist, it is neither an array nor an object, or the text read
+	is not valid JSON.}*)
+function Json_count: dint
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The JSON text.}*)
+		txt: STRING;
+		(*{doc The path.}*)
+		path: STRING;
+	end
+	var_temp
+		start, i, code, count, finish: dint;
+		closing: dint;
+		is_array, found, ok: bool;
+	end
+	found := private_json_locate(txt := txt, path := path, start => start, eno => ok);
+	if not (ok and found) then
+		eno := false;
+		return;
+	end_if;
+	// Check the whole container first, so that the loop below can trust it.
+	finish := private_json_skip_value(txt := txt, pos := start, eno => ok);
+	if not ok then
+		eno := false;
+		return;
+	end_if;
+	code := private_convert_char_code(txt, start);
+	if code = JSON_CODE_LBRACKET then
+		is_array := true;
+		closing := JSON_CODE_RBRACKET;
+	elsif code = JSON_CODE_LBRACE then
+		is_array := false;
+		closing := JSON_CODE_RBRACE;
+	else
+		eno := false;
+		return;
+	end_if;
+	count := 0;
+	i := private_json_skip_ws(txt, start + 1);
+	if private_convert_char_code(txt, i) <> closing then
+		while i < finish do
+			if not is_array then
+				// Skip the key and the colon.
+				i := private_json_skip_string(txt := txt, pos := i, eno => ok);
+				i := private_json_skip_ws(txt, i);
+				i := private_json_skip_ws(txt, i + 1);
+			end_if;
+			i := private_json_skip_value(txt := txt, pos := i, eno => ok);
+			count := count + 1;
+			// Skip the comma, or the closing bracket (the last one ends the loop).
+			i := private_json_skip_ws(txt, i);
+			i := private_json_skip_ws(txt, i + 1);
+		end_while;
+	end_if;
+	Json_count := count;
+end
+
+(*{doc Get the JSON text of the value at a path of a JSON text.
+The text is returned as it is (an object with its braces, a string with its quotation marks), and can be passed to the other
+functions to read the nested values. See Json_exists for the paths.
+@input txt The JSON text.
+@input path The path.
+@return The JSON text of the value.
+@error If the path is malformed, the value does not exist, or the value or the text read on the way is not valid
+	JSON.}*)
+function Json_getRaw: STRING
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The JSON text.}*)
+		txt: STRING;
+		(*{doc The path.}*)
+		path: STRING;
+	end
+	var_temp
+		start, finish: dint;
+		found, ok: bool;
+	end
+	found := private_json_locate(txt := txt, path := path, start => start, eno => ok);
+	if not (ok and found) then
+		eno := false;
+		return;
+	end_if;
+	finish := private_json_skip_value(txt := txt, pos := start, eno => ok);
+	if not ok then
+		eno := false;
+		return;
+	end_if;
+	Json_getRaw := mid(txt, dint_to_uint(finish - start), dint_to_uint(start + 1));
+end
+
+(*{doc Check whether a text is valid JSON (RFC 8259).
+The text must be one value (an object, an array, a string, a number, true, false or null) with optional white space
+around it. Objects and arrays may be nested up to JSON_MAX_DEPTH (16 by default).
+@input txt The text.
+@return TRUE if the text is valid JSON.}*)
+function Json_validate: bool
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The text.}*)
+		txt: STRING;
+	end
+	var_temp
+		i, finish: dint;
+		ok: bool;
+	end
+	Json_validate := false;
+	i := private_json_skip_ws(txt, 0);
+	if i >= private_json_length(txt) then
+		return;
+	end_if;
+	finish := private_json_skip_value(txt := txt, pos := i, eno => ok);
+	if not ok then
+		return;
+	end_if;
+	Json_validate := private_json_skip_ws(txt, finish) = private_json_length(txt);
+end
+
+{#endif}

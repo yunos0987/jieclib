@@ -1,0 +1,252 @@
+(*
+ * $ cd <JiecLib Project Root>
+ * $ jiecc ./src/convert/format.iec -I./src -o ./src/convert/format.xml -t omron
+ *)
+{#ifndef __CONVERT_FORMAT_IEC__}
+{#define __CONVERT_FORMAT_IEC__}
+
+{#include <sys.iec>}
+{#include <sys_conv.iec>}
+{#include <string_lib/string_lib.iec>}
+{#include "convert_private.iec"}
+
+{#define STRING string[STRING_MAX_SIZE]}
+
+(*{doc Internal helper of the convert library: round a non-negative value to the nearest integer.
+A value exactly halfway between two integers is rounded up (away from zero).
+@input value The value; must be 0 or more and less than 2^62.
+@return The rounded value.}*)
+function private_convert_round_half_up: ulint
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The value; must be 0 or more and less than 2^62.}*)
+		value: lreal;
+	end
+	var_temp
+		whole: lint;
+	end
+	whole := trunc(value);
+	// value - whole is exact while value is below 2^52; above it, value is an integer.
+	if value - lint_to_lreal(whole) >= 0.5 then
+		whole := whole + lint#1;
+	end_if;
+	private_convert_round_half_up := lint_to_ulint(whole);
+end
+
+(*{doc Internal helper of the convert library: the rounding error of a product of two LREAL values.
+The exact product a * b equals product + the result, where product is the LREAL product a * b (Dekker).
+The arithmetic of LREAL must round to nearest without a wider intermediate precision.
+@input a The first factor; its magnitude must be less than about 1e300.
+@input b The second factor; its magnitude must be less than about 1e300.
+@input product The LREAL product a * b.
+@return The error of product.}*)
+function private_convert_product_error: lreal
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The first factor.}*)
+		a: lreal;
+		(*{doc The second factor.}*)
+		b: lreal;
+		(*{doc The LREAL product a * b.}*)
+		product: lreal;
+	end
+	var_temp
+		split, a_high, a_low, b_high, b_low: lreal;
+	end
+	// 2^27 + 1 splits a 53-bit significand into two halves of 26 bits.
+	split := 134217729.0 * a;
+	a_high := split - (split - a);
+	a_low := a - a_high;
+	split := 134217729.0 * b;
+	b_high := split - (split - b);
+	b_low := b - b_high;
+	private_convert_product_error := (((a_high * b_high - product) + a_high * b_low) + a_low * b_high) + a_low * b_low;
+end
+
+(*{doc Convert an LREAL to a text in fixed-point notation.
+The text has exactly decimals digits after the decimal point, and no point when decimals is 0, for example
+Convert_lrealToFixed(-2.5, 1) = -2.5 and Convert_lrealToFixed(2.5, 0) = 3. The exact binary value of x is rounded
+to the nearest such text; a value exactly halfway is rounded away from zero. Note that the value is the binary LREAL:
+1.005 is 1.00499999999999989... and becomes 1.00 with 2 decimals, and 1.115 becomes 1.11. A value that rounds to 0
+has no minus sign.
+@input x The value.
+@input decimals The number of digits after the decimal point (0..15).
+	Default value: 0
+@return The text.
+@error If x is NaN or infinite, decimals is outside 0..15, or |x| * 10^decimals is 2^53 (about 9.007e15) or more.}*)
+function Convert_lrealToFixed: string[40]
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The value.}*)
+		x: lreal;
+		(*{doc The number of digits after the decimal point (0..15).}*)
+		decimals: dint := 0;
+	end
+	var_temp
+		POW10: PRIVATE_CONVERT_POW10;
+		scaled, error, fraction: lreal;
+		whole: lint;
+		rounded: ulint;
+		unit: ulint;
+		i: dint;
+		text: string[40];
+		fraction_text: string[24];
+	end
+	if (x <> x) or (abs(x) > CONVERT_LREAL_MAX) then
+		eno := false;
+		return;
+	end_if;
+	if (decimals < 0) or (decimals > 15) then
+		eno := false;
+		return;
+	end_if;
+	scaled := abs(x) * POW10[decimals];
+	if scaled >= 9007199254740992.0 then
+		eno := false;
+		return;
+	end_if;
+	// scaled + error is the exact product. fraction is exact because scaled is below 2^53, so only a fraction of
+	// exactly 0.5 (or 0 when scaled is an integer of 2^52 or more) depends on the sign and size of error.
+	error := private_convert_product_error(abs(x), POW10[decimals], scaled);
+	whole := trunc(scaled);
+	fraction := scaled - lint_to_lreal(whole);
+	if (fraction > 0.5) or ((fraction = 0.5) and (error >= 0.0)) or ((fraction = 0.0) and (error >= 0.5)) then
+		whole := whole + lint#1;
+	end_if;
+	rounded := lint_to_ulint(whole);
+
+	unit := 1;
+	for i := 1 to decimals by 1 do
+		unit := unit * ulint#10;
+	end_for;
+	text := private_convert_ulint_text(rounded / unit);
+	if decimals > 0 then
+		fraction_text := private_convert_ulint_text(rounded mod unit);
+		while uint_to_dint(len(fraction_text)) < decimals do
+			fraction_text := concat('0', fraction_text);
+		end_while;
+		text := concat(text, '.', fraction_text);
+	end_if;
+	if (x < 0.0) and (rounded > ulint#0) then
+		text := concat('-', text);
+	end_if;
+	Convert_lrealToFixed := text;
+end
+
+(*{doc Convert an LREAL to a short text, like the %g conversion of C.
+The value is rounded to digits significant digits, and trailing zeros (and a trailing decimal point) are removed.
+When the decimal exponent of the rounded value is less than -4, or digits or more, the text is in exponential
+notation (1.5e-7, 1e+20); otherwise it is in fixed-point notation (0.001, 123.25). The exponent has no leading zeros.
+The text is also a valid number of JSON. With 15 digits, converting the text back to an LREAL
+(Convert_stringToLreal) gives a value within a relative error of about 1e-15 of x, except near the largest LREAL:
+1.7976931348623157e308 becomes 1.79769313486232e+308, which is larger than the largest LREAL.
+The value is scaled with LREAL arithmetic before it is rounded, so the last digit can differ from the exact
+binary value, and a scaled value exactly halfway is rounded up (0.25 with 1 digit becomes 0.3; C gives 0.2).
+More than 15 digits are not supported, because the scaling is not exact enough for them.
+@input x The value.
+@input digits The number of significant digits (1..15).
+	Default value: 15
+@return The text (0 for zero).
+@error If x is NaN or infinite, or digits is outside 1..15.}*)
+function Convert_lrealToGeneral: string[32]
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The value.}*)
+		x: lreal;
+		(*{doc The number of significant digits (1..15).}*)
+		digits: dint := 15;
+	end
+	var_temp
+		magnitude: lreal;
+		exponent10: dint;
+		log_value: lreal;
+		low, high: ulint;
+		rounded: ulint;
+		attempt, i: dint;
+		significand: string[24];
+		sig_len: dint;
+		text: string[32];
+	end
+	if (x <> x) or (abs(x) > CONVERT_LREAL_MAX) then
+		eno := false;
+		return;
+	end_if;
+	if (digits < 1) or (digits > 15) then
+		eno := false;
+		return;
+	end_if;
+	if x = 0.0 then
+		Convert_lrealToGeneral := '0';
+		return;
+	end_if;
+
+	magnitude := abs(x);
+	log_value := log(magnitude);
+	exponent10 := lint_to_dint(trunc(log_value));
+	if lint_to_lreal(trunc(log_value)) > log_value then
+		exponent10 := exponent10 - 1;
+	end_if;
+	low := 1;
+	for i := 2 to digits by 1 do
+		low := low * ulint#10;
+	end_for;
+	high := low * ulint#10;
+
+	// Scale to an integer of exactly digits digits; log() can be off by one
+	// near a power of ten, and rounding can carry into a new digit.
+	rounded := private_convert_round_half_up(private_convert_scale10(magnitude, digits - 1 - exponent10));
+	attempt := 0;
+	while ((rounded >= high) or (rounded < low)) and (attempt < 3) do
+		if rounded >= high then
+			exponent10 := exponent10 + 1;
+		else
+			exponent10 := exponent10 - 1;
+		end_if;
+		rounded := private_convert_round_half_up(private_convert_scale10(magnitude, digits - 1 - exponent10));
+		attempt := attempt + 1;
+	end_while;
+	if rounded >= high then
+		rounded := rounded / ulint#10;
+		exponent10 := exponent10 + 1;
+	end_if;
+
+	significand := private_convert_ulint_text(rounded);
+	sig_len := uint_to_dint(len(significand));
+	while (sig_len > 1) and (right(significand, 1) = '0') do
+		sig_len := sig_len - 1;
+		significand := left(significand, dint_to_uint(sig_len));
+	end_while;
+
+	if (exponent10 < -4) or (exponent10 >= digits) then
+		text := left(significand, 1);
+		if sig_len > 1 then
+			text := concat(text, '.', right(significand, dint_to_uint(sig_len - 1)));
+		end_if;
+		if exponent10 < 0 then
+			text := concat(text, 'e-', dint_to_string(-exponent10));
+		else
+			text := concat(text, 'e+', dint_to_string(exponent10));
+		end_if;
+	elsif exponent10 >= 0 then
+		if sig_len <= exponent10 + 1 then
+			text := significand;
+			for i := sig_len to exponent10 by 1 do
+				text := concat(text, '0');
+			end_for;
+		else
+			text := concat(left(significand, dint_to_uint(exponent10 + 1)), '.', right(significand, dint_to_uint(sig_len - exponent10 - 1)));
+		end_if;
+	else
+		text := '0.';
+		for i := 2 to -exponent10 by 1 do
+			text := concat(text, '0');
+		end_for;
+		text := concat(text, significand);
+	end_if;
+	if x < 0.0 then
+		text := concat('-', text);
+	end_if;
+	Convert_lrealToGeneral := text;
+end
+
+{#endif}

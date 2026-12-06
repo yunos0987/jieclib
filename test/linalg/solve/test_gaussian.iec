@@ -8,7 +8,8 @@
 {#ifdef _TEST_}
 DEFINE_CONFIGURATION(
 	_JIEC_TESTNAMES_LIST_(
-		test_matrix_solve_gaussian
+		test_matrix_solve_gaussian,
+		test_matrix_solve_gaussian_scale
 	)
 )
 {#endif}
@@ -98,6 +99,31 @@ TEST_S(test_matrix_solve_gaussian)
 	EXPECT_NEAR(1.42257336, x12[1], 1e-7);
 	EXPECT_NEAR(0.94401806, x12[2], 1e-7);
 	EXPECT_NEAR(0.96117381, x12[3], 1e-7);
+END_TEST_S
+
+TEST_S(test_matrix_solve_gaussian_scale)
+	var
+		small: array[0..1, 0..1] of lreal := [2.0e-16, 1.0e-16, 1.0e-16, 2.0e-16];
+		b_small: array[0..1] of lreal := [4.0e-16, 5.0e-16];
+		x_small: array[0..1] of lreal;
+		near: array[0..1, 0..1] of lreal := [1.0e10, 1.0e10, 1.0e10, 1.0000000000000002e10];
+		b_near: array[0..1] of lreal := [1.0, 2.0];
+		x_near: array[0..1] of lreal;
+		ok: bool;
+	end
+	// Fact: The pivots are compared with the size of the matrix, so a system of small elements is solved.
+		// Act: [[2, 1], [1, 2]] * x = [4, 5] has the solution (1, 2).
+	Matrix_solve_gaussian(a:=small, b:=b_small, x:=x_small, eno=>ok);
+		// Assert: an absolute threshold of 1e-15 took it as singular.
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(1.0, x_small[0], 1.0e-12);
+	EXPECT_NEAR(2.0, x_small[1], 1.0e-12);
+
+	// Fact: A matrix of large elements that is singular to working precision is an error.
+		// Act
+	Matrix_solve_gaussian(a:=near, b:=b_near, x:=x_near, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
 END_TEST_S
 
 {#undef EPS}

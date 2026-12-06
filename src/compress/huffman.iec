@@ -98,8 +98,9 @@ function huffman_encode: dint
 		return;
 	end_if;
 
-	// Validate output (header needs 260 bytes minimum)
-	if (dst_offset < 0) or (i0_out + dst_offset + 259 > i1_out) then
+	// Validate output (header needs 260 bytes minimum).
+	// Written without i0_out + dst_offset so that a large dst_offset cannot overflow.
+	if (dst_offset < 0) or (dst_offset > i1_out - i0_out - 259) then
 		eno := false;
 		return;
 	end_if;
@@ -342,15 +343,12 @@ function huffman_decode: dint
 		eno := false;
 		return;
 	end_if;
-	if (offset < 0) or (i0_in + offset + 259 > i1_in) then
+	// Written without i0_in + offset so that a large offset or length cannot overflow.
+	if (offset < 0) or (offset > i1_in - i0_in + 1 - length) then
 		eno := false;
 		return;
 	end_if;
-	if (i0_in + offset + length - 1 > i1_in) then
-		eno := false;
-		return;
-	end_if;
-	if (dst_offset < 0) or (i0_out + dst_offset > i1_out) then
+	if (dst_offset < 0) or (dst_offset > i1_out - i0_out) then
 		eno := false;
 		return;
 	end_if;
