@@ -394,8 +394,10 @@ end
 
 (*{doc Copy container state.
 Rebuild destination by ordered upsert from source.
+self and dest must be different variables: dest is cleared first, so copying
+a map onto itself empties it.
 @inout self Source LinkedHashMap.
-@inout dest Destination LinkedHashMap.
+@inout dest Destination LinkedHashMap (not the same variable as self).
 @return true on success.
 @error ENO is set to false on internal error. }*)
 function LinkedHashMap_copy: bool

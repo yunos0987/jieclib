@@ -37,7 +37,12 @@ DEFINE_CONFIGURATION(
 		test_String_repeat,
 		test_String_padStart,
 		test_String_padEnd,
-		test_String_lastIndexOf
+		test_String_lastIndexOf,
+		test_String_lastIndexOf_negative_position,
+		test_String_substitute_remove_at_ends,
+		test_String_repeat_too_long,
+		test_String_padStart_too_long,
+		test_String_padEnd_too_long
 	)
 )
 
@@ -1328,4 +1333,119 @@ TEST_S(test_String_padEnd)
 	EXPECT_EQ_STRING('hello', String_padEnd(self:='hello', targetLength:=3));
 	//
 	EXPECT_EQ_STRING('hello', String_padEnd(self:='hello', targetLength:=10, padString:=''));
+END_TEST_S
+
+TEST_S(test_String_lastIndexOf_negative_position)
+	// Fact: A negative position searches from index 0, as String.prototype.lastIndexOf of JavaScript does.
+		// Arrange/Act/Assert
+	EXPECT_EQ_INT32(0, String_lastIndexOf(self:='hello', searchString:='h', position:=-1));
+	EXPECT_EQ_INT32(0, String_lastIndexOf(self:='hello', searchString:='he', position:=-100));
+	EXPECT_EQ_INT32(0, String_lastIndexOf(self:='hello', searchString:='h', position:=-2147483647));
+
+	// Fact: With a negative position, a search string that is not at index 0 is not found.
+		// Arrange/Act/Assert
+	EXPECT_EQ_INT32(-1, String_lastIndexOf(self:='hello', searchString:='e', position:=-1));
+	EXPECT_EQ_INT32(-1, String_lastIndexOf(self:='', searchString:='a', position:=-1));
+	EXPECT_EQ_INT32(-1, String_lastIndexOf(self:='he', searchString:='hello', position:=-1));
+
+	// Fact: Position 0 (the boundary) finds the search string only at index 0.
+		// Arrange/Act/Assert
+	EXPECT_EQ_INT32(0, String_lastIndexOf(self:='hello', searchString:='h', position:=0));
+	EXPECT_EQ_INT32(-1, String_lastIndexOf(self:='hello', searchString:='l', position:=0));
+END_TEST_S
+
+TEST_S(test_String_substitute_remove_at_ends)
+	// Fact: String_substitute replaces a match at the start, at the end and over the whole string.
+		// Arrange/Act/Assert
+	EXPECT_EQ_STRING('*cd', String_substitute(self:='abcd', old:='ab', new:='*'));
+	EXPECT_EQ_STRING('ab*', String_substitute(self:='abcd', old:='cd', new:='*'));
+	EXPECT_EQ_STRING('*', String_substitute(self:='abcd', old:='abcd', new:='*'));
+	EXPECT_EQ_STRING('xx', String_substitute(self:='aa', old:='a', new:='x'));
+
+	// Fact: String_remove removes a match at the start, at the end and over the whole string.
+		// Arrange/Act/Assert
+	EXPECT_EQ_STRING('cd', String_remove(self:='abcd', del:='ab'));
+	EXPECT_EQ_STRING('ab', String_remove(self:='abcd', del:='cd'));
+	EXPECT_EQ_STRING('', String_remove(self:='abab', del:='ab'));
+END_TEST_S
+
+TEST_S(test_String_repeat_too_long)
+	var
+		r: STRING;
+	end_var
+	// Fact: A result that fits is not cut (boundary: exactly STRING_MAX_SIZE - 1 characters).
+		// Arrange/Act
+	r := String_repeat(self:='a', count:=STRING_MAX_SIZE - 1);
+		// Assert
+	EXPECT_EQ_INT32(STRING_MAX_SIZE - 1, String_length(r));
+
+	// Fact: A longer result is cut off at STRING_MAX_SIZE - 1 characters, the last copy in the middle if needed.
+		// Arrange/Act
+	r := String_repeat(self:='abc', count:=1000);
+		// Assert
+	EXPECT_EQ_INT32(STRING_MAX_SIZE - 1, String_length(r));
+	EXPECT_EQ_STRING('abcabc', String_substring(r, 0, 6));
+	EXPECT_EQ_STRING(String_charAt('abc', (STRING_MAX_SIZE - 2) mod 3), String_charAt(r, STRING_MAX_SIZE - 2));
+
+	// Fact: The largest count ends quickly with the cut result.
+		// Arrange/Act
+	r := String_repeat(self:='ab', count:=2147483647);
+		// Assert
+	EXPECT_EQ_INT32(STRING_MAX_SIZE - 1, String_length(r));
+
+	// Fact: An empty self gives an empty string, even with the largest count.
+		// Arrange/Act/Assert
+	EXPECT_EQ_STRING('', String_repeat(self:='', count:=2147483647));
+END_TEST_S
+
+TEST_S(test_String_padStart_too_long)
+	var
+		r: STRING;
+	end_var
+	// Fact: A targetLength larger than STRING_MAX_SIZE - 1 pads to STRING_MAX_SIZE - 1 characters.
+		// Arrange/Act
+	r := String_padStart(self:='x', targetLength:=3000);
+		// Assert
+	EXPECT_EQ_INT32(STRING_MAX_SIZE - 1, String_length(r));
+	EXPECT_EQ_STRING('  ', String_substring(r, 0, 2));
+	EXPECT_EQ_STRING('x', String_charAt(r, STRING_MAX_SIZE - 2));
+
+	// Fact: targetLength = STRING_MAX_SIZE - 1 (the boundary) gives the same length.
+		// Arrange/Act
+	r := String_padStart(self:='x', targetLength:=STRING_MAX_SIZE - 1, padString:='0');
+		// Assert
+	EXPECT_EQ_INT32(STRING_MAX_SIZE - 1, String_length(r));
+
+	// Fact: The largest targetLength does not overflow the repeat count.
+		// Arrange/Act
+	r := String_padStart(self:='', targetLength:=2147483647, padString:='ab');
+		// Assert
+	EXPECT_EQ_INT32(STRING_MAX_SIZE - 1, String_length(r));
+	EXPECT_EQ_STRING('abab', String_substring(r, 0, 4));
+END_TEST_S
+
+TEST_S(test_String_padEnd_too_long)
+	var
+		r: STRING;
+	end_var
+	// Fact: A targetLength larger than STRING_MAX_SIZE - 1 pads to STRING_MAX_SIZE - 1 characters.
+		// Arrange/Act
+	r := String_padEnd(self:='x', targetLength:=3000);
+		// Assert
+	EXPECT_EQ_INT32(STRING_MAX_SIZE - 1, String_length(r));
+	EXPECT_EQ_STRING('x ', String_substring(r, 0, 2));
+	EXPECT_EQ_STRING(' ', String_charAt(r, STRING_MAX_SIZE - 2));
+
+	// Fact: targetLength = STRING_MAX_SIZE - 1 (the boundary) gives the same length.
+		// Arrange/Act
+	r := String_padEnd(self:='x', targetLength:=STRING_MAX_SIZE - 1, padString:='0');
+		// Assert
+	EXPECT_EQ_INT32(STRING_MAX_SIZE - 1, String_length(r));
+
+	// Fact: The largest targetLength does not overflow the repeat count.
+		// Arrange/Act
+	r := String_padEnd(self:='', targetLength:=2147483647, padString:='ab');
+		// Assert
+	EXPECT_EQ_INT32(STRING_MAX_SIZE - 1, String_length(r));
+	EXPECT_EQ_STRING('abab', String_substring(r, 0, 4));
 END_TEST_S

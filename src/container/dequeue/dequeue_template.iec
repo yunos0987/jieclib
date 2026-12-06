@@ -180,7 +180,7 @@ Insert one element at the logical tail position.
 @inout self Target Dequeue.
 @input item Element to append.
 @return true on success, false when full or invalid capacity.
-@error ENO is set to false on error. }*)
+ENO is not changed; the return value reports a full dequeue or an invalid capacity. }*)
 function Dequeue_append: bool
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -213,7 +213,7 @@ Insert one element before the current front position.
 @inout self Target Dequeue.
 @input item Element to append.
 @return true on success, false when full or invalid capacity.
-@error ENO is set to false on error. }*)
+ENO is not changed; the return value reports a full dequeue or an invalid capacity. }*)
 function Dequeue_appendleft: bool
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -247,7 +247,7 @@ Return the logical tail element and shrink size by one.
 @inout self Target Dequeue.
 @output item Removed element.
 @return true on success, false when empty or invalid capacity.
-@error ENO is set to false on error. }*)
+ENO is not changed; the return value reports an empty dequeue or an invalid capacity. }*)
 function Dequeue_pop: bool
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -281,7 +281,7 @@ Return the logical front element and advance begin index.
 @inout self Target Dequeue.
 @output item Removed element.
 @return true on success, false when empty or invalid capacity.
-@error ENO is set to false on error. }*)
+ENO is not changed; the return value reports an empty dequeue or an invalid capacity. }*)
 function Dequeue_popleft: bool
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -315,7 +315,7 @@ Keep dequeue state unchanged.
 @inout self Target Dequeue.
 @output item Front element.
 @return true on success, false when empty or invalid capacity.
-@error ENO is set to false on error. }*)
+ENO is not changed; the return value reports an empty dequeue or an invalid capacity. }*)
 function Dequeue_first: bool
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -346,7 +346,7 @@ Keep dequeue state unchanged.
 @inout self Target Dequeue.
 @output item Back element.
 @return true on success, false when empty or invalid capacity.
-@error ENO is set to false on error. }*)
+ENO is not changed; the return value reports an empty dequeue or an invalid capacity. }*)
 function Dequeue_last: bool
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -377,7 +377,7 @@ Scan elements in dequeue order and compare by configured equality.
 @inout self Target Dequeue.
 @input item Element to search.
 @return true when found, otherwise false.
-@error ENO is set to false on error. }*)
+ENO is not changed. }*)
 function Dequeue_contains: bool
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out

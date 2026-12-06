@@ -228,7 +228,7 @@ Insert the element if not already present; preserve linked order.
 In access-order mode, re-adding an existing element moves it to the tail.
 @inout self Target LinkedHashSet.
 @input element Element to add.
-@output added true when newly added, false when already present.
+@output added true when newly added, false when already present or when the insert fails (full set).
 @return true on success, false on insert failure.
 @error ENO is set to false on internal error. }*)
 function LinkedHashSet_add: bool
@@ -249,7 +249,8 @@ function LinkedHashSet_add: bool
 	if not eno then
 		return;
 	end_if;
-	added := not replaced;
+	// The backing upsert gives replaced = false also when the insert fails.
+	added := LinkedHashSet_add and not replaced;
 end
 
 (*{doc Add all elements from an input array.

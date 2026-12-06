@@ -56,6 +56,9 @@
 {#define Array_contains           ARRAY_CONTAINS(ArraySearchName)}
 
 (*{doc Return the array index of the first element equal to value, or -1 if not found.
+The result is the array index itself, not an offset from the lower bound. If the
+array has the index -1 (a negative lower bound), the result -1 does not tell a
+match at index -1 from no match; use Array_contains to tell them apart.
 @inout self Source array.
 @input value Value to search for.
 @return Array index of the first matching element, or -1 if not found.}*)
@@ -85,6 +88,9 @@ end
 
 (*{doc Return the array index of the last element equal to value, or -1 if not found.
 Scanning proceeds from the highest index toward the lowest.
+The result is the array index itself, not an offset from the lower bound. If the
+array has the index -1 (a negative lower bound), the result -1 does not tell a
+match at index -1 from no match; use Array_contains to tell them apart.
 @inout self Source array.
 @input value Value to search for.
 @return Array index of the last matching element, or -1 if not found.}*)

@@ -111,10 +111,10 @@ end
 	{#define String_fromAsciiCharCode_16(c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12, c13, c14, c15, c16) String_concat(String_fromAsciiCharCode_15(c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12, c13, c14, c15), String_fromAsciiCharCode1(c16))}
 	{#define _String_fromAsciiCharCode_n(n, ...) String_fromAsciiCharCode_@@n(__VA_ARGS__)}
 (*{doc Obtain the one-character string that corresponds to the specified ASCII character code.
-The input value is normalized internally to the range of 128 (0..127) before the lookup.
-@input charcode ASCII character code to convert.
+The code must be in the range 0..127; it is not normalized into that range.
+@input charcode ASCII character code to convert (0..127).
 @return The corresponding one-character string.
-@error If the ASCII character code to convert is out of range.}*)
+@error If the ASCII character code is out of the range 0..127.}*)
 function String_fromAsciiCharCode1: string[CHAR_MAX_BYTE + 1]
 	{#define CODE0 16#00}
 	{#define CODE1 16#7f}
@@ -241,7 +241,12 @@ function String_remove: STRING
 			exit;
 		end_if;
 		// e.g. (t_str del)=(abcdef cd) --> p=3 h_str=ab, t_str=ef, l=2
-		h_str := mid(t_str, dint_to_uint(p - 1), 1);
+		if p <> 1 then
+			h_str := mid(t_str, dint_to_uint(p - 1), 1);
+		else
+			// note: for keyence. error on mid(x, 0, p).
+			h_str := '';
+		end_if;
 		l := l - (p + del_len) + 1;
 		if l <> 0 then
 			t_str := mid(t_str, dint_to_uint(l), dint_to_uint(p + del_len));
@@ -357,7 +362,17 @@ function String_indexOf: dint
 	end_if;
 end
 
-(*{doc Search for the specified string from the end}*)
+(*{doc Search for the specified string from the end.
+Follows String.prototype.lastIndexOf of JavaScript: the search starts at
+position and goes towards the start of self. A position larger than the last
+possible start is reduced to it, and a negative position is treated as 0, so
+the search string is then found only at index 0.
+@input self The string to search in.
+@input searchString The string to search for. An empty search string is found
+at position, clamped to 0..len(self).
+@input position The index (0 origin) at which the search starts.
+@return The index (0 origin) of the last occurrence at or before position, or
+-1 when there is none.}*)
 function String_lastIndexOf: dint
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
@@ -375,7 +390,10 @@ function String_lastIndexOf: dint
 	l := len(self);
 	m := len(searchString);
 	if m <> 0 then
-		start_pos := min(position, l - m);
+		// A negative position searches from 0 (as String.prototype.lastIndexOf
+		// of JavaScript does). The inner max is separate for Sysmac Studio.
+		clamped := max(position, 0);
+		start_pos := min(clamped, l - m);
 		if start_pos >= 0 then
 			// right to left search
 			for i := start_pos to 0 by -1 do
@@ -707,16 +725,32 @@ function String_substitute: STRING
 			exit;
 		end_if;
 		// e.g. abcdef cd p=3 h_str=ab,cd,t_str=ef
-		h_str := mid(t_str, dint_to_uint(p - 1), 1);
+		if p <> 1 then
+			h_str := mid(t_str, dint_to_uint(p - 1), 1);
+		else
+			// note: for keyence. error on mid(x, 0, p).
+			h_str := '';
+		end_if;
 		l := l - (p + old_len) + 1;
-		t_str := mid(t_str, dint_to_uint(l), dint_to_uint(p + old_len));
+		if l <> 0 then
+			t_str := mid(t_str, dint_to_uint(l), dint_to_uint(p + old_len));
+		else
+			// note: for keyence. error on mid(x, 0, p).
+			t_str := '';
+		end_if;
 		String_substitute := concat(String_substitute, h_str, new);
 		c_x := c_x - 1;
 	end_while;
 	String_substitute := concat(String_substitute, t_str);
 end
 
-(*{doc Repeat the specified string the specified number of times}*)
+(*{doc Repeat the specified string the specified number of times.
+The result is at most STRING_MAX_SIZE - 1 characters long (the size of a STRING
+includes the terminator on OMRON). A longer result is cut off at that length,
+and the last copy of self may be cut in the middle; eno stays true.
+@input self The string to repeat.
+@input count Number of repetitions (0 or more). A negative count gives an empty string.
+@return self repeated count times, cut off at STRING_MAX_SIZE - 1 characters.}*)
 function String_repeat: STRING
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
@@ -726,16 +760,43 @@ function String_repeat: STRING
 	end
 	var_temp
 		c: dint;
+		self_len: dint;
+		result_len: dint;
+		rest: dint;
 	end
 	String_repeat := '';
+	self_len := len(self);
+	// An empty self gives an empty result; do not loop count times for it.
+	if self_len = 0 then
+		return;
+	end_if;
+	result_len := 0;
 	c := count;
 	while c > 0 do
+		// Stop at the longest string that fits on every target, so that the
+		// loop ends after at most (STRING_MAX_SIZE - 1) / len(self) + 1 rounds.
+		if result_len + self_len > STRING_MAX_SIZE - 1 then
+			rest := STRING_MAX_SIZE - 1 - result_len;
+			if rest > 0 then
+				String_repeat := concat(String_repeat, left(self, dint_to_uint(rest)));
+			end_if;
+			return;
+		end_if;
 		String_repeat := concat(String_repeat, self);
+		result_len := result_len + self_len;
 		c := c - 1;
 	end_while;
 end
 
-(*{doc Add a padding string on the left side}*)
+(*{doc Add a padding string on the left side.
+A targetLength larger than STRING_MAX_SIZE - 1 (the longest string that fits on
+every target; the size of a STRING includes the terminator on OMRON) is reduced
+to STRING_MAX_SIZE - 1, so the result is cut off at that length; eno stays true.
+@input self The string to pad.
+@input targetLength Target string length.
+@input padString Padding string (default: space). An empty one pads nothing.
+@return padString repeated (the last copy cut as needed) followed by self, or
+self when it is already at least targetLength characters long.}*)
 function String_padStart: STRING
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
@@ -747,19 +808,25 @@ function String_padStart: STRING
 	end
 	var_temp
 		current_len: dint;
+		target_len: dint;
 		pad_len: dint;
 		repeat_count: dint;
 		padded: STRING;
 	end
+	// Clamp first, so that the repeat count below cannot overflow.
+	target_len := targetLength;
+	if target_len > STRING_MAX_SIZE - 1 then
+		target_len := STRING_MAX_SIZE - 1;
+	end_if;
 	current_len := len(self);
-	if current_len >= targetLength then
+	if current_len >= target_len then
 		String_padStart := self;
 	else
 		if len(padString) = 0 then
 			String_padStart := self;
 			return;
 		end_if;
-		pad_len := targetLength - current_len;
+		pad_len := target_len - current_len;
 		repeat_count := (pad_len + len(padString) - 1) / len(padString);
 		padded := String_repeat(padString, repeat_count);
 		padded := left(padded, dint_to_uint(pad_len));
@@ -767,7 +834,15 @@ function String_padStart: STRING
 	end_if;
 end
 
-(*{doc Add a padding string on the right side}*)
+(*{doc Add a padding string on the right side.
+A targetLength larger than STRING_MAX_SIZE - 1 (the longest string that fits on
+every target; the size of a STRING includes the terminator on OMRON) is reduced
+to STRING_MAX_SIZE - 1, so the result is cut off at that length; eno stays true.
+@input self The string to pad.
+@input targetLength Target string length.
+@input padString Padding string (default: space). An empty one pads nothing.
+@return self followed by padString repeated (the last copy cut as needed), or
+self when it is already at least targetLength characters long.}*)
 function String_padEnd: STRING
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
@@ -779,19 +854,25 @@ function String_padEnd: STRING
 	end
 	var_temp
 		current_len: dint;
+		target_len: dint;
 		pad_len: dint;
 		repeat_count: dint;
 		padded: STRING;
 	end
+	// Clamp first, so that the repeat count below cannot overflow.
+	target_len := targetLength;
+	if target_len > STRING_MAX_SIZE - 1 then
+		target_len := STRING_MAX_SIZE - 1;
+	end_if;
 	current_len := len(self);
-	if current_len >= targetLength then
+	if current_len >= target_len then
 		String_padEnd := self;
 	else
 		if len(padString) = 0 then
 			String_padEnd := self;
 			return;
 		end_if;
-		pad_len := targetLength - current_len;
+		pad_len := target_len - current_len;
 		repeat_count := (pad_len + len(padString) - 1) / len(padString);
 		padded := String_repeat(padString, repeat_count);
 		padded := left(padded, dint_to_uint(pad_len));
