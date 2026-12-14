@@ -95,6 +95,7 @@
 - CI（`.github/workflows/ci.yml`・`pr-checks.yml`）に `concurrency` を設定しました。Pull Request に新しい commit を push すると、その Pull Request の前の commit の実行を取り消します。`main` への push の実行は取り消しません。
 - PR テンプレート（`.github/pull_request_template.md`）の「確認したこと」に、コンパイルした XML の検査（`lint.py --xml-dir`・`pou_inventory.py --check`）、まとめるテストファイルへの登録、`target_table.py --update`、`test_run_tests.py` を足しました。AGENTS.md と CI が求める検査のうち、テンプレートに無かったものです。
 - `OrderedMap_copy`（`src/container/orderedmap/orderedmap_template.iec`）で、挿入順のキーを、容量の分ではなく使っている分だけ写すようにしました。結果は変わりません（`OrderedSet_copy` も同じです）。
+- `Matrix_vector_multiply`（`src/linalg/matrix/arithmetic.iec`）の doc に、result に v と同じ配列を渡してはいけないこと（結果が誤る）を書きました。`Matrix_multiply`・`Matrix_transpose` と同じです。成分が 3 つの `Vector_cross_product` は一時変数で別名に対応しましたが、大きさが任意のベクトルでは作業配列が要るためです。
 
 ## [8.0.0] - 2026-12-06
 

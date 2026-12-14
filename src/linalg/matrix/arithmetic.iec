@@ -288,6 +288,9 @@ end
   It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
 @in_out result Result vector.
 	It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+	It must not be the same array as v (the result is wrong if it is: result[0] is written
+	before the next rows read v[0]). Unlike Vector_cross_product, whose 3 components fit in
+	temporaries, a vector of any size would need a work array.
 @error If an input value is invalid, or if the matrix size and the vector dimension are not compatible.}*)
 function Matrix_vector_multiply
 	_PROLOGUE_OF_FUNCTION_()
