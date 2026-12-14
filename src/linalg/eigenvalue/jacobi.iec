@@ -1,0 +1,109 @@
+(*
+ * Internal helper of the linalg library: the cyclic Jacobi method for a real symmetric matrix.
+ * It is used by Matrix_eigenvalue_compute, Matrix_norm_spectral and Matrix_solve_least_squares.
+ * $ jiecc ./src/linalg/eigenvalue/jacobi.iec -I./src -o ./src/linalg/eigenvalue/jacobi.xml -t omron
+ *)
+{#ifndef __LINALG_EIGENVALUE_JACOBI_IEC__}
+{#define __LINALG_EIGENVALUE_JACOBI_IEC__}
+
+{#include <sys.iec>}
+
+(*{doc Internal helper of the linalg library: diagonalize a real symmetric matrix by the cyclic Jacobi method.
+The rows and columns 0 to n - 1 of mat are rotated in sweeps over all off-diagonal elements. The iteration ends
+when every off-diagonal element is exactly 0: an element is set to 0 by its rotation, or (from the fifth sweep)
+when it is at most 1e-18 times both diagonal elements of its row and column, so that a small block beside
+a large element is still rotated. The diagonal of mat then holds the eigenvalues, not sorted.
+The caller divides the matrix by its largest absolute element first, so that no product overflows or underflows.
+@in_out mat Symmetric matrix. Only the rows and columns 0 to n - 1 are used.
+  It is overwritten: on success, it is diagonal.
+@in_out vec When with_vectors is true, every rotation is also applied to the columns of vec (rows 0 to n - 1),
+  so that a vec that starts as the identity receives the eigenvectors as columns
+  (the original mat = vec * diagonal mat * vec^T). When with_vectors is false, vec is not used.
+@input n Number of rows and columns of mat that are used (1 or more).
+@input with_vectors Whether the rotations are also applied to vec.
+@return Whether every off-diagonal element became 0 within 50 sweeps.}*)
+function private_linalg_jacobi_eigen: bool
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc Symmetric matrix, diagonalized in place.}*)
+		mat: array[*, *] of lreal;
+		(*{doc Matrix that receives the rotations when with_vectors is true.}*)
+		vec: array[*, *] of lreal;
+	end
+	var_input
+		(*{doc Number of rows and columns used.}*)
+		n: dint;
+		(*{doc Whether the rotations are also applied to vec.}*)
+		with_vectors: bool;
+	end
+	var_temp
+		i, j, k, p, q, sweep: dint;
+		apq, app, aqq, zeta, tan_rot, cos_rot, sin_rot, tmp, off_sum: lreal;
+		converged: bool;
+	end
+	converged := false;
+	sweep := 0;
+	while (not converged) and (sweep <= 50) do
+		off_sum := 0.0;
+		for i := 0 to n - 1 by 1 do
+			for j := i + 1 to n - 1 by 1 do
+				off_sum := off_sum + abs(mat[i, j]);
+			end_for;
+		end_for;
+		if off_sum = 0.0 then
+			converged := true;
+		elsif sweep < 50 then
+			for p := 0 to n - 2 by 1 do
+				for q := p + 1 to n - 1 by 1 do
+					apq := mat[p, q];
+					if apq <> 0.0 then
+						app := mat[p, p];
+						aqq := mat[q, q];
+						if (sweep > 3) and (abs(apq) <= 1.0e-18 * abs(app)) and (abs(apq) <= 1.0e-18 * abs(aqq)) then
+							mat[p, q] := 0.0;
+							mat[q, p] := 0.0;
+						else
+							// tan_rot is the smaller root of t^2 + 2 * zeta * t - 1 = 0.
+							zeta := (aqq - app) / (2.0 * apq);
+							if abs(zeta) > 1.0e150 then
+								tan_rot := 0.5 / zeta;
+							else
+								tan_rot := 1.0 / (abs(zeta) + sqrt(1.0 + zeta * zeta));
+								if zeta < 0.0 then
+									tan_rot := -tan_rot;
+								end_if;
+							end_if;
+							cos_rot := 1.0 / sqrt(1.0 + tan_rot * tan_rot);
+							sin_rot := cos_rot * tan_rot;
+							for k := 0 to n - 1 by 1 do
+								if (k <> p) and (k <> q) then
+									tmp := mat[p, k];
+									mat[p, k] := cos_rot * tmp - sin_rot * mat[q, k];
+									mat[k, p] := mat[p, k];
+									mat[q, k] := sin_rot * tmp + cos_rot * mat[q, k];
+									mat[k, q] := mat[q, k];
+								end_if;
+							end_for;
+							// Tested once per rotation, not once per element.
+							if with_vectors then
+								for k := 0 to n - 1 by 1 do
+									tmp := vec[k, p];
+									vec[k, p] := cos_rot * tmp - sin_rot * vec[k, q];
+									vec[k, q] := sin_rot * tmp + cos_rot * vec[k, q];
+								end_for;
+							end_if;
+							mat[p, p] := app - tan_rot * apq;
+							mat[q, q] := aqq + tan_rot * apq;
+							mat[p, q] := 0.0;
+							mat[q, p] := 0.0;
+						end_if;
+					end_if;
+				end_for;
+			end_for;
+		end_if;
+		sweep := sweep + 1;
+	end_while;
+	private_linalg_jacobi_eigen := converged;
+end
+
+{#endif}

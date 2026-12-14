@@ -7,6 +7,7 @@
 
 {#include <sys.iec>}
 {#include <array/array.iec>}
+{#include <linalg/eigenvalue/jacobi.iec>}
 
 (*{doc Least squares solution of a * x = b: the x that minimizes the length of a * x - b.
 When several x give the same minimum (the columns of a are linearly dependent, or a has fewer rows than columns),
@@ -38,13 +39,12 @@ function Matrix_solve_least_squares
 		x: array[*] of lreal;
 	end
 	var_temp
-		i, j, k, p, q, sweep: dint;
+		i, j, k: dint;
 		m, n: dint;
 		a_size, b_size, x_size: dint;
 		a_rows, a_cols: dint;
 		scale, abs_elem, sum_val, tmp: lreal;
 		b_scale, ratio: lreal;
-		apq, app, aqq, zeta, tan_rot, cos_rot, sin_rot, off_sum: lreal;
 		lambda_max, tol: lreal;
 		converged: bool;
 		// The normal matrix (a / scale)^T (a / scale), diagonalized in place.
@@ -127,65 +127,9 @@ function Matrix_solve_least_squares
 		rhs[i] := sum_val;
 	end_for;
 
-	// Cyclic Jacobi sweeps (as in Matrix_eigenvalue_compute), with the rotations collected in vec:
+	// Cyclic Jacobi sweeps (private_linalg_jacobi_eigen), with the rotations collected in vec:
 	// normal = vec * diag * vec^T. The iteration ends when every off-diagonal element is exactly 0.
-	converged := false;
-	sweep := 0;
-	while (not converged) and (sweep <= 50) do
-		off_sum := 0.0;
-		for i := 0 to n - 1 by 1 do
-			for j := i + 1 to n - 1 by 1 do
-				off_sum := off_sum + abs(normal[i, j]);
-			end_for;
-		end_for;
-		if off_sum = 0.0 then
-			converged := true;
-		elsif sweep < 50 then
-			for p := 0 to n - 2 by 1 do
-				for q := p + 1 to n - 1 by 1 do
-					apq := normal[p, q];
-					if apq <> 0.0 then
-						app := normal[p, p];
-						aqq := normal[q, q];
-						if (sweep > 3) and (abs(apq) <= 1.0e-18 * abs(app)) and (abs(apq) <= 1.0e-18 * abs(aqq)) then
-							normal[p, q] := 0.0;
-							normal[q, p] := 0.0;
-						else
-							// tan_rot is the smaller root of t^2 + 2 * zeta * t - 1 = 0.
-							zeta := (aqq - app) / (2.0 * apq);
-							if abs(zeta) > 1.0e150 then
-								tan_rot := 0.5 / zeta;
-							else
-								tan_rot := 1.0 / (abs(zeta) + sqrt(1.0 + zeta * zeta));
-								if zeta < 0.0 then
-									tan_rot := -tan_rot;
-								end_if;
-							end_if;
-							cos_rot := 1.0 / sqrt(1.0 + tan_rot * tan_rot);
-							sin_rot := cos_rot * tan_rot;
-							for k := 0 to n - 1 by 1 do
-								if (k <> p) and (k <> q) then
-									tmp := normal[p, k];
-									normal[p, k] := cos_rot * tmp - sin_rot * normal[q, k];
-									normal[k, p] := normal[p, k];
-									normal[q, k] := sin_rot * tmp + cos_rot * normal[q, k];
-									normal[k, q] := normal[q, k];
-								end_if;
-								tmp := vec[k, p];
-								vec[k, p] := cos_rot * tmp - sin_rot * vec[k, q];
-								vec[k, q] := sin_rot * tmp + cos_rot * vec[k, q];
-							end_for;
-							normal[p, p] := app - tan_rot * apq;
-							normal[q, q] := aqq + tan_rot * apq;
-							normal[p, q] := 0.0;
-							normal[q, p] := 0.0;
-						end_if;
-					end_if;
-				end_for;
-			end_for;
-		end_if;
-		sweep := sweep + 1;
-	end_while;
+	converged := private_linalg_jacobi_eigen(mat:=normal, vec:=vec, n:=n, with_vectors:=true);
 	if not converged then
 		eno := false;
 		return;
