@@ -92,6 +92,17 @@ TEST_S(test_json_writer_scalars)
 	EXPECT_TRUE(ok);
 	EXPECT_EQ_STRING('{"k\"1":0}', text);
 
+	// Fact: Characters to escape at the start, at the end and next to each other are escaped, and the plain
+	// characters between them are kept.
+		// Arrange
+	Json_writerInit(w := w);
+		// Act
+	Json_addString(w := w, value := '"$01$1Fab\$0Ac$7F"');
+		// Assert
+	text := Json_writerText(w := w, eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_STRING('"\"\u0001\u001Fab\\\nc$7F\""', text);
+
 	// Fact: Non-ASCII characters (UTF-8) are written as they are.
 		// Arrange
 	Json_writerInit(w := w);
@@ -327,6 +338,23 @@ TEST_S(test_json_writer_limits)
 	long_value := concat(long_value, 'a');
 		// Act
 	private_json_escape(txt := long_value, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+
+	// Fact: The length limit also holds when the escape sequence at the end of the text crosses it.
+		// Arrange
+	long_value := '';
+	for i := 1 to STRING_MAX_SIZE - 7 by 1 do
+		long_value := concat(long_value, 'a');
+	end_for;
+		// Act
+	text := private_json_escape(txt := concat(long_value, '$01'), eno => ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_INT32(STRING_MAX_SIZE - 1, uint_to_dint(len(text)));
+	EXPECT_EQ_STRING('\u0001', right(text, 6));
+		// Act
+	private_json_escape(txt := concat(long_value, 'a$01'), eno => ok);
 		// Assert
 	EXPECT_FALSE(ok);
 

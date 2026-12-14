@@ -92,14 +92,20 @@ function private_json_escape: STRING
 	end
 	var_temp
 		HEX: PRIVATE_JSON_HEX_DIGITS;
-		i, length, code: dint;
+		i, length, code, run_start, out_length: dint;
+		escaped: bool;
 		piece: string[8];
 		out: STRING;
 	end
+	// The characters that need no escape are appended as runs (one mid and one concat per run),
+	// not one by one, so that the time does not grow with the square of the length.
 	out := '';
+	out_length := 0;
+	run_start := 0;
 	length := private_json_length(txt);
 	for i := 0 to length - 1 by 1 do
 		code := private_convert_char_code(txt, i);
+		escaped := true;
 		if code = JSON_CODE_QUOTE then
 			piece := '\"';
 		elsif code = JSON_CODE_BACKSLASH then
@@ -117,15 +123,31 @@ function private_json_escape: STRING
 		elsif (code >= 1) and (code < 32) then
 			piece := concat('\u00', HEX[code / 16], HEX[code mod 16]);
 		else
-			// Any other character, ASCII or not, is copied as it is.
-			piece := mid(txt, 1, dint_to_uint(i + 1));
+			// Any other character, ASCII or not, is copied as it is (as part of the run).
+			escaped := false;
 		end_if;
-		if private_json_length(out) + uint_to_dint(len(piece)) > STRING_MAX_SIZE - 1 then
+		if escaped then
+			// The run before i, then the escape sequence.
+			out_length := out_length + (i - run_start) + uint_to_dint(len(piece));
+			if out_length > STRING_MAX_SIZE - 1 then
+				eno := false;
+				return;
+			end_if;
+			if i > run_start then
+				out := concat(out, mid(txt, dint_to_uint(i - run_start), dint_to_uint(run_start + 1)));
+			end_if;
+			out := concat(out, piece);
+			run_start := i + 1;
+		end_if;
+	end_for;
+	if length > run_start then
+		out_length := out_length + (length - run_start);
+		if out_length > STRING_MAX_SIZE - 1 then
 			eno := false;
 			return;
 		end_if;
-		out := concat(out, piece);
-	end_for;
+		out := concat(out, mid(txt, dint_to_uint(length - run_start), dint_to_uint(run_start + 1)));
+	end_if;
 	private_json_escape := out;
 end
 
