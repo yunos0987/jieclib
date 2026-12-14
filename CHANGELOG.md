@@ -46,6 +46,7 @@
 - `Stats_chi_square_independence`（`src/stats/inference/tests/chi_square_tests.iec`）で、期待度数が正でないセル（合計が 0 の行・列）があればエラーにしました。SciPy の `chi2_contingency` と同じです。これまではそのセルを飛ばして統計量を計算し、自由度にはそのセルの行・列を数えていました。
 - `Stats_wilcoxon_signed_rank`（`src/stats/inference/tests/nonparametric_tests.iec`）で、除く差を、絶対値が 1e-15 以下のものから、ちょうど 0 のものに変えました。SciPy（`zero_method='wilcox'`）と同じです。これまでは、単位の小さいデータ（例: 1e-16 の桁）の差がすべて 0 とみなされ、エラーになっていました。
 - `String_split`（`src/string_lib/string_lib.iec`）で、分けた個数が `outputs` の要素数を超えるとき `eno` を `false` にしました。`outputs` には先頭からの分が入り、戻り値は `outputs` の要素数です（これまでと同じ）。これまでは残りを黙って捨てていました（例: `String_split('a,b,c,d,e', ',', outputs[4])` は 4 を返して `eno = true`）。
+- `CRC32_bytes`（`src/hash/crc32.iec`）が、`dat` を `work` に写してから計算するのをやめ、`dat` を直接読むようにしました。`work` は引数に残しています（既存の呼び出しはそのままコンパイルできます）が、使いません。どの大きさの配列を渡してもかまいません（`array[0..0] of byte` や `dat` 自身でもよい）。これまでは、`work` が入力より短いとエラーにしていましたが、CRC を返すようになりました。jier では、1000 バイトの 1 回の計算が約 0.9 秒から約 0.55 秒になりました。`CRC32_string` は、文字列をバイトに展開するのに `work` を使うので、これまでどおり `len(txt)` 以上の要素が要ります。
 
 ### 修正 / Fixed
 
@@ -96,6 +97,7 @@
 - PR テンプレート（`.github/pull_request_template.md`）の「確認したこと」に、コンパイルした XML の検査（`lint.py --xml-dir`・`pou_inventory.py --check`）、まとめるテストファイルへの登録、`target_table.py --update`、`test_run_tests.py` を足しました。AGENTS.md と CI が求める検査のうち、テンプレートに無かったものです。
 - `OrderedMap_copy`（`src/container/orderedmap/orderedmap_template.iec`）で、挿入順のキーを、容量の分ではなく使っている分だけ写すようにしました。結果は変わりません（`OrderedSet_copy` も同じです）。
 - `Matrix_vector_multiply`（`src/linalg/matrix/arithmetic.iec`）の doc に、result に v と同じ配列を渡してはいけないこと（結果が誤る）を書きました。`Matrix_multiply`・`Matrix_transpose` と同じです。成分が 3 つの `Vector_cross_product` は一時変数で別名に対応しましたが、大きさが任意のベクトルでは作業配列が要るためです。
+- `src/hash/` の private 関数のうち、中身が同じで名前だけ違うものを、`src/hash/hash_private.iec` の `private_hash_hexbyte`・`private_hash_hexword_be`・`private_hash_number`・`private_hash_leftrotate`・`private_hash_range` にまとめました（これまでは CRC32・MD5・SHA-1・SHA-256・SHA-512 の 2〜5 か所に同じものがあり、範囲の検査は `private_CRC16_range` と 5 つの関数の中に書いてありました）。どのハッシュの XML も、この 5 つの関数を持ちます。複数のハッシュの XML を取り込むと同じ POU が重なりますが、中身は同じなので、飛ばしても上書きしてもかまいません。結果は変わりません。
 
 ## [8.0.0] - 2026-12-06
 

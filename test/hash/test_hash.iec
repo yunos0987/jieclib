@@ -8,6 +8,7 @@ DEFINE_CONFIGURATION(
 	_JIEC_TESTNAMES_LIST_(
 		test_CRC32_string,
 		test_CRC32_bytes,
+		test_CRC32_bytes_work_not_used,
 		test_MD5_string,
 		test_MD5_bytes,
 		test_MD5_padding_boundaries,
