@@ -77,7 +77,7 @@
 - `src/` と `test/` のコメントと doc プラグマに残っていた日本語を、すべて英語にしました（`src/stats/`・`src/vector/`・`src/hash/`・`src/linalg/`・`src/string_lib/`・`src/encoding/`・`src/math/` と、`test/stats/`・`test/math/` の 67 ファイル）。コードは変えていません。コンパイルした XML の `Documentation`（開発環境で読む説明）が英語になります。テストのデータとして日本語を使う文字列は、そのままです。lint の `doc-language` の基準値は 985 件から 160 件になりました。残りは日本語でない記号（`≈`・`→`・`λ` など）です。
 - doc を直しました。コードは変えていません。
   - `Stats_kahan_sum`（`src/stats/sequences/accumulate.iec`）は、Kahan/Neumaier ではなく、ふつうの Kahan の補正です（1e100、1.0、-1e100 を足すと 0 になり、1 にはなりません）。
-  - `src/stats/stats.iec` の `standardError`・`skewness`・`kurtosis` の見出しを、コードとテストに合わせました（標準誤差は ddof = 0 の分散、歪度はバイアスを補正した G1、尖度はバイアスを補正した超過尖度 G2 です）。`coefficientOfVariation` の見出しは「標準偏差 / |平均|」にしました。
+  - `src/stats/stats.iec` の `skewness`・`kurtosis` の見出しを、コードとテストに合わせました（歪度はバイアスを補正した G1、尖度はバイアスを補正した超過尖度 G2 です）。`standardError` は ddof = 1 に変えました（互換性に影響する変更を参照）。`coefficientOfVariation` の見出しは「標準偏差 / |平均|」にしました。
   - `Stats_covariance_matrix` の結果の大きさ（n × n ではなく、データの列数 × 列数）、`Stats_coefficient_of_variation` の式（std / |mean|）、`Stats_mean_axis` の `axis`（1 は 1 番目の添字を縮めて列ごとの平均、2 は 2 番目の添字を縮めて行ごとの平均）、`Stats_welford_finalize` の `m2`（偏差の 2 乗の和）、`Stats_mean_acc` の `n`（足した値の個数）、`Stats_rankdata` の `rank_type`（同じ値の順位の付け方）、`Stats_quantile` の `p`（[0, 1] の確率）の説明を直しました。
   - `Stats_test_pearson_correlation`・`Stats_linear_regression`・`Stats_trimmed_mean`・`Stats_winsorized_mean`・`Stats_relative_stddev` の `@error` に、エラーになる条件を書きました。
   - `Matrix_rank`（`src/linalg/matrix/properties.iec`）の doc に、a を書き換えること（「It is overwritten.」）を書きました。ほかの、a をその場で書き換える関数と同じ書き方です。

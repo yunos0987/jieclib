@@ -199,8 +199,6 @@
     "String_upper.l"
   ],
   "test-fact": [
-    "test/encoding/test_base64.iec: test_base64encode",
-    "test/encoding/test_hex.iec: test_hexencode",
     "test/encoding/test_percent.iec: test_percentdecode",
     "test/encoding/test_percent.iec: test_percentencode",
     "test/hash/test_crc32.iec: test_CRC32_bytes",
@@ -350,7 +348,6 @@
     "test/string_lib/test_string_lib.iec: test_String_remove",
     "test/string_lib/test_string_lib.iec: test_String_repeat",
     "test/string_lib/test_string_lib.iec: test_String_reverse",
-    "test/string_lib/test_string_lib.iec: test_String_split",
     "test/string_lib/test_string_lib.iec: test_String_startswith",
     "test/string_lib/test_string_lib.iec: test_String_substitute",
     "test/string_lib/test_string_lib.iec: test_String_substring",

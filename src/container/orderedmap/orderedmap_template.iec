@@ -242,7 +242,8 @@ Copy backing map and insertion order list.
 @inout self Source OrderedMap.
 @inout dest Destination OrderedMap.
 @return true on success.
-@error Propagates ENO from backing HashMap operations. }*)
+@error Propagates ENO from backing HashMap operations. ENO is also set to false when the
+  order count of self is invalid (internal inconsistency); dest is then not changed. }*)
 function OrderedMap_copy: bool
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -252,6 +253,11 @@ function OrderedMap_copy: bool
 	var_temp
 		idx: dint;
 	end
+	// The loop below writes order_count keys into dest.
+	if (self.order_count < 0) or (self.order_count > OrderedMapCapacity) then
+		eno := false;
+		return;
+	end_if;
 	if not OrderedMap_backing_copy(self:=self.map, dest:=dest.map) then
 		OrderedMap_copy := false;
 		return;
