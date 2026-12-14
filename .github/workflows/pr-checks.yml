@@ -13,6 +13,11 @@ on:
 permissions:
   contents: read
 
+# Only the latest body, labels and commit of a pull request matter.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 jobs:
   # Fails when the pull request adds entries to scripts/lint_baseline.json,
   # compared with the merge base of the pull request and its target branch
