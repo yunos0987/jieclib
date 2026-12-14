@@ -289,7 +289,6 @@ function HashMap_init
 
 	for idx := 0 to HashMapCapacity - 1 by 1 do
 		self.entries[idx].state := HASHMAP_SLOT_EMPTY;
-		// note: hash key
 	end_for;
 
 end
@@ -679,46 +678,32 @@ function HashMap_equals: bool
 		other: HashMapCoreType;
 	end
 	var_temp
-		keys: array[HashMapCapacity] of HashMapKeyType;
-		written: dint;
-		count_self: dint;
-		count_other: dint;
 		idx: dint;
-		v_self: HashMapValueType;
-		v_other: HashMapValueType;
+		slot: dint;
+		did_find: bool;
 	end
-	count_self := HashMap_len(self:=self);
-	count_other := HashMap_len(self:=other);
-
-	if count_self <> count_other then
+	if self.count <> other.count then
 		HashMap_equals := false;
 		return;
 	end_if;
 
-	HashMap_keys(self:=self, keys:=keys, written=>written, eno=>eno);
-	if not eno then
-		return;
-	end_if;
-
-	for idx := 0 to written - 1 by 1 do
-		HashMap_lookup(self:=self, key:=keys[idx], value:=v_self, eno=>eno);
-		if not eno then
-			return;
-		end_if;
-
-		// A key that other does not have makes the maps different; it is
-		// not an error (HashMap_lookup would set eno to false for it).
-		if not HashMap_contains(self:=other, key:=keys[idx], eno=>eno) then
-			HashMap_equals := false;
-			return;
-		end_if;
-		HashMap_lookup(self:=other, key:=keys[idx], value:=v_other, eno=>eno);
-		if not eno then
-			return;
-		end_if;
-		if not _HASHMAP_VALUE_EQUALS_(v_self, v_other) then
-			HashMap_equals := false;
-			return;
+	// Walk the entries of self and find each key in other once, with the
+	// hash cached in the entry (no copy of the keys, no second lookup).
+	for idx := 0 to HashMapCapacity - 1 by 1 do
+		if self.entries[idx].state = HASHMAP_SLOT_USED then
+			HashMap_private_static_robinhood_find(table:=other.entries, key:=self.entries[idx].key, key_hash:=self.entries[idx].hash, slot=>slot, did_find=>did_find, eno=>eno);
+			if not eno then
+				return;
+			end_if;
+			// A key that other does not have makes the maps different; it is not an error.
+			if not did_find then
+				HashMap_equals := false;
+				return;
+			end_if;
+			if not _HASHMAP_VALUE_EQUALS_(self.entries[idx].value, other.entries[slot].value) then
+				HashMap_equals := false;
+				return;
+			end_if;
 		end_if;
 	end_for;
 
@@ -736,36 +721,24 @@ function HashMap_hash: udint
 		self: HashMapCoreType;
 	end
 	var_temp
-		keys: array[HashMapCapacity] of HashMapKeyType;
-		written: dint;
 		idx: dint;
 		key_hash, value_hash: udint;
-		value: HashMapValueType;
 		acc1, acc2: udint;
-		cnt: dint;
 	end
 	acc1 := udint#2166136261;
 	acc2 := udint#0;
 
-	HashMap_keys(self:=self, keys:=keys, written=>written, eno=>eno);
-	if not eno then
-		return;
-	end_if;
-
-	for idx := 0 to written - 1 by 1 do
-		key_hash := HashMapKeyHashFunction(keys[idx]);
-		HashMap_lookup(self:=self, key:=keys[idx], value:=value, eno=>eno);
-		if not eno then
-			return;
+	// The hash of a key is cached in its entry (HashMapKeyHashFunction of the key).
+	for idx := 0 to HashMapCapacity - 1 by 1 do
+		if self.entries[idx].state = HASHMAP_SLOT_USED then
+			key_hash := self.entries[idx].hash;
+			value_hash := HashMapValueHashFunction(self.entries[idx].value);
+			acc1 := acc1 + dword_to_udint(udint_to_dword(key_hash) xor udint_to_dword(value_hash * udint#16777619 + udint#31));
+			acc2 := acc2 + (key_hash + udint#7) * (value_hash + udint#13);
 		end_if;
-		value_hash := HashMapValueHashFunction(value);
-		acc1 := acc1 + dword_to_udint(udint_to_dword(key_hash) xor udint_to_dword(value_hash * udint#16777619 + udint#31));
-		acc2 := acc2 + (key_hash + udint#7) * (value_hash + udint#13);
 	end_for;
 
-	cnt := HashMap_len(self:=self);
-
-	HashMap_hash := acc1 * udint#2246822519 + acc2 + dint_to_udint(cnt);
+	HashMap_hash := acc1 * udint#2246822519 + acc2 + dint_to_udint(self.count);
 end
 {#endif}
 
@@ -791,7 +764,6 @@ function HashMap_clear: bool
 	end
 	for idx := 0 to HashMapCapacity - 1 by 1 do
 		self.entries[idx].state := HASHMAP_SLOT_EMPTY;
-		// note: hash key
 	end_for;
 	self.count := 0;
 

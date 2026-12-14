@@ -412,9 +412,11 @@ end
 
 (*{doc Copy ArrayList state.
 Copy count, capacity, and used elements.
+dest has the same type as self, so it always has room; it does not need to be initialized
+(as for Stack_copy and Dequeue_copy).
 @inout self Source ArrayList.
 @inout dest Destination ArrayList.
-@return true on success, false when destination capacity is insufficient. }*)
+@return true on success, false when the count of self is invalid (dest is not changed). }*)
 function ArrayList_copy: bool
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -424,7 +426,8 @@ function ArrayList_copy: bool
 	var_temp
 		idx: dint;
 	end
-	if dest.capacity < self.count then
+	// The capacity of dest is not checked: an uninitialized dest has 0 there.
+	if (self.count < 0) or (self.count > ArrayListCapacity) then
 		ArrayList_copy := false;
 		return;
 	end_if;

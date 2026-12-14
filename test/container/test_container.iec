@@ -19,6 +19,7 @@ DEFINE_CONFIGURATION(
 		test_arraylist_dint_empty,
 		test_arraylist_dint_clear,
 		test_arraylist_dint_copy,
+		test_arraylist_dint_copy_uninitialized_dest,
 		test_arraylist_dint_equals,
 		test_arraylist_string_caseinsensitive_usecase,
 		test_arraylist_dint_index,
@@ -176,6 +177,7 @@ DEFINE_CONFIGURATION(
 		test_stack_dint_equals,
 		test_stack_dint_hash,
 		test_stack_dint_overflow_usecase,
+		test_stack_dint_full_empty_eno,
 		test_ringbuffer_init,
 		test_ringbuffer_enqueue,
 		test_ringbuffer_dequeue

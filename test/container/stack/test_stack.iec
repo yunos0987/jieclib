@@ -20,7 +20,8 @@ DEFINE_CONFIGURATION(
 		test_stack_dint_copy,
 		test_stack_dint_equals,
 		test_stack_dint_hash,
-		test_stack_dint_overflow_usecase
+		test_stack_dint_overflow_usecase,
+		test_stack_dint_full_empty_eno
 	)
 )
 
@@ -428,4 +429,36 @@ TEST_S(test_stack_dint_overflow_usecase)
 	ASSERT_TRUE(Stack_dint_pop(st2, value));
 		// Assert
 	EXPECT_EQ_INT32(8, value);
+END_TEST_S
+
+TEST_S(test_stack_dint_full_empty_eno)
+	var
+		st: Stack_dint_t;
+		value: dint;
+		i: dint;
+		done: bool;
+		ok: bool;
+	end
+	// Fact: pop and peek on an empty stack return false and leave ENO true, as Dequeue_pop and
+	// LinkedList_pop do (they set ENO to false before).
+		// Arrange
+	Stack_dint_init(st);
+		// Act / Assert
+	done := Stack_dint_pop(self:=st, value:=value, eno=>ok);
+	EXPECT_FALSE(done);
+	EXPECT_TRUE(ok);
+	done := Stack_dint_peek(self:=st, value:=value, eno=>ok);
+	EXPECT_FALSE(done);
+	EXPECT_TRUE(ok);
+
+	// Fact: push on a full stack returns false and leaves ENO true, as ArrayList_append does.
+		// Arrange: the capacity of Stack_dint is 8.
+	for i := 1 to 8 do
+		ASSERT_TRUE(Stack_dint_push(st, i));
+	end_for;
+		// Act / Assert
+	done := Stack_dint_push(self:=st, element:=9, eno=>ok);
+	EXPECT_FALSE(done);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_INT32(8, Stack_dint_len(st));
 END_TEST_S

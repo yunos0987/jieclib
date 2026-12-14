@@ -39,6 +39,7 @@
 - `Vector_equal`（`src/vector/arithmetic.iec`）で、NaN の要素を一致しないとし、`Vector_utils_is_zero`（`src/vector/utils.iec`）で、NaN の要素を 0 でないとしました。これまでは `abs(差) > 許容値` が NaN で偽になるため、NaN を含むベクトルを一致・零ベクトルと判定していました（jier では `abs(NaN)` が 0 を返すことも同じ結果になっていました）。同じ要素どうし（無限大どうしを含む）は、これまでどおり一致です。
 - `Array_bubblesort_n_<型>`・`Array_mergesort_n_<型>`・`Array_quicksort_n_<型>`（`src/array/sort_template.iec`）で、`n` が -1 より小さいときをエラーにし、配列を変えないようにしました。`Array_copy_x_<型>`・`Stats_quantile` などと同じ扱いです。これまでは、負の `n` をすべて -1（配列全体）として並べ替えていました。
 - `<接頭辞>_nextBernoulli`（`src/random/bernoulli_template.iec`）で、`prob` が 0.0〜1.0 の外か NaN のときをエラーにし、生成器の状態を変えないようにしました。`<接頭辞>_nextExponential` などと同じ扱いです。これまでは、`prob` = 2.0 で常に true、NaN で常に false を `eno = true` で返していました。
+- `Stack_push`・`Stack_pop`・`Stack_peek`（`src/container/stack/stack_template.iec`）で、満杯への追加と空からの取り出し・参照を、`false` を返すだけにし、`eno` を変えないようにしました。`ArrayList_append`・`Dequeue_pop`・`LinkedList_pop`・`RingBuffer_enqueue` など、ほかのコンテナと同じ扱いです（満杯・空・見つからないは `false`、`eno = false` は内部の不整合と出力配列の不足）。これまでは `eno` も `false` にしていました。
 
 ### 修正 / Fixed
 
@@ -58,6 +59,8 @@
 - `base64decode`（`src/encoding/base64.iec`）・`base64url_decode`（`src/encoding/base64url.iec`）の書き込み位置の検査を、`i0 + offset` を作らない形にしました（`hexdecode` と同じく、`dat` の `offset` から後ろの要素の数 `i1 - i0 + 1 - offset` と、書いたバイト数を比べます）。これまでは、DINT の最大に近い `offset`（`2147483647` など）で和があふれて負になり、検査を通って配列の範囲の外に書いていました（jier は実行を止めます）。空のテキストは、これまでどおり `offset` によらず 0 を返します。
 - `MersenneTwister_next`（`src/random/mersenne_twister.iec`）の状態を作り直す 2 つ目のループを、1 つ目のループの後の制御変数の値（IEC 61131-3 では処理系によります）からではなく、`N - M`（227）から始めるようにしました。jier では、結果は変わりません。
 - `huffman_encode`（`src/compress/huffman.iec`）で、符号を DWORD の上位に寄せるのを、1 ビットずつ最大 31 回のシフトから、1 回のシフトにしました。結果は変わりません。`huffman_decode` から、使っていない変数と、同じ値を 2 回計算していたループを消しました。
+- `ArrayList_copy`（`src/container/arraylist/arraylist_template.iec`）で、初期化していない `dest` にもコピーできるようにしました。`Stack_copy`・`Dequeue_copy` と同じです。これまでは `dest` の capacity（初期化していなければ 0）と要素数を比べていたので、`false` を返して何もコピーしませんでした。`dest` は `self` と同じ型なので、大きさはいつも足ります。代わりに、`self` の要素数が 0〜容量の外のときに `false` を返します。
+- `HashMap_equals`・`HashMap_hash`（`src/container/hashmap/hashmap_template.iec`）で、容量分のキーの一時配列を作ってからキーごとに探す（`equals` は最大 3 回、`hash` は 1 回）のをやめ、エントリを直接たどるようにしました。`equals` は相手の表を 1 回だけ探し、`hash` はエントリに保存したキーのハッシュ値を使います。結果は変わりません。`HashSet_equals`（`src/container/hashset/hashset_template.iec`）は、裏の HashMap の `equals` を使うようにしました（容量分の一時配列がなくなります）。
 
 ### その他 / Other
 
@@ -82,6 +85,7 @@
 - `test/stats/test_stats_basic.iec` の先頭のコメントから、「jier では実行しない」という古い説明を消しました（jier で実行しています）。
 - README.md の JiecUnit のサブモジュールの更新の手順を、固定したコミットに合わせる `git submodule update --init --recursive` にしました。これまでの `git submodule update --remote` は、確認していない JiecUnit の最新に進めます。固定する版を新しくするときの手順として残しました。
 - `.gitignore` に、`scripts/package_release.py` の使い方の例が出力先にしている `dist/` を加えました。
+- `OrderedMap_delete`（`src/container/orderedmap/orderedmap_template.iec`）の doc に、削除の時間がキーの数に比例することと、同じ挿入順を保ち一定時間で削除する LinkedHashMap（`LinkedHashMapAccessOrder` なし）を書きました。
 
 ## [8.0.0] - 2026-12-06
 

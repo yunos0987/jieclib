@@ -327,6 +327,9 @@ end
 
 (*{doc Delete a key/value pair.
 Remove key from both backing map and insertion-order list.
+The insertion-order list is searched and shifted, so a delete takes time in proportion to the
+number of keys. LinkedHashMap (without LinkedHashMapAccessOrder) keeps the same insertion order
+and deletes in constant time.
 @inout self Target OrderedMap.
 @input key Target key to delete.
 @return true when deleted, false when key is not found.

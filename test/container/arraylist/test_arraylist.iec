@@ -24,6 +24,7 @@ DEFINE_CONFIGURATION(
 		test_arraylist_dint_empty,
 		test_arraylist_dint_clear,
 		test_arraylist_dint_copy,
+		test_arraylist_dint_copy_uninitialized_dest,
 		test_arraylist_dint_equals,
 		test_arraylist_dint_hash,
 		test_arraylist_string_caseinsensitive_usecase
@@ -662,4 +663,28 @@ TEST_S(test_arraylist_string_caseinsensitive_usecase)
 	hash_b := ArrayList_string_ci_hash(users_same);
 		// Assert
 	EXPECT_EQ_UINT32(hash_a, hash_b);
+END_TEST_S
+
+TEST_S(test_arraylist_dint_copy_uninitialized_dest)
+	var
+		src: ArrayList_dint_t;
+		dst: ArrayList_dint_t;
+		value: dint;
+		result_eno: bool;
+	end
+	// Fact: copy to a destination that was never initialized succeeds, as Stack_copy and
+	// Dequeue_copy do (it returned false: the capacity of the uninitialized destination is 0).
+		// Arrange
+	ArrayList_dint_init(src);
+	ASSERT_TRUE(ArrayList_dint_append(src, 5));
+		// Act
+	ASSERT_TRUE(ArrayList_dint_copy(src, dst));
+		// Assert
+	EXPECT_EQ_INT32(1, ArrayList_dint_len(dst));
+	ArrayList_dint_get(self:=dst, index:=0, item:=value, eno=>result_eno);
+	ASSERT_TRUE(result_eno);
+	EXPECT_EQ_INT32(5, value);
+	// Fact: the copy can grow to the capacity: dest got the capacity of self.
+	ASSERT_TRUE(ArrayList_dint_append(dst, 6));
+	EXPECT_EQ_INT32(2, ArrayList_dint_len(dst));
 END_TEST_S
