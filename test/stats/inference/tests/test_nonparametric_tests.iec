@@ -11,6 +11,7 @@ DEFINE_CONFIGURATION(
 		test_stats_mann_whitney_u,
 		test_stats_wilcoxon_signed_rank,
 		test_stats_wilcoxon_signed_rank_large_n,
+		test_stats_wilcoxon_signed_rank_small_scale,
 		test_stats_mann_whitney_u_large_n
 	)
 )
@@ -469,4 +470,30 @@ TEST_S(test_stats_mann_whitney_u_large_n)
 	EXPECT_TRUE(result_eno);
 	EXPECT_NEAR(0.0, result.statistic, 1.0e-6);
 	EXPECT_NEAR(1.0, result.pvalue / 1.3960979837525281e-22, 1.0e-9);
+END_TEST_S
+
+TEST_S(test_stats_wilcoxon_signed_rank_small_scale)
+	var
+		x_small: array[0..5] of lreal := [1.0e-16, 2.0e-16, 3.0e-16, -4.0e-16, 5.0e-16, 6.0e-16];
+		x_unit: array[0..5] of lreal := [1.0, 2.0, 3.0, -4.0, 5.0, 6.0];
+		y: array[0..5] of lreal := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
+		diff_work, abs_diff_work, ranks_work, rank_sort_work: array[0..5] of lreal;
+		rank_idx_work: array[0..5] of dint;
+		r_small, r_unit: Stats_TestResult;
+		ok: bool;
+	end
+	// Fact: differences below 1e-15 count as nonzero; the result does not depend on the unit of
+	// the data (all of them were dropped as zeros before, which was an error).
+		// Act
+	Stats_wilcoxon_signed_rank(x:=x_small, y:=y, diff_work:=diff_work, abs_diff_work:=abs_diff_work,
+		ranks_work:=ranks_work, rank_sort_work:=rank_sort_work, rank_idx_work:=rank_idx_work,
+		result:=r_small, eno=>ok);
+		// Assert
+	ASSERT_TRUE(ok);
+	Stats_wilcoxon_signed_rank(x:=x_unit, y:=y, diff_work:=diff_work, abs_diff_work:=abs_diff_work,
+		ranks_work:=ranks_work, rank_sort_work:=rank_sort_work, rank_idx_work:=rank_idx_work,
+		result:=r_unit, eno=>ok);
+	ASSERT_TRUE(ok);
+	EXPECT_EQ_LREAL(r_unit.statistic, r_small.statistic);
+	EXPECT_EQ_LREAL(r_unit.pvalue, r_small.pvalue);
 END_TEST_S

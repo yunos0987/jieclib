@@ -74,6 +74,11 @@ TEST_S(test_base64url_encode)
 	EXPECT_EQ_STRING('', base64url_encode(dat:=x_n, offset:=0, length:=0, eno=>ok));
 	EXPECT_TRUE(ok);
 
+	// Fact: with length=0, an offset outside dat is still an error (it was not checked before).
+		// Act/Assert
+	base64url_encode(dat:=x_n, offset:=-1, length:=0, eno=>ok);
+	EXPECT_FALSE(ok);
+
 	// Fact: A non-zero offset correctly skips leading bytes.
 		// Act/Assert
 	EXPECT_EQ_STRING('AwUHCw0RFw', base64url_encode(dat:=x_n, offset:=1, length:=-1, eno=>ok));
@@ -84,9 +89,14 @@ TEST_S(test_base64url_encode)
 	EXPECT_EQ_STRING('Fw', base64url_encode(dat:=x_n, offset:=7, length:=-1, eno=>ok));
 	EXPECT_TRUE(ok);
 
+	// Fact: An offset at the array end is an empty range (it was an error before), as in rle_encode.
+		// Act/Assert
+	EXPECT_EQ_STRING('', base64url_encode(dat:=x_n, offset:=8, length:=-1, eno=>ok));
+	EXPECT_TRUE(ok);
+
 	// Fact: An offset beyond the array end returns an error.
 		// Act
-	base64url_encode(dat:=x_n, offset:=8, length:=-1, eno=>ok);
+	base64url_encode(dat:=x_n, offset:=9, length:=-1, eno=>ok);
 		// Assert
 	EXPECT_FALSE(ok);
 

@@ -221,20 +221,22 @@ function sampleVariance: lreal
 	end_if;
 end
 
-(*{doc Standard error of the mean: S.E. = sqrt(population variance (ddof = 0) / sample size)
+(*{doc Standard error of the mean: S.E. = sqrt(sample variance (ddof = 1) / sample size)
+This is the usual standard error of the mean (Excel STDEV.S / SQRT(n), SciPy sem), the same
+as Stats_standard_error_mean with its default ddof.
 @inout sample Array containing the sample data.
   It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
 @return Result of the computation.
 @error If sample is not a regular array.
   It is also an error when the function it calls reports one
-  (Stats_standard_error_mean (ddof = 0): fewer than 2 elements).}*)
+  (Stats_standard_error_mean (ddof = 1): fewer than 2 elements).}*)
 function standardError: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
 		(*{doc Array containing the sample data.}*)
 		sample: array[*] of lreal;
 	end
-	standardError := Stats_standard_error_mean(data:=sample, n:=-1, ddof:=0, eno=>eno);
+	standardError := Stats_standard_error_mean(data:=sample, n:=-1, ddof:=1, eno=>eno);
 	if not eno then
 		return;
 	end_if;

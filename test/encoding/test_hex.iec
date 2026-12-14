@@ -35,7 +35,20 @@ TEST_S(test_hexencode)
 	r := hexencode(dat:=d1, offset:=5, length:=1, eno=>o);
 	EXPECT_FALSE(o);
 
+	// Fact: length=0 gives an empty string without error, as base64encode and rle_encode do
+	// (hexencode set ENO to false before).
 	r := hexencode(dat:=d1, offset:=0, length:=0, eno=>o);
+	EXPECT_TRUE(o);
+	EXPECT_EQ_STRING('', r);
+	// Fact: offset at the end of dat is an empty range; past the end is an error.
+	r := hexencode(dat:=d1, offset:=5, length:=-1, eno=>o);
+	EXPECT_TRUE(o);
+	EXPECT_EQ_STRING('', r);
+	r := hexencode(dat:=d1, offset:=6, length:=0, eno=>o);
+	EXPECT_FALSE(o);
+	r := hexencode(dat:=d1, offset:=-1, length:=0, eno=>o);
+	EXPECT_FALSE(o);
+	r := hexencode(dat:=d1, offset:=0, length:=-2, eno=>o);
 	EXPECT_FALSE(o);
 END_TEST_S
 

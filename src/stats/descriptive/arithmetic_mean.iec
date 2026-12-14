@@ -57,7 +57,7 @@ end
 (*{doc Obtain the moving average.
 @inout data Array containing the sample data.
   It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
-@input n Use the first n elements.
+@input n Use the first n elements. A negative value uses all; 0 is an error.
   Default value: -1
 @input window Input value.
 @inout result Array to store the result.
@@ -88,11 +88,11 @@ function Stats_moving_average
 	end
 	ndata := Array_isRegular_lreal(data);
 	nresult := Array_isRegular_lreal(result);
-	if (ndata = 0) or (nresult = 0) then
+	if (ndata = 0) or (nresult = 0) or (n = 0) then
 		eno := false;
 		return;
 	end_if;
-	if n <= 0 then
+	if n < 0 then
 		actual_n := ndata;
 	else
 		actual_n := n;

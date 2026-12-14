@@ -40,6 +40,12 @@
 - `Array_bubblesort_n_<型>`・`Array_mergesort_n_<型>`・`Array_quicksort_n_<型>`（`src/array/sort_template.iec`）で、`n` が -1 より小さいときをエラーにし、配列を変えないようにしました。`Array_copy_x_<型>`・`Stats_quantile` などと同じ扱いです。これまでは、負の `n` をすべて -1（配列全体）として並べ替えていました。
 - `<接頭辞>_nextBernoulli`（`src/random/bernoulli_template.iec`）で、`prob` が 0.0〜1.0 の外か NaN のときをエラーにし、生成器の状態を変えないようにしました。`<接頭辞>_nextExponential` などと同じ扱いです。これまでは、`prob` = 2.0 で常に true、NaN で常に false を `eno = true` で返していました。
 - `Stack_push`・`Stack_pop`・`Stack_peek`（`src/container/stack/stack_template.iec`）で、満杯への追加と空からの取り出し・参照を、`false` を返すだけにし、`eno` を変えないようにしました。`ArrayList_append`・`Dequeue_pop`・`LinkedList_pop`・`RingBuffer_enqueue` など、ほかのコンテナと同じ扱いです（満杯・空・見つからないは `false`、`eno = false` は内部の不整合と出力配列の不足）。これまでは `eno` も `false` にしていました。
+- `hexencode`（`src/encoding/hex.iec`）・`base64encode`（`src/encoding/base64.iec`）・`base64url_encode`（`src/encoding/base64url.iec`）の `offset`・`length` の扱いを、`rle_encode` と同じにそろえました。`offset` は 0 から要素数まで（末尾ちょうどを含む）、`length` は -1 以上で、空の範囲（`length = 0`、または `length = -1` で `offset` が末尾）は空文字列を返し、`eno` は `true` のままです。これまで `hexencode` は `length = 0` をエラーにし、3 関数とも末尾ちょうどの `offset` をエラーにし、`base64encode`・`base64url_encode` は `length = 0` のとき `offset` を確かめていませんでした（範囲外の `offset` でも空文字列）。
+- `Stats_standard_error_difference_of_means`・`Stats_standard_error_difference`（`src/stats/descriptive/standard_error.iec`）・`Stats_moving_average`（`src/stats/descriptive/arithmetic_mean.iec`）で、要素数の引数（`n_x`・`n_y`・`sample_size`・`n`）の 0 をエラーにしました。`Stats_mean` など、ほかの stats の関数と同じです（負の値は、これまでどおり全要素）。これまでは 0 を全要素として扱っていました。
+- `standardError`（`src/stats/stats.iec`）を、標本標準偏差（ddof = 1）÷ √n にしました。一般的な平均の標準誤差（Excel の `STDEV.S / SQRT(n)`、SciPy の `sem`）と、`Stats_standard_error_mean` の既定と同じです。これまでは母標準偏差（ddof = 0）÷ √n でした（例: `[2, 4, 4, 4, 5, 5, 7, 9]` で 0.7071… → 0.7559…）。
+- `Stats_chi_square_independence`（`src/stats/inference/tests/chi_square_tests.iec`）で、期待度数が正でないセル（合計が 0 の行・列）があればエラーにしました。SciPy の `chi2_contingency` と同じです。これまではそのセルを飛ばして統計量を計算し、自由度にはそのセルの行・列を数えていました。
+- `Stats_wilcoxon_signed_rank`（`src/stats/inference/tests/nonparametric_tests.iec`）で、除く差を、絶対値が 1e-15 以下のものから、ちょうど 0 のものに変えました。SciPy（`zero_method='wilcox'`）と同じです。これまでは、単位の小さいデータ（例: 1e-16 の桁）の差がすべて 0 とみなされ、エラーになっていました。
+- `String_split`（`src/string_lib/string_lib.iec`）で、分けた個数が `outputs` の要素数を超えるとき `eno` を `false` にしました。`outputs` には先頭からの分が入り、戻り値は `outputs` の要素数です（これまでと同じ）。これまでは残りを黙って捨てていました（例: `String_split('a,b,c,d,e', ',', outputs[4])` は 4 を返して `eno = true`）。
 
 ### 修正 / Fixed
 

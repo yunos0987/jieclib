@@ -18,7 +18,10 @@ No padding character '=' is appended.
 @input length Number of elements to encode.
 	If -1 is specified, encodes from offset to the end.
 	Default value: -1
-@error If offset/length is out of the array bounds.}*)
+@return Base64URL string.
+  It is an empty string for an empty range (length is 0, or length is -1 with offset at the end of dat).
+@error If offset is negative or past the end of dat, length is below -1, or the length bytes
+  from offset do not fit in dat.}*)
 function base64url_encode: STRING
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -40,20 +43,24 @@ function base64url_encode: STRING
 		b1, b2, b3: byte;
 	end
 	base64url_encode := '';
-	if length = 0 then // ok
-		return;
-	end_if;
 	i0 := lower_bound(dat, 1);
 	i1 := upper_bound(dat, 1);
+	// Same rule as rle_encode: offset may be the end of dat, and an empty range
+	// (length = 0, or length = -1 with offset at the end) gives ''.
+	// Written without i0 + offset so that a large offset or length cannot overflow.
+	if (offset < 0) or (length < -1) or (offset > i1 - i0 + 1) then
+		eno := false;
+		return;
+	end_if;
+	if length > i1 - i0 + 1 - offset then
+		eno := false;
+		return;
+	end_if;
 	startindex := i0 + offset;
 	if length = -1 then
 		endindex := i1;
 	else
 		endindex := startindex + length - 1;
-	end_if;
-	if (startindex < i0) or (endindex < startindex) or (endindex > i1) then
-		eno := false;
-		return;
 	end_if;
 	i := startindex;
 	while i <= endindex do

@@ -98,7 +98,8 @@ end
   It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
 @error The input value is invalid.
   It is also an error when the grand total of the table is 0 (for example a
-  table of all zeros), because the expected frequencies are undefined.}*)
+  table of all zeros), because the expected frequencies are undefined, and when an expected
+  frequency is not positive (a row or a column whose total is 0), as in SciPy.}*)
 function Stats_chi_square_independence
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -172,21 +173,25 @@ function Stats_chi_square_independence
 		for i := 0 to rows - 1 do
 			for j := 0 to cols - 1 do
 				expected := (row_totals_work[row_lb + i] * col_totals_work[col_lb + j]) / grand_total;
-				if expected > 0.0 then
-					diff := table[table_row_lb + i, table_col_lb + j] - expected;
-					if apply_yates then
-						adj_diff := diff;
-						if adj_diff < 0.0 then
-							adj_diff := -adj_diff;
-						end_if;
-						adj_diff := adj_diff - 0.5;
-						if adj_diff < 0.0 then
-							adj_diff := 0.0;
-						end_if;
-						chi_sq_stat := chi_sq_stat + (adj_diff * adj_diff) / expected;
-					else
-						chi_sq_stat := chi_sq_stat + (diff * diff) / expected;
+				// As in SciPy (chi2_contingency), a zero expected frequency (a row or a column of
+				// zeros) is an error: the cell would add nothing but would still count in df.
+				if not (expected > 0.0) then
+					eno := false;
+					return;
+				end_if;
+				diff := table[table_row_lb + i, table_col_lb + j] - expected;
+				if apply_yates then
+					adj_diff := diff;
+					if adj_diff < 0.0 then
+						adj_diff := -adj_diff;
 					end_if;
+					adj_diff := adj_diff - 0.5;
+					if adj_diff < 0.0 then
+						adj_diff := 0.0;
+					end_if;
+					chi_sq_stat := chi_sq_stat + (adj_diff * adj_diff) / expected;
+				else
+					chi_sq_stat := chi_sq_stat + (diff * diff) / expected;
 				end_if;
 			end_for;
 		end_for;

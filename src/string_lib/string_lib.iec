@@ -426,7 +426,14 @@ function String_includes: bool
 	String_includes := String_indexOf(self, searchString, position) <> -1;
 end
 
-(*{doc Split a string by the specified string}*)
+(*{doc Split a string by the specified string.
+An empty delimiter splits the string into its characters.
+@input self String to split.
+@input delimiter Delimiter.
+@inout outputs Receives the pieces from its lower bound.
+@return Number of pieces stored in outputs.
+@error When outputs has fewer elements than the pieces: outputs then holds the first pieces
+  and the return value is the number of elements of outputs.}*)
 function String_split: dint
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
@@ -451,6 +458,7 @@ function String_split: dint
 			index := i_0 + p - 1;
 			if index > i_1 then
 				String_split := i_1 - i_0 + 1;
+				eno := false;
 				return;
 			end_if;
 			outputs[index] := mid(self, 1, dint_to_uint(p));
@@ -463,7 +471,9 @@ function String_split: dint
 	rem := self;
 	while true do
 		if index > i_1 then
+			// One more piece remains (after a delimiter there is always one).
 			String_split := i_1 - i_0 + 1;
+			eno := false;
 			return;
 		end_if;
 		p := find(rem, delimiter);

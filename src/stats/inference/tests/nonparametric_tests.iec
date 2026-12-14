@@ -229,7 +229,9 @@ function Stats_wilcoxon_signed_rank
 		n_valid := 0;
 		for i := 0 to n - 1 do
 			diff_val := x[x_lb + i] - y[y_lb + i];
-			if abs(diff_val) > 1e-15 then
+			// Only exact zeros are dropped, as in SciPy (zero_method wilcox); a fixed
+			// threshold would drop all the differences of data in small units.
+			if diff_val <> 0.0 then
 				diff_work[diff_lb + n_valid] := diff_val;
 				abs_diff_work[abs_diff_lb + n_valid] := abs(diff_val);
 				n_valid := n_valid + 1;

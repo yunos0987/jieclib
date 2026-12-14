@@ -49,7 +49,15 @@ TEST_S(test_base64encode)
 	EXPECT_TRUE(o);
 	EXPECT_EQ_STRING('Fw==', base64encode(dat:=x_n, offset:=7, length:=-1, eno=>o));
 	EXPECT_TRUE(o);
-	base64encode(dat:=x_n, offset:=8, length:=-1, eno=>o); // error
+	// Fact: offset at the end of dat is an empty range (it was an error before), as in rle_encode.
+	EXPECT_EQ_STRING('', base64encode(dat:=x_n, offset:=8, length:=-1, eno=>o));
+	EXPECT_TRUE(o);
+	base64encode(dat:=x_n, offset:=9, length:=-1, eno=>o); // error
+	EXPECT_FALSE(o);
+	// Fact: with length=0, an offset outside dat is still an error (it was not checked before).
+	base64encode(dat:=x_n, offset:=9, length:=0, eno=>o);
+	EXPECT_FALSE(o);
+	base64encode(dat:=x_n, offset:=-1, length:=0, eno=>o);
 	EXPECT_FALSE(o);
 	// length
 	EXPECT_EQ_STRING('', base64encode(dat:=x_n, offset:=0, length:=0, eno=>o)); // note:

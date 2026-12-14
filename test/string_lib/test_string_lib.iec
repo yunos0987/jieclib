@@ -1099,6 +1099,7 @@ TEST_S(test_String_split)
 	var
 		outputs: array[0..3] of STRING;
 		l: dint;
+		ok: bool;
 	end_var
 	l := String_split('abcd,xyz,kl', ',', outputs);
 	EXPECT_EQ_INT32(3, l);
@@ -1136,40 +1137,53 @@ TEST_S(test_String_split)
 	EXPECT_EQ_STRING('', outputs[0]);
 	EXPECT_EQ_STRING('', outputs[1]);
 
-	l := String_split('a,b,c,d', ',', outputs);
+	// Fact: as many pieces as outputs is not an error.
+	l := String_split(self:='a,b,c,d', delimiter:=',', outputs:=outputs, eno=>ok);
+	EXPECT_TRUE(ok);
 	EXPECT_EQ_INT32(4, l);
 	EXPECT_EQ_STRING('a', outputs[0]);
 	EXPECT_EQ_STRING('b', outputs[1]);
 	EXPECT_EQ_STRING('c', outputs[2]);
 	EXPECT_EQ_STRING('d', outputs[3]);
 
-	l := String_split('a,b,c,d,e', ',', outputs);
+	// Fact: more pieces than outputs is an error; outputs holds the first pieces (it was not an error before).
+	l := String_split(self:='a,b,c,d,e', delimiter:=',', outputs:=outputs, eno=>ok);
+	EXPECT_FALSE(ok);
 	EXPECT_EQ_INT32(4, l);
 	EXPECT_EQ_STRING('a', outputs[0]);
 	EXPECT_EQ_STRING('b', outputs[1]);
 	EXPECT_EQ_STRING('c', outputs[2]);
 	EXPECT_EQ_STRING('d', outputs[3]);
 
-	l := String_split(',,,,', ',', outputs);
+	// Fact: four delimiters make five pieces, one more than outputs.
+	l := String_split(self:=',,,,', delimiter:=',', outputs:=outputs, eno=>ok);
+	EXPECT_FALSE(ok);
 	EXPECT_EQ_INT32(4, l);
 	EXPECT_EQ_STRING('', outputs[0]);
 	EXPECT_EQ_STRING('', outputs[1]);
 	EXPECT_EQ_STRING('', outputs[2]);
 	EXPECT_EQ_STRING('', outputs[3]);
 
-	l := String_split('abcd', '', outputs);
+	l := String_split(self:='abcd', delimiter:='', outputs:=outputs, eno=>ok);
+	EXPECT_TRUE(ok);
 	EXPECT_EQ_INT32(4, l);
 	EXPECT_EQ_STRING('a', outputs[0]);
 	EXPECT_EQ_STRING('b', outputs[1]);
 	EXPECT_EQ_STRING('c', outputs[2]);
 	EXPECT_EQ_STRING('d', outputs[3]);
 
-	l := String_split('abcde', '', outputs);
+	l := String_split(self:='abcde', delimiter:='', outputs:=outputs, eno=>ok);
+	EXPECT_FALSE(ok);
 	EXPECT_EQ_INT32(4, l);
 	EXPECT_EQ_STRING('a', outputs[0]);
 	EXPECT_EQ_STRING('b', outputs[1]);
 	EXPECT_EQ_STRING('c', outputs[2]);
 	EXPECT_EQ_STRING('d', outputs[3]);
+
+	// Fact: a delimiter at the end makes one more empty piece, so it does not fit either.
+	l := String_split(self:='a,b,c,d,', delimiter:=',', outputs:=outputs, eno=>ok);
+	EXPECT_FALSE(ok);
+	EXPECT_EQ_INT32(4, l);
 END_TEST_S
 
 TEST_S(test_String_substring)

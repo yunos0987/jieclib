@@ -160,10 +160,12 @@ TEST_S(test_stats_basic_standardError)
 		err_value: lreal;
 		err_ok: bool;
 	end
-	// Fact: standardError returns the standard deviation with ddof = 0 divided by sqrt(n), 2 / sqrt(8).
+	// Fact: standardError returns the sample standard deviation (ddof = 1) divided by sqrt(n),
+	// sqrt(32 / 7) / sqrt(8) = sqrt(4 / 7), as Excel STDEV.S / SQRT(n) and SciPy sem do
+	// (it used ddof = 0 before: 2 / sqrt(8)).
 		// Arrange/Act/Assert
-	EXPECT_NEAR(0.7071067811865475, standardError(data), BASIC_EPS);
-	EXPECT_EQ_LREAL(Stats_standard_error_mean(data, -1, 0), standardError(data));
+	EXPECT_NEAR(0.7559289460184544, standardError(data), BASIC_EPS);
+	EXPECT_EQ_LREAL(Stats_standard_error_mean(data, -1, 1), standardError(data));
 
 	// Fact: standardError reports an error for a single element.
 		// Arrange/Act
