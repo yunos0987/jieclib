@@ -60,7 +60,11 @@ function sampleSize: dint
 		(*{doc Array containing the sample data.}*)
 		sample: array[*] of lreal;
 	end
-	sampleSize := Array_size(sample);
+	sampleSize := Array_isRegular_lreal(sample);
+	if sampleSize = 0 then
+		eno := false;
+		return;
+	end_if;
 end
 
 (*{doc Sum: sum(x)

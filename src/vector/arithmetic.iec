@@ -384,25 +384,32 @@ function Vector_equal: bool
 	end
 	var_temp
 		i, a_size, b_size: dint;
+		diff: lreal;
 	end
 	a_size := Array_isRegular_lreal(a);
 	b_size := Array_isRegular_lreal(b);
-	
+
 	if (a_size = 0) or (b_size = 0) then
 		eno := false;
 		return;
 	end_if;
-	
+
 	if (a_size <> b_size) then
 		eno := false;
 		return;
 	end_if;
-	
+
 	Vector_equal := true;
 	for i := 0 to a_size - 1 by 1 do
-		if (abs(a[i] - b[i]) > tolerance) then
-			Vector_equal := false;
-			return;
+		if a[i] <> b[i] then
+			// A NaN difference (from a NaN element) is unequal. It is tested by
+			// itself because abs(NaN) > tolerance is false (and jier returns 0
+			// for abs(NaN)).
+			diff := a[i] - b[i];
+			if (diff <> diff) or (abs(diff) > tolerance) then
+				Vector_equal := false;
+				return;
+			end_if;
 		end_if;
 	end_for;
 end

@@ -58,7 +58,9 @@ function Vector_utils_is_zero: bool
 
 	Vector_utils_is_zero := true;
 	for i := 0 to size - 1 by 1 do
-		if abs(vector[i]) > tolerance then
+		// A NaN element is not zero. It is tested by itself because
+		// abs(NaN) > tolerance is false (and jier returns 0 for abs(NaN)).
+		if (vector[i] <> vector[i]) or (abs(vector[i]) > tolerance) then
 			Vector_utils_is_zero := false;
 			return;
 		end_if;

@@ -10,8 +10,8 @@
 (*{doc Two-argument arctangent function.
 Return the argument (angle) of the point (x, y) in radians.
 The result is in the range -pi to pi. The correct angle is returned with the quadrant taken into account.
-@in y Y coordinate
-@in x X coordinate
+@input y Y coordinate
+@input x X coordinate
 @return Angle (radians, -pi to pi)}*)
 function Math_atan2: lreal
 	{#define PI 3.14159265358979323846}

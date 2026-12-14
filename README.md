@@ -992,12 +992,14 @@ $ cd jieclib
 $ git submodule update --init --recursive
 ```
 
-サブモジュールを更新するには、次のコマンドを実行します。
+JiecLib は、JiecUnit を確認した版のコミットに固定しています。`git pull` で固定の位置が変わったときは、次のコマンドでサブモジュールをその位置に合わせます。
 
 ```
 $ cd jieclib
-$ git submodule update --remote
+$ git submodule update --init --recursive
 ```
+
+固定する JiecUnit の版を新しくするときは、`git submodule update --remote` で JiecUnit の最新に進め、すべての検査が通ることを確かめてから、`vendor/jiecunit` の変更をコミットします（README・CONTRIBUTING.md・AGENTS.md に書いた JiecUnit の版も直します）。
 
 ### JiecLib のテスト方法
 

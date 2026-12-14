@@ -19,7 +19,9 @@ chi_sq = sum((observed_i - expected_i)^2 / expected_i)
 @input n Use the first n elements.
   Default value: -1
 @inout result Receives the result.
-@error The input value is invalid.}*)
+@error The input value is invalid.
+  It is also an error when an expected frequency is not positive (0, negative
+  or NaN), because the statistic is undefined.}*)
 function Stats_chi_square_gof
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -63,10 +65,13 @@ function Stats_chi_square_gof
 
 	chi_sq_stat := 0.0;
 	for i := 0 to actual_n - 1 do
-		if expected[i] > 0.0 then
-			diff := observed[i] - expected[i];
-			chi_sq_stat := chi_sq_stat + (diff * diff) / expected[i];
+		// The negated test also rejects NaN.
+		if not (expected[i] > 0.0) then
+			eno := false;
+			return;
 		end_if;
+		diff := observed[i] - expected[i];
+		chi_sq_stat := chi_sq_stat + (diff * diff) / expected[i];
 	end_for;
 
 	// Degrees of freedom = number of classes - 1

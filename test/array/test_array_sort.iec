@@ -16,7 +16,8 @@ DEFINE_CONFIGURATION(
 		test_array_mergesort_n,
 		test_array_quicksort,
 		test_array_quicksort_offset,
-		test_array_quicksort_n
+		test_array_quicksort_n,
+		test_array_sort_n_below_minus_one
 	)
 )
 
@@ -700,4 +701,33 @@ TEST_S(test_array_quicksort_n)
 	Array_quicksort_n_lreal(self:=x_3, ascending:=true, n:=4, eno=>result_eno);
 		// Assert
 	EXPECT_EQ_BOOL(false, result_eno);
+END_TEST_S
+
+TEST_S(test_array_sort_n_below_minus_one)
+	var
+		x_bubble: array[0..2] of lreal := [3.0, 1.0, 2.0];
+		x_merge: array[0..2] of lreal := [3.0, 1.0, 2.0];
+		work_merge: array[0..2] of lreal;
+		x_quick: array[0..2] of lreal := [3.0, 1.0, 2.0];
+		result_eno: bool;
+	end
+	// Fact: n below -1 is an error and the array is not changed, as for Array_copy_x and Stats_quantile
+	// (the sorts took any negative n as the whole array).
+		// Act
+	Array_bubblesort_n_lreal(self:=x_bubble, ascending:=true, n:=-5, eno=>result_eno);
+		// Assert
+	EXPECT_EQ_BOOL(false, result_eno);
+	EXPECT_EQ_LREAL(3.0, x_bubble[0]);
+
+		// Act
+	Array_mergesort_n_lreal(self:=x_merge, ascending:=true, n:=-5, work:=work_merge, eno=>result_eno);
+		// Assert
+	EXPECT_EQ_BOOL(false, result_eno);
+	EXPECT_EQ_LREAL(3.0, x_merge[0]);
+
+		// Act
+	Array_quicksort_n_lreal(self:=x_quick, ascending:=true, n:=-5, eno=>result_eno);
+		// Assert
+	EXPECT_EQ_BOOL(false, result_eno);
+	EXPECT_EQ_LREAL(3.0, x_quick[0]);
 END_TEST_S

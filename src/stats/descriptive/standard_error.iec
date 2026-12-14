@@ -220,7 +220,9 @@ end
   Default value: -1
 @output se_slope Output value.
 @output se_intercept Output value.
-@error If an input value is invalid.}*)
+@error If an input value is invalid.
+  It is also an error when there are fewer than 3 elements, and when x is
+  constant (all the elements are equal, or the sum of squares is 0).}*)
 function Stats_standard_error_regression
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -245,6 +247,7 @@ function Stats_standard_error_regression
 		m_x, m_y, ss_x, ss_xy, slope, intercept: lreal;
 		i: dint;
 		diff_x, residual, sse, mse: lreal;
+		x_varies: bool;
 	end
 	n_x := Array_isRegular_lreal(x);
 	n_y := Array_isRegular_lreal(y);
@@ -275,6 +278,20 @@ function Stats_standard_error_regression
 	end_for;
 	m_x := m_x / dint_to_lreal(actual_n);
 	m_y := m_y / dint_to_lreal(actual_n);
+
+	// Constant x: the slope is undefined. As in Stats_linear_regression, this
+	// exact test is needed because the sum of squares of constant data can be a
+	// tiny nonzero value when the mean is rounded (as for 0.1, 0.1, 0.1).
+	x_varies := false;
+	for i := 1 to actual_n - 1 do
+		if x[i] <> x[0] then
+			x_varies := true;
+		end_if;
+	end_for;
+	if not x_varies then
+		eno := false;
+		return;
+	end_if;
 
 	ss_x := 0.0;
 	ss_xy := 0.0;

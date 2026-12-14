@@ -125,7 +125,6 @@ and x(n+1) as x(n).
   It must be a regular array (lower bound 0, 1 or more elements).
 @input n Number of leading elements to use. -1 uses all the elements; 0 and the other negative values are
   errors.
-  0 is an error.
   Default: -1
 @input p Probability in [0, 1]. Example: 0.25 = first quartile, 0.5 = median,
   0.75 = third quartile. A value outside [0, 1] or NaN is an error.

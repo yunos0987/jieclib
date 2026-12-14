@@ -32,6 +32,13 @@
 - `<接頭辞>_nextPoisson`（`src/random/poisson_template.iec`）で、`lambda` が NaN のときをエラーにしました。これまでは範囲の検査を通り、IEEE 754 のとおりに比べるターゲットでは Knuth 法のループが終わりませんでした（jier では 737 などを `eno = true` で返していました）。
 - `<接頭辞>_nextExponential`（`src/random/exponential_template.iec`）で `lambda` が NaN のとき、`<接頭辞>_nextGaussian`（`src/random/gaussian_template.iec`）で `sigma` または `mean` が NaN のときを、エラーにしました。これまでは NaN を `eno = true` で返していました。
 - `jiec_quote`（`src/sys.iec`）は、復帰・改行・タブ・改ページ以外の制御文字（コード 1〜31 と 127）を、`$` と 2 桁の 16 進数で書くようにしました（エスケープ文字は `$1B`）。これまでは、その文字をそのまま入れていたので、結果が ST のリテラルとして正しくありませんでした。切るときは、これまでどおり閉じの `'` の後ろに `...` を付け、エスケープの途中では切りません。コード 0 の文字は、これまでどおりそのまま入れます。JiecUnit の `sys/sys.iec` の `jiec_quote` と同じ変更です。
+- `Stats_standard_error_regression`（`src/stats/descriptive/standard_error.iec`）で、x の要素がすべて等しい（定数の）ときを、平方和によらずエラーにしました。`Stats_linear_regression` と同じ判定です。これまでは平方和がちょうど 0 のときだけをエラーにしていたので、平均が丸められる定数（0.1, 0.1, 0.1 など）では、傾きの標準誤差 約 5.9e16 を `eno = true` で返していました。
+- `Stats_chi_square_gof`（`src/stats/inference/tests/chi_square_tests.iec`）で、期待度数が 0 以下か NaN の階級があるときをエラーにしました。これまでは、その階級を黙って飛ばしていたので、期待度数 0 の階級に観測があっても、残りの階級だけの統計量を `eno = true` で返していました（observed = [5, 5, 5]、expected = [0, 5, 10] で 2.5）。
+- `sampleSize`（`src/stats/stats.iec`）で、正規の配列（下限 0）でないときをエラーにしました。doc のとおりです。これまでは要素数を `eno = true` で返していました。
+- `Matrix_solve_iterative`（`src/linalg/solve/iterative.iec`）で、反復が発散して x の要素が無限大か NaN になったときをエラーにしました。これまでは、変化量が NaN になると収束の判定を通り、無限大や NaN の x を `eno = true` で返していました（[[1, 3], [3, 1]] など、対角優位でない行列）。
+- `Vector_equal`（`src/vector/arithmetic.iec`）で、NaN の要素を一致しないとし、`Vector_utils_is_zero`（`src/vector/utils.iec`）で、NaN の要素を 0 でないとしました。これまでは `abs(差) > 許容値` が NaN で偽になるため、NaN を含むベクトルを一致・零ベクトルと判定していました（jier では `abs(NaN)` が 0 を返すことも同じ結果になっていました）。同じ要素どうし（無限大どうしを含む）は、これまでどおり一致です。
+- `Array_bubblesort_n_<型>`・`Array_mergesort_n_<型>`・`Array_quicksort_n_<型>`（`src/array/sort_template.iec`）で、`n` が -1 より小さいときをエラーにし、配列を変えないようにしました。`Array_copy_x_<型>`・`Stats_quantile` などと同じ扱いです。これまでは、負の `n` をすべて -1（配列全体）として並べ替えていました。
+- `<接頭辞>_nextBernoulli`（`src/random/bernoulli_template.iec`）で、`prob` が 0.0〜1.0 の外か NaN のときをエラーにし、生成器の状態を変えないようにしました。`<接頭辞>_nextExponential` などと同じ扱いです。これまでは、`prob` = 2.0 で常に true、NaN で常に false を `eno = true` で返していました。
 
 ### 修正 / Fixed
 
@@ -50,6 +57,7 @@
 - `HashSet_add`・`OrderedSet_add`・`LinkedHashSet_add`（`src/container/hashset/`・`orderedset/`・`linkedhashset/`）で、集合がいっぱいで追加に失敗したとき、`added` を false にしました。これまでは、戻り値は false なのに `added` が true でした（doc では、`added` は新しく追加したときだけ true です）。
 - `base64decode`（`src/encoding/base64.iec`）・`base64url_decode`（`src/encoding/base64url.iec`）の書き込み位置の検査を、`i0 + offset` を作らない形にしました（`hexdecode` と同じく、`dat` の `offset` から後ろの要素の数 `i1 - i0 + 1 - offset` と、書いたバイト数を比べます）。これまでは、DINT の最大に近い `offset`（`2147483647` など）で和があふれて負になり、検査を通って配列の範囲の外に書いていました（jier は実行を止めます）。空のテキストは、これまでどおり `offset` によらず 0 を返します。
 - `MersenneTwister_next`（`src/random/mersenne_twister.iec`）の状態を作り直す 2 つ目のループを、1 つ目のループの後の制御変数の値（IEC 61131-3 では処理系によります）からではなく、`N - M`（227）から始めるようにしました。jier では、結果は変わりません。
+- `huffman_encode`（`src/compress/huffman.iec`）で、符号を DWORD の上位に寄せるのを、1 ビットずつ最大 31 回のシフトから、1 回のシフトにしました。結果は変わりません。`huffman_decode` から、使っていない変数と、同じ値を 2 回計算していたループを消しました。
 
 ### その他 / Other
 
@@ -69,6 +77,11 @@
   - `Dequeue_append`・`Dequeue_appendleft`・`Dequeue_pop`・`Dequeue_popleft`・`Dequeue_first`・`Dequeue_last`・`Dequeue_contains`（`src/container/dequeue/dequeue_template.iec`）の doc から、「エラーのとき ENO を false にする」を消し、ENO は変えず、満杯・空は戻り値で分かると書きました。コードは ENO を変えていませんでした。
   - `percentdecode`（`src/encoding/percent.iec`）の doc に、0x7F より大きいバイト（`%C3%A9` などの UTF-8）がエラーになることを書きました。動作は変わりません。
   - `jiec_wildcard_match`（`src/sys.iec`）の doc から、JiecUnit と入力の名前が違うという説明を消しました。JiecUnit の `develop` で、入力の名前を JiecLib と同じ `text_str` にしたためです。
+- テストを 1 つにまとめるファイル（`test/array/test_array.iec`・`test/compress/test_compress.iec`・`test/container/test_container.iec`・`test/hash/test_hash.iec`・`test/linalg/test_linalg.iec`・`test/random/test_random.iec`・`test/stats/test_stats.iec`・`test/vector/test_vector.iec`）のテストの一覧に、個別のテストファイルに後から足した 38 のテストを加えました。まとめるファイルを PLC で実行したときに、これらのテストが実行されていませんでした（jier と CI は個別のファイルを実行するので、影響はありませんでした）。
+- `Math_atan2`（`src/math/atan2.iec`）の doc の引数のタグ `@in` を、ほかと同じ `@input` にしました。`Stats_quantile` の doc で重複していた「0 is an error.」を消しました。
+- `test/stats/test_stats_basic.iec` の先頭のコメントから、「jier では実行しない」という古い説明を消しました（jier で実行しています）。
+- README.md の JiecUnit のサブモジュールの更新の手順を、固定したコミットに合わせる `git submodule update --init --recursive` にしました。これまでの `git submodule update --remote` は、確認していない JiecUnit の最新に進めます。固定する版を新しくするときの手順として残しました。
+- `.gitignore` に、`scripts/package_release.py` の使い方の例が出力先にしている `dist/` を加えました。
 
 ## [8.0.0] - 2026-12-06
 

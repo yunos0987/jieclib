@@ -8,8 +8,10 @@ DEFINE_CONFIGURATION(
 	_JIEC_TESTNAMES_LIST_(
 		test_rle_encode,
 		test_rle_decode,
+		test_rle_bounds,
 		test_huffman_encode,
-		test_huffman_decode
+		test_huffman_decode,
+		test_huffman_bounds
 	)
 )
 {#undef _TEST_}

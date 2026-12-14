@@ -242,10 +242,7 @@ function huffman_encode: dint
 		cur_clen := code_len[cur_sym];
 		cur_cval := code_val[cur_sym];
 		// Align code to MSB of DWORD, then shift out bits one by one
-		tmp_dw := udint_to_dword(cur_cval);
-		for kk := 0 to 32 - cur_clen - 1 by 1 do
-			tmp_dw := shl(tmp_dw, 1);
-		end_for;
+		tmp_dw := shl(udint_to_dword(cur_cval), 32 - cur_clen);
 		for kk := 0 to cur_clen - 1 by 1 do
 			if (tmp_dw and dword#16#80000000) <> dword#0 then
 				bit_buf := shl(bit_buf, 1) or dword#1;
@@ -308,7 +305,6 @@ function huffman_decode: dint
 	end
 	var_temp
 		code_len:  array[0..255] of dint;
-		code_val:  array[0..255] of udint;
 		// Canonical decode helpers
 		len_count:     array[0..32] of dint;
 		len_first:     array[0..32] of udint;
@@ -429,13 +425,6 @@ function huffman_decode: dint
 				sort_pos := sort_pos + 1;
 			end_if;
 		end_for;
-	end_for;
-
-	// Assign canonical code_val per symbol (for verification, optional)
-	// We use len_first as a working copy reset here
-	len_first[0] := udint#0;
-	for ii := 1 to 32 by 1 do
-		len_first[ii] := (len_first[ii - 1] + dint_to_udint(len_count[ii - 1])) * udint#2;
 	end_for;
 
 	// Decode bit stream

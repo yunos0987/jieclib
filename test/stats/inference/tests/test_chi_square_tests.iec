@@ -9,6 +9,7 @@
 DEFINE_CONFIGURATION(
 	_JIEC_TESTNAMES_LIST_(
 		test_stats_chi_square_gof,
+		test_stats_chi_square_gof_nonpositive_expected,
 		test_stats_chi_square_independence,
 		test_stats_chi_square_independence_zero_total
 	)
@@ -129,6 +130,36 @@ TEST_S(test_stats_chi_square_gof)
 	EXPECT_NEAR(1.666666666667, result_12.statistic, stat_tol);
 	EXPECT_NEAR(0.796763382263, result_12.pvalue, pvalue_tol);
 	EXPECT_NEAR(4.0, result_12.df, EPS);
+END_TEST_S
+
+TEST_S(test_stats_chi_square_gof_nonpositive_expected)
+	var
+		observed: array[0..2] of lreal := [5.0, 5.0, 5.0];
+		expected_zero: array[0..2] of lreal := [0.0, 5.0, 10.0];
+		expected_negative: array[0..2] of lreal := [5.0, -5.0, 15.0];
+		expected_nan: array[0..2] of lreal := [5.0, 5.0, 5.0];
+		big_val, inf_val: lreal;
+		result: Stats_TestResult;
+		ok: bool;
+	end
+	// Fact: an expected frequency of 0 is an error; the class was skipped, which
+	// gave a statistic of 2.5 without an error although 5 were observed there.
+	Stats_chi_square_gof(observed:=observed, expected:=expected_zero, result:=result, eno=>ok);
+	EXPECT_FALSE(ok);
+
+	// Fact: a negative expected frequency is an error.
+	Stats_chi_square_gof(observed:=observed, expected:=expected_negative, result:=result, eno=>ok);
+	EXPECT_FALSE(ok);
+
+	// Fact: a NaN expected frequency is an error.
+	// Only on jier: an overflow to make an infinity (and a NaN from it) cannot be made in the same way on every PLC tool.
+{#ifdef _JIER}
+	big_val := 1.0e308;
+	inf_val := big_val * 10.0;
+	expected_nan[1] := inf_val - inf_val;
+	Stats_chi_square_gof(observed:=observed, expected:=expected_nan, result:=result, eno=>ok);
+	EXPECT_FALSE(ok);
+{#endif}
 END_TEST_S
 
 TEST_S(test_stats_chi_square_independence)

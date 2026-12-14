@@ -17,7 +17,8 @@ DEFINE_CONFIGURATION(
 		test_vector_elementwise_div,
 		test_vector_elementwise_div_zero,
 		test_vector_linear_combination,
-		test_vector_equal
+		test_vector_equal,
+		test_vector_equal_nan
 	)
 )
 {#endif}
@@ -628,6 +629,27 @@ TEST_S(test_vector_equal)
 	EXPECT_TRUE(result);
 	result := Vector_equal(a:=a10, b:=b10);
 	EXPECT_FALSE(result);
+END_TEST_S
+
+TEST_S(test_vector_equal_nan)
+	var
+		a: array[0..1] of lreal := [1.0, 2.0];
+		b: array[0..1] of lreal := [1.0, 2.0];
+		big_val, inf_val: lreal;
+		result: bool;
+	end
+	// Fact: A NaN element does not match: abs(NaN - 2) > tolerance is false, so the vectors were equal.
+	// Only on jier: an overflow to make an infinity (and a NaN from it) cannot be made in the same way on every PLC tool.
+{#ifdef _JIER}
+		// Arrange
+	big_val := 1.0e308;
+	inf_val := big_val * 10.0;
+	a[1] := inf_val - inf_val;
+		// Act
+	result := Vector_equal(a:=a, b:=b);
+		// Assert
+	EXPECT_FALSE(result);
+{#endif}
 END_TEST_S
 
 {#undef EPS}
