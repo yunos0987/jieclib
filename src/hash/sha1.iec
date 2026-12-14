@@ -12,70 +12,6 @@
 
 {#define STRING string[STRING_MAX_SIZE]}
 
-(*{doc Convert to the 32-bit integer used by SHA1.
-@input n Input integer (64-bit).
-@return The lower 32 bits of n as UDINT.}*)
-function private_SHA1_number: udint
-	_PROLOGUE_OF_FUNCTION_()
-	var_input
-		(*{doc Input integer (64-bit).}*)
-		n: lint;
-	end
-	private_SHA1_number := dword_to_udint(lint_to_dword(n));
-end
-
-(*{doc Rotate a 32-bit value to the left.
-@input x Input value.
-@input c Number of bits to rotate.
-@return Value after the left rotation.}*)
-function private_SHA1_leftrotate: dword
-	_PROLOGUE_OF_FUNCTION_()
-	var_input
-		(*{doc Input value.}*)
-		x: dword;
-		(*{doc Number of bits to rotate.}*)
-		c: dint;
-	end
-	private_SHA1_leftrotate := shl(x, c) or shr(x, 32 - c);
-end
-
-(*{doc Convert one byte into a 2-digit hexadecimal string.
-@input b Input byte.
-@return 2-digit lower-case hexadecimal string.}*)
-function private_SHA1_hexbyte: string[2 + 1]
-	_PROLOGUE_OF_FUNCTION_()
-	var_input
-		(*{doc Input byte.}*)
-		b: byte;
-	end
-	var_temp
-		HEX: PRIVATE_HASH_HEX_DIGITS;
-		hi, lo: dint;
-	end
-	hi := byte_to_dint(shr(b, 4));
-	lo := byte_to_dint(b and byte#16#0F);
-	private_SHA1_hexbyte := concat(HEX[hi], HEX[lo]);
-end
-
-(*{doc Convert a 32-bit value into an 8-digit hexadecimal string.
-@input w Input 32-bit value.
-@return 8-digit hexadecimal string.}*)
-function private_SHA1_hexword_be: string[8 + 1]
-	_PROLOGUE_OF_FUNCTION_()
-	var_input
-		(*{doc Input 32-bit value.}*)
-		w: dword;
-	end
-	var_temp
-		b0, b1, b2, b3: byte;
-	end
-	b0 := dword_to_byte(shr(w, 24) and dword#16#000000FF);
-	b1 := dword_to_byte(shr(w, 16) and dword#16#000000FF);
-	b2 := dword_to_byte(shr(w, 8) and dword#16#000000FF);
-	b3 := dword_to_byte(w and dword#16#000000FF);
-	private_SHA1_hexword_be := jiec_concat(private_SHA1_hexbyte(b0), private_SHA1_hexbyte(b1), private_SHA1_hexbyte(b2), private_SHA1_hexbyte(b3));
-end
-
 (*{doc Obtain the SHA-1 digest (40 lower-case hexadecimal characters) of a byte array.
 @in_out dat Input byte array.
 @input offset Start offset in dat.
@@ -188,7 +124,7 @@ function SHA1_bytes: string[40 + 1]
 				udint_to_dword(byte_to_udint(work[j + 3]));
 		end_for;
 		for t := 16 to 79 by 1 do
-			W[t] := private_SHA1_leftrotate(W[t - 3] xor W[t - 8] xor W[t - 14] xor W[t - 16], 1);
+			W[t] := private_hash_leftrotate(W[t - 3] xor W[t - 8] xor W[t - 14] xor W[t - 16], 1);
 		end_for;
 
 		a := h0;
@@ -212,28 +148,28 @@ function SHA1_bytes: string[40 + 1]
 				k := dword#16#CA62C1D6;
 			end_if;
 
-			tmp64 := udint_to_lint(dword_to_udint(private_SHA1_leftrotate(a, 5))) + udint_to_lint(dword_to_udint(f)) + udint_to_lint(dword_to_udint(e)) + udint_to_lint(dword_to_udint(k)) + udint_to_lint(dword_to_udint(W[t]));
-			temp := udint_to_dword(private_SHA1_number(tmp64));
+			tmp64 := udint_to_lint(dword_to_udint(private_hash_leftrotate(a, 5))) + udint_to_lint(dword_to_udint(f)) + udint_to_lint(dword_to_udint(e)) + udint_to_lint(dword_to_udint(k)) + udint_to_lint(dword_to_udint(W[t]));
+			temp := udint_to_dword(private_hash_number(tmp64));
 			e := d;
 			d := c;
-			c := private_SHA1_leftrotate(b, 30);
+			c := private_hash_leftrotate(b, 30);
 			b := a;
 			a := temp;
 		end_for;
 
-		h0 := udint_to_dword(private_SHA1_number(udint_to_lint(dword_to_udint(h0)) + udint_to_lint(dword_to_udint(a))));
-		h1 := udint_to_dword(private_SHA1_number(udint_to_lint(dword_to_udint(h1)) + udint_to_lint(dword_to_udint(b))));
-		h2 := udint_to_dword(private_SHA1_number(udint_to_lint(dword_to_udint(h2)) + udint_to_lint(dword_to_udint(c))));
-		h3 := udint_to_dword(private_SHA1_number(udint_to_lint(dword_to_udint(h3)) + udint_to_lint(dword_to_udint(d))));
-		h4 := udint_to_dword(private_SHA1_number(udint_to_lint(dword_to_udint(h4)) + udint_to_lint(dword_to_udint(e))));
+		h0 := udint_to_dword(private_hash_number(udint_to_lint(dword_to_udint(h0)) + udint_to_lint(dword_to_udint(a))));
+		h1 := udint_to_dword(private_hash_number(udint_to_lint(dword_to_udint(h1)) + udint_to_lint(dword_to_udint(b))));
+		h2 := udint_to_dword(private_hash_number(udint_to_lint(dword_to_udint(h2)) + udint_to_lint(dword_to_udint(c))));
+		h3 := udint_to_dword(private_hash_number(udint_to_lint(dword_to_udint(h3)) + udint_to_lint(dword_to_udint(d))));
+		h4 := udint_to_dword(private_hash_number(udint_to_lint(dword_to_udint(h4)) + udint_to_lint(dword_to_udint(e))));
 	end_for;
 
 	SHA1_bytes := jiec_concat(
-		private_SHA1_hexword_be(h0),
-		private_SHA1_hexword_be(h1),
-		private_SHA1_hexword_be(h2),
-		private_SHA1_hexword_be(h3),
-		private_SHA1_hexword_be(h4)
+		private_hash_hexword_be(h0),
+		private_hash_hexword_be(h1),
+		private_hash_hexword_be(h2),
+		private_hash_hexword_be(h3),
+		private_hash_hexword_be(h4)
 	);
 end
 

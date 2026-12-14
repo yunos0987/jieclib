@@ -12,18 +12,6 @@
 
 {#define STRING string[STRING_MAX_SIZE]}
 
-(*{doc Convert to the 32-bit integer used by SHA-256.
-@input n Input integer (64-bit).
-@return The lower 32 bits of n as UDINT.}*)
-function private_SHA256_number: udint
-	_PROLOGUE_OF_FUNCTION_()
-	var_input
-		(*{doc Input integer (64-bit).}*)
-		n: lint;
-	end
-	private_SHA256_number := dword_to_udint(lint_to_dword(n));
-end
-
 (*{doc Rotate a 32-bit value to the right.
 @input x Input value.
 @input c Number of bits to rotate.
@@ -37,43 +25,6 @@ function private_SHA256_rightrotate: dword
 		c: dint;
 	end
 	private_SHA256_rightrotate := shr(x, c) or shl(x, 32 - c);
-end
-
-(*{doc Convert one byte into a 2-digit hexadecimal string.
-@input b Input byte.
-@return 2-digit lower-case hexadecimal string.}*)
-function private_SHA256_hexbyte: string[2 + 1]
-	_PROLOGUE_OF_FUNCTION_()
-	var_input
-		(*{doc Input byte.}*)
-		b: byte;
-	end
-	var_temp
-		HEX: PRIVATE_HASH_HEX_DIGITS;
-		hi, lo: dint;
-	end
-	hi := byte_to_dint(shr(b, 4));
-	lo := byte_to_dint(b and byte#16#0F);
-	private_SHA256_hexbyte := concat(HEX[hi], HEX[lo]);
-end
-
-(*{doc Convert a 32-bit value into an 8-digit hexadecimal string.
-@input w Input 32-bit value.
-@return 8-digit hexadecimal string.}*)
-function private_SHA256_hexword_be: string[8 + 1]
-	_PROLOGUE_OF_FUNCTION_()
-	var_input
-		(*{doc Input 32-bit value.}*)
-		w: dword;
-	end
-	var_temp
-		b0, b1, b2, b3: byte;
-	end
-	b0 := dword_to_byte(shr(w, 24) and dword#16#000000FF);
-	b1 := dword_to_byte(shr(w, 16) and dword#16#000000FF);
-	b2 := dword_to_byte(shr(w, 8) and dword#16#000000FF);
-	b3 := dword_to_byte(w and dword#16#000000FF);
-	private_SHA256_hexword_be := jiec_concat(private_SHA256_hexbyte(b0), private_SHA256_hexbyte(b1), private_SHA256_hexbyte(b2), private_SHA256_hexbyte(b3));
 end
 
 (*{doc Obtain the SHA-256 digest (64 lower-case hexadecimal characters) of a byte array.
@@ -212,7 +163,7 @@ function SHA256_bytes: string[64 + 1]
 			s0 := private_SHA256_rightrotate(W[t - 15], 7) xor private_SHA256_rightrotate(W[t - 15], 18) xor shr(W[t - 15], 3);
 			s1 := private_SHA256_rightrotate(W[t - 2], 17) xor private_SHA256_rightrotate(W[t - 2], 19) xor shr(W[t - 2], 10);
 			tmp64 := udint_to_lint(dword_to_udint(W[t - 16])) + udint_to_lint(dword_to_udint(s0)) + udint_to_lint(dword_to_udint(W[t - 7])) + udint_to_lint(dword_to_udint(s1));
-			W[t] := udint_to_dword(private_SHA256_number(tmp64));
+			W[t] := udint_to_dword(private_hash_number(tmp64));
 		end_for;
 
 		a := h0;
@@ -228,43 +179,43 @@ function SHA256_bytes: string[64 + 1]
 			S_1 := private_SHA256_rightrotate(e, 6) xor private_SHA256_rightrotate(e, 11) xor private_SHA256_rightrotate(e, 25);
 			ch := (e and f) xor ((not e) and g);
 			tmp64 := udint_to_lint(dword_to_udint(h)) + udint_to_lint(dword_to_udint(S_1)) + udint_to_lint(dword_to_udint(ch)) + udint_to_lint(dword_to_udint(K[t])) + udint_to_lint(dword_to_udint(W[t]));
-			temp1 := udint_to_dword(private_SHA256_number(tmp64));
+			temp1 := udint_to_dword(private_hash_number(tmp64));
 			S_0 := private_SHA256_rightrotate(a, 2) xor private_SHA256_rightrotate(a, 13) xor private_SHA256_rightrotate(a, 22);
 			maj := (a and b) xor (a and c) xor (b and c);
 			tmp64 := udint_to_lint(dword_to_udint(S_0)) + udint_to_lint(dword_to_udint(maj));
-			temp2 := udint_to_dword(private_SHA256_number(tmp64));
+			temp2 := udint_to_dword(private_hash_number(tmp64));
 
 			h := g;
 			g := f;
 			f := e;
 			tmp64 := udint_to_lint(dword_to_udint(d)) + udint_to_lint(dword_to_udint(temp1));
-			e := udint_to_dword(private_SHA256_number(tmp64));
+			e := udint_to_dword(private_hash_number(tmp64));
 			d := c;
 			c := b;
 			b := a;
 			tmp64 := udint_to_lint(dword_to_udint(temp1)) + udint_to_lint(dword_to_udint(temp2));
-			a := udint_to_dword(private_SHA256_number(tmp64));
+			a := udint_to_dword(private_hash_number(tmp64));
 		end_for;
 
-		h0 := udint_to_dword(private_SHA256_number(udint_to_lint(dword_to_udint(h0)) + udint_to_lint(dword_to_udint(a))));
-		h1 := udint_to_dword(private_SHA256_number(udint_to_lint(dword_to_udint(h1)) + udint_to_lint(dword_to_udint(b))));
-		h2 := udint_to_dword(private_SHA256_number(udint_to_lint(dword_to_udint(h2)) + udint_to_lint(dword_to_udint(c))));
-		h3 := udint_to_dword(private_SHA256_number(udint_to_lint(dword_to_udint(h3)) + udint_to_lint(dword_to_udint(d))));
-		h4 := udint_to_dword(private_SHA256_number(udint_to_lint(dword_to_udint(h4)) + udint_to_lint(dword_to_udint(e))));
-		h5 := udint_to_dword(private_SHA256_number(udint_to_lint(dword_to_udint(h5)) + udint_to_lint(dword_to_udint(f))));
-		h6 := udint_to_dword(private_SHA256_number(udint_to_lint(dword_to_udint(h6)) + udint_to_lint(dword_to_udint(g))));
-		h7 := udint_to_dword(private_SHA256_number(udint_to_lint(dword_to_udint(h7)) + udint_to_lint(dword_to_udint(h))));
+		h0 := udint_to_dword(private_hash_number(udint_to_lint(dword_to_udint(h0)) + udint_to_lint(dword_to_udint(a))));
+		h1 := udint_to_dword(private_hash_number(udint_to_lint(dword_to_udint(h1)) + udint_to_lint(dword_to_udint(b))));
+		h2 := udint_to_dword(private_hash_number(udint_to_lint(dword_to_udint(h2)) + udint_to_lint(dword_to_udint(c))));
+		h3 := udint_to_dword(private_hash_number(udint_to_lint(dword_to_udint(h3)) + udint_to_lint(dword_to_udint(d))));
+		h4 := udint_to_dword(private_hash_number(udint_to_lint(dword_to_udint(h4)) + udint_to_lint(dword_to_udint(e))));
+		h5 := udint_to_dword(private_hash_number(udint_to_lint(dword_to_udint(h5)) + udint_to_lint(dword_to_udint(f))));
+		h6 := udint_to_dword(private_hash_number(udint_to_lint(dword_to_udint(h6)) + udint_to_lint(dword_to_udint(g))));
+		h7 := udint_to_dword(private_hash_number(udint_to_lint(dword_to_udint(h7)) + udint_to_lint(dword_to_udint(h))));
 	end_for;
 
 	SHA256_bytes := jiec_concat(
-		private_SHA256_hexword_be(h0),
-		private_SHA256_hexword_be(h1),
-		private_SHA256_hexword_be(h2),
-		private_SHA256_hexword_be(h3),
-		private_SHA256_hexword_be(h4),
-		private_SHA256_hexword_be(h5),
-		private_SHA256_hexword_be(h6),
-		private_SHA256_hexword_be(h7)
+		private_hash_hexword_be(h0),
+		private_hash_hexword_be(h1),
+		private_hash_hexword_be(h2),
+		private_hash_hexword_be(h3),
+		private_hash_hexword_be(h4),
+		private_hash_hexword_be(h5),
+		private_hash_hexword_be(h6),
+		private_hash_hexword_be(h7)
 	);
 end
 

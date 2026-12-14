@@ -12,43 +12,6 @@
 
 {#define STRING string[STRING_MAX_SIZE]}
 
-(*{doc Convert one byte into a 2-digit hexadecimal string.
-@input b Input byte.
-@return 2-digit lower-case hexadecimal string.}*)
-function private_SHA512_hexbyte: string[2 + 1]
-	_PROLOGUE_OF_FUNCTION_()
-	var_input
-		(*{doc Input byte.}*)
-		b: byte;
-	end
-	var_temp
-		HEX: PRIVATE_HASH_HEX_DIGITS;
-		hi, lo: dint;
-	end
-	hi := byte_to_dint(shr(b, 4));
-	lo := byte_to_dint(b and byte#16#0F);
-	private_SHA512_hexbyte := concat(HEX[hi], HEX[lo]);
-end
-
-(*{doc Convert a 32-bit value into an 8-digit hexadecimal string.
-@input w Input 32-bit value.
-@return 8-digit hexadecimal string.}*)
-function private_SHA512_hexword_be: string[8 + 1]
-	_PROLOGUE_OF_FUNCTION_()
-	var_input
-		(*{doc Input 32-bit value.}*)
-		w: dword;
-	end
-	var_temp
-		b0, b1, b2, b3: byte;
-	end
-	b0 := dword_to_byte(shr(w, 24) and dword#16#000000FF);
-	b1 := dword_to_byte(shr(w, 16) and dword#16#000000FF);
-	b2 := dword_to_byte(shr(w, 8) and dword#16#000000FF);
-	b3 := dword_to_byte(w and dword#16#000000FF);
-	private_SHA512_hexword_be := jiec_concat(private_SHA512_hexbyte(b0), private_SHA512_hexbyte(b1), private_SHA512_hexbyte(b2), private_SHA512_hexbyte(b3));
-end
-
 (*{doc Add up to five 64-bit values modulo 2^64.
 The lower and upper 32-bit halves are added separately in ULINT (each sum is below 2^35),
 so the result does not depend on how the target handles an overflowing addition.
@@ -296,14 +259,14 @@ function SHA512_bytes: string[128 + 1]
 	end_for;
 
 	SHA512_bytes := jiec_concat(
-		private_SHA512_hexword_be(lword_to_dword(shr(h0, 32))), private_SHA512_hexword_be(lword_to_dword(h0)),
-		private_SHA512_hexword_be(lword_to_dword(shr(h1, 32))), private_SHA512_hexword_be(lword_to_dword(h1)),
-		private_SHA512_hexword_be(lword_to_dword(shr(h2, 32))), private_SHA512_hexword_be(lword_to_dword(h2)),
-		private_SHA512_hexword_be(lword_to_dword(shr(h3, 32))), private_SHA512_hexword_be(lword_to_dword(h3)),
-		private_SHA512_hexword_be(lword_to_dword(shr(h4, 32))), private_SHA512_hexword_be(lword_to_dword(h4)),
-		private_SHA512_hexword_be(lword_to_dword(shr(h5, 32))), private_SHA512_hexword_be(lword_to_dword(h5)),
-		private_SHA512_hexword_be(lword_to_dword(shr(h6, 32))), private_SHA512_hexword_be(lword_to_dword(h6)),
-		private_SHA512_hexword_be(lword_to_dword(shr(h7, 32))), private_SHA512_hexword_be(lword_to_dword(h7))
+		private_hash_hexword_be(lword_to_dword(shr(h0, 32))), private_hash_hexword_be(lword_to_dword(h0)),
+		private_hash_hexword_be(lword_to_dword(shr(h1, 32))), private_hash_hexword_be(lword_to_dword(h1)),
+		private_hash_hexword_be(lword_to_dword(shr(h2, 32))), private_hash_hexword_be(lword_to_dword(h2)),
+		private_hash_hexword_be(lword_to_dword(shr(h3, 32))), private_hash_hexword_be(lword_to_dword(h3)),
+		private_hash_hexword_be(lword_to_dword(shr(h4, 32))), private_hash_hexword_be(lword_to_dword(h4)),
+		private_hash_hexword_be(lword_to_dword(shr(h5, 32))), private_hash_hexword_be(lword_to_dword(h5)),
+		private_hash_hexword_be(lword_to_dword(shr(h6, 32))), private_hash_hexword_be(lword_to_dword(h6)),
+		private_hash_hexword_be(lword_to_dword(shr(h7, 32))), private_hash_hexword_be(lword_to_dword(h7))
 	);
 end
 
