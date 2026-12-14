@@ -103,6 +103,8 @@
 - `src/hash/` の private 関数のうち、中身が同じで名前だけ違うものを、`src/hash/hash_private.iec` の `private_hash_hexbyte`・`private_hash_hexword_be`・`private_hash_number`・`private_hash_leftrotate`・`private_hash_range` にまとめました（これまでは CRC32・MD5・SHA-1・SHA-256・SHA-512 の 2〜5 か所に同じものがあり、範囲の検査は `private_CRC16_range` と 5 つの関数の中に書いてありました）。どのハッシュの XML も、この 5 つの関数を持ちます。複数のハッシュの XML を取り込むと同じ POU が重なりますが、中身は同じなので、飛ばしても上書きしてもかまいません。結果は変わりません。
 - `Vector_norm_l2`・`Vector_normalize_l2`・`Vector_is_unit` の、最大の要素で割ってから 2 乗和をとる計算を、private の関数 `private_vector_norm_l2_scaled` にまとめました。結果は変わりません。
 - `Matrix_eigenvalue_compute`・`Matrix_norm_spectral`・`Matrix_solve_least_squares` の Jacobi 法を、private の関数 `private_linalg_jacobi_eigen`（`src/linalg/eigenvalue/jacobi.iec`）にまとめました。結果は変わりません。
+- `Stats_rankdata`（`src/stats/sequences/rank.iec`）と `Stats_mode`（`src/stats/descriptive/mode.iec`）の並べ替えを、挿入ソート（O(n²)）からクイックソート（平均 O(n log n)）に変えました。結果と引数は変わりません。jier で n = 1000 の 1 回が、`Stats_rankdata` は約 27 秒から約 1.2 秒、`Stats_mode` は約 17 秒から約 1.0 秒になりました。`Stats_rankdata` を使う `Stats_spearman`・`Stats_mann_whitney_u`・`Stats_wilcoxon_signed_rank` も速くなります。
+- JSON の文字列を書くとき（`Json_addString` など）のエスケープ（`src/json/json_private.iec` の `private_json_escape`）で、エスケープの要らない連続した文字をまとめて連結するようにし、長い文字列で速くしました（jier で 1000 文字が約 0.48 秒から約 0.31 秒）。出力は変わりません。
 
 ## [8.0.0] - 2026-12-06
 
