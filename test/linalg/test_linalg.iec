@@ -23,6 +23,7 @@ DEFINE_CONFIGURATION(
 		test_matrix_rank,
 		test_matrix_norm_l1,
 		test_matrix_norm_linf,
+		test_matrix_rank_scale,
 		test_matrix_cholesky_decompose,
 		test_matrix_cholesky_decompose_scale,
 		test_matrix_lu_decompose,

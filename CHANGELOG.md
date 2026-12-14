@@ -47,6 +47,9 @@
 - `Stats_wilcoxon_signed_rank`（`src/stats/inference/tests/nonparametric_tests.iec`）で、除く差を、絶対値が 1e-15 以下のものから、ちょうど 0 のものに変えました。SciPy（`zero_method='wilcox'`）と同じです。これまでは、単位の小さいデータ（例: 1e-16 の桁）の差がすべて 0 とみなされ、エラーになっていました。
 - `String_split`（`src/string_lib/string_lib.iec`）で、分けた個数が `outputs` の要素数を超えるとき `eno` を `false` にしました。`outputs` には先頭からの分が入り、戻り値は `outputs` の要素数です（これまでと同じ）。これまでは残りを黙って捨てていました（例: `String_split('a,b,c,d,e', ',', outputs[4])` は 4 を返して `eno = true`）。
 - `CRC32_bytes`（`src/hash/crc32.iec`）が、`dat` を `work` に写してから計算するのをやめ、`dat` を直接読むようにしました。`work` は引数に残しています（既存の呼び出しはそのままコンパイルできます）が、使いません。どの大きさの配列を渡してもかまいません（`array[0..0] of byte` や `dat` 自身でもよい）。これまでは、`work` が入力より短いとエラーにしていましたが、CRC を返すようになりました。jier では、1000 バイトの 1 回の計算が約 0.9 秒から約 0.55 秒になりました。`CRC32_string` は、文字列をバイトに展開するのに `work` を使うので、これまでどおり `len(txt)` 以上の要素が要ります。
+- `Vector_is_parallel`・`Vector_is_orthogonal`（`src/vector/dot.iec`）の `tolerance` を、外積の大きさ・内積の絶対値と比べる値から、なす角の正弦（`||a × b|| / (||a|| ||b||)`）・余弦の絶対値と比べる値にしました。これまでは結果がベクトルの長さで変わり、小さい直交ベクトル（`[1e-10, 0, 0]` と `[0, 1e-10, 0]`、tolerance 1e-10）を平行と判定し、45° の小さいベクトル（`[1e-10, 0, 0]` と `[1e-10, 1e-10, 0]`）を直交と判定していました。また、約 0.005 rad の `[100, 0, 0]` と `[100, 0.5, 0]` を、tolerance 0.01 で平行でないとしていました。最大の成分で割ってから計算するので、大きいベクトル（`[1e200, 1e200, 0]` と `[2e200, 2e200, 0]` など）で途中の値があふれることもなくなりました。単位ベクトルどうしの結果は変わりません。零ベクトルは、これまでどおり、すべてのベクトルと平行かつ直交です（tolerance が正のとき）。NaN・無限大を含むときは false を返します（これまでは環境によって異なり、jier では true でした）。
+- `Matrix_rank`（`src/linalg/matrix/properties.iec`）の `tolerance` を、ピボットの絶対値と比べる値から、要素の絶対値の最大に対する比にし、既定値を 1e-10 から -1 にしました。負の値のときは max(m, n) × 2.22e-16 を使います（正方行列では `Matrix_inverse`・`Matrix_determinant` と同じ判定です）。0 のときは、ちょうど 0 のピボットだけを 0 とみなします。これまでは、`diag(1e-12, 1e-12)` の階数を 0、丸め誤差の範囲で特異な `[[1e10, 1e10], [1e10, 1.0000000000000002e10]]` の階数を 2 としていました。tolerance を指定している呼び出しは、その値を要素の最大の絶対値で割った値に直してください。a の NaN・無限大と、NaN の tolerance はエラーにしました。
+- `Vector_normalize_l2`（`src/vector/norms.iec`）で、エラーにするのを、L2 ノルムが 1e-15 未満のときから、零ベクトル（すべての要素がちょうど 0）のときだけにしました。これまでは、`[1e-16, 0]`・`[3e-170, 4e-170]` などをエラーにしていました。NaN・無限大の扱いは変えていません。
 
 ### 修正 / Fixed
 
@@ -98,6 +101,8 @@
 - `OrderedMap_copy`（`src/container/orderedmap/orderedmap_template.iec`）で、挿入順のキーを、容量の分ではなく使っている分だけ写すようにしました。結果は変わりません（`OrderedSet_copy` も同じです）。
 - `Matrix_vector_multiply`（`src/linalg/matrix/arithmetic.iec`）の doc に、result に v と同じ配列を渡してはいけないこと（結果が誤る）を書きました。`Matrix_multiply`・`Matrix_transpose` と同じです。成分が 3 つの `Vector_cross_product` は一時変数で別名に対応しましたが、大きさが任意のベクトルでは作業配列が要るためです。
 - `src/hash/` の private 関数のうち、中身が同じで名前だけ違うものを、`src/hash/hash_private.iec` の `private_hash_hexbyte`・`private_hash_hexword_be`・`private_hash_number`・`private_hash_leftrotate`・`private_hash_range` にまとめました（これまでは CRC32・MD5・SHA-1・SHA-256・SHA-512 の 2〜5 か所に同じものがあり、範囲の検査は `private_CRC16_range` と 5 つの関数の中に書いてありました）。どのハッシュの XML も、この 5 つの関数を持ちます。複数のハッシュの XML を取り込むと同じ POU が重なりますが、中身は同じなので、飛ばしても上書きしてもかまいません。結果は変わりません。
+- `Vector_norm_l2`・`Vector_normalize_l2`・`Vector_is_unit` の、最大の要素で割ってから 2 乗和をとる計算を、private の関数 `private_vector_norm_l2_scaled` にまとめました。結果は変わりません。
+- `Matrix_eigenvalue_compute`・`Matrix_norm_spectral`・`Matrix_solve_least_squares` の Jacobi 法を、private の関数 `private_linalg_jacobi_eigen`（`src/linalg/eigenvalue/jacobi.iec`）にまとめました。結果は変わりません。
 
 ## [8.0.0] - 2026-12-06
 
