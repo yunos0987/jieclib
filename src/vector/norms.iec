@@ -169,8 +169,9 @@ The norm is computed as in Vector_norm_l2 (divided by the largest absolute eleme
 so a finite vector such as [1e200, 1e200] gives [0.7071, 0.7071].
 @in_out vector Vector to normalize. It must be a regular array.
 @in_out result Array that receives the normalized vector. It must be a regular array.
-@error If an input array is not a regular array, or if the vector is a zero vector
-  (its L2 norm is less than 1e-15).}*)
+A vector with a tiny norm is normalized as well: [1e-16, 0] gives [1, 0].
+@error If an input array is not a regular array, the sizes differ, or the vector is a zero vector
+  (every element is exactly 0). result is not changed on an error.}*)
 function Vector_normalize_l2
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -183,7 +184,7 @@ function Vector_normalize_l2
 	end
 	var_temp
 		i, v_size, r_size: dint;
-		norm_val, scale, abs_val, ratio, root_val: lreal;
+		scale, abs_val, ratio, root_val: lreal;
 	end
 	v_size := Array_isRegular_lreal(vector);
 	r_size := Array_isRegular_lreal(result);
@@ -217,9 +218,10 @@ function Vector_normalize_l2
 		root_val := root_val + ratio * ratio;
 	end_for;
 	root_val := sqrt(root_val);
-	norm_val := scale * root_val;
 
-	if (norm_val < 1e-15) then
+	// Only a zero vector has no direction. A tiny norm is not an error: the elements are divided by
+	// scale first, so the result is a unit vector for any finite nonzero vector.
+	if root_val = 0.0 then
 		eno := false;
 		return;
 	end_if;

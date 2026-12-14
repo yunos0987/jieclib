@@ -426,6 +426,8 @@ TEST_S(test_vector_norm_scale)
 		big: array[0..1] of lreal := [1.0e200, 1.0e200];
 		tiny: array[0..0] of lreal := [1.0e-200];
 		tiny2: array[0..1] of lreal := [3.0e-170, 4.0e-170];
+		small16: array[0..1] of lreal := [1.0e-16, 0.0];
+		subnormal: array[0..1] of lreal := [0.0, 0.0];
 		max2: array[0..1] of lreal := [1.0e308, 1.0e308];
 		zero: array[0..1] of lreal := [0.0, 0.0];
 		r_big: array[0..1] of lreal;
@@ -478,9 +480,36 @@ TEST_S(test_vector_norm_scale)
 	EXPECT_NEAR(0.7071067811865476, r_max[0], 1.0e-15);
 	EXPECT_NEAR(0.7071067811865476, r_max[1], 1.0e-15);
 
-	// Fact: A vector whose norm is below 1e-15 is still an error (the documented threshold), and result is unchanged.
+	// Fact: A vector whose norm is below 1e-15 is normalized (only a zero vector is an error).
 		// Act
 	Vector_normalize_l2(vector:=tiny2, result:=r_tiny, eno=>ok);
+		// Assert: a norm below 1e-15 was an error.
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(0.6, r_tiny[0], 1.0e-15);
+	EXPECT_NEAR(0.8, r_tiny[1], 1.0e-15);
+		// Arrange
+	r_tiny[0] := 7.0;
+	r_tiny[1] := 7.0;
+		// Act
+	Vector_normalize_l2(vector:=small16, result:=r_tiny, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(1.0, r_tiny[0], 0.0);
+	EXPECT_NEAR(0.0, r_tiny[1], 0.0);
+		// Arrange: the smallest positive LREAL, 2^-1074 (a subnormal number, formed at run time).
+	subnormal[1] := -2.2250738585072014e-308 / 4503599627370496.0;
+		// Act
+	Vector_normalize_l2(vector:=subnormal, result:=r_tiny, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(0.0, r_tiny[0], 0.0);
+	EXPECT_NEAR(-1.0, r_tiny[1], 0.0);
+
+	// Fact: A zero vector is still an error, and result is unchanged.
+		// Arrange
+	r_tiny[0] := 7.0;
+		// Act
+	Vector_normalize_l2(vector:=zero, result:=r_tiny, eno=>ok);
 		// Assert
 	EXPECT_FALSE(ok);
 	EXPECT_NEAR(7.0, r_tiny[0], 0.0);

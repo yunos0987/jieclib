@@ -343,12 +343,18 @@ function Vector_angle_from_cross_product: lreal
 end
 
 // Vector Relationship Tests
-(*{doc Check whether two vectors are parallel.
-||a x b|| ~= 0
+(*{doc Check whether two vectors are parallel (in the same or in the opposite direction).
+sin(angle) = ||a x b|| / (||a|| * ||b||) < tolerance
+The test is on the sine of the angle, so it does not depend on the lengths of the vectors:
+[1e-10, 0, 0] and [0, 1e-10, 0] are not parallel, and [1e200, 1e200, 0] and [2e200, 2e200, 0] are.
+Each vector is divided by its largest absolute component first, so the products do not overflow or underflow.
+A zero vector (every component exactly 0) has no direction and is taken as parallel to every vector
+(the sine is taken as 0).
 @in_out a 3-dimensional vector A (array[0..2]).
 @in_out b 3-dimensional vector B (array[0..2]).
-@input tolerance Tolerance.
-@return Whether the vectors are parallel.}*)
+@input tolerance Upper limit (exclusive) of the sine of the angle between a and b, for example 1e-9.
+  It is not a length: a tolerance of 1e-9 accepts an angle of about 1e-9 rad.
+@return Whether the vectors are parallel. False if a component of a or b is a NaN or an infinity.}*)
 function Vector_is_parallel: bool
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -358,26 +364,87 @@ function Vector_is_parallel: bool
 		b: array[0..2] of lreal;
 	end
 	var_input
-		(*{doc Tolerance.}*)
+		(*{doc Upper limit (exclusive) of the sine of the angle between a and b.}*)
 		tolerance: lreal;
 	end
 	var_temp
-		cx, cy, cz, cross_mag: lreal;
+		cx, cy, cz, cross_mag, a_len, b_len: lreal;
+		a_max, b_max, c_max: lreal;
+		abs0, abs1, abs2: lreal;
+		ua0, ua1, ua2, ub0, ub1, ub2: lreal;
+		idx: dint;
 	end
-	cx := a[1] * b[2] - a[2] * b[1];
-	cy := a[2] * b[0] - a[0] * b[2];
-	cz := a[0] * b[1] - a[1] * b[0];
-	cross_mag := sqrt(cx * cx + cy * cy + cz * cz);
-	
-	Vector_is_parallel := (cross_mag < tolerance);
+	Vector_is_parallel := false;
+	for idx := 0 to 2 by 1 do
+		// A NaN (the only value that differs from itself) or an infinity. Both tests are written out,
+		// because the environments do not agree on abs() and the comparisons of a NaN.
+		if (a[idx] <> a[idx]) or (not ((a[idx] <= 1.7976931348623157e308) and (a[idx] >= -1.7976931348623157e308))) then
+			return;
+		end_if;
+		if (b[idx] <> b[idx]) or (not ((b[idx] <= 1.7976931348623157e308) and (b[idx] >= -1.7976931348623157e308))) then
+			return;
+		end_if;
+	end_for;
+	// Sysmac Studio rejects a function call as an argument of max / min
+	// ("the combination of input parameter types is invalid"), so the inner call is separate.
+	abs0 := abs(a[0]);
+	abs1 := abs(a[1]);
+	abs2 := abs(a[2]);
+	a_max := max(abs0, abs1);
+	a_max := max(a_max, abs2);
+	abs0 := abs(b[0]);
+	abs1 := abs(b[1]);
+	abs2 := abs(b[2]);
+	b_max := max(abs0, abs1);
+	b_max := max(b_max, abs2);
+	if (a_max = 0.0) or (b_max = 0.0) then
+		Vector_is_parallel := (0.0 < tolerance);
+		return;
+	end_if;
+
+	// The angle does not depend on the lengths: the largest absolute component of each becomes 1,
+	// so each length is from 1 to sqrt(3).
+	ua0 := a[0] / a_max;
+	ua1 := a[1] / a_max;
+	ua2 := a[2] / a_max;
+	ub0 := b[0] / b_max;
+	ub1 := b[1] / b_max;
+	ub2 := b[2] / b_max;
+	cx := ua1 * ub2 - ua2 * ub1;
+	cy := ua2 * ub0 - ua0 * ub2;
+	cz := ua0 * ub1 - ua1 * ub0;
+	// The cross product is divided by its largest absolute component, so that a tiny sine is not lost
+	// in the squares.
+	abs0 := abs(cx);
+	abs1 := abs(cy);
+	abs2 := abs(cz);
+	c_max := max(abs0, abs1);
+	c_max := max(c_max, abs2);
+	if c_max = 0.0 then
+		cross_mag := 0.0;
+	else
+		cx := cx / c_max;
+		cy := cy / c_max;
+		cz := cz / c_max;
+		cross_mag := c_max * sqrt(cx * cx + cy * cy + cz * cz);
+	end_if;
+	a_len := sqrt(ua0 * ua0 + ua1 * ua1 + ua2 * ua2);
+	b_len := sqrt(ub0 * ub0 + ub1 * ub1 + ub2 * ub2);
+	Vector_is_parallel := (cross_mag / (a_len * b_len) < tolerance);
 end
 
 (*{doc Check whether two vectors are orthogonal (perpendicular).
-a . b ~= 0
+abs(cos(angle)) = abs(a . b) / (||a|| * ||b||) < tolerance
+The test is on the cosine of the angle, so it does not depend on the lengths of the vectors:
+[1e-10, 0, 0] and [1e-10, 1e-10, 0] are not orthogonal, and [1e200, 1e200, 0] and [1e200, -1e200, 0] are.
+Each vector is divided by its largest absolute component first, so the products do not overflow or underflow.
+A zero vector (every component exactly 0) has no direction and is taken as orthogonal to every vector
+(the cosine is taken as 0).
 @in_out a 3-dimensional vector A (array[0..2]).
 @in_out b 3-dimensional vector B (array[0..2]).
-@input tolerance Tolerance.
-@return Whether the vectors are orthogonal.}*)
+@input tolerance Upper limit (exclusive) of the absolute value of the cosine of the angle between a and b,
+  for example 1e-9. It is not a length: a tolerance of 1e-9 accepts an angle that differs from pi / 2 by about 1e-9 rad.
+@return Whether the vectors are orthogonal. False if a component of a or b is a NaN or an infinity.}*)
 function Vector_is_orthogonal: bool
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -387,14 +454,56 @@ function Vector_is_orthogonal: bool
 		b: array[0..2] of lreal;
 	end
 	var_input
-		(*{doc Tolerance.}*)
+		(*{doc Upper limit (exclusive) of the absolute value of the cosine of the angle between a and b.}*)
 		tolerance: lreal;
 	end
 	var_temp
-		dot_product: lreal;
+		dot_product, a_len, b_len: lreal;
+		a_max, b_max: lreal;
+		abs0, abs1, abs2: lreal;
+		ua0, ua1, ua2, ub0, ub1, ub2: lreal;
+		idx: dint;
 	end
-	dot_product := a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-	Vector_is_orthogonal := (abs(dot_product) < tolerance);
+	Vector_is_orthogonal := false;
+	for idx := 0 to 2 by 1 do
+		// A NaN (the only value that differs from itself) or an infinity. Both tests are written out,
+		// because the environments do not agree on abs() and the comparisons of a NaN.
+		if (a[idx] <> a[idx]) or (not ((a[idx] <= 1.7976931348623157e308) and (a[idx] >= -1.7976931348623157e308))) then
+			return;
+		end_if;
+		if (b[idx] <> b[idx]) or (not ((b[idx] <= 1.7976931348623157e308) and (b[idx] >= -1.7976931348623157e308))) then
+			return;
+		end_if;
+	end_for;
+	// Sysmac Studio rejects a function call as an argument of max / min
+	// ("the combination of input parameter types is invalid"), so the inner call is separate.
+	abs0 := abs(a[0]);
+	abs1 := abs(a[1]);
+	abs2 := abs(a[2]);
+	a_max := max(abs0, abs1);
+	a_max := max(a_max, abs2);
+	abs0 := abs(b[0]);
+	abs1 := abs(b[1]);
+	abs2 := abs(b[2]);
+	b_max := max(abs0, abs1);
+	b_max := max(b_max, abs2);
+	if (a_max = 0.0) or (b_max = 0.0) then
+		Vector_is_orthogonal := (0.0 < tolerance);
+		return;
+	end_if;
+
+	// The angle does not depend on the lengths: the largest absolute component of each becomes 1,
+	// so each length is from 1 to sqrt(3).
+	ua0 := a[0] / a_max;
+	ua1 := a[1] / a_max;
+	ua2 := a[2] / a_max;
+	ub0 := b[0] / b_max;
+	ub1 := b[1] / b_max;
+	ub2 := b[2] / b_max;
+	dot_product := ua0 * ub0 + ua1 * ub1 + ua2 * ub2;
+	a_len := sqrt(ua0 * ua0 + ua1 * ua1 + ua2 * ua2);
+	b_len := sqrt(ub0 * ub0 + ub1 * ub1 + ub2 * ub2);
+	Vector_is_orthogonal := (abs(dot_product) / (a_len * b_len) < tolerance);
 end
 
 {#endif}
