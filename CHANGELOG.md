@@ -94,6 +94,7 @@
 - `OrderedMap_delete`（`src/container/orderedmap/orderedmap_template.iec`）の doc に、削除の時間がキーの数に比例することと、同じ挿入順を保ち一定時間で削除する LinkedHashMap（`LinkedHashMapAccessOrder` なし）を書きました。
 - CI（`.github/workflows/ci.yml`・`pr-checks.yml`）に `concurrency` を設定しました。Pull Request に新しい commit を push すると、その Pull Request の前の commit の実行を取り消します。`main` への push の実行は取り消しません。
 - PR テンプレート（`.github/pull_request_template.md`）の「確認したこと」に、コンパイルした XML の検査（`lint.py --xml-dir`・`pou_inventory.py --check`）、まとめるテストファイルへの登録、`target_table.py --update`、`test_run_tests.py` を足しました。AGENTS.md と CI が求める検査のうち、テンプレートに無かったものです。
+- `OrderedMap_copy`（`src/container/orderedmap/orderedmap_template.iec`）で、挿入順のキーを、容量の分ではなく使っている分だけ写すようにしました。結果は変わりません（`OrderedSet_copy` も同じです）。
 
 ## [8.0.0] - 2026-12-06
 

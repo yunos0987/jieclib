@@ -258,7 +258,8 @@ function OrderedMap_copy: bool
 	end_if;
 
 	dest.order_count := self.order_count;
-	for idx := 0 to OrderedMapCapacity - 1 by 1 do
+	// Only the used keys: the rest of dest.order_keys is never read.
+	for idx := 0 to self.order_count - 1 by 1 do
 		dest.order_keys[idx] := self.order_keys[idx];
 	end_for;
 
