@@ -81,9 +81,8 @@ function MD5_bytes: string[32 + 1]
 			dword#16#F7537E82, dword#16#BD3AF235, dword#16#2AD7D2BB, dword#16#EB86D391
 		];
 		M: array[0..15] of dword;
-		i0, i1: dint;
 		w0, w1: dint;
-		startindex, endindex: dint;
+		startindex: dint;
 		input_len, total_len, num_blocks: dint;
 		pad_zero_count: dint;
 		i, j, blk: dint;
@@ -96,34 +95,12 @@ function MD5_bytes: string[32 + 1]
 		temp: dword;
 		tmp64: lint;
 	end
-	i0 := lower_bound(dat, 1);
-	i1 := upper_bound(dat, 1);
 	w0 := lower_bound(work, 1);
 	w1 := upper_bound(work, 1);
 
-	if length < -1 then
+	if not private_hash_range(dat:=dat, offset:=offset, length:=length, first_index=>startindex, count=>input_len) then
 		eno := false;
 		return;
-	end_if;
-
-	if length = 0 then
-		if (offset < 0) or (offset > (i1 - i0 + 1)) then
-			eno := false;
-			return;
-		end_if;
-		input_len := 0;
-	else
-		startindex := i0 + offset;
-		if length = -1 then
-			endindex := i1;
-		else
-			endindex := startindex + length - 1;
-		end_if;
-		if (startindex < i0) or (endindex < startindex) or (endindex > i1) then
-			eno := false;
-			return;
-		end_if;
-		input_len := endindex - startindex + 1;
 	end_if;
 
 	if (input_len + 72) > (w1 - w0 + 1) then

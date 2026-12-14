@@ -31,7 +31,7 @@ function Checksum_sum8: byte
 	var_temp
 		first_index, count, idx, total: dint;
 	end
-	if not private_CRC16_range(dat:=dat, offset:=offset, length:=length, first_index=>first_index, count=>count) then
+	if not private_hash_range(dat:=dat, offset:=offset, length:=length, first_index=>first_index, count=>count) then
 		eno := false;
 		return;
 	end_if;
@@ -65,7 +65,7 @@ function Checksum_xor8: byte
 		first_index, count, idx: dint;
 		result: byte;
 	end
-	if not private_CRC16_range(dat:=dat, offset:=offset, length:=length, first_index=>first_index, count=>count) then
+	if not private_hash_range(dat:=dat, offset:=offset, length:=length, first_index=>first_index, count=>count) then
 		eno := false;
 		return;
 	end_if;

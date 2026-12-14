@@ -74,9 +74,8 @@ function SHA256_bytes: string[64 + 1]
 			dword#16#90BEFFFA, dword#16#A4506CEB, dword#16#BEF9A3F7, dword#16#C67178F2
 		];
 		W: array[0..63] of dword;
-		i0, i1: dint;
 		w0, w1: dint;
-		startindex, endindex: dint;
+		startindex: dint;
 		input_len, total_len, num_blocks: dint;
 		pad_zero_count: dint;
 		i, t, blk, j: dint;
@@ -87,34 +86,12 @@ function SHA256_bytes: string[64 + 1]
 		S_0, S_1, ch, maj, temp1, temp2, s0, s1: dword;
 		tmp64: lint;
 	end
-	i0 := lower_bound(dat, 1);
-	i1 := upper_bound(dat, 1);
 	w0 := lower_bound(work, 1);
 	w1 := upper_bound(work, 1);
 
-	if length < -1 then
+	if not private_hash_range(dat:=dat, offset:=offset, length:=length, first_index=>startindex, count=>input_len) then
 		eno := false;
 		return;
-	end_if;
-
-	if length = 0 then
-		if (offset < 0) or (offset > (i1 - i0 + 1)) then
-			eno := false;
-			return;
-		end_if;
-		input_len := 0;
-	else
-		startindex := i0 + offset;
-		if length = -1 then
-			endindex := i1;
-		else
-			endindex := startindex + length - 1;
-		end_if;
-		if (startindex < i0) or (endindex < startindex) or (endindex > i1) then
-			eno := false;
-			return;
-		end_if;
-		input_len := endindex - startindex + 1;
 	end_if;
 
 	if (input_len + 72) > (w1 - w0 + 1) then

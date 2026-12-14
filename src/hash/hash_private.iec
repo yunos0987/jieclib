@@ -79,4 +79,60 @@ function private_hash_hexword_be: string[8 + 1]
 	private_hash_hexword_be := jiec_concat(private_hash_hexbyte(b0), private_hash_hexbyte(b1), private_hash_hexbyte(b2), private_hash_hexbyte(b3));
 end
 
+(*{doc Find the range of a byte array that offset and length select (the rule of all the _bytes functions of src/hash/).
+length = 0 is allowed for offset 0 to the number of elements (an empty range may start just after the last element).
+@inout dat The byte array.
+@input offset The offset of the first byte from the lower bound of dat.
+@input length The number of bytes; -1 means up to the end of dat.
+@output first_index The index of the first byte.
+@output count The number of bytes (0 or more).
+@return true if the range is inside dat.}*)
+function private_hash_range: bool
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc The byte array.}*)
+		dat: array[*] of byte;
+	end
+	var_input
+		(*{doc The offset of the first byte.}*)
+		offset: dint;
+		(*{doc The number of bytes; -1 means up to the end of dat.}*)
+		length: dint;
+	end
+	var_output
+		(*{doc The index of the first byte.}*)
+		first_index: dint;
+		(*{doc The number of bytes.}*)
+		count: dint;
+	end
+	var_temp
+		lower_index, upper_index, last_index: dint;
+	end
+	lower_index := lower_bound(dat, 1);
+	upper_index := upper_bound(dat, 1);
+	first_index := lower_index + offset;
+	count := 0;
+	private_hash_range := false;
+	if length < -1 then
+		return;
+	end_if;
+	if length = 0 then
+		// An empty range may start just after the last element.
+		if (offset < 0) or (offset > (upper_index - lower_index + 1)) then
+			return;
+		end_if;
+	else
+		if length = -1 then
+			last_index := upper_index;
+		else
+			last_index := first_index + length - 1;
+		end_if;
+		if (first_index < lower_index) or (last_index < first_index) or (last_index > upper_index) then
+			return;
+		end_if;
+		count := last_index - first_index + 1;
+	end_if;
+	private_hash_range := true;
+end
+
 {#endif}
