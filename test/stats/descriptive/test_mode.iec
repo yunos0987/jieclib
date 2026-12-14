@@ -41,6 +41,10 @@ TEST_S(test_stats_mode)
 		x_zero_n: array[0..2] of lreal := [1.0, 2.0, 3.0];
 		work_zero_n: array[0..2] of lreal;
 		zero_n_eno: bool;
+		x_pi: array[0..15] of lreal := [3.0, 1.0, 4.0, 1.0, 5.0, 9.0, 2.0, 6.0, 5.0, 3.0, 5.0, 8.0, 9.0, 7.0, 9.0, 3.0];
+		work_pi: array[0..15] of lreal;
+		x_first_larger: array[0..5] of lreal := [9.0, 9.0, 4.0, 7.0, 4.0, 4.0];
+		work_first_larger: array[0..5] of lreal;
 	end
 	// distinct modes
 	EXPECT_NEAR(3.0, Stats_mode(data:=x_1, work:=work_1), EPS);
@@ -70,6 +74,18 @@ TEST_S(test_stats_mode)
 	result := Stats_mode(data:=x_zero_n, n:=0, work:=work_zero_n, eno=>zero_n_eno);
 		// Assert
 	EXPECT_FALSE(zero_n_eno);
+
+	// Fact: Of the values that occur most often, the smallest is returned, wherever they are in data.
+	// [3, 1, 4, 1, 5, 9, 2, 6, 5, 3, 5, 8, 9, 7, 9, 3]: 3, 5 and 9 occur 3 times each.
+		// Act
+	result := Stats_mode(data:=x_pi, work:=work_pi);
+		// Assert
+	EXPECT_NEAR(3.0, result, EPS);
+
+	// Fact: Only the first n elements are used: [9, 9, 4, 7] has the mode 9, the whole data has 4.
+		// Act/Assert
+	EXPECT_NEAR(9.0, Stats_mode(data:=x_first_larger, n:=4, work:=work_first_larger), EPS);
+	EXPECT_NEAR(4.0, Stats_mode(data:=x_first_larger, work:=work_first_larger), EPS);
 END_TEST_S
 
 {#undef EPS}

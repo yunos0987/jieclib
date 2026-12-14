@@ -39,8 +39,6 @@ function Stats_mode: lreal
 		best_val: lreal;
 		cur_count: dint;
 		cur_val: lreal;
-		j: dint;
-		tmp: lreal;
 	end
 	actual_n := Array_isRegular_lreal(data);
 	if (actual_n = 0) or (n > actual_n) or (n = 0) then
@@ -56,23 +54,14 @@ function Stats_mode: lreal
 		return;
 	end_if;
 
-	// Sort, then measure the run lengths (simple insertion sort)
+	// Sort (quicksort, O(n log n) on average), then measure the run lengths
 	for i := 0 to actual_n - 1 do
 		work[i] := data[i];
 	end_for;
-	for i := 1 to actual_n - 1 do
-		tmp := work[i];
-		j := i - 1;
-		// The element is read only after the range check: ST does not guarantee short-circuit evaluation.
-		while j >= 0 do
-			if not (work[j] > tmp) then
-				exit;
-			end_if;
-			work[j + 1] := work[j];
-			j := j - 1;
-		end_while;
-		work[j + 1] := tmp;
-	end_for;
+	Array_quicksort_n_lreal(self:=work, ascending:=true, n:=actual_n, eno=>eno);
+	if not eno then
+		return;
+	end_if;
 
 	best_count := 0;
 	best_val := work[0];
@@ -82,6 +71,8 @@ function Stats_mode: lreal
 		if work[i] = cur_val then
 			cur_count := cur_count + 1;
 		else
+			// After an ascending sort a later run never has a smaller value, so the second
+			// condition is only a safeguard: it can hold only when NaN breaks the order.
 			if (cur_count > best_count) or ((cur_count = best_count) and (cur_val < best_val)) then
 				best_count := cur_count;
 				best_val := cur_val;

@@ -55,6 +55,9 @@ function Stats_rankdata
 		ndata, nrank, nwork1, nwork2: dint;
 		i, j: dint;
 		start, endp: dint;
+		sp, left_idx, right_idx, l_ptr, r_ptr, pivot_idx: dint;
+		pivot_val: lreal;
+		stack_lo, stack_hi: array[0..63] of dint;
 		rank_value: lreal;
 		tmpd: lreal;
 		tmpi: dint;
@@ -109,23 +112,72 @@ function Stats_rankdata
 			work2[i] := i;
 		end_for;
 
-		// Sort work and idx by value in ascending order (a simple insertion sort is enough)
-		for i := 1 to actual_n - 1 do
-			tmpd := work1[i];
-			tmpi := work2[i];
-			j := i - 1;
-			// The element is read only after the range check: ST does not guarantee short-circuit evaluation.
-			while j >= 0 do
-				if not (work1[j] > tmpd) then
-					exit;
+		// Sort work1 and work2 by (value, original index) in ascending order with quicksort
+		// (O(n log n) on average, in place). The keys are distinct, and ordering ties by the
+		// original index gives the same order as a stable sort, which rank_type 3 needs.
+		// The smaller part is pushed last and sorted next, so the stack holds at most
+		// log2(n) + 1 ranges (at most 32 for a DINT n).
+		sp := 0;
+		stack_lo[0] := 0;
+		stack_hi[0] := actual_n - 1;
+		while sp >= 0 do
+			left_idx := stack_lo[sp];
+			right_idx := stack_hi[sp];
+			sp := sp - 1;
+			l_ptr := left_idx;
+			r_ptr := right_idx;
+			pivot_val := work1[left_idx + (right_idx - left_idx) / 2];
+			pivot_idx := work2[left_idx + (right_idx - left_idx) / 2];
+			while l_ptr <= r_ptr do
+				while true do
+					if (work1[l_ptr] < pivot_val) or ((work1[l_ptr] = pivot_val) and (work2[l_ptr] < pivot_idx)) then
+						l_ptr := l_ptr + 1;
+					else
+						exit;
+					end_if;
+				end_while;
+				while true do
+					if (work1[r_ptr] > pivot_val) or ((work1[r_ptr] = pivot_val) and (work2[r_ptr] > pivot_idx)) then
+						r_ptr := r_ptr - 1;
+					else
+						exit;
+					end_if;
+				end_while;
+				if l_ptr <= r_ptr then
+					tmpd := work1[l_ptr];
+					work1[l_ptr] := work1[r_ptr];
+					work1[r_ptr] := tmpd;
+					tmpi := work2[l_ptr];
+					work2[l_ptr] := work2[r_ptr];
+					work2[r_ptr] := tmpi;
+					l_ptr := l_ptr + 1;
+					r_ptr := r_ptr - 1;
 				end_if;
-				work1[j + 1] := work1[j];
-				work2[j + 1] := work2[j];
-				j := j - 1;
 			end_while;
-			work1[j + 1] := tmpd;
-			work2[j + 1] := tmpi;
-		end_for;
+			if (r_ptr - left_idx) > (right_idx - l_ptr) then
+				if left_idx < r_ptr then
+					sp := sp + 1;
+					stack_lo[sp] := left_idx;
+					stack_hi[sp] := r_ptr;
+				end_if;
+				if l_ptr < right_idx then
+					sp := sp + 1;
+					stack_lo[sp] := l_ptr;
+					stack_hi[sp] := right_idx;
+				end_if;
+			else
+				if l_ptr < right_idx then
+					sp := sp + 1;
+					stack_lo[sp] := l_ptr;
+					stack_hi[sp] := right_idx;
+				end_if;
+				if left_idx < r_ptr then
+					sp := sp + 1;
+					stack_lo[sp] := left_idx;
+					stack_hi[sp] := r_ptr;
+				end_if;
+			end_if;
+		end_while;
 
 		// Compute the ranks for each range of equal values
 		i := 0;
@@ -150,8 +202,8 @@ function Stats_rankdata
 			end_case;
 			for j := start to endp do
 				if rank_type = 3 then
-					// The insertion sort is stable, so tied values are
-					// still in the order they appear in data.
+					// The sort orders tied values by their index, so they are
+					// in the order they appear in data.
 					rank[work2[j]] := dint_to_lreal(j + 1);
 				else
 					rank[work2[j]] := rank_value;
