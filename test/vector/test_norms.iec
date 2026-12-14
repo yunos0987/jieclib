@@ -17,6 +17,7 @@ DEFINE_CONFIGURATION(
 		test_vector_distance_l2,
 		test_vector_distance_linf,
 		test_vector_is_unit,
+		test_vector_is_unit_nan,
 		test_vector_norm_scale
 	)
 )
@@ -419,6 +420,37 @@ TEST_S(test_vector_is_unit)
 	EXPECT_FALSE(result);
 	result := Vector_is_unit(vector:=v10, tolerance:=1.0e-9);
 	EXPECT_TRUE(result);
+END_TEST_S
+
+TEST_S(test_vector_is_unit_nan)
+	var
+		v: array[0..1] of lreal := [1.0, 0.0];
+		big_val, inf_val: lreal;
+		result: bool;
+		ok: bool;
+	end
+	// Only on jier: an overflow to make an infinity (and a NaN from it) cannot be made in the same way on every PLC tool.
+{#ifdef _JIER}
+	big_val := 1.0e308;
+	inf_val := big_val * 10.0;
+	// Fact: A NaN element is an error (it returned false with eno true before).
+		// Arrange
+	v[1] := inf_val - inf_val;
+		// Act
+	result := Vector_is_unit(vector:=v, tolerance:=1.0e-9, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+	EXPECT_FALSE(result);
+
+	// Fact: An infinite element is not an error: the vector is not a unit vector.
+		// Arrange
+	v[1] := inf_val;
+		// Act
+	result := Vector_is_unit(vector:=v, tolerance:=1.0e-9, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_FALSE(result);
+{#endif}
 END_TEST_S
 
 TEST_S(test_vector_norm_scale)

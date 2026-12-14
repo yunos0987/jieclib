@@ -41,15 +41,85 @@ function Vector_cross_product
 	result[2] := cz;
 end
 
+(*{doc Direction of a 3-dimensional vector, for the functions that depend only on the direction.
+dir receives v divided by its largest absolute component, so the largest one becomes 1 or -1 and the
+products of the components do not overflow or underflow. When a component is an infinity, dir is the
+limit of that division: 1 for an infinity, -1 for a negative infinity and 0 for a finite component
+(for example [inf, 5, 0] points along [1, 0, 0], and [inf, -inf, 0] along [1, -1, 0]).
+@in_out v 3-dimensional vector (array[0..2]).
+@in_out dir Receives the direction (array[0..2]). It is not changed when v has no direction.
+@output infinite True when a component of v is an infinity.
+@return True when v has a direction, false for the zero vector (every component exactly 0).
+@error If a component of v is a NaN.}*)
+function private_vector3_direction: bool
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc 3-dimensional vector.}*)
+		v: array[0..2] of lreal;
+		(*{doc Receives the direction.}*)
+		dir: array[0..2] of lreal;
+	end
+	var_output
+		(*{doc True when a component of v is an infinity.}*)
+		infinite: bool;
+	end
+	var_temp
+		idx: dint;
+		v_max, abs_val: lreal;
+	end
+	private_vector3_direction := false;
+	infinite := false;
+	v_max := 0.0;
+	for idx := 0 to 2 by 1 do
+		// A NaN is the only value that differs from itself. It is tested by itself,
+		// because the environments do not agree on abs() of a NaN (jier returns 0).
+		if v[idx] <> v[idx] then
+			eno := false;
+			return;
+		end_if;
+		if not ((v[idx] <= 1.7976931348623157e308) and (v[idx] >= -1.7976931348623157e308)) then
+			infinite := true;
+		end_if;
+		abs_val := abs(v[idx]);
+		if abs_val > v_max then
+			v_max := abs_val;
+		end_if;
+	end_for;
+	if infinite then
+		for idx := 0 to 2 by 1 do
+			if v[idx] > 1.7976931348623157e308 then
+				dir[idx] := 1.0;
+			elsif v[idx] < -1.7976931348623157e308 then
+				dir[idx] := -1.0;
+			else
+				dir[idx] := 0.0;
+			end_if;
+		end_for;
+		private_vector3_direction := true;
+		return;
+	end_if;
+	if v_max = 0.0 then
+		return;
+	end_if;
+	for idx := 0 to 2 by 1 do
+		dir[idx] := v[idx] / v_max;
+	end_for;
+	private_vector3_direction := true;
+end
+
 // Cross Product Magnitude
 (*{doc Compute the norm of the cross product.
 ||a x b||
 Each vector is divided by its largest absolute component first, and so is the cross product of the results,
 so the products and squares do not overflow or underflow for finite components:
 the result is inf or 0 only when the norm itself is larger than the largest LREAL or smaller than the smallest one.
+When a component of a or b is an infinity, the result is inf if the directions of a and b (see
+private_vector3_direction) are not parallel; otherwise it is inf * 0, which is an error.
 @in_out a 3-dimensional vector A (array[0..2]).
 @in_out b 3-dimensional vector B (array[0..2]).
-@return Norm (magnitude) of the cross product.}*)
+@return Norm (magnitude) of the cross product.
+@error If a component of a or b is a NaN, or a component is an infinity and the directions of a and b
+  are parallel (or the other vector is a zero vector).}*)
 function Vector_cross_product_magnitude: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -63,7 +133,46 @@ function Vector_cross_product_magnitude: lreal
 		a_max, b_max, c_max, cross_u: lreal;
 		abs0, abs1, abs2: lreal;
 		f_hi, f_mid, f_lo, tmp: lreal;
+		ua, ub: array[0..2] of lreal;
+		has_a, has_b, inf_a, inf_b: bool;
+		idx: dint;
 	end
+	has_a := private_vector3_direction(v:=a, dir:=ua, infinite=>inf_a, eno=>eno);
+	if not eno then
+		return;
+	end_if;
+	has_b := private_vector3_direction(v:=b, dir:=ub, infinite=>inf_b, eno=>eno);
+	if not eno then
+		return;
+	end_if;
+	if inf_a or inf_b then
+		// The product of an infinite length and the sine of the angle.
+		cx := ua[1] * ub[2] - ua[2] * ub[1];
+		cy := ua[2] * ub[0] - ua[0] * ub[2];
+		cz := ua[0] * ub[1] - ua[1] * ub[0];
+		if not (has_a and has_b) or ((cx = 0.0) and (cy = 0.0) and (cz = 0.0)) then
+			eno := false;
+			return;
+		end_if;
+		// The infinity is taken from the input, so that no overflow is needed to make it.
+		for idx := 0 to 2 by 1 do
+			if (a[idx] > 1.7976931348623157e308) or (b[idx] > 1.7976931348623157e308) then
+				Vector_cross_product_magnitude := a[idx];
+				if b[idx] > 1.7976931348623157e308 then
+					Vector_cross_product_magnitude := b[idx];
+				end_if;
+				return;
+			end_if;
+			if a[idx] < -1.7976931348623157e308 then
+				Vector_cross_product_magnitude := -a[idx];
+				return;
+			end_if;
+			if b[idx] < -1.7976931348623157e308 then
+				Vector_cross_product_magnitude := -b[idx];
+				return;
+			end_if;
+		end_for;
+	end_if;
 	// Sysmac Studio rejects a function call as an argument of max / min
 	// ("the combination of input parameter types is invalid"), so the inner call is separate.
 	abs0 := abs(a[0]);
@@ -76,11 +185,11 @@ function Vector_cross_product_magnitude: lreal
 	abs2 := abs(b[2]);
 	b_max := max(abs0, abs1);
 	b_max := max(b_max, abs2);
-	// A zero vector or a vector with an infinite component is not scaled (the result is then 0, inf or NaN).
-	if (a_max = 0.0) or (not (a_max <= 1.7976931348623157e308)) then
+	// A zero vector is not scaled (the result is then 0). The components are finite here.
+	if a_max = 0.0 then
 		a_max := 1.0;
 	end_if;
-	if (b_max = 0.0) or (not (b_max <= 1.7976931348623157e308)) then
+	if b_max = 0.0 then
 		b_max := 1.0;
 	end_if;
 
@@ -134,11 +243,14 @@ end
 Each vector is divided by its largest absolute component first, and so is the cross product of the results,
 so the products and squares do not overflow or underflow for finite components:
 [1e-8, 0, 0] x [0, 1e-8, 0] and [1e160, 0, 0] x [0, 1e160, 0] both give [0, 0, 1].
+An infinite component gives the limit direction (see private_vector3_direction): [inf, 5, 0]
+points along [1, 0, 0].
 @in_out a 3-dimensional vector A (array[0..2]).
 @in_out b 3-dimensional vector B (array[0..2]).
 @in_out result 3-dimensional vector array[0..2] that receives the normalized cross product.
   It may be the same array as a or b. It is not changed on an error.
-@error If every component of the cross product of a / max|a_i| and b / max|b_i| is exactly 0
+@error If a component of a or b is a NaN, or if every component of the cross product of the
+  directions of a and b is exactly 0
   (the vectors are exactly parallel in floating point, or a or b is a zero vector).
   Vectors that are parallel only up to rounding (for example [0.1, 0.2, 0.3] and [0.3, 0.6, 0.9])
   give a tiny nonzero cross product and no error; the direction returned is then set by the
@@ -158,34 +270,31 @@ function Vector_cross_product_unit
 	end
 	var_temp
 		cx, cy, cz, mag: lreal;
-		a_max, b_max, c_max: lreal;
+		c_max: lreal;
 		abs0, abs1, abs2: lreal;
+		ua, ub: array[0..2] of lreal;
+		has_a, has_b, inf_a, inf_b: bool;
 	end
-	// Sysmac Studio rejects a function call as an argument of max / min
-	// ("the combination of input parameter types is invalid"), so the inner call is separate.
-	abs0 := abs(a[0]);
-	abs1 := abs(a[1]);
-	abs2 := abs(a[2]);
-	a_max := max(abs0, abs1);
-	a_max := max(a_max, abs2);
-	abs0 := abs(b[0]);
-	abs1 := abs(b[1]);
-	abs2 := abs(b[2]);
-	b_max := max(abs0, abs1);
-	b_max := max(b_max, abs2);
-	// A zero vector or a vector with an infinite component is not scaled.
-	if (a_max = 0.0) or (not (a_max <= 1.7976931348623157e308)) then
-		a_max := 1.0;
+	has_a := private_vector3_direction(v:=a, dir:=ua, infinite=>inf_a, eno=>eno);
+	if not eno then
+		return;
 	end_if;
-	if (b_max = 0.0) or (not (b_max <= 1.7976931348623157e308)) then
-		b_max := 1.0;
+	has_b := private_vector3_direction(v:=b, dir:=ub, infinite=>inf_b, eno=>eno);
+	if not eno then
+		return;
+	end_if;
+	if not (has_a and has_b) then
+		eno := false;
+		return;
 	end_if;
 
-	// The direction does not depend on the lengths: the cross product of a / a_max and b / b_max,
-	// divided by its largest absolute component.
-	cx := (a[1] / a_max) * (b[2] / b_max) - (a[2] / a_max) * (b[1] / b_max);
-	cy := (a[2] / a_max) * (b[0] / b_max) - (a[0] / a_max) * (b[2] / b_max);
-	cz := (a[0] / a_max) * (b[1] / b_max) - (a[1] / a_max) * (b[0] / b_max);
+	// The direction does not depend on the lengths: the cross product of the directions
+	// (each component at most 2 in absolute value), divided by its largest absolute component.
+	cx := ua[1] * ub[2] - ua[2] * ub[1];
+	cy := ua[2] * ub[0] - ua[0] * ub[2];
+	cz := ua[0] * ub[1] - ua[1] * ub[0];
+	// Sysmac Studio rejects a function call as an argument of max / min
+	// ("the combination of input parameter types is invalid"), so the inner call is separate.
 	abs0 := abs(cx);
 	abs1 := abs(cy);
 	abs2 := abs(cz);
@@ -194,9 +303,6 @@ function Vector_cross_product_unit
 	if c_max = 0.0 then
 		eno := false;
 		return;
-	end_if;
-	if not (c_max <= 1.7976931348623157e308) then
-		c_max := 1.0;
 	end_if;
 	cx := cx / c_max;
 	cy := cy / c_max;
@@ -277,11 +383,12 @@ end
 atan2(||a x b||, a . b)
 The cross product gives the sine and the dot product gives the cosine, so obtuse angles are told from acute ones.
 Each vector is divided by its largest absolute component first, so very large or very small components
-do not overflow or underflow.
+do not overflow or underflow. An infinite component gives the limit direction (see private_vector3_direction): [inf, 5, 0]
+points along [1, 0, 0].
 @in_out a 3-dimensional vector A (array[0..2]).
 @in_out b 3-dimensional vector B (array[0..2]).
 @return Angle in radians, from 0 (same direction) to pi (opposite direction).
-@error If every component of a or of b is 0, or a component is a NaN or an infinity.}*)
+@error If every component of a or of b is 0, or a component is a NaN.}*)
 function Vector_angle_from_cross_product: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -291,54 +398,31 @@ function Vector_angle_from_cross_product: lreal
 		b: array[0..2] of lreal;
 	end
 	var_temp
-		cx, cy, cz, cross_mag, a_max, b_max, dot_product: lreal;
-		abs0, abs1, abs2: lreal;
-		ua0, ua1, ua2, ub0, ub1, ub2: lreal;
-		idx: dint;
+		cx, cy, cz, cross_mag, dot_product: lreal;
+		ua, ub: array[0..2] of lreal;
+		has_a, has_b, inf_a, inf_b: bool;
 	end
-	for idx := 0 to 2 by 1 do
-		// A NaN (the only value that differs from itself) or an infinity. Both tests are written out,
-		// because the environments do not agree on abs() and the comparisons of a NaN.
-		if (a[idx] <> a[idx]) or (not ((a[idx] <= 1.7976931348623157e308) and (a[idx] >= -1.7976931348623157e308))) then
-			eno := false;
-			return;
-		end_if;
-		if (b[idx] <> b[idx]) or (not ((b[idx] <= 1.7976931348623157e308) and (b[idx] >= -1.7976931348623157e308))) then
-			eno := false;
-			return;
-		end_if;
-	end_for;
-	// Sysmac Studio rejects a function call as an argument of max / min
-	// ("the combination of input parameter types is invalid"), so the inner call is separate.
-	abs0 := abs(a[0]);
-	abs1 := abs(a[1]);
-	abs2 := abs(a[2]);
-	a_max := max(abs0, abs1);
-	a_max := max(a_max, abs2);
-	abs0 := abs(b[0]);
-	abs1 := abs(b[1]);
-	abs2 := abs(b[2]);
-	b_max := max(abs0, abs1);
-	b_max := max(b_max, abs2);
-	if (a_max = 0.0) or (b_max = 0.0) then
+	has_a := private_vector3_direction(v:=a, dir:=ua, infinite=>inf_a, eno=>eno);
+	if not eno then
+		return;
+	end_if;
+	has_b := private_vector3_direction(v:=b, dir:=ub, infinite=>inf_b, eno=>eno);
+	if not eno then
+		return;
+	end_if;
+	if not (has_a and has_b) then
 		eno := false;
 		return;
 	end_if;
 
-	// The angle does not depend on the lengths: the largest absolute component of each becomes 1.
-	ua0 := a[0] / a_max;
-	ua1 := a[1] / a_max;
-	ua2 := a[2] / a_max;
-	ub0 := b[0] / b_max;
-	ub1 := b[1] / b_max;
-	ub2 := b[2] / b_max;
-	cx := ua1 * ub2 - ua2 * ub1;
-	cy := ua2 * ub0 - ua0 * ub2;
-	cz := ua0 * ub1 - ua1 * ub0;
+	// The angle does not depend on the lengths: the largest absolute component of each is 1 or -1.
+	cx := ua[1] * ub[2] - ua[2] * ub[1];
+	cy := ua[2] * ub[0] - ua[0] * ub[2];
+	cz := ua[0] * ub[1] - ua[1] * ub[0];
 	cross_mag := sqrt(cx * cx + cy * cy + cz * cz);
 
 	// asin(||a x b|| / (||a|| * ||b||)) cannot tell an obtuse angle from an acute one.
-	dot_product := ua0 * ub0 + ua1 * ub1 + ua2 * ub2;
+	dot_product := ua[0] * ub[0] + ua[1] * ub[1] + ua[2] * ub[2];
 	Vector_angle_from_cross_product := Math_atan2(y:=cross_mag, x:=dot_product);
 end
 
@@ -348,13 +432,16 @@ sin(angle) = ||a x b|| / (||a|| * ||b||) < tolerance
 The test is on the sine of the angle, so it does not depend on the lengths of the vectors:
 [1e-10, 0, 0] and [0, 1e-10, 0] are not parallel, and [1e200, 1e200, 0] and [2e200, 2e200, 0] are.
 Each vector is divided by its largest absolute component first, so the products do not overflow or underflow.
+An infinite component gives the limit direction (see private_vector3_direction): [inf, 5, 0]
+points along [1, 0, 0].
 A zero vector (every component exactly 0) has no direction and is taken as parallel to every vector
 (the sine is taken as 0).
 @in_out a 3-dimensional vector A (array[0..2]).
 @in_out b 3-dimensional vector B (array[0..2]).
 @input tolerance Upper limit (exclusive) of the sine of the angle between a and b, for example 1e-9.
   It is not a length: a tolerance of 1e-9 accepts an angle of about 1e-9 rad.
-@return Whether the vectors are parallel. False if a component of a or b is a NaN or an infinity.}*)
+@return Whether the vectors are parallel.
+@error If a component of a or b is a NaN (the result is then false).}*)
 function Vector_is_parallel: bool
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -369,52 +456,33 @@ function Vector_is_parallel: bool
 	end
 	var_temp
 		cx, cy, cz, cross_mag, a_len, b_len: lreal;
-		a_max, b_max, c_max: lreal;
+		c_max: lreal;
 		abs0, abs1, abs2: lreal;
-		ua0, ua1, ua2, ub0, ub1, ub2: lreal;
-		idx: dint;
+		ua, ub: array[0..2] of lreal;
+		has_a, has_b, inf_a, inf_b: bool;
 	end
 	Vector_is_parallel := false;
-	for idx := 0 to 2 by 1 do
-		// A NaN (the only value that differs from itself) or an infinity. Both tests are written out,
-		// because the environments do not agree on abs() and the comparisons of a NaN.
-		if (a[idx] <> a[idx]) or (not ((a[idx] <= 1.7976931348623157e308) and (a[idx] >= -1.7976931348623157e308))) then
-			return;
-		end_if;
-		if (b[idx] <> b[idx]) or (not ((b[idx] <= 1.7976931348623157e308) and (b[idx] >= -1.7976931348623157e308))) then
-			return;
-		end_if;
-	end_for;
-	// Sysmac Studio rejects a function call as an argument of max / min
-	// ("the combination of input parameter types is invalid"), so the inner call is separate.
-	abs0 := abs(a[0]);
-	abs1 := abs(a[1]);
-	abs2 := abs(a[2]);
-	a_max := max(abs0, abs1);
-	a_max := max(a_max, abs2);
-	abs0 := abs(b[0]);
-	abs1 := abs(b[1]);
-	abs2 := abs(b[2]);
-	b_max := max(abs0, abs1);
-	b_max := max(b_max, abs2);
-	if (a_max = 0.0) or (b_max = 0.0) then
+	has_a := private_vector3_direction(v:=a, dir:=ua, infinite=>inf_a, eno=>eno);
+	if not eno then
+		return;
+	end_if;
+	has_b := private_vector3_direction(v:=b, dir:=ub, infinite=>inf_b, eno=>eno);
+	if not eno then
+		return;
+	end_if;
+	if not (has_a and has_b) then
 		Vector_is_parallel := (0.0 < tolerance);
 		return;
 	end_if;
 
-	// The angle does not depend on the lengths: the largest absolute component of each becomes 1,
-	// so each length is from 1 to sqrt(3).
-	ua0 := a[0] / a_max;
-	ua1 := a[1] / a_max;
-	ua2 := a[2] / a_max;
-	ub0 := b[0] / b_max;
-	ub1 := b[1] / b_max;
-	ub2 := b[2] / b_max;
-	cx := ua1 * ub2 - ua2 * ub1;
-	cy := ua2 * ub0 - ua0 * ub2;
-	cz := ua0 * ub1 - ua1 * ub0;
+	// The largest absolute component of each is 1 or -1, so each length is from 1 to sqrt(3).
+	cx := ua[1] * ub[2] - ua[2] * ub[1];
+	cy := ua[2] * ub[0] - ua[0] * ub[2];
+	cz := ua[0] * ub[1] - ua[1] * ub[0];
 	// The cross product is divided by its largest absolute component, so that a tiny sine is not lost
 	// in the squares.
+	// Sysmac Studio rejects a function call as an argument of max / min
+	// ("the combination of input parameter types is invalid"), so the inner call is separate.
 	abs0 := abs(cx);
 	abs1 := abs(cy);
 	abs2 := abs(cz);
@@ -428,8 +496,8 @@ function Vector_is_parallel: bool
 		cz := cz / c_max;
 		cross_mag := c_max * sqrt(cx * cx + cy * cy + cz * cz);
 	end_if;
-	a_len := sqrt(ua0 * ua0 + ua1 * ua1 + ua2 * ua2);
-	b_len := sqrt(ub0 * ub0 + ub1 * ub1 + ub2 * ub2);
+	a_len := sqrt(ua[0] * ua[0] + ua[1] * ua[1] + ua[2] * ua[2]);
+	b_len := sqrt(ub[0] * ub[0] + ub[1] * ub[1] + ub[2] * ub[2]);
 	Vector_is_parallel := (cross_mag / (a_len * b_len) < tolerance);
 end
 
@@ -438,13 +506,16 @@ abs(cos(angle)) = abs(a . b) / (||a|| * ||b||) < tolerance
 The test is on the cosine of the angle, so it does not depend on the lengths of the vectors:
 [1e-10, 0, 0] and [1e-10, 1e-10, 0] are not orthogonal, and [1e200, 1e200, 0] and [1e200, -1e200, 0] are.
 Each vector is divided by its largest absolute component first, so the products do not overflow or underflow.
+An infinite component gives the limit direction (see private_vector3_direction): [inf, 5, 0]
+points along [1, 0, 0].
 A zero vector (every component exactly 0) has no direction and is taken as orthogonal to every vector
 (the cosine is taken as 0).
 @in_out a 3-dimensional vector A (array[0..2]).
 @in_out b 3-dimensional vector B (array[0..2]).
 @input tolerance Upper limit (exclusive) of the absolute value of the cosine of the angle between a and b,
   for example 1e-9. It is not a length: a tolerance of 1e-9 accepts an angle that differs from pi / 2 by about 1e-9 rad.
-@return Whether the vectors are orthogonal. False if a component of a or b is a NaN or an infinity.}*)
+@return Whether the vectors are orthogonal.
+@error If a component of a or b is a NaN (the result is then false).}*)
 function Vector_is_orthogonal: bool
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -459,50 +530,27 @@ function Vector_is_orthogonal: bool
 	end
 	var_temp
 		dot_product, a_len, b_len: lreal;
-		a_max, b_max: lreal;
-		abs0, abs1, abs2: lreal;
-		ua0, ua1, ua2, ub0, ub1, ub2: lreal;
-		idx: dint;
+		ua, ub: array[0..2] of lreal;
+		has_a, has_b, inf_a, inf_b: bool;
 	end
 	Vector_is_orthogonal := false;
-	for idx := 0 to 2 by 1 do
-		// A NaN (the only value that differs from itself) or an infinity. Both tests are written out,
-		// because the environments do not agree on abs() and the comparisons of a NaN.
-		if (a[idx] <> a[idx]) or (not ((a[idx] <= 1.7976931348623157e308) and (a[idx] >= -1.7976931348623157e308))) then
-			return;
-		end_if;
-		if (b[idx] <> b[idx]) or (not ((b[idx] <= 1.7976931348623157e308) and (b[idx] >= -1.7976931348623157e308))) then
-			return;
-		end_if;
-	end_for;
-	// Sysmac Studio rejects a function call as an argument of max / min
-	// ("the combination of input parameter types is invalid"), so the inner call is separate.
-	abs0 := abs(a[0]);
-	abs1 := abs(a[1]);
-	abs2 := abs(a[2]);
-	a_max := max(abs0, abs1);
-	a_max := max(a_max, abs2);
-	abs0 := abs(b[0]);
-	abs1 := abs(b[1]);
-	abs2 := abs(b[2]);
-	b_max := max(abs0, abs1);
-	b_max := max(b_max, abs2);
-	if (a_max = 0.0) or (b_max = 0.0) then
+	has_a := private_vector3_direction(v:=a, dir:=ua, infinite=>inf_a, eno=>eno);
+	if not eno then
+		return;
+	end_if;
+	has_b := private_vector3_direction(v:=b, dir:=ub, infinite=>inf_b, eno=>eno);
+	if not eno then
+		return;
+	end_if;
+	if not (has_a and has_b) then
 		Vector_is_orthogonal := (0.0 < tolerance);
 		return;
 	end_if;
 
-	// The angle does not depend on the lengths: the largest absolute component of each becomes 1,
-	// so each length is from 1 to sqrt(3).
-	ua0 := a[0] / a_max;
-	ua1 := a[1] / a_max;
-	ua2 := a[2] / a_max;
-	ub0 := b[0] / b_max;
-	ub1 := b[1] / b_max;
-	ub2 := b[2] / b_max;
-	dot_product := ua0 * ub0 + ua1 * ub1 + ua2 * ub2;
-	a_len := sqrt(ua0 * ua0 + ua1 * ua1 + ua2 * ua2);
-	b_len := sqrt(ub0 * ub0 + ub1 * ub1 + ub2 * ub2);
+	// The largest absolute component of each is 1 or -1, so each length is from 1 to sqrt(3).
+	dot_product := ua[0] * ub[0] + ua[1] * ub[1] + ua[2] * ub[2];
+	a_len := sqrt(ua[0] * ua[0] + ua[1] * ua[1] + ua[2] * ua[2]);
+	b_len := sqrt(ub[0] * ub[0] + ub[1] * ub[1] + ub[2] * ub[2]);
 	Vector_is_orthogonal := (abs(dot_product) / (a_len * b_len) < tolerance);
 end
 

@@ -18,7 +18,8 @@ DEFINE_CONFIGURATION(
 		test_vector_is_orthogonal,
 		test_vector_cross_product_scale,
 		test_vector_cross_product_alias,
-		test_vector_is_parallel_scale
+		test_vector_is_parallel_scale,
+		test_vector_cross_product_nan_inf
 	)
 )
 {#endif}
@@ -481,7 +482,8 @@ TEST_S(test_vector_angle_from_cross_product)
 		// Assert
 	EXPECT_FALSE(ok);
 
-	// Fact: A vector with a NaN or an infinity has no angle, so eno is false.
+	// Fact: An infinite component gives the limit direction, so the angle is defined (it was an error):
+	// [inf, 1, 0] points along [1, 0, 0], and [1, 0, -inf] along [0, 0, -1].
 	// Only on jier: an overflow to make an infinity (and a NaN from it) cannot be made in the same way on every PLC tool.
 {#ifdef _JIER}
 		// Arrange
@@ -490,18 +492,22 @@ TEST_S(test_vector_angle_from_cross_product)
 	nan_val := inf_val - inf_val;
 	b_bad[0] := inf_val;
 		// Act
-	Vector_angle_from_cross_product(a:=a_bad, b:=b_bad, eno=>ok);
-		// Assert
-	EXPECT_FALSE(ok);
-		// Arrange
-	b_bad[0] := nan_val;
-		// Act
-	Vector_angle_from_cross_product(a:=a_bad, b:=b_bad, eno=>ok);
-		// Assert
-	EXPECT_FALSE(ok);
+	result := Vector_angle_from_cross_product(a:=a_bad, b:=b_bad, eno=>ok);
+		// Assert: a_bad is [1, 0, 0]
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(0.0, result, ANG_EPS);
 		// Arrange
 	b_bad[0] := 0.0;
 	a_bad[2] := -inf_val;
+		// Act
+	result := Vector_angle_from_cross_product(a:=a_bad, b:=b_bad, eno=>ok);
+		// Assert: b_bad is [0, 1, 0]
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(1.5707963267948966, result, ANG_EPS);
+
+	// Fact: A vector with a NaN has no angle, so eno is false.
+		// Arrange
+	b_bad[0] := nan_val;
 		// Act
 	Vector_angle_from_cross_product(a:=a_bad, b:=b_bad, eno=>ok);
 		// Assert
@@ -736,6 +742,7 @@ TEST_S(test_vector_is_parallel_scale)
 		b_bad: array[0..2] of lreal := [1.0, 0.0, 0.0];
 		big_val, inf_val, nan_val: lreal;
 		result: bool;
+		ok: bool;
 	end
 	// Fact: Small orthogonal vectors are not parallel (the test is on the sine of the angle, not on the length of a x b).
 		// Act
@@ -817,7 +824,8 @@ TEST_S(test_vector_is_parallel_scale)
 		// Assert
 	EXPECT_TRUE(result);
 
-	// Fact: A vector with a NaN or an infinity is neither parallel nor orthogonal.
+	// Fact: An infinite component gives the limit direction: [inf, 0, 0] is parallel to [1, 0, 0]
+	// and [inf, inf, 0] is orthogonal to [1, -1, 0] (both were false before).
 	// Only on jier: an overflow to make an infinity (and a NaN from it) cannot be made in the same way on every PLC tool.
 {#ifdef _JIER}
 		// Arrange
@@ -825,14 +833,92 @@ TEST_S(test_vector_is_parallel_scale)
 	inf_val := big_val * 10.0;
 	nan_val := inf_val - inf_val;
 	b_bad[0] := inf_val;
-		// Act/Assert
-	EXPECT_FALSE(Vector_is_parallel(a:=a_bad, b:=b_bad, tolerance:=1.0e-9));
+		// Act
+	result := Vector_is_parallel(a:=a_bad, b:=b_bad, tolerance:=1.0e-9, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_TRUE(result);
 	EXPECT_FALSE(Vector_is_orthogonal(a:=a_bad, b:=b_bad, tolerance:=1.0e-9));
 		// Arrange
+	b_bad[1] := inf_val;
+	a_bad[1] := -1.0;
+		// Act
+	result := Vector_is_orthogonal(a:=a_bad, b:=b_bad, tolerance:=1.0e-9, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_TRUE(result);
+
+	// Fact: A vector with a NaN is an error (it returned false with eno true before).
+		// Arrange
 	b_bad[0] := nan_val;
-		// Act/Assert
-	EXPECT_FALSE(Vector_is_parallel(a:=a_bad, b:=b_bad, tolerance:=1.0e-9));
-	EXPECT_FALSE(Vector_is_orthogonal(a:=a_bad, b:=b_bad, tolerance:=1.0e-9));
+		// Act
+	result := Vector_is_parallel(a:=a_bad, b:=b_bad, tolerance:=1.0e-9, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+	EXPECT_FALSE(result);
+		// Act
+	result := Vector_is_orthogonal(a:=a_bad, b:=b_bad, tolerance:=1.0e-9, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+	EXPECT_FALSE(result);
+{#endif}
+END_TEST_S
+
+TEST_S(test_vector_cross_product_nan_inf)
+	var
+		a: array[0..2] of lreal := [1.0, 0.0, 0.0];
+		b: array[0..2] of lreal := [0.0, 1.0, 0.0];
+		r: array[0..2] of lreal;
+		big_val, inf_val, nan_val, m: lreal;
+		ok: bool;
+	end
+	// Only on jier: an overflow to make an infinity (and a NaN from it) cannot be made in the same way on every PLC tool.
+{#ifdef _JIER}
+	big_val := 1.0e308;
+	inf_val := big_val * 10.0;
+	nan_val := inf_val - inf_val;
+
+	// Fact: Vector_cross_product_unit takes the limit direction of an infinite component:
+	// [inf, 0, 0] x [0, 1, 0] gives [0, 0, 1] (the result was NaN with eno true before).
+		// Arrange
+	a[0] := inf_val;
+		// Act
+	Vector_cross_product_unit(a:=a, b:=b, result:=r, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LREAL(0.0, r[0]);
+	EXPECT_EQ_LREAL(0.0, r[1]);
+	EXPECT_EQ_LREAL(1.0, r[2]);
+
+	// Fact: Vector_cross_product_magnitude is inf when an infinite vector is not parallel to the other.
+		// Act
+	m := Vector_cross_product_magnitude(a:=a, b:=b, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_TRUE(m > 1.7976931348623157e308);
+
+	// Fact: inf * 0 (an infinite vector parallel to the other) is an error (it was NaN with eno true).
+		// Arrange
+	b[0] := 2.0;
+	b[1] := 0.0;
+		// Act
+	m := Vector_cross_product_magnitude(a:=a, b:=b, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+
+	// Fact: A NaN is an error in both functions.
+		// Arrange
+	a[0] := 1.0;
+	b[0] := 0.0;
+	b[1] := nan_val;
+		// Act
+	m := Vector_cross_product_magnitude(a:=a, b:=b, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Act
+	Vector_cross_product_unit(a:=a, b:=b, result:=r, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
 {#endif}
 END_TEST_S
 

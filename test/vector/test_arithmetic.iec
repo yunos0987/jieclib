@@ -637,17 +637,31 @@ TEST_S(test_vector_equal_nan)
 		b: array[0..1] of lreal := [1.0, 2.0];
 		big_val, inf_val: lreal;
 		result: bool;
+		ok: bool;
 	end
-	// Fact: A NaN element does not match: abs(NaN - 2) > tolerance is false, so the vectors were equal.
 	// Only on jier: an overflow to make an infinity (and a NaN from it) cannot be made in the same way on every PLC tool.
 {#ifdef _JIER}
+	// Fact: The same infinity matches (inf - inf is a NaN, so it is not subtracted).
 		// Arrange
 	big_val := 1.0e308;
 	inf_val := big_val * 10.0;
+	a[1] := inf_val;
+	b[1] := inf_val;
+		// Act
+	result := Vector_equal(a:=a, b:=b, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_TRUE(result);
+
+	// Fact: A NaN element is an error, also after an unequal element (abs(NaN - 2) > tolerance is
+	// false, so the vectors were equal before; then it returned false with eno true).
+		// Arrange
+	a[0] := 5.0;
 	a[1] := inf_val - inf_val;
 		// Act
-	result := Vector_equal(a:=a, b:=b);
+	result := Vector_equal(a:=a, b:=b, eno=>ok);
 		// Assert
+	EXPECT_FALSE(ok);
 	EXPECT_FALSE(result);
 {#endif}
 END_TEST_S

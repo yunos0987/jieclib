@@ -386,8 +386,8 @@ end
 The norm is computed as in Vector_norm_l2 (divided by the largest absolute element first).
 @in_out vector Vector to check. It must be a regular array.
 @input tolerance Tolerance.
-@return Whether the vector is a unit vector.
-@error If the input array is not a regular array.}*)
+@return Whether the vector is a unit vector (false when an element is an infinity).
+@error If the input array is not a regular array, or if an element is a NaN (the result is then false).}*)
 function Vector_is_unit: bool
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -401,6 +401,7 @@ function Vector_is_unit: bool
 	var_temp
 		v_size: dint;
 		norm_val, scale: lreal;
+		i: dint;
 	end
 	v_size := Array_isRegular_lreal(vector);
 
@@ -408,6 +409,14 @@ function Vector_is_unit: bool
 		eno := false;
 		return;
 	end_if;
+
+	// A NaN (the only value that differs from itself) is an error.
+	for i := 0 to v_size - 1 by 1 do
+		if vector[i] <> vector[i] then
+			eno := false;
+			return;
+		end_if;
+	end_for;
 
 	norm_val := private_vector_norm_l2_scaled(vector:=vector, n:=v_size, scale=>scale);
 	norm_val := scale * norm_val;

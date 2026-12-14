@@ -368,8 +368,9 @@ end
   It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
 @input tolerance Tolerance.
   Default value: 1e-10
-@return Whether the vectors match.
-@error If an input array is not a regular array, or if the numbers of elements of a and b do not match.}*)
+@return Whether the vectors match. An infinity matches only the same infinity.
+@error If an input array is not a regular array, if the numbers of elements of a and b do not match,
+  or if an element of a or b is a NaN (the result is then false).}*)
 function Vector_equal: bool
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -399,14 +400,21 @@ function Vector_equal: bool
 		return;
 	end_if;
 
+	// A NaN (the only value that differs from itself) is an error. Every element is
+	// checked first, so that the result does not depend on where the NaN is.
+	for i := 0 to a_size - 1 by 1 do
+		if (a[i] <> a[i]) or (b[i] <> b[i]) then
+			eno := false;
+			return;
+		end_if;
+	end_for;
+
 	Vector_equal := true;
 	for i := 0 to a_size - 1 by 1 do
+		// Equal elements (also the same infinity, whose difference would be a NaN) match.
 		if a[i] <> b[i] then
-			// A NaN difference (from a NaN element) is unequal. It is tested by
-			// itself because abs(NaN) > tolerance is false (and jier returns 0
-			// for abs(NaN)).
 			diff := a[i] - b[i];
-			if (diff <> diff) or (abs(diff) > tolerance) then
+			if abs(diff) > tolerance then
 				Vector_equal := false;
 				return;
 			end_if;
