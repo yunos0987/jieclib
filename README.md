@@ -817,7 +817,7 @@ IEC 61131-10 XML生成コマンド: `jiecc ./src/random/<ファイル>.iec -I./s
 |---|---|---|
 | [mersenne_twister.iec](./src/random/mersenne_twister.iec) | `MersenneTwister_`（状態 `MersenneTwister_t`） | 高速で、周期がとても長い（2^19937-1）疑似乱数の生成。[Python の random モジュール](https://docs.python.org/ja/3.12/library/random.html)でも使われている |
 | [xorshift32.iec](./src/random/xorshift32.iec) | `Xorshift32_`（状態 `Xorshift32_t`） | 軽くて高速な疑似乱数の生成 |
-| [lcg.iec](./src/random/lcg.iec) | `LCG_`（状態 `LCG_t`） | 線形合同法。資源の限られた組込みの PLC に向く、とても軽い決定論的な乱数の生成。式は `state := 1664525 * state + 1013904223`（Numerical Recipes の標準のパラメータ） |
+| [lcg.iec](./src/random/lcg.iec) | `LCG_`（状態 `LCG_t`） | 線形合同法。資源の限られた組込みの PLC に向く、とても軽い決定論的な乱数の生成。式は `state := 1664525 * state + 1013904223`（Numerical Recipes の標準のパラメータ）。出力の下位のビットは周期が短い（最下位のビットは 0 と 1 を交互に繰り返す）。`nextIntInRange` は余りを使うので、幅（`max_val - min_val + 1`）が 2 なら 2 つの値が交互に、4 なら周期 4 で出る。幅が偶数のときは Mersenne Twister か Xorshift32 を、2 択には `nextBool`（最上位のビット）を使う |
 | [lfsr32.iec](./src/random/lfsr32.iec) | `LFSR32_`（状態 `LFSR32_t`） | 32 ビットの Galois 線形帰還シフトレジスタ。PRBS のテストパターンの生成・基板の試験（ICT・ATE）・シリアル通信のスクランブル・BIST に向く。多項式 `0xB4BCD35C`（既定）で、周期 2^32 − 1 の最大長系列を生成する |
 
 各生成器の POU（表の名前の前に、生成器の接頭辞が付きます。例: `MersenneTwister_nextGaussian`。生成器の状態は、どの POU も `var_in_out` の引数 `self` に渡します。○: あり、-: なし、※: keyence を除く）:
@@ -938,7 +938,7 @@ IEC 61131-10 XML生成コマンド: `jiecc ./src/string_lib/string_lib.iec -I./s
 | | `String_join` | 文字列の配列をつなぐ |
 | | `String_substitute` | 文字列を置き換える |
 | [equivalence.iec](./src/string_lib/equivalence.iec) | `String_asciiCharCodeAt` | 指定した位置の ASCII コードを返す |
-| | `String_equals`・`String_hash` | 等しいか比べる・ハッシュ値を作る |
+| | `String_equals`・`String_hash` | 等しいか比べる・ハッシュ値を作る（`String_hash` は ASCII 以外の文字を含むと `eno = false` で 0 を返す。ハッシュマップなどのキーに使うと、そのキーはすべて同じ位置に集まり、結果は正しいが探索が線形になる） |
 | [equivalence_caseinsensitive.iec](./src/string_lib/equivalence_caseinsensitive.iec) | `String_equalsAsciiIgnoreCase`・`String_hashAsciiIgnoreCase` | ASCII の大文字・小文字を区別せずに比べる・ハッシュ値を作る |
 
 - IEC 61131-3 では文字のインデックスが 1 始まりですが、このライブラリは 0 始まりに統一しています。例: `String_indexOf('abcde', 'cd')` → `2`。ASCII の範囲外の文字の操作には制限があります。

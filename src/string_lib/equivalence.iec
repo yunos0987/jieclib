@@ -76,7 +76,8 @@ end
 Each character in the string is processed in order as an ASCII code and combined with FNV-1a.
 @input self String to hash.
 @return FNV-1a (32-bit) hash value.
-@error If the string contains a character outside the ASCII range, eno is set to false and 0 is returned.}*)
+@error If the string contains a character outside the ASCII range, eno is set to false and 0 is returned.
+	The container templates do not check eno: all such keys get the hash value 0, so the lookups stay correct but become linear searches.}*)
 function String_hash: udint
 	{#define FNV_OFFSET_BASIS udint#2166136261}
 	{#define FNV_PRIME udint#16777619}

@@ -75,6 +75,9 @@
 
 ### その他 / Other
 
+- doc と README に、次の 2 つの注意を書きました。コードは変えていません。
+  - `LCG_nextIntInRange` は、幅が偶数のとき結果の規則性が強いこと（幅 2 では 2 つの値が交互に出る）。
+  - `String_hash` は ASCII 以外の文字を含むキーに 0 を返すので、そのキーを入れたハッシュマップなどの探索が線形になること。
 - `src/` と `test/` のコメントと doc プラグマに残っていた日本語を、すべて英語にしました（`src/stats/`・`src/vector/`・`src/hash/`・`src/linalg/`・`src/string_lib/`・`src/encoding/`・`src/math/` と、`test/stats/`・`test/math/` の 67 ファイル）。コードは変えていません。コンパイルした XML の `Documentation`（開発環境で読む説明）が英語になります。テストのデータとして日本語を使う文字列は、そのままです。lint の `doc-language` の基準値は 985 件から 160 件になりました。残りは日本語でない記号（`≈`・`→`・`λ` など）です。
 - doc を直しました。コードは変えていません。
   - `Stats_kahan_sum`（`src/stats/sequences/accumulate.iec`）は、Kahan/Neumaier ではなく、ふつうの Kahan の補正です（1e100、1.0、-1e100 を足すと 0 になり、1 にはなりません）。
