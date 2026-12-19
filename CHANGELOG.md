@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [9.0.0] - 2026-12-19
+
 ### 互換性に影響する変更 / Breaking changes
 
 - `Stats_linear_regression`（`src/stats/regression/linear_regression.iec`）で、x の分散が 0 のときだけをエラーにしました。これまでは、分散が 1e-15 未満をエラーにしていたので、値の小さい x（x = [0, 1e-8, 2e-8]、y = [0, 1, 2] で傾き 1e8）をエラーにしていました。`r_squared` も、全平方和が 0 より大きければ計算します。これまでは 1e-15 以下で 0 にしていたので、値の小さい y（x = [0, 1, 2]、y = [0, 1e-8, 2e-8]）で、完全に当てはまるのに 0 を `eno = true` で返していました。y が定数（全平方和が 0）のときの `r_squared` は、これまでどおり 0 です（doc に書きました）。
@@ -97,6 +99,8 @@
 - テストを 1 つにまとめるファイル（`test/array/test_array.iec`・`test/compress/test_compress.iec`・`test/container/test_container.iec`・`test/hash/test_hash.iec`・`test/linalg/test_linalg.iec`・`test/random/test_random.iec`・`test/stats/test_stats.iec`・`test/vector/test_vector.iec`）のテストの一覧に、個別のテストファイルに後から足した 38 のテストを加えました。まとめるファイルを PLC で実行したときに、これらのテストが実行されていませんでした（jier と CI は個別のファイルを実行するので、影響はありませんでした）。
 - `Math_atan2`（`src/math/atan2.iec`）の doc の引数のタグ `@in` を、ほかと同じ `@input` にしました。`Stats_quantile` の doc で重複していた「0 is an error.」を消しました。
 - `test/stats/test_stats_basic.iec` の先頭のコメントから、「jier では実行しない」という古い説明を消しました（jier で実行しています）。
+- テストの JiecUnit を v9.0.0（release commit bc1d404）にしました。
+- jiepp 1.8.0 を同梱する Jiecc 9.14.0（Windows）で、`scripts/run_tests.py` のすべての検査が通ることを確かめました（JiecUnit v8.4.0 と v9.0.0 のどちらでも）。
 - README.md の JiecUnit のサブモジュールの更新の手順を、固定したコミットに合わせる `git submodule update --init --recursive` にしました。これまでの `git submodule update --remote` は、確認していない JiecUnit の最新に進めます。固定する版を新しくするときの手順として残しました。
 - `.gitignore` に、`scripts/package_release.py` の使い方の例が出力先にしている `dist/` を加えました。
 - `OrderedMap_delete`（`src/container/orderedmap/orderedmap_template.iec`）の doc に、削除の時間がキーの数に比例することと、同じ挿入順を保ち一定時間で削除する LinkedHashMap（`LinkedHashMapAccessOrder` なし）を書きました。
