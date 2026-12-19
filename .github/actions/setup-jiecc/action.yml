@@ -8,7 +8,8 @@ runs:
   using: composite
   steps:
     # To update Jiecc: the version and the hash in both download steps
-    # (https://www.graviness.com/iec_61131-3/jiecc.<version>.<zip|tgz>.sha256).
+    # (the SHA-256 of
+    # https://www.graviness.com/iec_61131-3/histories/jiecc.<version>.<zip|tgz>).
     # Any failure to download, check or extract stops the job (no fallback).
     - name: Download Jiecc (Windows)
       if: runner.os == 'Windows'
@@ -19,7 +20,7 @@ runs:
       run: |
         $ErrorActionPreference = 'Stop'
         $latest = $env:GITHUB_EVENT_NAME -eq 'schedule'
-        $name = if ($latest) { 'jiecc.zip' } else { "jiecc.$env:JIECC_VERSION.zip" }
+        $name = if ($latest) { 'jiecc.zip' } else { "histories/jiecc.$env:JIECC_VERSION.zip" }
         $zip = Join-Path $env:RUNNER_TEMP 'jiecc.zip'
         $dir = Join-Path $env:RUNNER_TEMP 'jiecc'
         Write-Host "Downloading $name"
@@ -41,7 +42,7 @@ runs:
         JIECC_SHA256: 748c503c37bf0f905a34957f50f099a5f752b50862ddda18ee251f1fe596264a
       run: |
         set -euo pipefail
-        name="jiecc.$JIECC_VERSION.tgz"
+        name="histories/jiecc.$JIECC_VERSION.tgz"
         if [ "$GITHUB_EVENT_NAME" = schedule ]; then name=jiecc.tgz; fi
         tgz="$RUNNER_TEMP/jiecc.tgz"
         dir="$RUNNER_TEMP/jiecc"
