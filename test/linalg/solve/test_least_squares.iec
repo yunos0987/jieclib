@@ -238,7 +238,7 @@ TEST_S(test_matrix_solve_least_squares_b_scale)
 		x1: array[0..0] of lreal := [7.0];
 		ok: bool;
 	end
-	// Fact: b is divided by its largest absolute element, so a finite solution does not overflow on the way.
+	// Fact: The exponents of the elements of b are kept apart from the products, so a finite solution does not overflow on the way.
 		// Act: a = [[1], [1]], b = [1e308, 1e308].
 	Matrix_solve_least_squares(a:=ones, b:=b_max, x:=x1, eno=>ok);
 		// Assert: x = 1e308; a^T b = 2e308 overflowed and the solution was an error.
@@ -252,8 +252,8 @@ TEST_S(test_matrix_solve_least_squares_b_scale)
 	EXPECT_TRUE(ok);
 	EXPECT_NEAR(2.0e-300, x1[0], 1.0e-306);
 
-	// Fact: When b_scale / scale overflows, a finite solution is still returned.
-		// Act: a = [[1e-300], [1e-300]], b = [1e5, 1e5]: b_scale / scale = 1e305 / 1e-300 overflows.
+	// Fact: A finite solution is returned for a small a and a larger b.
+		// Act: a = [[1e-300], [1e-300]], b = [1e5, 1e5]: x = 1e5 / 1e-300.
 	Matrix_solve_least_squares(a:=small, b:=b_mid, x:=x1, eno=>ok);
 		// Assert
 	EXPECT_TRUE(ok);
@@ -279,6 +279,8 @@ TEST_S(test_matrix_solve_least_squares_b_mixed)
 		b_wide: array[0..1] of lreal := [1.0e200, 1.0e-200];
 		a_sub: array[0..1, 0..0] of lreal;
 		b_fifth: array[0..1] of lreal := [0.2, 0.0];
+		a_tiny: array[0..1, 0..0] of lreal := [1.0e-230, 1.0e-230];
+		b_cancel: array[0..1] of lreal := [2.037035976334486e90, -2.0370359763344856e90];
 		a_unit: array[0..1, 0..1] of lreal := [1.0, 0.0, 0.0, 1.0];
 		a_diag: array[0..1, 0..1] of lreal := [2.0, 0.0, 0.0, 4.0];
 		b_three: array[0..2] of lreal := [1.0e200, 3.0, 1.0e-200];
@@ -325,6 +327,13 @@ TEST_S(test_matrix_solve_least_squares_b_mixed)
 		// Assert: x = 0.5 / scale * 0.2 overflowed on the way.
 	EXPECT_TRUE(ok);
 	EXPECT_NEAR(1.7976931348623158e307, x1[0], 1.0e293);
+
+	// Fact: Elements of b of opposite signs on both sides of a step of the exponent cancel before the solution is scaled.
+		// Act: a = [[1e-230], [1e-230]], b = [2^300, -(2^300 - 2^248)]: x = 2^248 / 2e-230
+	Matrix_solve_least_squares(a:=a_tiny, b:=b_cancel, x:=x1, eno=>ok);
+		// Assert: the parts of x of the two steps, about 1e320 and -1e320, are not added as inf - inf.
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(2.2615642429163317e304, x1[0], 1.0e290);
 END_TEST_S
 
 {#undef EPS}

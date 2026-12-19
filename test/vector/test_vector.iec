@@ -32,6 +32,7 @@ DEFINE_CONFIGURATION(
 		test_vector_cross_product_alias,
 		test_vector_is_parallel_scale,
 		test_vector_cross_product_nan_inf,
+		test_vector_cross_product_mixed_scale,
 		test_vector_norm_l1,
 		test_vector_norm_l2,
 		test_vector_norm_linf,

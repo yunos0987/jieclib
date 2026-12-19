@@ -77,12 +77,12 @@ function Matrix_solve_least_squares
 		a_rows, a_cols: dint;
 		scale, abs_elem, sum_val, tmp: lreal;
 		b_scale, b_part: lreal;
-		b_step: dint;
+		b_step, ref_step: dint;
 		// (a / scale)^T b / 2^(600 * step), summed apart for the elements of b of the steps -1, 0 and 1
 		// of the exponent (the second index is the step + 1).
 		rhs_part: array[0..9, 0..2] of lreal;
-		// The solution for the elements of b of one step.
-		sol: array[0..9] of lreal;
+		// The solutions for the elements of b of each step (the second index is the step + 1).
+		sol: array[0..9, 0..2] of lreal;
 		lambda_max, tol: lreal;
 		converged: bool;
 		// The normal matrix (a / scale)^T (a / scale), diagonalized in place.
@@ -186,16 +186,14 @@ function Matrix_solve_least_squares
 	end_for;
 	tol := lambda_max * dint_to_lreal(m + n) * 2.220446049250313e-15;
 
-	// The solution is linear in b, so it is the sum of the solutions for the elements of b of each step.
+	// The solution is linear in b, so it is the sum of the solutions for the elements of b of each step
+	// (added below, for each element of x).
 	// For the step b_step - 1, sol = sum of vec_i * (vec_i^T rhs_part) / lambda_i solves
 	// (a / scale) * sol = (those elements of b) / 2^(600 * (b_step - 1)), and its part of x is
 	// sol * 2^(600 * (b_step - 1)) / scale.
-	for j := 0 to n - 1 by 1 do
-		x[j] := 0.0;
-	end_for;
 	for b_step := 0 to 2 by 1 do
 		for j := 0 to n - 1 by 1 do
-			sol[j] := 0.0;
+			sol[j, b_step] := 0.0;
 		end_for;
 		for i := 0 to n - 1 by 1 do
 			if normal[i, i] > tol then
@@ -205,31 +203,52 @@ function Matrix_solve_least_squares
 				end_for;
 				tmp := sum_val / normal[i, i];
 				for j := 0 to n - 1 by 1 do
-					sol[j] := sol[j] + vec[j, i] * tmp;
+					sol[j, b_step] := sol[j, b_step] + vec[j, i] * tmp;
 				end_for;
 			end_if;
 		end_for;
-		// The power of 2 and 1 / scale are applied in the order that keeps the intermediate value in range:
-		// it overflows or underflows only when the part of x itself does (2^600 / scale is in range for a
-		// scale of 2^-400 or more, 2^-600 / scale for a scale of 2^400 or less).
-		for j := 0 to n - 1 by 1 do
-			if b_step = 1 then
-				tmp := sol[j] / scale;
-			elsif b_step = 2 then
-				if scale < 3.872591914849318e-121 then
-					tmp := (sol[j] / scale) * 4.149515568880993e180;
-				else
-					tmp := sol[j] * (4.149515568880993e180 / scale);
-				end_if;
+	end_for;
+	for j := 0 to n - 1 by 1 do
+		// The three parts of x[j] are added in the unit of one step (2^(600 * (ref_step - 1))), before the
+		// power of 2 and 1 / scale are applied, so that parts of opposite signs cancel before they can
+		// overflow. The unit is that of the highest step whose part is 2^-400 or more (the lowest step
+		// when there is none): the parts of the higher steps, below 2^-400, do not overflow when they
+		// are multiplied by 2^600 for each step, and the parts of the lower steps, multiplied by 2^-600
+		// for each step, lose only digits far below the rounding error of the sum.
+		abs_elem := abs(sol[j, 2]);
+		if abs_elem >= 3.8725919148493183e-121 then
+			ref_step := 2;
+			tmp := sol[j, 2] + sol[j, 1] * 2.409919865102884e-181
+				+ (sol[j, 0] * 2.409919865102884e-181) * 2.409919865102884e-181;
+		else
+			abs_elem := abs(sol[j, 1]);
+			if abs_elem >= 3.8725919148493183e-121 then
+				ref_step := 1;
+				tmp := sol[j, 2] * 4.149515568880993e180 + sol[j, 1] + sol[j, 0] * 2.409919865102884e-181;
 			else
-				if scale > 2.5822498780869086e120 then
-					tmp := (sol[j] * 2.409919865102884e-181) / scale;
-				else
-					tmp := sol[j] * (2.409919865102884e-181 / scale);
-				end_if;
+				ref_step := 0;
+				tmp := (sol[j, 2] * 4.149515568880993e180) * 4.149515568880993e180
+					+ sol[j, 1] * 4.149515568880993e180 + sol[j, 0];
 			end_if;
-			x[j] := x[j] + tmp;
-		end_for;
+		end_if;
+		// The power of 2 and 1 / scale are applied in the order that keeps the intermediate value in range:
+		// it overflows or underflows only when x[j] itself does (2^600 / scale is in range for a
+		// scale of 2^-400 or more, 2^-600 / scale for a scale of 2^400 or less).
+		if ref_step = 1 then
+			x[j] := tmp / scale;
+		elsif ref_step = 2 then
+			if scale < 3.8725919148493183e-121 then
+				x[j] := (tmp / scale) * 4.149515568880993e180;
+			else
+				x[j] := tmp * (4.149515568880993e180 / scale);
+			end_if;
+		else
+			if scale > 2.5822498780869086e120 then
+				x[j] := (tmp * 2.409919865102884e-181) / scale;
+			else
+				x[j] := tmp * (2.409919865102884e-181 / scale);
+			end_if;
+		end_if;
 	end_for;
 	for j := 0 to n - 1 by 1 do
 		if not ((x[j] <= 1.7976931348623157e308) and (x[j] >= -1.7976931348623157e308)) then
