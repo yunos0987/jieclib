@@ -9,11 +9,43 @@
 {#include <array/array.iec>}
 {#include <linalg/eigenvalue/jacobi.iec>}
 
+(*{doc Split a finite value into a value of a middle range and a step of the exponent:
+value = result * 2^(600 * step), with step -1, 0 or 1. The multiplication by a power of 2 is exact.
+The absolute value of the result is below 2^424, and at least 2^-474 when value is not 0.
+@input value A finite value.
+@output exp_step The step of the exponent: 1 for an absolute value of 2^300 or more, -1 below 2^-300
+  (0 excluded), otherwise 0.
+@return value / 2^(600 * step).}*)
+function private_linalg_split_exponent: lreal
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc A finite value.}*)
+		value: lreal;
+	end
+	var_output
+		(*{doc The step of the exponent.}*)
+		exp_step: dint;
+	end
+	if (value >= 2.037035976334486e90) or (value <= -2.037035976334486e90) then
+		// 2^-600
+		private_linalg_split_exponent := value * 2.409919865102884e-181;
+		exp_step := 1;
+	elsif (value < 4.909093465297727e-91) and (value > -4.909093465297727e-91) and (value <> 0.0) then
+		// 2^600
+		private_linalg_split_exponent := value * 4.149515568880993e180;
+		exp_step := -1;
+	else
+		private_linalg_split_exponent := value;
+		exp_step := 0;
+	end_if;
+end
+
 (*{doc Least squares solution of a * x = b: the x that minimizes the length of a * x - b.
 When several x give the same minimum (the columns of a are linearly dependent, or a has fewer rows than columns),
 the one of the smallest length is returned (the minimum norm solution, x = pinv(a) * b).
-a and b are each divided by their largest absolute element (so that a finite x, such as x = [1e308] for
-a = [[1], [1]] and b = [1e308, 1e308], does not overflow on the way), the normal matrix a^T a is diagonalized
+a is divided by its largest absolute element and the exponents of the elements of b are kept apart from the
+products (so that a finite x, such as x = [1e308] for a = [[1], [1]] and b = [1e308, 1e308], does not overflow
+on the way, and a small element of b next to a large one is not lost), the normal matrix a^T a is diagonalized
 by the Jacobi method, and x is built from its eigenvectors. An eigenvalue of a^T a that is at most 10 * (m + n) * 2.22e-16 times the largest one
 (m, n: the number of rows and columns of a; this is the level of the rounding errors) is taken as 0. A singular value of a
 below about 1e-7 times the largest one (for a small matrix) is therefore taken as 0, whatever the size of a.
@@ -44,15 +76,19 @@ function Matrix_solve_least_squares
 		a_size, b_size, x_size: dint;
 		a_rows, a_cols: dint;
 		scale, abs_elem, sum_val, tmp: lreal;
-		b_scale, ratio: lreal;
+		b_scale, b_part: lreal;
+		b_step: dint;
+		// (a / scale)^T b / 2^(600 * step), summed apart for the elements of b of the steps -1, 0 and 1
+		// of the exponent (the second index is the step + 1).
+		rhs_part: array[0..9, 0..2] of lreal;
+		// The solution for the elements of b of one step.
+		sol: array[0..9] of lreal;
 		lambda_max, tol: lreal;
 		converged: bool;
 		// The normal matrix (a / scale)^T (a / scale), diagonalized in place.
 		normal: array[0..9, 0..9] of lreal;
 		// The eigenvectors of the normal matrix (columns).
 		vec: array[0..9, 0..9] of lreal;
-		// (a / scale)^T b
-		rhs: array[0..9] of lreal;
 	end
 	a_size := Array_isRegular2d_lreal(a);
 	b_size := Array_isRegular_lreal(b);
@@ -107,7 +143,12 @@ function Matrix_solve_least_squares
 		return;
 	end_if;
 
-	// a is divided by scale and b by b_scale, so that no product or sum below overflows or underflows.
+	// a is divided by scale, so that no product or sum below overflows or underflows. An element of b
+	// is split into a value of a middle range and a step of its exponent
+	// (private_linalg_split_exponent), and (a / scale)^T b is summed for each step apart (and solved for each
+	// step below): dividing b by its largest element instead would lose the small elements of b, which can
+	// be the only ones that a column of a sees (a = [[0], [1e-200]] and b = [1e200, 1e-200] have the
+	// solution x = [1]).
 	for i := 0 to n - 1 by 1 do
 		for j := i to n - 1 by 1 do
 			sum_val := 0.0;
@@ -120,11 +161,13 @@ function Matrix_solve_least_squares
 			vec[j, i] := 0.0;
 		end_for;
 		vec[i, i] := 1.0;
-		sum_val := 0.0;
-		for k := 0 to m - 1 by 1 do
-			sum_val := sum_val + (a[k, i] / scale) * (b[k] / b_scale);
+		for j := 0 to 2 by 1 do
+			rhs_part[i, j] := 0.0;
 		end_for;
-		rhs[i] := sum_val;
+		for k := 0 to m - 1 by 1 do
+			b_part := private_linalg_split_exponent(value:=b[k], exp_step=>b_step);
+			rhs_part[i, b_step + 1] := rhs_part[i, b_step + 1] + (a[k, i] / scale) * b_part;
+		end_for;
 	end_for;
 
 	// Cyclic Jacobi sweeps (private_linalg_jacobi_eigen), with the rotations collected in vec:
@@ -143,33 +186,52 @@ function Matrix_solve_least_squares
 	end_for;
 	tol := lambda_max * dint_to_lreal(m + n) * 2.220446049250313e-15;
 
-	// y = sum of vec_i * (vec_i^T rhs) / lambda_i solves (a / scale) * y = b / b_scale, and x = y * b_scale / scale.
+	// The solution is linear in b, so it is the sum of the solutions for the elements of b of each step.
+	// For the step b_step - 1, sol = sum of vec_i * (vec_i^T rhs_part) / lambda_i solves
+	// (a / scale) * sol = (those elements of b) / 2^(600 * (b_step - 1)), and its part of x is
+	// sol * 2^(600 * (b_step - 1)) / scale.
 	for j := 0 to n - 1 by 1 do
 		x[j] := 0.0;
 	end_for;
-	for i := 0 to n - 1 by 1 do
-		if normal[i, i] > tol then
-			sum_val := 0.0;
-			for k := 0 to n - 1 by 1 do
-				sum_val := sum_val + vec[k, i] * rhs[k];
-			end_for;
-			tmp := sum_val / normal[i, i];
-			for j := 0 to n - 1 by 1 do
-				x[j] := x[j] + vec[j, i] * tmp;
-			end_for;
-		end_if;
+	for b_step := 0 to 2 by 1 do
+		for j := 0 to n - 1 by 1 do
+			sol[j] := 0.0;
+		end_for;
+		for i := 0 to n - 1 by 1 do
+			if normal[i, i] > tol then
+				sum_val := 0.0;
+				for k := 0 to n - 1 by 1 do
+					sum_val := sum_val + vec[k, i] * rhs_part[k, b_step];
+				end_for;
+				tmp := sum_val / normal[i, i];
+				for j := 0 to n - 1 by 1 do
+					sol[j] := sol[j] + vec[j, i] * tmp;
+				end_for;
+			end_if;
+		end_for;
+		// The power of 2 and 1 / scale are applied in the order that keeps the intermediate value in range:
+		// it overflows or underflows only when the part of x itself does (2^600 / scale is in range for a
+		// scale of 2^-400 or more, 2^-600 / scale for a scale of 2^400 or less).
+		for j := 0 to n - 1 by 1 do
+			if b_step = 1 then
+				tmp := sol[j] / scale;
+			elsif b_step = 2 then
+				if scale < 3.872591914849318e-121 then
+					tmp := (sol[j] / scale) * 4.149515568880993e180;
+				else
+					tmp := sol[j] * (4.149515568880993e180 / scale);
+				end_if;
+			else
+				if scale > 2.5822498780869086e120 then
+					tmp := (sol[j] * 2.409919865102884e-181) / scale;
+				else
+					tmp := sol[j] * (2.409919865102884e-181 / scale);
+				end_if;
+			end_if;
+			x[j] := x[j] + tmp;
+		end_for;
 	end_for;
-	// b_scale / scale, or, when that ratio overflows or underflows, the two factors one after the other
-	// in the order that keeps the intermediate value in range.
-	ratio := b_scale / scale;
 	for j := 0 to n - 1 by 1 do
-		if not (ratio <= 1.7976931348623157e308) then
-			x[j] := (x[j] / scale) * b_scale;
-		elsif ratio < 2.2250738585072014e-308 then
-			x[j] := (x[j] * b_scale) / scale;
-		else
-			x[j] := x[j] * ratio;
-		end_if;
 		if not ((x[j] <= 1.7976931348623157e308) and (x[j] >= -1.7976931348623157e308)) then
 			eno := false;
 			return;

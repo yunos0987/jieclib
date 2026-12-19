@@ -136,6 +136,7 @@ function Stats_t_test_ind
 	end
 	var_temp
 		n_x, n_y, mean_x, mean_y, var_x, var_y, t_stat, pvalue, se, df, s_p, t_crit: lreal;
+		term_x, term_y, term_max: lreal;
 		nx_int, ny_int, i: dint;
 		x_constant, y_constant: bool;
 	end
@@ -197,7 +198,15 @@ function Stats_t_test_ind
 			return;
 		end_if;
 		if not equal_var then
-			df := (var_x / n_x + var_y / n_y) ** 2 / ((var_x / n_x) ** 2 / (n_x - 1.0) + (var_y / n_y) ** 2 / (n_y - 1.0));
+			// The two terms are divided by the larger one (not 0 here, because se is not 0) before they
+			// are squared: df does not depend on the scale, and the squares of small terms
+			// (variances near 1e-200) would underflow to 0 / 0.
+			term_x := var_x / n_x;
+			term_y := var_y / n_y;
+			term_max := max(term_x, term_y);
+			term_x := term_x / term_max;
+			term_y := term_y / term_max;
+			df := (term_x + term_y) ** 2 / (term_x ** 2 / (n_x - 1.0) + term_y ** 2 / (n_y - 1.0));
 		end_if;
 
 		t_stat := (mean_x - mean_y) / se;

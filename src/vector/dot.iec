@@ -107,11 +107,133 @@ function private_vector3_direction: bool
 	private_vector3_direction := true;
 end
 
+(*{doc Split a finite value into a value of a middle range and a step of the exponent:
+value = result * 2^(600 * step), with step -1, 0 or 1. The multiplication by a power of 2 is exact.
+The absolute value of the result is below 2^424, and at least 2^-474 when value is not 0, so the
+product of two such results neither overflows nor underflows.
+@input value A finite value.
+@output exp_step The step of the exponent: 1 for an absolute value of 2^300 or more, -1 below 2^-300
+  (0 excluded), otherwise 0.
+@return value / 2^(600 * step).}*)
+function private_vector_split_exponent: lreal
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc A finite value.}*)
+		value: lreal;
+	end
+	var_output
+		(*{doc The step of the exponent.}*)
+		exp_step: dint;
+	end
+	if (value >= 2.037035976334486e90) or (value <= -2.037035976334486e90) then
+		// 2^-600
+		private_vector_split_exponent := value * 2.409919865102884e-181;
+		exp_step := 1;
+	elsif (value < 4.909093465297727e-91) and (value > -4.909093465297727e-91) and (value <> 0.0) then
+		// 2^600
+		private_vector_split_exponent := value * 4.149515568880993e180;
+		exp_step := -1;
+	else
+		private_vector_split_exponent := value;
+		exp_step := 0;
+	end_if;
+end
+
+(*{doc Cross product of two finite 3-dimensional vectors, with the exponent kept apart:
+a x b = cross * 2^(600 * result). No product of components overflows or underflows on the way, whatever
+the sizes of the components are (for example a = [1e200, 1e-200, 0] and b = [1e200, 0, 0] give
+[0, 0, -1] with the result 0). A component of cross is rounded only where it is far below the
+rounding error of the terms it is added to.
+@in_out a 3-dimensional vector A (array[0..2]). Every component must be finite.
+@in_out b 3-dimensional vector B (array[0..2]). Every component must be finite.
+@in_out cross Receives the scaled cross product (array[0..2]); the absolute value of a component is
+  below 2^849. It must not be the same array as a or b.
+@return The step of the exponent, from -2 to 2 (0 when the cross product is the zero vector).}*)
+function private_vector3_cross_split: dint
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc 3-dimensional vector A.}*)
+		a: array[0..2] of lreal;
+		(*{doc 3-dimensional vector B.}*)
+		b: array[0..2] of lreal;
+		(*{doc Receives the scaled cross product.}*)
+		cross: array[0..2] of lreal;
+	end
+	var_temp
+		part_a, part_b: array[0..2] of lreal;
+		step_a, step_b, step_c: array[0..2] of dint;
+		idx, next1, next2, step_val, step_first, step_second, step_top: dint;
+		first, second: lreal;
+		any_nonzero: bool;
+	end
+	for idx := 0 to 2 by 1 do
+		part_a[idx] := private_vector_split_exponent(value:=a[idx], exp_step=>step_val);
+		step_a[idx] := step_val;
+		part_b[idx] := private_vector_split_exponent(value:=b[idx], exp_step=>step_val);
+		step_b[idx] := step_val;
+	end_for;
+	// cross[idx] = a[next1] * b[next2] - a[next2] * b[next1]. A product that is not 0 is at least 2^-948
+	// in absolute value, so the term of the lower step, multiplied by 2^-600 for each step of difference,
+	// loses only digits far below the rounding error of the other term.
+	for idx := 0 to 2 by 1 do
+		next1 := (idx + 1) mod 3;
+		next2 := (idx + 2) mod 3;
+		first := part_a[next1] * part_b[next2];
+		step_first := step_a[next1] + step_b[next2];
+		second := part_a[next2] * part_b[next1];
+		step_second := step_a[next2] + step_b[next1];
+		if second = 0.0 then
+			cross[idx] := first;
+			step_c[idx] := step_first;
+		elsif first = 0.0 then
+			cross[idx] := -second;
+			step_c[idx] := step_second;
+		else
+			while step_first < step_second do
+				first := first * 2.409919865102884e-181;
+				step_first := step_first + 1;
+			end_while;
+			while step_second < step_first do
+				second := second * 2.409919865102884e-181;
+				step_second := step_second + 1;
+			end_while;
+			cross[idx] := first - second;
+			step_c[idx] := step_first;
+		end_if;
+	end_for;
+	// The three components at the step of the highest one that is not 0.
+	any_nonzero := false;
+	step_top := 0;
+	for idx := 0 to 2 by 1 do
+		if cross[idx] <> 0.0 then
+			if (not any_nonzero) or (step_c[idx] > step_top) then
+				step_top := step_c[idx];
+			end_if;
+			any_nonzero := true;
+		end_if;
+	end_for;
+	for idx := 0 to 2 by 1 do
+		if cross[idx] <> 0.0 then
+			step_val := step_c[idx];
+			while step_val < step_top do
+				cross[idx] := cross[idx] * 2.409919865102884e-181;
+				step_val := step_val + 1;
+			end_while;
+		else
+			// Not a negative zero.
+			cross[idx] := 0.0;
+		end_if;
+	end_for;
+	private_vector3_cross_split := step_top;
+end
+
 // Cross Product Magnitude
 (*{doc Compute the norm of the cross product.
 ||a x b||
-Each vector is divided by its largest absolute component first, and so is the cross product of the results,
-so the products and squares do not overflow or underflow for finite components:
+The exponents of the components are kept apart from the products (private_vector3_cross_split), and the
+cross product is divided by its largest absolute component before it is squared,
+so the products and squares do not overflow or underflow for finite components, whatever their sizes are
+([1e200, 1e-200, 0] and [1e200, 0, 0] give 1):
 the result is inf or 0 only when the norm itself is larger than the largest LREAL or smaller than the smallest one.
 When a component of a or b is an infinity, the result is inf if the directions of a and b (see
 private_vector3_direction) are not parallel; otherwise it is inf * 0, which is an error.
@@ -130,12 +252,11 @@ function Vector_cross_product_magnitude: lreal
 	end
 	var_temp
 		cx, cy, cz: lreal;
-		a_max, b_max, c_max, cross_u: lreal;
+		c_max, norm: lreal;
 		abs0, abs1, abs2: lreal;
-		f_hi, f_mid, f_lo, tmp: lreal;
-		ua, ub: array[0..2] of lreal;
+		ua, ub, cross: array[0..2] of lreal;
 		has_a, has_b, inf_a, inf_b: bool;
-		idx: dint;
+		idx, exp_step: dint;
 	end
 	has_a := private_vector3_direction(v:=a, dir:=ua, infinite=>inf_a, eno=>eno);
 	if not eno then
@@ -173,76 +294,45 @@ function Vector_cross_product_magnitude: lreal
 			end_if;
 		end_for;
 	end_if;
+	// The components are finite here: the cross product times 2^(-600 * step) (private_vector3_cross_split).
+	exp_step := private_vector3_cross_split(a:=a, b:=b, cross:=cross);
 	// Sysmac Studio rejects a function call as an argument of max / min
 	// ("the combination of input parameter types is invalid"), so the inner call is separate.
-	abs0 := abs(a[0]);
-	abs1 := abs(a[1]);
-	abs2 := abs(a[2]);
-	a_max := max(abs0, abs1);
-	a_max := max(a_max, abs2);
-	abs0 := abs(b[0]);
-	abs1 := abs(b[1]);
-	abs2 := abs(b[2]);
-	b_max := max(abs0, abs1);
-	b_max := max(b_max, abs2);
-	// A zero vector is not scaled (the result is then 0). The components are finite here.
-	if a_max = 0.0 then
-		a_max := 1.0;
-	end_if;
-	if b_max = 0.0 then
-		b_max := 1.0;
-	end_if;
-
-	// The cross product of a / a_max and b / b_max: every component is at most 2 in absolute value.
-	cx := (a[1] / a_max) * (b[2] / b_max) - (a[2] / a_max) * (b[1] / b_max);
-	cy := (a[2] / a_max) * (b[0] / b_max) - (a[0] / a_max) * (b[2] / b_max);
-	cz := (a[0] / a_max) * (b[1] / b_max) - (a[1] / a_max) * (b[0] / b_max);
-	abs0 := abs(cx);
-	abs1 := abs(cy);
-	abs2 := abs(cz);
+	abs0 := abs(cross[0]);
+	abs1 := abs(cross[1]);
+	abs2 := abs(cross[2]);
 	c_max := max(abs0, abs1);
 	c_max := max(c_max, abs2);
 	if c_max = 0.0 then
 		Vector_cross_product_magnitude := 0.0;
 		return;
 	end_if;
-	if not (c_max <= 1.7976931348623157e308) then
-		c_max := 1.0;
-	end_if;
-	cx := cx / c_max;
-	cy := cy / c_max;
-	cz := cz / c_max;
-	cross_u := c_max * sqrt(cx * cx + cy * cy + cz * cz);
-
-	// a_max * b_max * cross_u, formed as (largest * smallest) * middle, so that it overflows or underflows
+	// c_max is below 2^849 and the square root at most sqrt(3), so the norm of cross does not overflow.
+	cx := cross[0] / c_max;
+	cy := cross[1] / c_max;
+	cz := cross[2] / c_max;
+	norm := c_max * sqrt(cx * cx + cy * cy + cz * cz);
+	// The steps of the exponent, one at a time: an intermediate value overflows or underflows
 	// only when the result itself does.
-	f_hi := a_max;
-	f_mid := b_max;
-	f_lo := cross_u;
-	if f_mid > f_hi then
-		tmp := f_hi;
-		f_hi := f_mid;
-		f_mid := tmp;
-	end_if;
-	if f_lo > f_mid then
-		tmp := f_mid;
-		f_mid := f_lo;
-		f_lo := tmp;
-	end_if;
-	if f_mid > f_hi then
-		tmp := f_hi;
-		f_hi := f_mid;
-		f_mid := tmp;
-	end_if;
-	Vector_cross_product_magnitude := (f_hi * f_lo) * f_mid;
+	while exp_step > 0 do
+		norm := norm * 4.149515568880993e180;
+		exp_step := exp_step - 1;
+	end_while;
+	while exp_step < 0 do
+		norm := norm * 2.409919865102884e-181;
+		exp_step := exp_step + 1;
+	end_while;
+	Vector_cross_product_magnitude := norm;
 end
 
 // Unit Cross Product
 (*{doc Return the direction of the cross product as a unit vector.
 (a x b) / ||a x b||
-Each vector is divided by its largest absolute component first, and so is the cross product of the results,
-so the products and squares do not overflow or underflow for finite components:
-[1e-8, 0, 0] x [0, 1e-8, 0] and [1e160, 0, 0] x [0, 1e160, 0] both give [0, 0, 1].
+The exponents of the components are kept apart from the products (private_vector3_cross_split), and the
+cross product is divided by its largest absolute component before it is squared,
+so the products and squares do not overflow or underflow for finite components, whatever their sizes are:
+[1e-8, 0, 0] x [0, 1e-8, 0] and [1e160, 0, 0] x [0, 1e160, 0] both give [0, 0, 1],
+and [1e200, 1e-200, 0] x [1e200, 0, 0] gives [0, 0, -1].
 An infinite component gives the limit direction (see private_vector3_direction): [inf, 5, 0]
 points along [1, 0, 0].
 @in_out a 3-dimensional vector A (array[0..2]).
@@ -272,8 +362,9 @@ function Vector_cross_product_unit
 		cx, cy, cz, mag: lreal;
 		c_max: lreal;
 		abs0, abs1, abs2: lreal;
-		ua, ub: array[0..2] of lreal;
+		ua, ub, cross: array[0..2] of lreal;
 		has_a, has_b, inf_a, inf_b: bool;
+		exp_step: dint;
 	end
 	has_a := private_vector3_direction(v:=a, dir:=ua, infinite=>inf_a, eno=>eno);
 	if not eno then
@@ -288,11 +379,20 @@ function Vector_cross_product_unit
 		return;
 	end_if;
 
-	// The direction does not depend on the lengths: the cross product of the directions
-	// (each component at most 2 in absolute value), divided by its largest absolute component.
-	cx := ua[1] * ub[2] - ua[2] * ub[1];
-	cy := ua[2] * ub[0] - ua[0] * ub[2];
-	cz := ua[0] * ub[1] - ua[1] * ub[0];
+	// The direction does not depend on the lengths. With an infinite component: the cross product of
+	// the directions (each component at most 2 in absolute value). Otherwise: the cross product with the
+	// exponent kept apart (private_vector3_cross_split), whose step does not change the direction.
+	// Both are then divided by their largest absolute component.
+	if inf_a or inf_b then
+		cx := ua[1] * ub[2] - ua[2] * ub[1];
+		cy := ua[2] * ub[0] - ua[0] * ub[2];
+		cz := ua[0] * ub[1] - ua[1] * ub[0];
+	else
+		exp_step := private_vector3_cross_split(a:=a, b:=b, cross:=cross);
+		cx := cross[0];
+		cy := cross[1];
+		cz := cross[2];
+	end_if;
 	// Sysmac Studio rejects a function call as an argument of max / min
 	// ("the combination of input parameter types is invalid"), so the inner call is separate.
 	abs0 := abs(cx);

@@ -10,7 +10,8 @@ DEFINE_CONFIGURATION(
 	_JIEC_TESTNAMES_LIST_(
 		test_matrix_solve_least_squares,
 		test_matrix_solve_least_squares_scale,
-		test_matrix_solve_least_squares_b_scale
+		test_matrix_solve_least_squares_b_scale,
+		test_matrix_solve_least_squares_b_mixed
 	)
 )
 {#endif}
@@ -270,6 +271,60 @@ TEST_S(test_matrix_solve_least_squares_b_scale)
 		// Assert
 	EXPECT_TRUE(ok);
 	EXPECT_NEAR(0.0, x1[0], 0.0);
+END_TEST_S
+
+TEST_S(test_matrix_solve_least_squares_b_mixed)
+	var
+		a_low: array[0..1, 0..0] of lreal := [0.0, 1.0e-200];
+		b_wide: array[0..1] of lreal := [1.0e200, 1.0e-200];
+		a_sub: array[0..1, 0..0] of lreal;
+		b_fifth: array[0..1] of lreal := [0.2, 0.0];
+		a_unit: array[0..1, 0..1] of lreal := [1.0, 0.0, 0.0, 1.0];
+		a_diag: array[0..1, 0..1] of lreal := [2.0, 0.0, 0.0, 4.0];
+		b_three: array[0..2] of lreal := [1.0e200, 3.0, 1.0e-200];
+		a_rows: array[0..2, 0..2] of lreal := [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0];
+		x1: array[0..0] of lreal := [7.0];
+		x2: array[0..1] of lreal;
+		x3: array[0..2] of lreal;
+		ok: bool;
+	end
+	// Fact: A small element of b next to a large one is not lost when it is the only one that the column of a sees.
+		// Act: a = [[0], [1e-200]], b = [1e200, 1e-200]
+	Matrix_solve_least_squares(a:=a_low, b:=b_wide, x:=x1, eno=>ok);
+		// Assert: x = 1; dividing b by its largest element made 1e-200 / 1e200 = 0 and x = 0.
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(1.0, x1[0], 1.0e-12);
+
+	// Fact: Elements of b of very different sizes give elements of x of very different sizes.
+		// Act: a = identity, b = [1e200, 1e-200]
+	Matrix_solve_least_squares(a:=a_unit, b:=b_wide, x:=x2, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(1.0e200, x2[0], 1.0e186);
+	EXPECT_NEAR(1.0e-200, x2[1], 1.0e-214);
+		// Act: a = [[2, 0], [0, 4]]
+	Matrix_solve_least_squares(a:=a_diag, b:=b_wide, x:=x2, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(0.5e200, x2[0], 1.0e186);
+	EXPECT_NEAR(0.25e-200, x2[1], 1.0e-214);
+		// Act: a = identity (3 x 3), b = [1e200, 3, 1e-200]
+	Matrix_solve_least_squares(a:=a_rows, b:=b_three, x:=x3, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(1.0e200, x3[0], 1.0e186);
+	EXPECT_NEAR(3.0, x3[1], 1.0e-12);
+	EXPECT_NEAR(1.0e-200, x3[2], 1.0e-214);
+
+	// Fact: A finite solution is returned when a is so small that dividing by its scale comes last.
+		// Arrange: both elements of a are 2^-1024 (a subnormal number, made at run time)
+	a_sub[0, 0] := 2.2250738585072014e-308 / 4.0;
+	a_sub[1, 0] := 2.2250738585072014e-308 / 4.0;
+		// Act: b = [0.2, 0]: x = 0.1 * 2^1024
+	Matrix_solve_least_squares(a:=a_sub, b:=b_fifth, x:=x1, eno=>ok);
+		// Assert: x = 0.5 / scale * 0.2 overflowed on the way.
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(1.7976931348623158e307, x1[0], 1.0e293);
 END_TEST_S
 
 {#undef EPS}

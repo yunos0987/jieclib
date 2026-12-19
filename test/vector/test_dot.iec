@@ -19,7 +19,8 @@ DEFINE_CONFIGURATION(
 		test_vector_cross_product_scale,
 		test_vector_cross_product_alias,
 		test_vector_is_parallel_scale,
-		test_vector_cross_product_nan_inf
+		test_vector_cross_product_nan_inf,
+		test_vector_cross_product_mixed_scale
 	)
 )
 {#endif}
@@ -920,6 +921,78 @@ TEST_S(test_vector_cross_product_nan_inf)
 		// Assert
 	EXPECT_FALSE(ok);
 {#endif}
+END_TEST_S
+
+TEST_S(test_vector_cross_product_mixed_scale)
+	var
+		a_wide: array[0..2] of lreal := [1.0e200, 1.0e-200, 0.0];
+		b_wide: array[0..2] of lreal := [1.0e200, 0.0, 0.0];
+		a_max: array[0..2] of lreal := [1.0e308, 1.0e-300, 0.0];
+		b_max: array[0..2] of lreal := [1.0e308, 0.0, 0.0];
+		a_near: array[0..2] of lreal := [1.0e200, 1.0e200, 0.0];
+		b_near: array[0..2] of lreal := [1.0e200, 2.0e200, 0.0];
+		a_low: array[0..2] of lreal := [1.0e-200, 2.0e-200, 0.0];
+		b_low: array[0..2] of lreal := [3.0e-200, 1.0e-200, 0.0];
+		a_three: array[0..2] of lreal := [1.0e200, 1.0e-200, 2.0e-200];
+		b_three: array[0..2] of lreal := [1.0e200, 0.0, 0.0];
+		r: array[0..2] of lreal;
+		mag: lreal;
+		ok: bool;
+	end
+	// Fact: A small component next to a large one is not lost when its product with a large component is the cross product.
+		// Act: [1e200, 1e-200, 0] x [1e200, 0, 0] = [0, 0, -1]
+	mag := Vector_cross_product_magnitude(a:=a_wide, b:=b_wide, eno=>ok);
+		// Assert: dividing each vector by its largest component made 1e-200 / 1e200 = 0 and the result 0.
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(1.0, mag, 1.0e-12);
+		// Act
+	Vector_cross_product_unit(a:=a_wide, b:=b_wide, result:=r, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(0.0, r[0], 0.0);
+	EXPECT_NEAR(0.0, r[1], 0.0);
+	EXPECT_NEAR(-1.0, r[2], 1.0e-15);
+
+	// Fact: The same holds at the edge of the range: [1e308, 1e-300, 0] x [1e308, 0, 0] = [0, 0, -1e8].
+		// Act
+	mag := Vector_cross_product_magnitude(a:=a_max, b:=b_max, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(1.0e8, mag, 1.0e-4);
+
+	// Fact: Two products that both overflow give the finite difference when it is in range, or inf when it is not.
+		// Act: [1e200, 1e200, 0] x [1e200, 2e200, 0] = [0, 0, 1e400]
+	mag := Vector_cross_product_magnitude(a:=a_near, b:=b_near, eno=>ok);
+		// Assert: larger than the largest LREAL
+	EXPECT_TRUE(ok);
+	EXPECT_TRUE(mag > 1.7976931348623157e308);
+		// Act: the direction is still [0, 0, 1]
+	Vector_cross_product_unit(a:=a_near, b:=b_near, result:=r, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(1.0, r[2], 1.0e-15);
+
+	// Fact: Two products that both underflow give the direction; the magnitude 5e-400 itself is below the smallest LREAL.
+		// Act: [1e-200, 2e-200, 0] x [3e-200, 1e-200, 0] = [0, 0, -5e-400]
+	Vector_cross_product_unit(a:=a_low, b:=b_low, result:=r, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(-1.0, r[2], 1.0e-15);
+	mag := Vector_cross_product_magnitude(a:=a_low, b:=b_low, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(0.0, mag, 0.0);
+
+	// Fact: Components of the cross product that come from different sizes keep their ratio.
+		// Act: [1e200, 1e-200, 2e-200] x [1e200, 0, 0] = [0, 2, -1]
+	Vector_cross_product_unit(a:=a_three, b:=b_three, result:=r, eno=>ok);
+		// Assert: [0, 2, -1] / sqrt(5)
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(0.0, r[0], 0.0);
+	EXPECT_NEAR(0.8944271909999159, r[1], 1.0e-15);
+	EXPECT_NEAR(-0.4472135954999579, r[2], 1.0e-15);
+	mag := Vector_cross_product_magnitude(a:=a_three, b:=b_three, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(2.23606797749979, mag, 1.0e-12);
 END_TEST_S
 
 {#undef EPS}
