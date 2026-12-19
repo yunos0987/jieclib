@@ -7,18 +7,18 @@
 
 {#include <sys.iec>}
 
-(*{doc 指数分布の確率密度関数
+(*{doc Probability density function of the exponential distribution.
 f(x) = lambda * exp(-lambda * x) for x >= 0
-@input x 入力値。
-@input lambda レート。
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+@input x Input value.
+@input lambda Rate.
+@return Result.
+@error The input value is invalid.}*)
 function Stats_exponential_pdf: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
-		(*{doc 入力値。}*)
+		(*{doc Input value.}*)
 		x: lreal;
-		(*{doc レート。}*)
+		(*{doc Rate.}*)
 		lambda: lreal;
 	end
 		if lambda <= 0.0 then
@@ -34,18 +34,18 @@ function Stats_exponential_pdf: lreal
 		end_if;
 end
 
-(*{doc 指数分布の累積分布関数
+(*{doc Cumulative distribution function of the exponential distribution.
 F(x) = 1 - exp(-lambda * x) for x >= 0
-@input x 入力値。
-@input lambda レート。
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+@input x Input value.
+@input lambda Rate.
+@return Result.
+@error The input value is invalid.}*)
 function Stats_exponential_cdf: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
-		(*{doc 入力値。}*)
+		(*{doc Input value.}*)
 		x: lreal;
-		(*{doc レート。}*)
+		(*{doc Rate.}*)
 		lambda: lreal;
 	end
 		if lambda <= 0.0 then
@@ -61,17 +61,21 @@ function Stats_exponential_cdf: lreal
 		end_if;
 end
 
-(*{doc 指数分布の分位関数。Q(p) = -ln(1 - p) / lambda
-@input p 確率(0..1)。
-@input lambda レート。
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+(*{doc Quantile function of the exponential distribution. Q(p) = -ln(1 - p) / lambda
+p = 0 returns 0. p = 1 (where the quantile is infinite) returns the finite
+value -ln(2^-53) / lambda = 36.7368005696771 / lambda, the quantile at
+p = 1 - 2^-53 (the largest LREAL below 1), so that the result scales with
+1 / lambda and is not below the result for any p < 1.
+@input p Probability (0..1).
+@input lambda Rate.
+@return Result.
+@error The input value is invalid.}*)
 function Stats_exponential_ppf: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
-		(*{doc 確率(0..1)。}*)
+		(*{doc Probability (0..1).}*)
 		p: lreal;
-		(*{doc レート。}*)
+		(*{doc Rate.}*)
 		lambda: lreal;
 	end
 		if p < 0.0 or p > 1.0 or lambda <= 0.0 then
@@ -83,20 +87,21 @@ function Stats_exponential_ppf: lreal
 		if p = 0.0 then
 			Stats_exponential_ppf := 0.0;
 		elsif p = 1.0 then
-			Stats_exponential_ppf := 1e10;
+			// The quantile at p = 1 - 2^-53, where 1 - p = 2^-53 = 1.1102230246251565e-16
+			Stats_exponential_ppf := -ln(1.1102230246251565e-16) / lambda;
 		else
 			Stats_exponential_ppf := -ln(1.0 - p) / lambda;
 		end_if;
 end
 
-(*{doc 指数分布の平均 = 1 / lambda
-@input lambda レート。
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+(*{doc Mean of the exponential distribution = 1 / lambda
+@input lambda Rate.
+@return Result.
+@error The input value is invalid.}*)
 function Stats_exponential_mean: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
-		(*{doc レート。}*)
+		(*{doc Rate.}*)
 		lambda: lreal;
 	end
 		if lambda <= 0.0 then
@@ -107,14 +112,14 @@ function Stats_exponential_mean: lreal
 		Stats_exponential_mean := 1.0 / lambda;
 end
 
-(*{doc 指数分布の分散 = 1 / lambda^2
-@input lambda レート。
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+(*{doc Variance of the exponential distribution = 1 / lambda^2
+@input lambda Rate.
+@return Result.
+@error The input value is invalid.}*)
 function Stats_exponential_variance: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
-		(*{doc レート。}*)
+		(*{doc Rate.}*)
 		lambda: lreal;
 	end
 		if lambda <= 0.0 then

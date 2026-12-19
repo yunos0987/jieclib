@@ -10,7 +10,7 @@
 {#include <stats/descriptive/covariance.iec>}
 {#include <stats/descriptive/variance.iec>}
 
-(*{doc 単回帰結果}*)
+(*{doc Result of a simple linear regression.}*)
 type Stats_LinearRegressionResult :
 	struct
 		slope: lreal;
@@ -20,30 +20,35 @@ type Stats_LinearRegressionResult :
 	end_struct;
 end_type
 
-(*{doc 単回帰分析（y = slope * x + intercept）
-最小二乗法でパラメータを推定
-@inout x サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@inout y サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@inout result 結果を格納する。
-@error 入力値が不正な場合。}*)
+(*{doc Simple linear regression analysis (y = slope * x + intercept).
+Estimates the parameters by the least squares method.
+@inout x Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@inout y Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@inout result Receives the result.
+  When y is constant (the total sum of squares is 0), r_squared is 0.
+@error The input value is invalid.
+  It is also an error when x and y have different lengths, when there are
+  fewer than 2 elements, and when x is constant (all the elements are equal,
+  or the variance is 0).}*)
 function Stats_linear_regression
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc 独立変数。}*)
+		(*{doc Independent variable.}*)
 		x: array[*] of lreal;
-		(*{doc 従属変数。}*)
+		(*{doc Dependent variable.}*)
 		y: array[*] of lreal;
 	end
 	var_in_out
-		(*{doc 回帰結果。}*)
+		(*{doc Regression result.}*)
 		result: Stats_LinearRegressionResult;
 	end
 	var_temp
 		n_x, n_y, n, i: dint;
 		mean_x, mean_y, cov_xy, var_x, slope, intercept: lreal;
 		ss_total, ss_residual, residual, r_squared, se: lreal;
+		x_varies: bool;
 	end
 	n_x := Array_isRegular_lreal(x);
 	if n_x = 0 then
@@ -66,6 +71,20 @@ function Stats_linear_regression
 		return;
 	end_if;
 
+	// Constant x: the slope is undefined. This exact test is needed because the
+	// variance of constant data can be a tiny nonzero value when the mean is
+	// rounded (as for 0.1, 0.1, 0.1).
+	x_varies := false;
+	for i := 1 to n - 1 do
+		if x[i] <> x[0] then
+			x_varies := true;
+		end_if;
+	end_for;
+	if not x_varies then
+		eno := false;
+		return;
+	end_if;
+
 	mean_x := Stats_mean(data:=x, n:=n, eno=>eno);
 	if not eno then
 		return;
@@ -83,16 +102,16 @@ function Stats_linear_regression
 		return;
 	end_if;
 
-	if var_x < 1e-15 then
+	if var_x = 0.0 then
 		eno := false;
 		return;
 	end_if;
 
-	// パラメータ推定
+	// Parameter estimation
 	slope := cov_xy / var_x;
 	intercept := mean_y - slope * mean_x;
 
-	// R^2 計算
+	// R^2 computation
 	ss_total := 0.0;
 	ss_residual := 0.0;
 	for i := 0 to n - 1 do
@@ -101,13 +120,14 @@ function Stats_linear_regression
 		ss_total := ss_total + (y[i] - mean_y) * (y[i] - mean_y);
 	end_for;
 
-	if ss_total > 1e-15 then
+	if ss_total > 0.0 then
 		r_squared := 1.0 - (ss_residual / ss_total);
 	else
+		// Constant y: R^2 is undefined (0 / 0); 0 is returned.
 		r_squared := 0.0;
 	end_if;
 
-	// 標準誤差
+	// Standard error
 	if n > 2 then
 		se := sqrt(ss_residual / dint_to_lreal(n - 2));
 	else

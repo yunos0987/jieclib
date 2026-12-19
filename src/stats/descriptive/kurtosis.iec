@@ -8,28 +8,28 @@
 {#include <sys.iec>}
 {#include <stats/moments/standardized_moments.iec>}
 
-(*{doc 尖度。Kurtosis。fisher_true=true: Fisher尖度（正規分布で0）、fisher_true=false: Pearson尖度（正規分布で3）。
-bias=true: 標本尖度、bias=false: 不偏推定（調整あり）。
-@inout data サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@input n 先頭n個を使用する。
-  デフォルト値: -1
-@input fisher_true true: Fisher尖度, false: Pearson尖度
-@input bias true: 標本尖度, false: 不偏推定
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+(*{doc Kurtosis. fisher_true=true: Fisher kurtosis (0 for a normal distribution), fisher_true=false: Pearson kurtosis (3 for a normal distribution).
+bias=true: sample kurtosis, bias=false: unbiased estimate (adjusted).
+@inout data Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@input n Use the first n elements.
+  Default value: -1
+@input fisher_true true: Fisher kurtosis, false: Pearson kurtosis
+@input bias true: sample kurtosis, false: unbiased estimate
+@return Result of the computation.
+@error If an input value is invalid.}*)
 function Stats_kurtosis: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc サンプルデータを含む配列。}*)
+		(*{doc Array containing the sample data.}*)
 		data: array[*] of lreal;
 	end
 	var_input
-		(*{doc 先頭n個を使用する。}*)
+		(*{doc Use the first n elements.}*)
 		n: dint := -1;
-		(*{doc true: Fisher尖度, false: Pearson尖度。}*)
+		(*{doc true: Fisher kurtosis, false: Pearson kurtosis.}*)
 		fisher_true: bool;
-		(*{doc true: 標本尖度, false: 不偏推定。}*)
+		(*{doc true: sample kurtosis, false: unbiased estimate.}*)
 		bias: bool;
 	end
 	var_temp

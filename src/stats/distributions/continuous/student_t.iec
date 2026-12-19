@@ -23,9 +23,9 @@ was set by Stats_lgamma in earlier versions, and it is kept).}*)
 function Stats_student_t_pdf: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
-		(*{doc 入力値。}*)
+		(*{doc Input value.}*)
 		t: lreal;
-		(*{doc 自由度。}*)
+		(*{doc Degrees of freedom.}*)
 		df: lreal;
 	end
 	var_temp
@@ -118,9 +118,9 @@ the continued fraction of the incomplete beta function does not converge
 function Stats_student_t_cdf: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
-		(*{doc 入力値。}*)
+		(*{doc Input value.}*)
 		t: lreal;
-		(*{doc 自由度。}*)
+		(*{doc Degrees of freedom.}*)
 		df: lreal;
 	end
 	var_temp
@@ -313,9 +313,9 @@ and it is kept), p < 0, p > 1, Stats_student_t_cdf fails, or
 function Stats_student_t_ppf: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
-		(*{doc 確率(0..1)。}*)
+		(*{doc Probability (0..1).}*)
 		p: lreal;
-		(*{doc 自由度。}*)
+		(*{doc Degrees of freedom.}*)
 		df: lreal;
 	end
 	var_temp
@@ -495,14 +495,14 @@ function Stats_student_t_mean: lreal
 		Stats_student_t_mean := 0.0;
 end
 
-(*{doc Student t 分布の分散
-@input df 自由度。
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+(*{doc Variance of the Student t distribution.
+@input df Degrees of freedom.
+@return Result.
+@error The input value is invalid.}*)
 function Stats_student_t_variance: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
-		(*{doc 自由度。}*)
+		(*{doc Degrees of freedom.}*)
 		df: lreal;
 	end
 		if df <= 2.0 then

@@ -38,7 +38,7 @@ $ python scripts/run_tests.py
 `scripts/run_tests.py` は、次の 2 つを行います。
 
 - コンパイル: `src/` のライブラリと `samples/` の利用例（先頭コメントに `$ jiecc` のコマンド行があるファイル）と、`test/` のテスト（`DEFINE_CONFIGURATION` を含むファイル）を、先頭コメントの `-t` に書かれたターゲット（書かれていなければ `omron`）でコンパイルします。生成した XML は一時ディレクトリに出力し、終了時に削除します。
-- 実行: `test/` のテストを、jier（`jiecc --run`）で実行します。JiecUnit（v7.0.0 以降。今は v8.4.0）は、テストが終わると `halt` で jier を止めるので、`jiecc --run` は `--max-cycles` を待たずに終わり、終了コードはテストの結果を反映します（全テストが合格なら 0、失敗があれば 1）。終了コードが 0 で、JiecUnit の集計行（`[========] N tests ran.` など）が全テストの合格を示すときだけ、合格とします。
+- 実行: `test/` のテストを、jier（`jiecc --run`）で実行します。JiecUnit（v7.0.0 以降。今は v9.0.0）は、テストが終わると `halt` で jier を止めるので、`jiecc --run` は `--max-cycles` を待たずに終わり、終了コードはテストの結果を反映します（全テストが合格なら 0、失敗があれば 1）。終了コードが 0 で、JiecUnit の集計行（`[========] N tests ran.` など）が全テストの合格を示すときだけ、合格とします。
 - 実行の例外: ライブラリのテストを 1 つにまとめるファイル（自分では `TEST_S` / `TEST_M` を定義せず、テストファイルを `{#include "..."}` するだけのファイル。例: `test/container/test_container.iec`）は、まとめるファイルがすべて実行の対象にあるとき、コンパイルだけを行い、jier では実行しません（同じテストを 2 回実行しないため）。`SKIP run` の行に表示します。そのファイルだけを指定したときは実行します。PLC の環境で、全テストを一度に取り込むときに使います。
 
 どちらも、`jiecc` の出力に `error:` の行があれば失敗とみなします。すべて成功すると、最後に `All checks passed.` と表示されます。
@@ -140,7 +140,7 @@ $ python scripts/pou_inventory.py --xml-dir out --check
 
 ### CI
 
-GitHub Actions の CI（`.github/workflows/ci.yml`）は、Windows と Linux の両方で、最新の Jiecc（Windows は [jiecc.zip](https://www.graviness.com/iec_61131-3/jiecc.zip)、Linux は [jiecc.tgz](https://www.graviness.com/iec_61131-3/jiecc.tgz)）を取得し、`--compile-only` と `--run-only` を別々のジョブで実行します。`run` ジョブは、全テストを jier で実行し（1 ファイルあたり `--timeout 300`）、1 つでも失敗すると CI を失敗にします。このジョブは、`scripts/run_tests.py` と `scripts/lint.py` の単体テストも、jiecc を使って実行します。`compile` ジョブは、コンパイルの後に、生成した XML を `python scripts/lint.py --xml-dir out` で検査します（[コンパイルした XML の検査](#コンパイルした-xml-の検査)）。`lint` ジョブは、jiecc の要らない単体テスト（`scripts/test_lint.py`・`test_check_pr_body.py`・`test_pou_inventory.py`・`test_package_release.py`・`test_target_table.py`）と `scripts/lint.py` を実行し、README.md の対応ターゲットの表がヘッダーと一致することを確かめます（`scripts/target_table.py --check`）。
+GitHub Actions の CI（`.github/workflows/ci.yml`）は、Windows と Linux の両方で、版を決めた Jiecc（`.github/actions/setup-jiecc/action.yml` の `JIECC_VERSION`。SHA-256 が違えば失敗します）を取得し、毎週の実行だけは最新の Jiecc（Windows は [jiecc.zip](https://www.graviness.com/iec_61131-3/jiecc.zip)、Linux は [jiecc.tgz](https://www.graviness.com/iec_61131-3/jiecc.tgz)）を取得して、`--compile-only` と `--run-only` を別々のジョブで実行します。`run` ジョブは、全テストを jier で実行し（1 ファイルあたり `--timeout 300`）、1 つでも失敗すると CI を失敗にします。このジョブは、`scripts/run_tests.py` と `scripts/lint.py` の単体テストも、jiecc を使って実行します。`compile` ジョブは、コンパイルの後に、生成した XML を `python scripts/lint.py --xml-dir out` で検査します（[コンパイルした XML の検査](#コンパイルした-xml-の検査)）。`lint` ジョブは、jiecc の要らない単体テスト（`scripts/test_lint.py`・`test_check_pr_body.py`・`test_pou_inventory.py`・`test_package_release.py`・`test_target_table.py`）と `scripts/lint.py` を実行し、README.md の対応ターゲットの表がヘッダーと一致することを確かめます（`scripts/target_table.py --check`）。Pull Request に新しい commit を push すると、その Pull Request の前の commit の実行は取り消されます（`ci.yml`・`pr-checks.yml` の `concurrency`）。
 
 Pull Request では、`.github/workflows/pr-checks.yml` も実行します。本文やラベルを変えたときにも再実行されます。
 

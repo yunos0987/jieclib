@@ -107,6 +107,7 @@
 {#define _HASHSET_BACKING_ELEMENTS_(T) HashMap_HSIT@@T@@_keys}
 {#define _HASHSET_BACKING_EMPTY_(T) HashMap_HSIT@@T@@_empty}
 {#define _HASHSET_BACKING_CLEAR_(T) HashMap_HSIT@@T@@_clear}
+{#define _HASHSET_BACKING_EQUALS_(T) HashMap_HSIT@@T@@_equals}
 
 {#define HASHSET_CORE_TYPE(T) _HASHSET_CORE_TYPE_(T)}
 {#define HASHSET_INIT(T) _HASHSET_INIT_(T)}
@@ -133,6 +134,7 @@
 {#define HASHSET_BACKING_ELEMENTS(T) _HASHSET_BACKING_ELEMENTS_(T)}
 {#define HASHSET_BACKING_EMPTY(T) _HASHSET_BACKING_EMPTY_(T)}
 {#define HASHSET_BACKING_CLEAR(T) _HASHSET_BACKING_CLEAR_(T)}
+{#define HASHSET_BACKING_EQUALS(T) _HASHSET_BACKING_EQUALS_(T)}
 
 {#define HashSetCoreType HASHSET_CORE_TYPE(HashSetName)}
 {#define HashSetBackingCoreType HASHSET_BACKING_CORE_TYPE(HashSetName)}
@@ -159,6 +161,7 @@
 {#define HashSet_backing_elements HASHSET_BACKING_ELEMENTS(HashSetName)}
 {#define HashSet_backing_empty HASHSET_BACKING_EMPTY(HashSetName)}
 {#define HashSet_backing_clear HASHSET_BACKING_CLEAR(HashSetName)}
+{#define HashSet_backing_equals HASHSET_BACKING_EQUALS(HashSetName)}
 
 // HashMap HashSet
 {#define _HASHSET_INNER_HASHMAP_NAME_(T) HSIT@@T}
@@ -216,7 +219,7 @@ end
 Insert the element if it is not already present.
 @inout self Target HashSet.
 @input element Element to add.
-@output added true when newly added, false when already present.
+@output added true when newly added, false when already present or when the insert fails (full set).
 @return true on success.
 @error Propagates ENO from backing HashMap operations. }*)
 function HashSet_add: bool
@@ -237,7 +240,8 @@ function HashSet_add: bool
 	if not eno then
 		return;
 	end_if;
-	added := not replaced;
+	// The backing upsert gives replaced = false also when the insert fails.
+	added := HashSet_add and not replaced;
 end
 
 (*{doc Add all elements from an input array.
@@ -352,45 +356,9 @@ function HashSet_equals: bool
 		self: HashSetCoreType;
 		other: HashSetCoreType;
 	end
-	var_temp
-		elements: array[HashSetCapacity] of HashSetElementType;
-		written: dint;
-		count_self: dint;
-		count_other: dint;
-		idx: dint;
-		contained: bool;
-	end
-	count_self := HashSet_backing_len(self:=self.backing, eno=>eno);
-	if not eno then
-		return;
-	end_if;
-	count_other := HashSet_backing_len(self:=other.backing, eno=>eno);
-	if not eno then
-		return;
-	end_if;
-
-	if count_self <> count_other then
-		HashSet_equals := false;
-		return;
-	end_if;
-
-	HashSet_backing_elements(self:=self.backing, keys:=elements, written=>written, eno=>eno);
-	if not eno then
-		return;
-	end_if;
-
-	for idx := 0 to written - 1 by 1 do
-		contained := HashSet_backing_contains(self:=other.backing, key:=elements[idx], eno=>eno);
-		if not eno then
-			return;
-		end_if;
-		if not contained then
-			HashSet_equals := false;
-			return;
-		end_if;
-	end_for;
-
-	HashSet_equals := true;
+	// Every element is stored with the value true, so the sets are equal exactly
+	// when the backing maps are (same count, every key of self found in other).
+	HashSet_equals := HashSet_backing_equals(self:=self.backing, other:=other.backing, eno=>eno);
 end
 
 (*{doc Return true if the target element exists.
@@ -531,6 +499,7 @@ end
 {#undef HashSet_backing_elements}
 {#undef HashSet_backing_empty}
 {#undef HashSet_backing_clear}
+{#undef HashSet_backing_equals}
 {#undef _HASHSET_CORE_TYPE_}
 {#undef _HASHSET_INIT_}
 {#undef _HASHSET_COPY_}
@@ -554,6 +523,7 @@ end
 {#undef _HASHSET_BACKING_ELEMENTS_}
 {#undef _HASHSET_BACKING_EMPTY_}
 {#undef _HASHSET_BACKING_CLEAR_}
+{#undef _HASHSET_BACKING_EQUALS_}
 {#undef HASHSET_CORE_TYPE}
 {#undef HASHSET_INIT}
 {#undef HASHSET_COPY}
@@ -578,4 +548,5 @@ end
 {#undef HASHSET_BACKING_ELEMENTS}
 {#undef HASHSET_BACKING_EMPTY}
 {#undef HASHSET_BACKING_CLEAR}
+{#undef HASHSET_BACKING_EQUALS}
 {#undef _HASHSET_ELEM_EQUALS_}

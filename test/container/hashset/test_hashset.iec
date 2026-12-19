@@ -16,6 +16,7 @@ DEFINE_CONFIGURATION(
 		test_hashset_dint_init,
 		test_hashset_dint_copy,
 		test_hashset_dint_add,
+		test_hashset_dint_add_full_added,
 		test_hashset_dint_add_all,
 		test_hashset_dint_remove_all,
 		test_hashset_dint_contains,
@@ -150,6 +151,33 @@ TEST_S(test_hashset_dint_add)
 		// Assert
 	EXPECT_EQ_INT32(6, HashSet_dint_len(hs4));
 	EXPECT_FALSE(HashSet_dint_contains(hs4, 999));
+END_TEST_S
+
+TEST_S(test_hashset_dint_add_full_added)
+	var
+		hs: HashSet_dint_t;
+		added: bool;
+		idx: dint;
+	end
+
+	// Fact: A failed insert into a full set reports added = false.
+		// Arrange
+	HashSet_dint_init(hs);
+	for idx := 1 to 6 by 1 do
+		ASSERT_TRUE(HashSet_dint_add(hs, idx, added));
+	end_for;
+	added := true;
+		// Act / Assert
+	EXPECT_FALSE(HashSet_dint_add(hs, 100, added));
+		// Assert
+	EXPECT_FALSE(added);
+	EXPECT_EQ_INT32(6, HashSet_dint_len(hs));
+
+	// Fact: Adding an element already present in a full set succeeds with added = false.
+		// Act / Assert
+	EXPECT_TRUE(HashSet_dint_add(hs, 6, added));
+		// Assert
+	EXPECT_FALSE(added);
 END_TEST_S
 
 TEST_S(test_hashset_dint_add_all)

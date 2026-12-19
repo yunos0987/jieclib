@@ -7,10 +7,10 @@
 {#include <sys.iec>}
 {#include <array/array.iec>}
 
-(*{doc ベクトルをゼロで初期化する。
-@in_out result 結果ベクトル。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@error resultが正規配列でない場合。}*)
+(*{doc Initialize a vector with zeros.
+@in_out result Result vector.
+  It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+@error If result is not a regular array.}*)
 function Vector_zeros
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -29,10 +29,10 @@ function Vector_zeros
 	end_for;
 end
 
-(*{doc ベクトルを1で初期化する。
-@in_out result 結果ベクトル。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@error resultが正規配列でない場合。}*)
+(*{doc Initialize a vector with ones.
+@in_out result Result vector.
+  It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+@error If result is not a regular array.}*)
 function Vector_ones
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -51,12 +51,12 @@ function Vector_ones
 	end_for;
 end
 
-(*{doc ベクトルを別ベクトルからコピーして生成する。
-@in_out source 入力ベクトル。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@in_out result 結果ベクトル。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@error source/resultが正規配列でない場合、または要素数が一致しない場合。}*)
+(*{doc Create a vector by copying another vector.
+@in_out source Input vector.
+  It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+@in_out result Result vector.
+  It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+@error If source/result is not a regular array, or if the numbers of elements do not match.}*)
 function Vector_from_iterable
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out

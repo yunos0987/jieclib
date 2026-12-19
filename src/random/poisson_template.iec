@@ -52,7 +52,7 @@ One call takes about lambda + 1 random numbers, so lambda is limited to 500.
 @inout self The generator state.
 @input lambda The expected number of occurrences (0 < lambda <= 500).
 @return A pseudo-random non-negative integer from the Poisson distribution.
-@error If lambda <= 0 or lambda > 500. }*)
+@error If lambda <= 0, lambda > 500, or lambda is NaN. }*)
 function Random_nextPoisson: dint
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -69,7 +69,8 @@ function Random_nextPoisson: dint
 		prod: lreal;
 		rand_val: lreal;
 	end
-	if (lambda <= lreal#0.0) or (lambda > lreal#500.0) then
+	// The positive form also rejects NaN (every comparison with NaN is false).
+	if not ((lambda > lreal#0.0) and (lambda <= lreal#500.0)) then
 		eno := false;
 	else
 		exp_limit := exp(-lambda);

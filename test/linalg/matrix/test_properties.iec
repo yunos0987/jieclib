@@ -12,10 +12,12 @@ DEFINE_CONFIGURATION(
 		test_matrix_determinant_scale,
 		test_matrix_trace,
 		test_matrix_norm_frobenius,
+		test_matrix_norm_frobenius_scale,
 		test_matrix_norm_spectral,
 		test_matrix_rank,
 		test_matrix_norm_l1,
-		test_matrix_norm_linf
+		test_matrix_norm_linf,
+		test_matrix_rank_scale
 	)
 )
 {#endif}
@@ -525,6 +527,166 @@ TEST_S(test_matrix_determinant_scale)
 		// Assert: an absolute threshold returned about 1.9e4.
 	EXPECT_TRUE(ok);
 	EXPECT_NEAR(0.0, det_val, 0.0);
+END_TEST_S
+
+TEST_S(test_matrix_norm_frobenius_scale)
+	var
+		big: array[0..0, 0..1] of lreal := [1.0e200, 1.0e200];
+		tiny: array[0..1, 0..0] of lreal := [3.0e-170, 4.0e-170];
+		zero: array[0..1, 0..1] of lreal;
+		norm_val: lreal;
+		ok: bool;
+	end
+	// Fact: The Frobenius norm of large finite elements is finite.
+		// Act
+	norm_val := Matrix_norm_frobenius(a:=big, eno=>ok);
+		// Assert: 1.414e200; the unscaled sum of squares overflowed to inf.
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(1.4142135623730951e200, norm_val, 1.0e186);
+
+	// Fact: The Frobenius norm of tiny elements is not 0.
+		// Act
+	norm_val := Matrix_norm_frobenius(a:=tiny, eno=>ok);
+		// Assert: 5e-170; the unscaled squares underflowed to 0.
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(5.0e-170, norm_val, 1.0e-184);
+
+	// Fact: The Frobenius norm of the zero matrix is 0.
+		// Act
+	norm_val := Matrix_norm_frobenius(a:=zero, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(0.0, norm_val, 0.0);
+END_TEST_S
+
+TEST_S(test_matrix_rank_scale)
+	var
+		a_tiny: array[0..1, 0..1] of lreal;
+		a_wide: array[0..1, 0..1] of lreal;
+		a_near: array[0..1, 0..1] of lreal;
+		a_rel: array[0..1, 0..1] of lreal;
+		a_exact: array[0..1, 0..1] of lreal;
+		a_flat: array[0..1, 0..2] of lreal;
+		a_bad: array[0..1, 0..1] of lreal;
+		rk: dint;
+		big_val, inf_val, nan_val: lreal;
+		ok: bool;
+	end
+	// Fact: A regular matrix with small elements has full rank (the pivots are compared with the largest element).
+		// Arrange
+	a_tiny[0, 0] := 1.0e-12;
+	a_tiny[0, 1] := 0.0;
+	a_tiny[1, 0] := 0.0;
+	a_tiny[1, 1] := 1.0e-12;
+		// Act
+	rk := Matrix_rank(a:=a_tiny, eno=>ok);
+		// Assert: the pivots 1e-12 were below the absolute tolerance 1e-10, so the rank was 0.
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_INT32(2, rk);
+
+	// Fact: A 2 x 3 matrix with small elements and independent rows has rank 2.
+		// Arrange
+	a_flat[0, 0] := 1.0e-6;
+	a_flat[0, 1] := 2.0e-6;
+	a_flat[0, 2] := 3.0e-6;
+	a_flat[1, 0] := 4.0e-6;
+	a_flat[1, 1] := 5.0e-6;
+	a_flat[1, 2] := 6.0e-6;
+		// Act
+	rk := Matrix_rank(a:=a_flat);
+		// Assert
+	EXPECT_EQ_INT32(2, rk);
+
+	// Fact: A regular matrix whose elements differ widely in size has full rank by default.
+		// Arrange
+	a_wide[0, 0] := 1.0e10;
+	a_wide[0, 1] := 0.0;
+	a_wide[1, 0] := 0.0;
+	a_wide[1, 1] := 1.0;
+		// Act
+	rk := Matrix_rank(a:=a_wide);
+		// Assert
+	EXPECT_EQ_INT32(2, rk);
+
+	// Fact: A large matrix that is singular to working precision has rank 1 (Matrix_inverse rejects it as singular).
+		// Arrange
+	a_near[0, 0] := 1.0e10;
+	a_near[0, 1] := 1.0e10;
+	a_near[1, 0] := 1.0e10;
+	a_near[1, 1] := 1.0000000000000002e10;
+		// Act
+	rk := Matrix_rank(a:=a_near);
+		// Assert: the pivot 1.9e-6 was above the absolute tolerance 1e-10, so the rank was 2.
+	EXPECT_EQ_INT32(1, rk);
+
+	// Fact: The tolerance is relative to the largest element: diag(1e-6, 1e-9) has rank 2 for 1e-4 and rank 1 for 1e-2.
+		// Arrange
+	a_rel[0, 0] := 1.0e-6;
+	a_rel[0, 1] := 0.0;
+	a_rel[1, 0] := 0.0;
+	a_rel[1, 1] := 1.0e-9;
+		// Act
+	rk := Matrix_rank(a:=a_rel, tolerance:=1.0e-4);
+		// Assert: as an absolute tolerance, 1e-4 made both pivots 0.
+	EXPECT_EQ_INT32(2, rk);
+		// Arrange
+	a_rel[0, 0] := 1.0e-6;
+	a_rel[0, 1] := 0.0;
+	a_rel[1, 0] := 0.0;
+	a_rel[1, 1] := 1.0e-9;
+		// Act
+	rk := Matrix_rank(a:=a_rel, tolerance:=1.0e-2);
+		// Assert
+	EXPECT_EQ_INT32(1, rk);
+
+	// Fact: A tolerance of 0 takes only a pivot that is exactly 0 as 0.
+		// Arrange
+	a_exact[0, 0] := 1.0;
+	a_exact[0, 1] := 2.0;
+	a_exact[1, 0] := 2.0;
+	a_exact[1, 1] := 4.0;
+		// Act
+	rk := Matrix_rank(a:=a_exact, tolerance:=0.0);
+		// Assert
+	EXPECT_EQ_INT32(1, rk);
+		// Arrange
+	a_exact[0, 0] := 1.0e-300;
+	a_exact[0, 1] := 0.0;
+	a_exact[1, 0] := 0.0;
+	a_exact[1, 1] := 1.0;
+		// Act
+	rk := Matrix_rank(a:=a_exact, tolerance:=0.0);
+		// Assert
+	EXPECT_EQ_INT32(2, rk);
+
+	// Fact: A matrix with a NaN or an infinity is an error, and so is a NaN tolerance.
+	// Only on jier: an overflow to make an infinity (and a NaN from it) cannot be made in the same way on every PLC tool.
+{#ifdef _JIER}
+		// Arrange
+	big_val := 1.0e308;
+	inf_val := big_val * 10.0;
+	nan_val := inf_val - inf_val;
+	a_bad[0, 0] := 1.0;
+	a_bad[0, 1] := 0.0;
+	a_bad[1, 0] := 0.0;
+	a_bad[1, 1] := inf_val;
+		// Act
+	Matrix_rank(a:=a_bad, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Arrange
+	a_bad[1, 1] := nan_val;
+		// Act
+	Matrix_rank(a:=a_bad, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Arrange
+	a_bad[1, 1] := 1.0;
+		// Act
+	Matrix_rank(a:=a_bad, tolerance:=nan_val, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+{#endif}
 END_TEST_S
 
 {#undef EPS}

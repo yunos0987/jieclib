@@ -12,50 +12,9 @@
 
 {#define STRING string[STRING_MAX_SIZE]}
 
-(*{doc MD5で使用する32bit整数化を行う。
-@input n 入力整数（64bit）。
-@return nの下位32bitをUDINTとして返す。}*)
-function private_MD5_number: udint
-	_PROLOGUE_OF_FUNCTION_()
-	var_input
-		n: lint;
-	end
-	private_MD5_number := dword_to_udint(lint_to_dword(n));
-end
-
-(*{doc 32bit値を左ローテートする。
-@input x 入力値。
-@input c ローテートビット数。
-@return 左ローテート後の値。}*)
-function private_MD5_leftrotate: dword
-	_PROLOGUE_OF_FUNCTION_()
-	var_input
-		x: dword;
-		c: dint;
-	end
-	private_MD5_leftrotate := shl(x, c) or shr(x, 32 - c);
-end
-
-(*{doc 1バイトを16進2桁文字列へ変換する。
-@input b 入力バイト。
-@return 小文字16進2桁文字列。}*)
-function private_MD5_hexbyte: string[2 + 1]
-	_PROLOGUE_OF_FUNCTION_()
-	var_input
-		b: byte;
-	end
-	var_temp
-		HEX: PRIVATE_HASH_HEX_DIGITS;
-		hi, lo: dint;
-	end
-	hi := byte_to_dint(shr(b, 4));
-	lo := byte_to_dint(b and byte#16#0F);
-	private_MD5_hexbyte := concat(HEX[hi], HEX[lo]);
-end
-
-(*{doc 32bit値をリトルエンディアン順で16進8桁文字列へ変換する。
-@input w 入力32bit値。
-@return リトルエンディアン順の16進8桁文字列。}*)
+(*{doc Convert a 32-bit value into an 8-digit hexadecimal string in little-endian order.
+@input w Input 32-bit value.
+@return 8-digit hexadecimal string in little-endian order.}*)
 function private_MD5_hexword_le: string[8 + 1]
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
@@ -70,20 +29,20 @@ function private_MD5_hexword_le: string[8 + 1]
 	b1 := dword_to_byte(shr(dw, 8) and dword#16#000000FF);
 	b2 := dword_to_byte(shr(dw, 16) and dword#16#000000FF);
 	b3 := dword_to_byte(shr(dw, 24) and dword#16#000000FF);
-	private_MD5_hexword_le := jiec_concat(private_MD5_hexbyte(b0), private_MD5_hexbyte(b1), private_MD5_hexbyte(b2), private_MD5_hexbyte(b3));
+	private_MD5_hexword_le := jiec_concat(private_hash_hexbyte(b0), private_hash_hexbyte(b1), private_hash_hexbyte(b2), private_hash_hexbyte(b3));
 end
 
-(*{doc バイト配列のMD5ダイジェスト（32文字16進小文字）を得る。
-@in_out dat 入力バイト配列。
-@input offset datの開始オフセット。
-	デフォルト値: 0
-@input length ハッシュ対象の要素数。
-	-1を指定するとき、offsetから末尾までを対象とする。
-	デフォルト値: -1
-@in_out work MD5計算に使用する作業用バイト配列。
-	必要要素数は実入力長 + 72以上。
-@return MD5ハッシュ文字列。
-@error offset/lengthが配列範囲外を指す場合、またはwork容量不足の場合。}*)
+(*{doc Obtain the MD5 digest (32 lower-case hexadecimal characters) of a byte array.
+@in_out dat Input byte array.
+@input offset Start offset in dat.
+	Default value: 0
+@input length Number of elements to hash.
+	If -1 is specified, the elements from offset to the end are hashed.
+	Default value: -1
+@in_out work Work byte array used for the MD5 computation.
+	The required number of elements is at least the actual input length + 72.
+@return MD5 hash string.
+@error If offset/length points outside the array bounds, or if work is too small.}*)
 function MD5_bytes: string[32 + 1]
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -122,9 +81,8 @@ function MD5_bytes: string[32 + 1]
 			dword#16#F7537E82, dword#16#BD3AF235, dword#16#2AD7D2BB, dword#16#EB86D391
 		];
 		M: array[0..15] of dword;
-		i0, i1: dint;
 		w0, w1: dint;
-		startindex, endindex: dint;
+		startindex: dint;
 		input_len, total_len, num_blocks: dint;
 		pad_zero_count: dint;
 		i, j, blk: dint;
@@ -137,34 +95,12 @@ function MD5_bytes: string[32 + 1]
 		temp: dword;
 		tmp64: lint;
 	end
-	i0 := lower_bound(dat, 1);
-	i1 := upper_bound(dat, 1);
 	w0 := lower_bound(work, 1);
 	w1 := upper_bound(work, 1);
 
-	if length < -1 then
+	if not private_hash_range(dat:=dat, offset:=offset, length:=length, first_index=>startindex, count=>input_len) then
 		eno := false;
 		return;
-	end_if;
-
-	if length = 0 then
-		if (offset < 0) or (offset > (i1 - i0 + 1)) then
-			eno := false;
-			return;
-		end_if;
-		input_len := 0;
-	else
-		startindex := i0 + offset;
-		if length = -1 then
-			endindex := i1;
-		else
-			endindex := startindex + length - 1;
-		end_if;
-		if (startindex < i0) or (endindex < startindex) or (endindex > i1) then
-			eno := false;
-			return;
-		end_if;
-		input_len := endindex - startindex + 1;
 	end_if;
 
 	if (input_len + 72) > (w1 - w0 + 1) then
@@ -227,30 +163,30 @@ function MD5_bytes: string[32 + 1]
 			end_if;
 
 			tmp64 := udint_to_lint(dword_to_udint(a)) + udint_to_lint(dword_to_udint(f)) + udint_to_lint(dword_to_udint(K[i])) + udint_to_lint(dword_to_udint(M[g]));
-			f := udint_to_dword(private_MD5_number(tmp64));
+			f := udint_to_dword(private_hash_number(tmp64));
 			temp := d;
 			d := c;
 			c := b;
-			tmp64 := udint_to_lint(dword_to_udint(b)) + udint_to_lint(dword_to_udint(private_MD5_leftrotate(f, S[i])));
-			b := udint_to_dword(private_MD5_number(tmp64));
+			tmp64 := udint_to_lint(dword_to_udint(b)) + udint_to_lint(dword_to_udint(private_hash_leftrotate(f, S[i])));
+			b := udint_to_dword(private_hash_number(tmp64));
 			a := temp;
 		end_for;
 
-		h0 := udint_to_dword(private_MD5_number(udint_to_lint(dword_to_udint(h0)) + udint_to_lint(dword_to_udint(a))));
-		h1 := udint_to_dword(private_MD5_number(udint_to_lint(dword_to_udint(h1)) + udint_to_lint(dword_to_udint(b))));
-		h2 := udint_to_dword(private_MD5_number(udint_to_lint(dword_to_udint(h2)) + udint_to_lint(dword_to_udint(c))));
-		h3 := udint_to_dword(private_MD5_number(udint_to_lint(dword_to_udint(h3)) + udint_to_lint(dword_to_udint(d))));
+		h0 := udint_to_dword(private_hash_number(udint_to_lint(dword_to_udint(h0)) + udint_to_lint(dword_to_udint(a))));
+		h1 := udint_to_dword(private_hash_number(udint_to_lint(dword_to_udint(h1)) + udint_to_lint(dword_to_udint(b))));
+		h2 := udint_to_dword(private_hash_number(udint_to_lint(dword_to_udint(h2)) + udint_to_lint(dword_to_udint(c))));
+		h3 := udint_to_dword(private_hash_number(udint_to_lint(dword_to_udint(h3)) + udint_to_lint(dword_to_udint(d))));
 	end_for;
 
 	MD5_bytes := jiec_concat(private_MD5_hexword_le(dword_to_udint(h0)), private_MD5_hexword_le(dword_to_udint(h1)), private_MD5_hexword_le(dword_to_udint(h2)), private_MD5_hexword_le(dword_to_udint(h3)));
 end
 
-(*{doc 文字列のMD5ダイジェスト（32文字16進小文字）を得る。
-@input txt 入力文字列（ASCII想定）。
-@in_out work 入力文字列を展開する作業用バイト配列。
-	必要要素数はlen(txt) + 72以上。
-@return MD5ハッシュ文字列。
-@error ASCIIコード取得に失敗した場合、またはwork容量不足の場合。}*)
+(*{doc Obtain the MD5 digest (32 lower-case hexadecimal characters) of a string.
+@input txt Input string (assumed to be ASCII).
+@in_out work Work byte array into which the input string is expanded.
+	The required number of elements is at least len(txt) + 72.
+@return MD5 hash string.
+@error If obtaining an ASCII code fails, or if work is too small.}*)
 function MD5_string: string[32 + 1]
 	_PROLOGUE_OF_FUNCTION_()
 	var_input

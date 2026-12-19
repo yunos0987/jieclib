@@ -15,7 +15,12 @@ DEFINE_CONFIGURATION(
 		test_vector_vector_triple_product,
 		test_vector_angle_from_cross_product,
 		test_vector_is_parallel,
-		test_vector_is_orthogonal
+		test_vector_is_orthogonal,
+		test_vector_cross_product_scale,
+		test_vector_cross_product_alias,
+		test_vector_is_parallel_scale,
+		test_vector_cross_product_nan_inf,
+		test_vector_cross_product_mixed_scale
 	)
 )
 {#endif}
@@ -478,7 +483,8 @@ TEST_S(test_vector_angle_from_cross_product)
 		// Assert
 	EXPECT_FALSE(ok);
 
-	// Fact: A vector with a NaN or an infinity has no angle, so eno is false.
+	// Fact: An infinite component gives the limit direction, so the angle is defined (it was an error):
+	// [inf, 1, 0] points along [1, 0, 0], and [1, 0, -inf] along [0, 0, -1].
 	// Only on jier: an overflow to make an infinity (and a NaN from it) cannot be made in the same way on every PLC tool.
 {#ifdef _JIER}
 		// Arrange
@@ -487,18 +493,22 @@ TEST_S(test_vector_angle_from_cross_product)
 	nan_val := inf_val - inf_val;
 	b_bad[0] := inf_val;
 		// Act
-	Vector_angle_from_cross_product(a:=a_bad, b:=b_bad, eno=>ok);
-		// Assert
-	EXPECT_FALSE(ok);
-		// Arrange
-	b_bad[0] := nan_val;
-		// Act
-	Vector_angle_from_cross_product(a:=a_bad, b:=b_bad, eno=>ok);
-		// Assert
-	EXPECT_FALSE(ok);
+	result := Vector_angle_from_cross_product(a:=a_bad, b:=b_bad, eno=>ok);
+		// Assert: a_bad is [1, 0, 0]
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(0.0, result, ANG_EPS);
 		// Arrange
 	b_bad[0] := 0.0;
 	a_bad[2] := -inf_val;
+		// Act
+	result := Vector_angle_from_cross_product(a:=a_bad, b:=b_bad, eno=>ok);
+		// Assert: b_bad is [0, 1, 0]
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(1.5707963267948966, result, ANG_EPS);
+
+	// Fact: A vector with a NaN has no angle, so eno is false.
+		// Arrange
+	b_bad[0] := nan_val;
 		// Act
 	Vector_angle_from_cross_product(a:=a_bad, b:=b_bad, eno=>ok);
 		// Assert
@@ -596,6 +606,393 @@ TEST_S(test_vector_is_orthogonal)
 	EXPECT_FALSE(result);
 	result := Vector_is_orthogonal(a:=a10, b:=b10, tolerance:=1.0e-9);
 	EXPECT_TRUE(result);
+END_TEST_S
+
+TEST_S(test_vector_cross_product_scale)
+	var
+		a_big: array[0..2] of lreal := [1.0e154, 0.0, 0.0];
+		b_big: array[0..2] of lreal := [0.0, 1.0e154, 0.0];
+		a_tiny: array[0..2] of lreal := [1.0e-100, 0.0, 0.0];
+		b_tiny: array[0..2] of lreal := [0.0, 1.0e-100, 0.0];
+		a_mixed: array[0..2] of lreal := [1.0e200, 0.0, 0.0];
+		b_mixed: array[0..2] of lreal := [0.0, 1.0e-200, 0.0];
+		a_small: array[0..2] of lreal := [1.0e-8, 0.0, 0.0];
+		b_small: array[0..2] of lreal := [0.0, 1.0e-8, 0.0];
+		a_huge: array[0..2] of lreal := [1.0e160, 0.0, 0.0];
+		b_huge: array[0..2] of lreal := [0.0, 1.0e160, 0.0];
+		a_par: array[0..2] of lreal := [1.0, 2.0, 3.0];
+		b_par: array[0..2] of lreal := [2.0, 4.0, 6.0];
+		a_zero: array[0..2] of lreal := [0.0, 0.0, 0.0];
+		r: array[0..2] of lreal;
+		mag: lreal;
+		ok: bool;
+	end
+	// Fact: The magnitude of a cross product of large finite vectors is finite when the true value is.
+		// Act
+	mag := Vector_cross_product_magnitude(a:=a_big, b:=b_big);
+		// Assert: 1e308; the unscaled square of the cross product overflowed to inf.
+	EXPECT_NEAR(1.0e308, mag, 1.0e294);
+
+	// Fact: The magnitude of a cross product of tiny vectors is not 0.
+		// Act
+	mag := Vector_cross_product_magnitude(a:=a_tiny, b:=b_tiny);
+		// Assert: 1e-200; the unscaled square underflowed to 0.
+	EXPECT_NEAR(1.0e-200, mag, 1.0e-214);
+
+	// Fact: Vectors of very different lengths give the product of the lengths.
+		// Act
+	mag := Vector_cross_product_magnitude(a:=a_mixed, b:=b_mixed);
+		// Assert
+	EXPECT_NEAR(1.0, mag, 1.0e-15);
+
+	// Fact: The magnitude of parallel vectors is 0.
+		// Act
+	mag := Vector_cross_product_magnitude(a:=a_par, b:=b_par);
+		// Assert
+	EXPECT_NEAR(0.0, mag, 0.0);
+
+	// Fact: Small orthogonal vectors have a unit cross product (no absolute threshold on the magnitude).
+		// Act
+	Vector_cross_product_unit(a:=a_small, b:=b_small, result:=r, eno=>ok);
+		// Assert: the magnitude 1e-16 was rejected as below 1e-15.
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(0.0, r[0], 0.0);
+	EXPECT_NEAR(0.0, r[1], 0.0);
+	EXPECT_NEAR(1.0, r[2], 1.0e-15);
+
+	// Fact: Large orthogonal vectors have a unit cross product.
+		// Act
+	Vector_cross_product_unit(a:=a_huge, b:=b_huge, result:=r, eno=>ok);
+		// Assert: the square of the magnitude overflowed and r[2] was inf / inf = NaN.
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(0.0, r[0], 0.0);
+	EXPECT_NEAR(0.0, r[1], 0.0);
+	EXPECT_NEAR(1.0, r[2], 1.0e-15);
+
+	// Fact: Parallel vectors (the cross product is exactly 0) are an error, and result is unchanged.
+		// Arrange
+	r[0] := 7.0;
+	r[1] := 7.0;
+	r[2] := 7.0;
+		// Act
+	Vector_cross_product_unit(a:=a_par, b:=b_par, result:=r, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+	EXPECT_NEAR(7.0, r[2], 0.0);
+
+	// Fact: A zero vector is an error.
+		// Act
+	Vector_cross_product_unit(a:=a_zero, b:=b_par, result:=r, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+	EXPECT_NEAR(7.0, r[2], 0.0);
+END_TEST_S
+
+TEST_S(test_vector_cross_product_alias)
+	var
+		v: array[0..2] of lreal := [1.0, 2.0, 3.0];
+		w: array[0..2] of lreal := [4.0, 5.0, 6.0];
+		a: array[0..2] of lreal := [1.0, 2.0, 3.0];
+		b: array[0..2] of lreal := [4.0, 5.0, 6.0];
+		c: array[0..2] of lreal := [7.0, 8.0, 9.0];
+	end
+	// Fact: The cross product is right when result is the same array as a.
+		// Act
+	Vector_cross_product(a:=v, b:=w, result:=v);
+		// Assert: [1, 2, 3] x [4, 5, 6] = [-3, 6, -3]; writing result[0] first gave [-3, 30, ...].
+	EXPECT_NEAR(-3.0, v[0], 0.0);
+	EXPECT_NEAR(6.0, v[1], 0.0);
+	EXPECT_NEAR(-3.0, v[2], 0.0);
+
+	// Fact: The cross product is right when result is the same array as b.
+		// Arrange
+	v[0] := 1.0;
+	v[1] := 2.0;
+	v[2] := 3.0;
+		// Act
+	Vector_cross_product(a:=v, b:=w, result:=w);
+		// Assert
+	EXPECT_NEAR(-3.0, w[0], 0.0);
+	EXPECT_NEAR(6.0, w[1], 0.0);
+	EXPECT_NEAR(-3.0, w[2], 0.0);
+
+	// Fact: The vector triple product is right when result is the same array as a.
+		// Act
+	Vector_vector_triple_product(a:=a, b:=b, c:=c, result:=a);
+		// Assert: a x (b x c) = b (a . c) - c (a . b) = [-24, -6, 12].
+	EXPECT_NEAR(-24.0, a[0], 0.0);
+	EXPECT_NEAR(-6.0, a[1], 0.0);
+	EXPECT_NEAR(12.0, a[2], 0.0);
+END_TEST_S
+
+TEST_S(test_vector_is_parallel_scale)
+	var
+		a_small: array[0..2] of lreal := [1.0e-10, 0.0, 0.0];
+		b_small_perp: array[0..2] of lreal := [0.0, 1.0e-10, 0.0];
+		b_small_par: array[0..2] of lreal := [2.0e-10, 0.0, 0.0];
+		b_small_diag: array[0..2] of lreal := [1.0e-10, 1.0e-10, 0.0];
+		a_big: array[0..2] of lreal := [1.0e200, 1.0e200, 0.0];
+		b_big_par: array[0..2] of lreal := [2.0e200, 2.0e200, 0.0];
+		b_big_perp: array[0..2] of lreal := [1.0e200, -1.0e200, 0.0];
+		a_long: array[0..2] of lreal := [100.0, 0.0, 0.0];
+		b_tilt: array[0..2] of lreal := [100.0, 0.5, 0.0];
+		b_near_perp: array[0..2] of lreal := [0.5, 1000.0, 0.0];
+		a_zero: array[0..2] of lreal := [0.0, 0.0, 0.0];
+		b_any: array[0..2] of lreal := [1.0, 2.0, 3.0];
+		a_bad: array[0..2] of lreal := [1.0, 0.0, 0.0];
+		b_bad: array[0..2] of lreal := [1.0, 0.0, 0.0];
+		big_val, inf_val, nan_val: lreal;
+		result: bool;
+		ok: bool;
+	end
+	// Fact: Small orthogonal vectors are not parallel (the test is on the sine of the angle, not on the length of a x b).
+		// Act
+	result := Vector_is_parallel(a:=a_small, b:=b_small_perp, tolerance:=1.0e-10);
+		// Assert: ||a x b|| = 1e-20 was below the tolerance, so they were parallel.
+	EXPECT_FALSE(result);
+
+	// Fact: Small parallel vectors are parallel.
+		// Act
+	result := Vector_is_parallel(a:=a_small, b:=b_small_par, tolerance:=1.0e-10);
+		// Assert
+	EXPECT_TRUE(result);
+
+	// Fact: Large parallel vectors are parallel (the products do not overflow).
+		// Act
+	result := Vector_is_parallel(a:=a_big, b:=b_big_par, tolerance:=1.0e-9);
+		// Assert: the unscaled cross product was inf - inf = NaN.
+	EXPECT_TRUE(result);
+
+	// Fact: Large orthogonal vectors are not parallel.
+		// Act
+	result := Vector_is_parallel(a:=a_big, b:=b_big_perp, tolerance:=1.0e-9);
+		// Assert
+	EXPECT_FALSE(result);
+
+	// Fact: The tolerance is a sine, not a length: an angle of about 0.005 rad is parallel for a tolerance of 0.01.
+		// Act
+	result := Vector_is_parallel(a:=a_long, b:=b_tilt, tolerance:=0.01);
+		// Assert: ||a x b|| = 50 was above the tolerance.
+	EXPECT_TRUE(result);
+		// Act
+	result := Vector_is_parallel(a:=a_long, b:=b_tilt, tolerance:=0.001);
+		// Assert
+	EXPECT_FALSE(result);
+
+	// Fact: A zero vector is parallel to every vector.
+		// Act
+	result := Vector_is_parallel(a:=a_zero, b:=b_any, tolerance:=1.0e-9);
+		// Assert
+	EXPECT_TRUE(result);
+
+	// Fact: Small vectors at 45 degrees are not orthogonal (the test is on the cosine of the angle, not on a . b).
+		// Act
+	result := Vector_is_orthogonal(a:=a_small, b:=b_small_diag, tolerance:=1.0e-10);
+		// Assert: a . b = 1e-20 was below the tolerance, so they were orthogonal.
+	EXPECT_FALSE(result);
+
+	// Fact: Small orthogonal vectors are orthogonal.
+		// Act
+	result := Vector_is_orthogonal(a:=a_small, b:=b_small_perp, tolerance:=1.0e-10);
+		// Assert
+	EXPECT_TRUE(result);
+
+	// Fact: Large orthogonal vectors are orthogonal (the products do not overflow).
+		// Act
+	result := Vector_is_orthogonal(a:=a_big, b:=b_big_perp, tolerance:=1.0e-9);
+		// Assert: the unscaled dot product was inf - inf = NaN.
+	EXPECT_TRUE(result);
+
+	// Fact: Large parallel vectors are not orthogonal.
+		// Act
+	result := Vector_is_orthogonal(a:=a_big, b:=b_big_par, tolerance:=1.0e-9);
+		// Assert
+	EXPECT_FALSE(result);
+
+	// Fact: The tolerance is a cosine, not a length: an angle of about pi / 2 - 0.0005 rad is orthogonal for a tolerance of 0.001.
+		// Act
+	result := Vector_is_orthogonal(a:=a_long, b:=b_near_perp, tolerance:=0.001);
+		// Assert: a . b = 50 was above the tolerance.
+	EXPECT_TRUE(result);
+		// Act
+	result := Vector_is_orthogonal(a:=a_long, b:=b_near_perp, tolerance:=0.0001);
+		// Assert
+	EXPECT_FALSE(result);
+
+	// Fact: A zero vector is orthogonal to every vector.
+		// Act
+	result := Vector_is_orthogonal(a:=b_any, b:=a_zero, tolerance:=1.0e-9);
+		// Assert
+	EXPECT_TRUE(result);
+
+	// Fact: An infinite component gives the limit direction: [inf, 0, 0] is parallel to [1, 0, 0]
+	// and [inf, inf, 0] is orthogonal to [1, -1, 0] (both were false before).
+	// Only on jier: an overflow to make an infinity (and a NaN from it) cannot be made in the same way on every PLC tool.
+{#ifdef _JIER}
+		// Arrange
+	big_val := 1.0e308;
+	inf_val := big_val * 10.0;
+	nan_val := inf_val - inf_val;
+	b_bad[0] := inf_val;
+		// Act
+	result := Vector_is_parallel(a:=a_bad, b:=b_bad, tolerance:=1.0e-9, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_TRUE(result);
+	EXPECT_FALSE(Vector_is_orthogonal(a:=a_bad, b:=b_bad, tolerance:=1.0e-9));
+		// Arrange
+	b_bad[1] := inf_val;
+	a_bad[1] := -1.0;
+		// Act
+	result := Vector_is_orthogonal(a:=a_bad, b:=b_bad, tolerance:=1.0e-9, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_TRUE(result);
+
+	// Fact: A vector with a NaN is an error (it returned false with eno true before).
+		// Arrange
+	b_bad[0] := nan_val;
+		// Act
+	result := Vector_is_parallel(a:=a_bad, b:=b_bad, tolerance:=1.0e-9, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+	EXPECT_FALSE(result);
+		// Act
+	result := Vector_is_orthogonal(a:=a_bad, b:=b_bad, tolerance:=1.0e-9, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+	EXPECT_FALSE(result);
+{#endif}
+END_TEST_S
+
+TEST_S(test_vector_cross_product_nan_inf)
+	var
+		a: array[0..2] of lreal := [1.0, 0.0, 0.0];
+		b: array[0..2] of lreal := [0.0, 1.0, 0.0];
+		r: array[0..2] of lreal;
+		big_val, inf_val, nan_val, m: lreal;
+		ok: bool;
+	end
+	// Only on jier: an overflow to make an infinity (and a NaN from it) cannot be made in the same way on every PLC tool.
+{#ifdef _JIER}
+	big_val := 1.0e308;
+	inf_val := big_val * 10.0;
+	nan_val := inf_val - inf_val;
+
+	// Fact: Vector_cross_product_unit takes the limit direction of an infinite component:
+	// [inf, 0, 0] x [0, 1, 0] gives [0, 0, 1] (the result was NaN with eno true before).
+		// Arrange
+	a[0] := inf_val;
+		// Act
+	Vector_cross_product_unit(a:=a, b:=b, result:=r, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LREAL(0.0, r[0]);
+	EXPECT_EQ_LREAL(0.0, r[1]);
+	EXPECT_EQ_LREAL(1.0, r[2]);
+
+	// Fact: Vector_cross_product_magnitude is inf when an infinite vector is not parallel to the other.
+		// Act
+	m := Vector_cross_product_magnitude(a:=a, b:=b, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_TRUE(m > 1.7976931348623157e308);
+
+	// Fact: inf * 0 (an infinite vector parallel to the other) is an error (it was NaN with eno true).
+		// Arrange
+	b[0] := 2.0;
+	b[1] := 0.0;
+		// Act
+	m := Vector_cross_product_magnitude(a:=a, b:=b, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+
+	// Fact: A NaN is an error in both functions.
+		// Arrange
+	a[0] := 1.0;
+	b[0] := 0.0;
+	b[1] := nan_val;
+		// Act
+	m := Vector_cross_product_magnitude(a:=a, b:=b, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Act
+	Vector_cross_product_unit(a:=a, b:=b, result:=r, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+{#endif}
+END_TEST_S
+
+TEST_S(test_vector_cross_product_mixed_scale)
+	var
+		a_wide: array[0..2] of lreal := [1.0e200, 1.0e-200, 0.0];
+		b_wide: array[0..2] of lreal := [1.0e200, 0.0, 0.0];
+		a_max: array[0..2] of lreal := [1.0e308, 1.0e-300, 0.0];
+		b_max: array[0..2] of lreal := [1.0e308, 0.0, 0.0];
+		a_near: array[0..2] of lreal := [1.0e200, 1.0e200, 0.0];
+		b_near: array[0..2] of lreal := [1.0e200, 2.0e200, 0.0];
+		a_low: array[0..2] of lreal := [1.0e-200, 2.0e-200, 0.0];
+		b_low: array[0..2] of lreal := [3.0e-200, 1.0e-200, 0.0];
+		a_three: array[0..2] of lreal := [1.0e200, 1.0e-200, 2.0e-200];
+		b_three: array[0..2] of lreal := [1.0e200, 0.0, 0.0];
+		r: array[0..2] of lreal;
+		mag: lreal;
+		ok: bool;
+	end
+	// Fact: A small component next to a large one is not lost when its product with a large component is the cross product.
+		// Act: [1e200, 1e-200, 0] x [1e200, 0, 0] = [0, 0, -1]
+	mag := Vector_cross_product_magnitude(a:=a_wide, b:=b_wide, eno=>ok);
+		// Assert: dividing each vector by its largest component made 1e-200 / 1e200 = 0 and the result 0.
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(1.0, mag, 1.0e-12);
+		// Act
+	Vector_cross_product_unit(a:=a_wide, b:=b_wide, result:=r, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(0.0, r[0], 0.0);
+	EXPECT_NEAR(0.0, r[1], 0.0);
+	EXPECT_NEAR(-1.0, r[2], 1.0e-15);
+
+	// Fact: The same holds at the edge of the range: [1e308, 1e-300, 0] x [1e308, 0, 0] = [0, 0, -1e8].
+		// Act
+	mag := Vector_cross_product_magnitude(a:=a_max, b:=b_max, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(1.0e8, mag, 1.0e-4);
+
+	// Fact: Two products that both overflow give the finite difference when it is in range, or inf when it is not.
+		// Act: [1e200, 1e200, 0] x [1e200, 2e200, 0] = [0, 0, 1e400]
+	mag := Vector_cross_product_magnitude(a:=a_near, b:=b_near, eno=>ok);
+		// Assert: larger than the largest LREAL
+	EXPECT_TRUE(ok);
+	EXPECT_TRUE(mag > 1.7976931348623157e308);
+		// Act: the direction is still [0, 0, 1]
+	Vector_cross_product_unit(a:=a_near, b:=b_near, result:=r, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(1.0, r[2], 1.0e-15);
+
+	// Fact: Two products that both underflow give the direction; the magnitude 5e-400 itself is below the smallest LREAL.
+		// Act: [1e-200, 2e-200, 0] x [3e-200, 1e-200, 0] = [0, 0, -5e-400]
+	Vector_cross_product_unit(a:=a_low, b:=b_low, result:=r, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(-1.0, r[2], 1.0e-15);
+	mag := Vector_cross_product_magnitude(a:=a_low, b:=b_low, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(0.0, mag, 0.0);
+
+	// Fact: Components of the cross product that come from different sizes keep their ratio.
+		// Act: [1e200, 1e-200, 2e-200] x [1e200, 0, 0] = [0, 2, -1]
+	Vector_cross_product_unit(a:=a_three, b:=b_three, result:=r, eno=>ok);
+		// Assert: [0, 2, -1] / sqrt(5)
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(0.0, r[0], 0.0);
+	EXPECT_NEAR(0.8944271909999159, r[1], 1.0e-15);
+	EXPECT_NEAR(-0.4472135954999579, r[2], 1.0e-15);
+	mag := Vector_cross_product_magnitude(a:=a_three, b:=b_three, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(2.23606797749979, mag, 1.0e-12);
 END_TEST_S
 
 {#undef EPS}

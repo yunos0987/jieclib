@@ -13,6 +13,7 @@ DEFINE_CONFIGURATION(
 		test_LCG_nextIntInRange,
 		test_LCG_nextRealInRange,
 		test_LCG_nextBernoulli,
+		test_LCG_nextBernoulli_invalid_prob,
 		test_LFSR32_init,
 		test_LFSR32_nextBool,
 		test_LFSR32_nextByte,

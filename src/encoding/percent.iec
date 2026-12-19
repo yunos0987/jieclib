@@ -59,7 +59,9 @@ end
 (*{doc Decode a percent-encoded string.
 @input txt Input string.
 @return Decoded string.
-@error If the two hex digits following '%' are invalid, or if the ASCII code cannot be obtained.}*)
+@error If the two hex digits following '%' are invalid, or if the ASCII code cannot be obtained.
+  A decoded byte above 16#7F is also an error: the result is built from ASCII codes,
+  so percent-encoded UTF-8 (for example %C3%A9) is not decoded.}*)
 function percentdecode: STRING
 	_PROLOGUE_OF_FUNCTION_()
 	var_input

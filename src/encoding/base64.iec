@@ -10,14 +10,17 @@
 
 {#define STRING string[STRING_MAX_SIZE]}
 
-(*{doc バイト配列をBase64文字列へエンコードする。
-@in_out dat 入力バイト配列。
-@input offset datの開始オフセット。
-	デフォルト値: 0
-@input length エンコード対象の要素数。
-	-1を指定するとき、offsetから末尾までを対象とする。
-	デフォルト値: -1
-@error offset/lengthが配列範囲外を指す場合。}*)
+(*{doc Encode a byte array into a Base64 string.
+@in_out dat Input byte array.
+@input offset Start offset in dat.
+	Default value: 0
+@input length Number of elements to encode.
+	If -1 is specified, the elements from offset to the end are encoded.
+	Default value: -1
+@return Base64 string.
+  It is an empty string for an empty range (length is 0, or length is -1 with offset at the end of dat).
+@error If offset is negative or past the end of dat, length is below -1, or the length bytes
+  from offset do not fit in dat.}*)
 function base64encode: STRING
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -39,20 +42,24 @@ function base64encode: STRING
 		b1, b2, b3: byte;
 	end
 	base64encode := '';
-	if length = 0 then // ok
-		return;
-	end_if;
 	i0 := lower_bound(dat, 1);
 	i1 := upper_bound(dat, 1);
+	// Same rule as rle_encode: offset may be the end of dat, and an empty range
+	// (length = 0, or length = -1 with offset at the end) gives ''.
+	// Written without i0 + offset so that a large offset or length cannot overflow.
+	if (offset < 0) or (length < -1) or (offset > i1 - i0 + 1) then
+		eno := false;
+		return;
+	end_if;
+	if length > i1 - i0 + 1 - offset then
+		eno := false;
+		return;
+	end_if;
 	startindex := i0 + offset;
 	if length = -1 then
 		endindex := i1;
 	else
 		endindex := startindex + length - 1;
-	end_if;
-	if (startindex < i0) or (endindex < startindex) or (endindex > i1) then
-		eno := false;
-		return;
 	end_if;
 	i := startindex;
 	while i <= endindex do
@@ -137,6 +144,7 @@ function base64decode: dint
 		b1, b2, b3, b4: byte;
 		p, l: dint;
 		o: dint;
+		room: dint;
 		i0, i1: dint;
 		code: dint;
 		sextet: byte;
@@ -149,9 +157,14 @@ function base64decode: dint
 		eno := false;
 		return;
 	end_if;
+	// Number of elements of dat from offset to the end (negative when offset
+	// is past the end). Written without i0 + offset so that a large offset
+	// cannot overflow, as in hexdecode.
+	room := i1 - i0 + 1 - offset;
 	l := len(txt);
 	p := 0;
-	o := i0 + offset;
+	// Number of bytes written; the next byte goes to dat[i0 + offset + o].
+	o := 0;
 	// Position in the group of four characters: 0 = b1, 1 = b2, 2 = b3, 3 = b4.
 	group_pos := 0;
 	at_padding := false;
@@ -172,19 +185,19 @@ function base64decode: dint
 				if group_pos = 0 then
 					b1 := sextet;
 				else
-					if o > i1 then
+					if o >= room then
 						eno := false;
 						return;
 					end_if;
 					if group_pos = 1 then
 						b2 := sextet;
-						dat[o] := dword_to_byte(byte_to_dword(shl(b1, 2)) or shr(b2 and byte#16#30, 4));
+						dat[i0 + offset + o] := dword_to_byte(byte_to_dword(shl(b1, 2)) or shr(b2 and byte#16#30, 4));
 					elsif group_pos = 2 then
 						b3 := sextet;
-						dat[o] := dword_to_byte(shl(b2 and byte#16#0f, 4) or shr(b3 and byte#16#3c, 2));
+						dat[i0 + offset + o] := dword_to_byte(shl(b2 and byte#16#0f, 4) or shr(b3 and byte#16#3c, 2));
 					else
 						b4 := sextet;
-						dat[o] := dword_to_byte(shl(b3 and byte#16#03, 6) or byte_to_dword(b4));
+						dat[i0 + offset + o] := dword_to_byte(shl(b3 and byte#16#03, 6) or byte_to_dword(b4));
 					end_if;
 					o := o + 1;
 				end_if;
@@ -197,7 +210,7 @@ function base64decode: dint
 		eno := false;
 		return;
 	end_if;
-	base64decode := o - (i0 + offset);
+	base64decode := o;
 end
 
 {#endif}

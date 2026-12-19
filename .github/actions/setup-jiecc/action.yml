@@ -1,23 +1,34 @@
 name: Set up Jiecc
 description: >-
-  Download the latest Jiecc for the runner OS (jiecc.zip on Windows,
-  jiecc.tgz on Linux), export the path of the jiecc executable as JIECC_EXE
-  and show its version.
+  Download Jiecc for the runner OS (a zip on Windows, a tgz on Linux), export
+  the path of the jiecc executable as JIECC_EXE and show its version. A
+  scheduled run takes the latest Jiecc, any other run the fixed version below.
 
 runs:
   using: composite
   steps:
-    # The latest builds of Jiecc are published only as unversioned URLs, so
-    # the Jiecc version used by CI follows the latest release.
-    # Any failure to download or extract stops the job (no fallback).
+    # To update Jiecc: the version and the hash in both download steps
+    # (the SHA-256 of
+    # https://www.graviness.com/iec_61131-3/histories/jiecc.<version>.<zip|tgz>).
+    # Any failure to download, check or extract stops the job (no fallback).
     - name: Download Jiecc (Windows)
       if: runner.os == 'Windows'
       shell: pwsh
+      env:
+        JIECC_VERSION: "9.12.0"
+        JIECC_SHA256: c96a4c6b8cb90ddfc83cdf1d091ec80bb1c58190ddb02b3e17dfebf4e904d2db
       run: |
         $ErrorActionPreference = 'Stop'
+        $latest = $env:GITHUB_EVENT_NAME -eq 'schedule'
+        $name = if ($latest) { 'jiecc.zip' } else { "histories/jiecc.$env:JIECC_VERSION.zip" }
         $zip = Join-Path $env:RUNNER_TEMP 'jiecc.zip'
         $dir = Join-Path $env:RUNNER_TEMP 'jiecc'
-        Invoke-WebRequest -Uri 'https://www.graviness.com/iec_61131-3/jiecc.zip' -OutFile $zip
+        Write-Host "Downloading $name"
+        Invoke-WebRequest -Uri "https://www.graviness.com/iec_61131-3/$name" -OutFile $zip
+        if (-not $latest) {
+          $actual = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
+          if ($actual -ne $env:JIECC_SHA256) { throw "$name has the SHA-256 $actual, expected $env:JIECC_SHA256" }
+        }
         Expand-Archive -LiteralPath $zip -DestinationPath $dir -Force
         $exe = Get-ChildItem -LiteralPath $dir -Recurse -Filter 'jiecc.exe' | Select-Object -First 1
         if (-not $exe) { throw 'jiecc.exe was not found in the downloaded archive.' }
@@ -26,11 +37,20 @@ runs:
     - name: Download Jiecc (Linux)
       if: runner.os == 'Linux'
       shell: bash
+      env:
+        JIECC_VERSION: "9.12.0"
+        JIECC_SHA256: 748c503c37bf0f905a34957f50f099a5f752b50862ddda18ee251f1fe596264a
       run: |
         set -euo pipefail
+        name="histories/jiecc.$JIECC_VERSION.tgz"
+        if [ "$GITHUB_EVENT_NAME" = schedule ]; then name=jiecc.tgz; fi
         tgz="$RUNNER_TEMP/jiecc.tgz"
         dir="$RUNNER_TEMP/jiecc"
-        curl -fsSL -o "$tgz" 'https://www.graviness.com/iec_61131-3/jiecc.tgz'
+        echo "Downloading $name"
+        curl -fsSL -o "$tgz" "https://www.graviness.com/iec_61131-3/$name"
+        if [ "$GITHUB_EVENT_NAME" != schedule ]; then
+          echo "$JIECC_SHA256  $tgz" | sha256sum -c -
+        fi
         mkdir -p "$dir"
         tar -xzf "$tgz" -C "$dir"
         exe="$(find "$dir" -type f -name jiecc | head -n 1)"

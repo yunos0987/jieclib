@@ -9,7 +9,8 @@
 DEFINE_CONFIGURATION(
 	_JIEC_TESTNAMES_LIST_(
 		test_matrix_solve_iterative,
-		test_matrix_solve_iterative_scale
+		test_matrix_solve_iterative_scale,
+		test_matrix_solve_iterative_diverge
 	)
 )
 {#endif}
@@ -138,6 +139,25 @@ TEST_S(test_matrix_solve_iterative_scale)
 	Matrix_solve_iterative(a:=hollow, b:=b_hollow, x:=x_hollow, eno=>ok);
 		// Assert
 	EXPECT_FALSE(ok);
+END_TEST_S
+
+TEST_S(test_matrix_solve_iterative_diverge)
+	var
+		a: array[0..1, 0..1] of lreal := [1.0, 3.0, 3.0, 1.0];
+		b: array[0..1] of lreal := [1.0, 1.0];
+		x: array[0..1] of lreal := [0.0, 0.0];
+		ok: bool;
+	end
+	// Fact: A diverging iteration is an error. [[1, 3], [3, 1]] is not diagonally dominant; the
+	// Gauss-Seidel iteration grows by a factor of 9 each step until x is infinite and the change is
+	// NaN, which passed the convergence test (the function returned an infinite x without an error).
+	// Only on jier: an overflow to an infinity cannot be made in the same way on every PLC tool.
+{#ifdef _JIER}
+		// Act
+	Matrix_solve_iterative(a:=a, b:=b, x:=x, max_iterations:=1000, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+{#endif}
 END_TEST_S
 
 {#undef EPS}

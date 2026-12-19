@@ -44,6 +44,9 @@ TEST_S(test_stats_pearson_correlation_normal)
 		result: Stats_TestResult;
 		result_eno: bool;
 		x_constant: array[0..4] of lreal := [3.0, 3.0, 3.0, 3.0, 3.0];
+		x_tiny: array[0..3] of lreal := [0.0, 1.0e-16, 2.0e-16, 3.0e-16];
+		y_tiny: array[0..3] of lreal := [0.0, 1.0e-16, 3.0e-16, 2.0e-16];
+		x_point_one: array[0..2] of lreal := [0.1, 0.1, 0.1];
 	end
 		// Perfect positive correlation
 		Stats_test_pearson_correlation(x:=x_perfect_pos, y:=y_perfect_pos, result:=result);
@@ -116,6 +119,19 @@ TEST_S(test_stats_pearson_correlation_normal)
 		Stats_test_pearson_correlation(x:=x_constant, y:=y_weak, result:=result, eno=>result_eno);
 			// Assert
 		EXPECT_FALSE(result_eno);
+
+	// Fact: Samples with a small but nonzero spread are not constant (x = 0 1 2 3 and y = 0 1 3 2, times 1e-16: r = 0.8).
+		// Act
+	Stats_test_pearson_correlation(x:=x_tiny, y:=y_tiny, result:=result, eno=>result_eno);
+		// Assert
+	EXPECT_TRUE(result_eno);
+	EXPECT_NEAR(0.8, result.statistic, EPS);
+
+	// Fact: A constant sample whose mean is rounded (0.1 0.1 0.1) is an error.
+		// Act
+	Stats_test_pearson_correlation(x:=x_point_one, y:=x_small, result:=result, eno=>result_eno);
+		// Assert
+	EXPECT_FALSE(result_eno);
 END_TEST_S
 
 {#undef EPS}

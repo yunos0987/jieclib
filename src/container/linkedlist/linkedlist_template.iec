@@ -729,8 +729,10 @@ end
 
 (*{doc Copy container state.
 Rebuild destination by ordered append.
+self and dest must be different variables: dest is cleared first, so copying
+a list onto itself empties it.
 @inout self Source LinkedList.
-@inout dest Destination LinkedList.
+@inout dest Destination LinkedList (not the same variable as self).
 @return true on success, false on failure. }*)
 function LinkedList_copy: bool
 	_PROLOGUE_OF_FUNCTION_()

@@ -12,18 +12,18 @@
 
 {#include "test_core.iec"}
 
-(*{doc Jarque-Bera 正規性検定。H0: データは正規分布に従う
-JB = n/6 * (S^2 + K^2/4)。S=skewness, K=kurtosis。
-@inout data サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@inout result 結果を格納する。
-@error 入力値が不正な場合。}*)
+(*{doc Jarque-Bera normality test. H0: the data follow a normal distribution.
+JB = n/6 * (S^2 + K^2/4). S=skewness, K=kurtosis.
+@inout data Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@inout result Receives the result.
+@error The input value is invalid.}*)
 function Stats_jarque_bera
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc データ。}*)
+		(*{doc Data.}*)
 		data: array[*] of lreal;
-		(*{doc 検定結果。}*)
+		(*{doc Test result.}*)
 		result: Stats_TestResult;
 	end
 	var_temp
@@ -51,7 +51,7 @@ function Stats_jarque_bera
 
 		jb_stat := dint_to_lreal(n) / 6.0 * (skew * skew + kurt * kurt / 4.0);
 
-		// JB 統計量は漸近的にカイ二乗分布。f=2。に従う
+		// The JB statistic asymptotically follows the chi-square distribution (f=2)
 		pvalue := Stats_p_value_chi_square_right(chi_sq:=jb_stat, df:=2.0, eno=>eno);
 		if not eno then
 			return;
@@ -64,34 +64,34 @@ function Stats_jarque_bera
 		result.effect_size := 0.0;
 end
 
-(*{doc シャピロ・ウィルク正規性検定（Shapiro-Wilk test）。
-H0: データは正規分布に従う
-W = (Σ a_i x_(i))^2 / Σ(x_i - x̄)^2
+(*{doc Shapiro-Wilk normality test.
+H0: the data follow a normal distribution.
+W = (sum a_i x_(i))^2 / sum (x_i - mean(x))^2
 Algorithm: Exact coefficients for n=4-7 (from SciPy C tables)
 AS R94 polynomial correction for n>7
 p-value: Royston transformation (Royston 1993)
-@inout data サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@inout result 結果を格納する。
-@inout work1 作業配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@inout work2 作業配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@inout work3 作業配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@error 入力値が不正な場合。}*)
+@inout data Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@inout result Receives the result.
+@inout work1 Work array.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@inout work2 Work array.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@inout work3 Work array.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@error The input value is invalid.}*)
 function Stats_shapiro_wilk
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc データ。}*)
+		(*{doc Data.}*)
 		data: array[*] of lreal;
-		(*{doc 検定結果。}*)
+		(*{doc Test result.}*)
 		result: Stats_TestResult;
-		(*{doc ソート済みデータ。}*)
+		(*{doc Sorted data.}*)
 		work1: array[*] of lreal;
-		(*{doc m ベクトル。}*)
+		(*{doc m vector.}*)
 		work2: array[*] of lreal;
-		(*{doc a HALF 係数。}*)
+		(*{doc a HALF coefficients.}*)
 		work3: array[*] of lreal;
 	end
 	var_temp

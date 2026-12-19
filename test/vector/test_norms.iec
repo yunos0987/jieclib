@@ -16,7 +16,9 @@ DEFINE_CONFIGURATION(
 		test_vector_distance_l1,
 		test_vector_distance_l2,
 		test_vector_distance_linf,
-		test_vector_is_unit
+		test_vector_is_unit,
+		test_vector_is_unit_nan,
+		test_vector_norm_scale
 	)
 )
 {#endif}
@@ -418,6 +420,154 @@ TEST_S(test_vector_is_unit)
 	EXPECT_FALSE(result);
 	result := Vector_is_unit(vector:=v10, tolerance:=1.0e-9);
 	EXPECT_TRUE(result);
+END_TEST_S
+
+TEST_S(test_vector_is_unit_nan)
+	var
+		v: array[0..1] of lreal := [1.0, 0.0];
+		big_val, inf_val: lreal;
+		result: bool;
+		ok: bool;
+	end
+	// Only on jier: an overflow to make an infinity (and a NaN from it) cannot be made in the same way on every PLC tool.
+{#ifdef _JIER}
+	big_val := 1.0e308;
+	inf_val := big_val * 10.0;
+	// Fact: A NaN element is an error (it returned false with eno true before).
+		// Arrange
+	v[1] := inf_val - inf_val;
+		// Act
+	result := Vector_is_unit(vector:=v, tolerance:=1.0e-9, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+	EXPECT_FALSE(result);
+
+	// Fact: An infinite element is not an error: the vector is not a unit vector.
+		// Arrange
+	v[1] := inf_val;
+		// Act
+	result := Vector_is_unit(vector:=v, tolerance:=1.0e-9, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_FALSE(result);
+{#endif}
+END_TEST_S
+
+TEST_S(test_vector_norm_scale)
+	var
+		big: array[0..1] of lreal := [1.0e200, 1.0e200];
+		tiny: array[0..0] of lreal := [1.0e-200];
+		tiny2: array[0..1] of lreal := [3.0e-170, 4.0e-170];
+		small16: array[0..1] of lreal := [1.0e-16, 0.0];
+		subnormal: array[0..1] of lreal := [0.0, 0.0];
+		max2: array[0..1] of lreal := [1.0e308, 1.0e308];
+		zero: array[0..1] of lreal := [0.0, 0.0];
+		r_big: array[0..1] of lreal;
+		r_tiny: array[0..1] of lreal := [7.0, 7.0];
+		r_max: array[0..1] of lreal;
+		a_big: array[0..1] of lreal := [1.0e200, -1.0e200];
+		b_big: array[0..1] of lreal := [-1.0e200, 1.0e200];
+		a_tiny: array[0..0] of lreal := [3.0e-200];
+		b_tiny: array[0..0] of lreal := [1.0e-200];
+		result: lreal;
+		is_unit: bool;
+		ok: bool;
+	end
+	// Fact: The L2 norm of large finite elements is finite (the squares are not formed unscaled).
+		// Act
+	result := Vector_norm_l2(vector:=big, eno=>ok);
+		// Assert: the unscaled sum of squares overflowed to inf.
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(1.4142135623730951e200, result, 1.0e186);
+
+	// Fact: The L2 norm of tiny elements is not 0.
+		// Act
+	result := Vector_norm_l2(vector:=tiny, eno=>ok);
+		// Assert: the unscaled square underflowed to 0.
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(1.0e-200, result, 1.0e-214);
+	result := Vector_norm_l2(vector:=tiny2);
+	EXPECT_NEAR(5.0e-170, result, 1.0e-184);
+
+	// Fact: The L2 norm of a zero vector is 0.
+		// Act
+	result := Vector_norm_l2(vector:=zero, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(0.0, result, 0.0);
+
+	// Fact: A large finite vector is normalized to a unit vector.
+		// Act
+	Vector_normalize_l2(vector:=big, result:=r_big, eno=>ok);
+		// Assert: the norm overflowed to inf and the result was [0, 0].
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(0.7071067811865476, r_big[0], 1.0e-15);
+	EXPECT_NEAR(0.7071067811865476, r_big[1], 1.0e-15);
+
+	// Fact: A vector whose norm is larger than the largest LREAL is still normalized.
+		// Act
+	Vector_normalize_l2(vector:=max2, result:=r_max, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(0.7071067811865476, r_max[0], 1.0e-15);
+	EXPECT_NEAR(0.7071067811865476, r_max[1], 1.0e-15);
+
+	// Fact: A vector whose norm is below 1e-15 is normalized (only a zero vector is an error).
+		// Act
+	Vector_normalize_l2(vector:=tiny2, result:=r_tiny, eno=>ok);
+		// Assert: a norm below 1e-15 was an error.
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(0.6, r_tiny[0], 1.0e-15);
+	EXPECT_NEAR(0.8, r_tiny[1], 1.0e-15);
+		// Arrange
+	r_tiny[0] := 7.0;
+	r_tiny[1] := 7.0;
+		// Act
+	Vector_normalize_l2(vector:=small16, result:=r_tiny, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(1.0, r_tiny[0], 0.0);
+	EXPECT_NEAR(0.0, r_tiny[1], 0.0);
+		// Arrange: the smallest positive LREAL, 2^-1074 (a subnormal number, formed at run time).
+	subnormal[1] := -2.2250738585072014e-308 / 4503599627370496.0;
+		// Act
+	Vector_normalize_l2(vector:=subnormal, result:=r_tiny, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(0.0, r_tiny[0], 0.0);
+	EXPECT_NEAR(-1.0, r_tiny[1], 0.0);
+
+	// Fact: A zero vector is still an error, and result is unchanged.
+		// Arrange
+	r_tiny[0] := 7.0;
+		// Act
+	Vector_normalize_l2(vector:=zero, result:=r_tiny, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+	EXPECT_NEAR(7.0, r_tiny[0], 0.0);
+
+	// Fact: The L2 distance of large finite vectors is finite.
+		// Act
+	result := Vector_distance_l2(a:=a_big, b:=b_big, eno=>ok);
+		// Assert: |a - b| = [2e200, 2e200]; the unscaled sum overflowed to inf.
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(2.8284271247461903e200, result, 1.0e186);
+
+	// Fact: The L2 distance of tiny vectors is not 0.
+		// Act
+	result := Vector_distance_l2(a:=a_tiny, b:=b_tiny, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(2.0e-200, result, 1.0e-214);
+
+	// Fact: Vector_is_unit compares the finite norm of a large vector with 1.
+		// Act: a tolerance larger than the norm accepts the vector.
+	is_unit := Vector_is_unit(vector:=big, tolerance:=1.0e300, eno=>ok);
+		// Assert: with the unscaled sum the norm was inf, and inf - 1 is not below any tolerance.
+	EXPECT_TRUE(ok);
+	EXPECT_TRUE(is_unit);
+	is_unit := Vector_is_unit(vector:=big, tolerance:=1.0e199);
+	EXPECT_FALSE(is_unit);
 END_TEST_S
 
 {#undef EPS}

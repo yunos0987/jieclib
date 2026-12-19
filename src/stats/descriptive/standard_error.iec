@@ -9,26 +9,26 @@
 
 {#include "variance.iec"}
 
-(*{doc 平均値の標準誤差
+(*{doc Standard error of the mean.
 SE = std / sqrt(n)
-@inout data サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@input n 先頭n個を使用する。
-  デフォルト値: -1
-@input ddof 自由度補正。
-  デフォルト値: 1
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+@inout data Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@input n Use the first n elements.
+  Default value: -1
+@input ddof Degrees-of-freedom correction.
+  Default value: 1
+@return Result of the computation.
+@error If an input value is invalid.}*)
 function Stats_standard_error_mean: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc サンプルデータを含む配列。}*)
+		(*{doc Array containing the sample data.}*)
 		data: array[*] of lreal;
 	end
 	var_input
-		(*{doc 先頭n個を使用する。}*)
+		(*{doc Use the first n elements.}*)
 		n: dint := -1;
-		(*{doc 自由度補正。}*)
+		(*{doc Degrees-of-freedom correction.}*)
 		ddof: dint := 1;
 	end
 	var_temp
@@ -56,18 +56,18 @@ function Stats_standard_error_mean: lreal
 	Stats_standard_error_mean := sqrt(var_val / dint_to_lreal(actual_n));
 end
 
-(*{doc 比率の標準誤差
+(*{doc Standard error of a proportion.
 SE_p = sqrt(p * (1 - p) / n)
-@input p 入力値。
-@input n 先頭n個を使用する。
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+@input p Input value.
+@input n Use the first n elements.
+@return Result of the computation.
+@error If an input value is invalid.}*)
 function Stats_standard_error_proportion: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
-		(*{doc 比率。}*)
+		(*{doc Proportion.}*)
 		p: lreal;
-		(*{doc 標本数。}*)
+		(*{doc Sample size.}*)
 		n: dint;
 	end
 	if (n <= 0) or (p < 0.0) or (p > 1.0) then
@@ -78,34 +78,34 @@ function Stats_standard_error_proportion: lreal
 	Stats_standard_error_proportion := sqrt(p * (1.0 - p) / dint_to_lreal(n));
 end
 
-(*{doc 2 平均の差の標準誤差（等分散の仮定）
+(*{doc Standard error of the difference of 2 means (assuming equal variances).
 SE = sqrt(s_p^2 * (1/n_x + 1/n_y))
-@inout x サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@input n_x 入力値。
-  デフォルト値: -1
-@inout y サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@input n_y 入力値。
-  デフォルト値: -1
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+@inout x Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@input n_x Use the first n_x elements of x. A negative value uses all; 0 is an error.
+  Default value: -1
+@inout y Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@input n_y Use the first n_y elements of y. A negative value uses all; 0 is an error.
+  Default value: -1
+@return Result of the computation.
+@error If an input value is invalid.}*)
 function Stats_standard_error_difference_of_means: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc サンプルデータを含む配列。}*)
+		(*{doc Array containing the sample data.}*)
 		x: array[*] of lreal;
 	end
 	var_input
-		(*{doc 先頭n_x個を使用する。}*)
+		(*{doc Use the first n_x elements.}*)
 		n_x: dint := -1;
 	end
 	var_in_out
-		(*{doc サンプルデータを含む配列。}*)
+		(*{doc Array containing the sample data.}*)
 		y: array[*] of lreal;
 	end
 	var_input
-		(*{doc 先頭n_y個を使用する。}*)
+		(*{doc Use the first n_y elements.}*)
 		n_y: dint := -1;
 	end
 	var_temp
@@ -113,7 +113,7 @@ function Stats_standard_error_difference_of_means: lreal
 		var_x, var_y, s_p_sq: lreal;
 	end
 	actual_nx := Array_isRegular_lreal(x);
-	if (actual_nx = 0) or (n_x > actual_nx) then
+	if (actual_nx = 0) or (n_x > actual_nx) or (n_x = 0) then
 		eno := false;
 		return;
 	end_if;
@@ -122,7 +122,7 @@ function Stats_standard_error_difference_of_means: lreal
 	end_if;
 
 	actual_ny := Array_isRegular_lreal(y);
-	if (actual_ny = 0) or (n_y > actual_ny) then
+	if (actual_ny = 0) or (n_y > actual_ny) or (n_y = 0) then
 		eno := false;
 		return;
 	end_if;
@@ -149,28 +149,29 @@ function Stats_standard_error_difference_of_means: lreal
 	Stats_standard_error_difference_of_means := sqrt(s_p_sq * (1.0 / dint_to_lreal(actual_nx) + 1.0 / dint_to_lreal(actual_ny)));
 end
 
-(*{doc 2 サンプルの差の標準誤差（等分散・異分散対応） - equal_var=true: pooled variance, equal_var=false: Welch method
-@inout sample1 入力値。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@inout sample2 入力値。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@input sample_size 入力値。
-  デフォルト値: -1
-@input equal_var 入力値。
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+(*{doc Standard error of the difference of 2 samples (equal or unequal variances) - equal_var=true: pooled variance, equal_var=false: Welch method
+@inout sample1 Input value.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@inout sample2 Input value.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@input sample_size Use the first sample_size elements of both samples. A negative value uses
+  all the elements of each; 0 is an error.
+  Default value: -1
+@input equal_var Input value.
+@return Result of the computation.
+@error If an input value is invalid.}*)
 function Stats_standard_error_difference: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc サンプルデータを含む配列。}*)
+		(*{doc Array containing the sample data.}*)
 		sample1: array[*] of lreal;
-		(*{doc サンプルデータを含む配列。}*)
+		(*{doc Array containing the sample data.}*)
 		sample2: array[*] of lreal;
 	end
 	var_input
-		(*{doc 標本数。}*)
+		(*{doc Sample size.}*)
 		sample_size: dint := -1;
-		(*{doc 等分散を仮定するか。}*)
+		(*{doc Whether to assume equal variances.}*)
 		equal_var: bool;
 	end
 	var_temp
@@ -178,7 +179,7 @@ function Stats_standard_error_difference: lreal
 		var1, var2, se_sq: lreal;
 	end
 	actual_n1 := Array_isRegular_lreal(sample1);
-	if (actual_n1 = 0) or (sample_size > actual_n1) then
+	if (actual_n1 = 0) or (sample_size > actual_n1) or (sample_size = 0) then
 		eno := false;
 		return;
 	end_if;
@@ -211,32 +212,34 @@ function Stats_standard_error_difference: lreal
 	end_if;
 end
 
-(*{doc 線形回帰の標準誤差（傾き・切片）
-@inout x サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@inout y サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@input n 先頭n個を使用する。
-  デフォルト値: -1
-@output se_slope 出力値。
-@output se_intercept 出力値。
-@error 入力値が不正な場合。}*)
+(*{doc Standard errors of a linear regression (slope and intercept).
+@inout x Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@inout y Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@input n Use the first n elements.
+  Default value: -1
+@output se_slope Output value.
+@output se_intercept Output value.
+@error If an input value is invalid.
+  It is also an error when there are fewer than 3 elements, and when x is
+  constant (all the elements are equal, or the sum of squares is 0).}*)
 function Stats_standard_error_regression
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc サンプルデータを含む配列。}*)
+		(*{doc Array containing the sample data.}*)
 		x: array[*] of lreal;
-		(*{doc サンプルデータを含む配列。}*)
+		(*{doc Array containing the sample data.}*)
 		y: array[*] of lreal;
 	end
 	var_input
-		(*{doc 先頭n個を使用する。}*)
+		(*{doc Use the first n elements.}*)
 		n: dint := -1;
 	end
 	var_output
-		(*{doc 傾きの標準誤差。}*)
+		(*{doc Standard error of the slope.}*)
 		se_slope: lreal;
-		(*{doc 切片の標準誤差。}*)
+		(*{doc Standard error of the intercept.}*)
 		se_intercept: lreal;
 	end
 	var_temp
@@ -245,6 +248,7 @@ function Stats_standard_error_regression
 		m_x, m_y, ss_x, ss_xy, slope, intercept: lreal;
 		i: dint;
 		diff_x, residual, sse, mse: lreal;
+		x_varies: bool;
 	end
 	n_x := Array_isRegular_lreal(x);
 	n_y := Array_isRegular_lreal(y);
@@ -275,6 +279,20 @@ function Stats_standard_error_regression
 	end_for;
 	m_x := m_x / dint_to_lreal(actual_n);
 	m_y := m_y / dint_to_lreal(actual_n);
+
+	// Constant x: the slope is undefined. As in Stats_linear_regression, this
+	// exact test is needed because the sum of squares of constant data can be a
+	// tiny nonzero value when the mean is rounded (as for 0.1, 0.1, 0.1).
+	x_varies := false;
+	for i := 1 to actual_n - 1 do
+		if x[i] <> x[0] then
+			x_varies := true;
+		end_if;
+	end_for;
+	if not x_varies then
+		eno := false;
+		return;
+	end_if;
 
 	ss_x := 0.0;
 	ss_xy := 0.0;

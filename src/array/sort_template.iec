@@ -77,7 +77,7 @@
 @inout self Array to sort.
 @input ascending Sort ascending when true, descending when false.
 @input n Number of elements to sort; -1 sorts the entire array.
-@error If n exceeds the array length.}*)
+@error If n exceeds the array length or is below -1.}*)
 function Array_bubblesort_n
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -104,6 +104,10 @@ function Array_bubblesort_n
 		return;
 	end_if;
 	actual_n := i_1 - i_0 + 1;
+	if n < -1 then
+		eno := false;
+		return;
+	end_if;
 	if n >= 0 then
 		if n > actual_n then
 			eno := false;
@@ -152,7 +156,7 @@ Requires a work array of at least n elements.
 @input ascending Sort ascending when true, descending when false.
 @input n Number of elements to sort; -1 sorts the entire array.
 @inout work Scratch array of at least n elements.
-@error If n exceeds the array length or work is too small.}*)
+@error If n exceeds the array length or is below -1, or work is too small.}*)
 function Array_mergesort_n
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -185,6 +189,10 @@ function Array_mergesort_n
 		return;
 	end_if;
 	actual_n := i_1 - i_0 + 1;
+	if n < -1 then
+		eno := false;
+		return;
+	end_if;
 	if n >= 0 then
 		if n > actual_n then
 			eno := false;
@@ -281,7 +289,7 @@ end
 @inout self Array to sort.
 @input ascending Sort ascending when true, descending when false.
 @input n Number of elements to sort; -1 sorts the entire array.
-@error If n exceeds the array length.}*)
+@error If n exceeds the array length or is below -1.}*)
 function Array_quicksort_n
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -313,6 +321,10 @@ function Array_quicksort_n
 		return;
 	end_if;
 	actual_n := i_1 - i_0 + 1;
+	if n < -1 then
+		eno := false;
+		return;
+	end_if;
 	if n >= 0 then
 		if n > actual_n then
 			eno := false;

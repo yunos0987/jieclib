@@ -51,7 +51,7 @@
 @input mean The mean of the distribution. Default: 0.0.
 @input sigma The standard deviation of the distribution. Default: 1.0.
 @return A pseudo-random value from the Gaussian distribution.
-@error If sigma < 0. }*)
+@error If sigma < 0, sigma is NaN, or mean is NaN. }*)
 function Random_nextGaussian: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -67,7 +67,8 @@ function Random_nextGaussian: lreal
 	var_temp
 		u1, u2: lreal;
 	end
-	if sigma < lreal#0.0 then
+	// not (sigma >= 0) also rejects a NaN sigma; mean <> mean is true only for NaN.
+	if (not (sigma >= lreal#0.0)) or (mean <> mean) then
 		eno := false;
 	else
 		u1 := Random_nextDouble(self);

@@ -1,12 +1,138 @@
 {#ifndef __HASH_PRIVATE_IEC__}
 {#define __HASH_PRIVATE_IEC__}
 
-// Internal macros shared by the files of src/hash/. This file has no POU and
-// no "$ jiecc" header, so it is not compiled on its own (like sys_config.iec).
+// Internal macros and functions shared by the files of src/hash/. This file
+// has no "$ jiecc" header, so it is not compiled on its own (like
+// json_private.iec). The XML of every hash file that includes it has the
+// private_hash_* functions; they are the same in each XML, so a project that
+// imports several hash files can skip or overwrite the second copy.
+
+{#include <sys.iec>}
+{#include <sys_conv.iec>}
 
 // Type and initial value of the table of lower-case hexadecimal digits
 // (value 0..15 -> character). Declare it in var_temp as
 // `HEX: PRIVATE_HASH_HEX_DIGITS;`.
 {#define PRIVATE_HASH_HEX_DIGITS array[0..15] of string[1 + 1] constant := ['0','1','2','3','4','5','6','7','8','9','a','b','c','d','e','f']}
+
+(*{doc Convert to the 32-bit integer used by MD5, SHA-1 and SHA-256.
+@input n Input integer (64-bit).
+@return The lower 32 bits of n as UDINT.}*)
+function private_hash_number: udint
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc Input integer (64-bit).}*)
+		n: lint;
+	end
+	private_hash_number := dword_to_udint(lint_to_dword(n));
+end
+
+(*{doc Rotate a 32-bit value to the left.
+@input x Input value.
+@input c Number of bits to rotate.
+@return Value after the left rotation.}*)
+function private_hash_leftrotate: dword
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc Input value.}*)
+		x: dword;
+		(*{doc Number of bits to rotate.}*)
+		c: dint;
+	end
+	private_hash_leftrotate := shl(x, c) or shr(x, 32 - c);
+end
+
+(*{doc Convert one byte into a 2-digit hexadecimal string.
+@input b Input byte.
+@return 2-digit lower-case hexadecimal string.}*)
+function private_hash_hexbyte: string[2 + 1]
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc Input byte.}*)
+		b: byte;
+	end
+	var_temp
+		HEX: PRIVATE_HASH_HEX_DIGITS;
+		hi, lo: dint;
+	end
+	hi := byte_to_dint(shr(b, 4));
+	lo := byte_to_dint(b and byte#16#0F);
+	private_hash_hexbyte := concat(HEX[hi], HEX[lo]);
+end
+
+(*{doc Convert a 32-bit value into an 8-digit hexadecimal string, most significant byte first.
+@input w Input 32-bit value.
+@return 8-digit lower-case hexadecimal string.}*)
+function private_hash_hexword_be: string[8 + 1]
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc Input 32-bit value.}*)
+		w: dword;
+	end
+	var_temp
+		b0, b1, b2, b3: byte;
+	end
+	b0 := dword_to_byte(shr(w, 24) and dword#16#000000FF);
+	b1 := dword_to_byte(shr(w, 16) and dword#16#000000FF);
+	b2 := dword_to_byte(shr(w, 8) and dword#16#000000FF);
+	b3 := dword_to_byte(w and dword#16#000000FF);
+	private_hash_hexword_be := jiec_concat(private_hash_hexbyte(b0), private_hash_hexbyte(b1), private_hash_hexbyte(b2), private_hash_hexbyte(b3));
+end
+
+(*{doc Find the range of a byte array that offset and length select (the rule of all the _bytes functions of src/hash/).
+length = 0 is allowed for offset 0 to the number of elements (an empty range may start just after the last element).
+@inout dat The byte array.
+@input offset The offset of the first byte from the lower bound of dat.
+@input length The number of bytes; -1 means up to the end of dat.
+@output first_index The index of the first byte.
+@output count The number of bytes (0 or more).
+@return true if the range is inside dat.}*)
+function private_hash_range: bool
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc The byte array.}*)
+		dat: array[*] of byte;
+	end
+	var_input
+		(*{doc The offset of the first byte.}*)
+		offset: dint;
+		(*{doc The number of bytes; -1 means up to the end of dat.}*)
+		length: dint;
+	end
+	var_output
+		(*{doc The index of the first byte.}*)
+		first_index: dint;
+		(*{doc The number of bytes.}*)
+		count: dint;
+	end
+	var_temp
+		lower_index, upper_index, last_index: dint;
+	end
+	lower_index := lower_bound(dat, 1);
+	upper_index := upper_bound(dat, 1);
+	first_index := lower_index + offset;
+	count := 0;
+	private_hash_range := false;
+	if length < -1 then
+		return;
+	end_if;
+	if length = 0 then
+		// An empty range may start just after the last element.
+		if (offset < 0) or (offset > (upper_index - lower_index + 1)) then
+			return;
+		end_if;
+	else
+		if length = -1 then
+			last_index := upper_index;
+		else
+			last_index := first_index + length - 1;
+		end_if;
+		if (first_index < lower_index) or (last_index < first_index) or (last_index > upper_index) then
+			return;
+		end_if;
+		count := last_index - first_index + 1;
+	end_if;
+	private_hash_range := true;
+end
 
 {#endif}

@@ -9,7 +9,9 @@
 DEFINE_CONFIGURATION(
 	_JIEC_TESTNAMES_LIST_(
 		test_stats_chi_square_gof,
-		test_stats_chi_square_independence
+		test_stats_chi_square_gof_nonpositive_expected,
+		test_stats_chi_square_independence,
+		test_stats_chi_square_independence_zero_total
 	)
 )
 {#endif}
@@ -55,7 +57,7 @@ TEST_S(test_stats_chi_square_gof)
 		result_11: Stats_TestResult;
 		result_12: Stats_TestResult;
 		stat_tol: lreal := 1.0e-6;
-		pvalue_tol: lreal := 1.0e-4; // CONTRIBUTING: 統計p値の検証はabs_error=1.0e-4
+		pvalue_tol: lreal := 1.0e-4; // CONTRIBUTING: p-values of statistics are checked with abs_error=1.0e-4
 	end
 	// Perfect fit (observed == expected)
 	Stats_chi_square_gof(observed:=observed_1, expected:=expected_1, result:=result_1);
@@ -130,6 +132,36 @@ TEST_S(test_stats_chi_square_gof)
 	EXPECT_NEAR(4.0, result_12.df, EPS);
 END_TEST_S
 
+TEST_S(test_stats_chi_square_gof_nonpositive_expected)
+	var
+		observed: array[0..2] of lreal := [5.0, 5.0, 5.0];
+		expected_zero: array[0..2] of lreal := [0.0, 5.0, 10.0];
+		expected_negative: array[0..2] of lreal := [5.0, -5.0, 15.0];
+		expected_nan: array[0..2] of lreal := [5.0, 5.0, 5.0];
+		big_val, inf_val: lreal;
+		result: Stats_TestResult;
+		ok: bool;
+	end
+	// Fact: an expected frequency of 0 is an error; the class was skipped, which
+	// gave a statistic of 2.5 without an error although 5 were observed there.
+	Stats_chi_square_gof(observed:=observed, expected:=expected_zero, result:=result, eno=>ok);
+	EXPECT_FALSE(ok);
+
+	// Fact: a negative expected frequency is an error.
+	Stats_chi_square_gof(observed:=observed, expected:=expected_negative, result:=result, eno=>ok);
+	EXPECT_FALSE(ok);
+
+	// Fact: a NaN expected frequency is an error.
+	// Only on jier: an overflow to make an infinity (and a NaN from it) cannot be made in the same way on every PLC tool.
+{#ifdef _JIER}
+	big_val := 1.0e308;
+	inf_val := big_val * 10.0;
+	expected_nan[1] := inf_val - inf_val;
+	Stats_chi_square_gof(observed:=observed, expected:=expected_nan, result:=result, eno=>ok);
+	EXPECT_FALSE(ok);
+{#endif}
+END_TEST_S
+
 TEST_S(test_stats_chi_square_independence)
 	var
 		table_case1_2x2: array[0..1, 0..1] of lreal := [10.0, 20.0, 30.0, 40.0];
@@ -146,7 +178,7 @@ TEST_S(test_stats_chi_square_independence)
 		table_case12_2x2_skew: array[0..1, 0..1] of lreal := [40.0, 10.0, 5.0, 45.0];
 		result1, result2, result3, result4, result5, result6, result7, result8, result9, result10, result11, result12: Stats_TestResult;
 		stat_tol: lreal := 1.0e-6;
-		pvalue_tol: lreal := 1.0e-4; // CONTRIBUTING: 統計p値の検証はabs_error=1.0e-4
+		pvalue_tol: lreal := 1.0e-4; // CONTRIBUTING: p-values of statistics are checked with abs_error=1.0e-4
 		row_totals_work: array[0..15] of lreal;
 		col_totals_work: array[0..15] of lreal;
 		table_from_0: array[0..1, 0..1] of lreal := [10.0, 20.0, 30.0, 40.0];
@@ -244,6 +276,34 @@ TEST_S(test_stats_chi_square_independence)
 		Stats_chi_square_independence(table:=table_from_0, result:=result_nonreg, row_totals_work:=row_totals_work, col_totals_work:=col_totals_work, eno=>nonreg_eno);
 			// Assert
 		EXPECT_TRUE(nonreg_eno);
+END_TEST_S
+
+TEST_S(test_stats_chi_square_independence_zero_total)
+	var
+		zeros_2x2: array[0..1, 0..1] of lreal := [0.0, 0.0, 0.0, 0.0];
+		zeros_3x3: array[0..2, 0..2] of lreal := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
+		single_2x2: array[0..1, 0..1] of lreal := [1.0, 0.0, 0.0, 0.0];
+		zero_column_2x3: array[0..1, 0..2] of lreal := [10.0, 0.0, 20.0, 30.0, 0.0, 40.0];
+		row_totals_work: array[0..2] of lreal;
+		col_totals_work: array[0..2] of lreal;
+		result: Stats_TestResult;
+		result_eno: bool;
+	end
+	// Fact: A table whose grand total is 0 is an error, not a division by 0.
+		// Act/Assert
+	Stats_chi_square_independence(table:=zeros_2x2, result:=result, row_totals_work:=row_totals_work, col_totals_work:=col_totals_work, eno=>result_eno);
+	EXPECT_FALSE(result_eno);
+	Stats_chi_square_independence(table:=zeros_3x3, result:=result, row_totals_work:=row_totals_work, col_totals_work:=col_totals_work, eno=>result_eno);
+	EXPECT_FALSE(result_eno);
+
+	// Fact: A table with a row or a column of zeros (an expected frequency of 0) is an error, as in
+	// SciPy chi2_contingency. Those cells were skipped before, while df still counted them.
+		// Act
+	Stats_chi_square_independence(table:=single_2x2, result:=result, row_totals_work:=row_totals_work, col_totals_work:=col_totals_work, eno=>result_eno);
+		// Assert
+	EXPECT_FALSE(result_eno);
+	Stats_chi_square_independence(table:=zero_column_2x3, result:=result, row_totals_work:=row_totals_work, col_totals_work:=col_totals_work, eno=>result_eno);
+	EXPECT_FALSE(result_eno);
 END_TEST_S
 
 {#undef EPS}

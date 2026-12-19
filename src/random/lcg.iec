@@ -13,7 +13,10 @@
 (*{doc This file contains the implementation of the LCG (Linear Congruential Generator) algorithm.
 LCG is an ultra-lightweight deterministic PRNG suitable for resource-constrained embedded PLCs.
 Formula: state := 1664525 * state + 1013904223 (mod 2^32)
-Parameters from Numerical Recipes (widely used standard parameters). }*)
+Parameters from Numerical Recipes (widely used standard parameters).
+The low bits of the output have short periods (bit 0 alternates), and nextIntInRange uses the remainder:
+with a width (max_val - min_val + 1) of 2 the two values alternate, and with 4 they repeat every 4 calls.
+For an even width use another generator; for a coin toss use LCG_nextBool (the most significant bit). }*)
 
 type
 	LCG_t: struct
@@ -72,8 +75,17 @@ function LCG_nextFloat: real
 		(*{doc The LCG generator state.}*)
 		self: LCG_t;
 	end
-	LCG_nextFloat := lreal_to_real(
+	var_temp
+		value: real;
+	end
+	value := lreal_to_real(
 		udint_to_lreal(LCG_nextUint32(self)) / lreal#4294967296.0); // 2^32
+	// An output of 2^32 - 128 or more rounds up to 1.0 in REAL: return the
+	// largest REAL below 1.0 (1 - 2^-24) instead.
+	if value >= real#1.0 then
+		value := real#0.99999994;
+	end_if;
+	LCG_nextFloat := value;
 end
 {#define LCG_nextREAL LCG_nextFloat} (* alias *)
 

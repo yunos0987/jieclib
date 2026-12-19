@@ -11,7 +11,8 @@ DEFINE_CONFIGURATION(
 		test_stats_poisson_pmf,
 		test_stats_poisson_cdf,
 		test_stats_poisson_mean,
-		test_stats_poisson_variance
+		test_stats_poisson_variance,
+		test_stats_poisson_mean_variance_invalid
 	)
 )
 {#endif}
@@ -272,6 +273,30 @@ TEST_S(test_stats_poisson_variance)
 		EXPECT_NEAR(Stats_poisson_mean(lambda:=7.0), Stats_poisson_variance(lambda:=7.0), 1.0e-9);
 		EXPECT_NEAR(Stats_poisson_mean(lambda:=15.5), Stats_poisson_variance(lambda:=15.5), 1.0e-8);
 		EXPECT_NEAR(Stats_poisson_mean(lambda:=100.0), Stats_poisson_variance(lambda:=100.0), 1.0e-8);
+END_TEST_S
+
+TEST_S(test_stats_poisson_mean_variance_invalid)
+	var
+		result: lreal;
+		ok: bool;
+	end
+	// Fact: lambda < 0 is an error for the mean and the variance, as for the pmf and cdf.
+		// Act/Assert
+	result := Stats_poisson_mean(lambda:=-1.0, eno=>ok);
+	EXPECT_FALSE(ok);
+	EXPECT_NEAR(0.0, result, 0.0);
+	result := Stats_poisson_variance(lambda:=-1.0, eno=>ok);
+	EXPECT_FALSE(ok);
+	EXPECT_NEAR(0.0, result, 0.0);
+
+	// Fact: lambda = 0 (the boundary) is accepted.
+		// Act/Assert
+	result := Stats_poisson_mean(lambda:=0.0, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(0.0, result, EPS);
+	result := Stats_poisson_variance(lambda:=0.0, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(0.0, result, EPS);
 END_TEST_S
 
 {#undef EPS}

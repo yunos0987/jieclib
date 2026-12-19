@@ -44,6 +44,10 @@ TEST_S(test_stats_sorted_copy)
 
 		data_identical: array[0..3] of lreal := [7.0, 7.0, 7.0, 7.0];
 		result_identical: array[0..3] of lreal;
+
+		data_irregular: array[-2..2] of lreal := [5.0, 4.0, 3.0, 2.0, 1.0];
+		result_irregular: array[-2..2] of lreal;
+		copy_eno: bool;
 	end
 		// Unsorted mixed data
 		Stats_sorted_copy(data:=data_unsorted, sorted:=result_unsorted);
@@ -111,6 +115,18 @@ TEST_S(test_stats_sorted_copy)
 		EXPECT_NEAR(7.0, result_identical[1], EPS);
 		EXPECT_NEAR(7.0, result_identical[2], EPS);
 		EXPECT_NEAR(7.0, result_identical[3], EPS);
+
+	// Fact: A data array that is not regular (lower bound not 0) is an error.
+		// Act
+	Stats_sorted_copy(data:=data_irregular, sorted:=result_unsorted, eno=>copy_eno);
+		// Assert
+	EXPECT_FALSE(copy_eno);
+
+	// Fact: A sorted array that is not regular (lower bound not 0) is an error.
+		// Act
+	Stats_sorted_copy(data:=data_unsorted, sorted:=result_irregular, eno=>copy_eno);
+		// Assert
+	EXPECT_FALSE(copy_eno);
 END_TEST_S
 
 TEST_S(test_stats_select_kth)

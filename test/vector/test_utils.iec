@@ -9,7 +9,8 @@
 DEFINE_CONFIGURATION(
 	_JIEC_TESTNAMES_LIST_(
 		test_vector_utils_is_regular,
-		test_vector_utils_is_zero
+		test_vector_utils_is_zero,
+		test_vector_utils_is_zero_nan
 	)
 )
 {#endif}
@@ -86,6 +87,30 @@ TEST_S(test_vector_utils_is_zero)
 	EXPECT_TRUE(result);
 	result := Vector_utils_is_zero(vector:=v10, tolerance:=1.0e-12);
 	EXPECT_FALSE(result);
+END_TEST_S
+
+TEST_S(test_vector_utils_is_zero_nan)
+	var
+		v: array[0..1] of lreal := [0.0, 0.0];
+		big_val, inf_val: lreal;
+		result: bool;
+		ok: bool;
+	end
+	// Fact: A NaN element is an error, also after a nonzero element (abs(NaN) > tolerance is false,
+	// so the vector was a zero vector before; then it returned false with eno true).
+	// Only on jier: an overflow to make an infinity (and a NaN from it) cannot be made in the same way on every PLC tool.
+{#ifdef _JIER}
+		// Arrange
+	big_val := 1.0e308;
+	inf_val := big_val * 10.0;
+	v[0] := 1.0;
+	v[1] := inf_val - inf_val;
+		// Act
+	result := Vector_utils_is_zero(vector:=v, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+	EXPECT_FALSE(result);
+{#endif}
 END_TEST_S
 
 {#undef EPS}

@@ -61,6 +61,13 @@ TEST_S(test_stats_rankdata)
 		idx_small: array[0..4] of dint;
 		idx_mixed: array[0..6] of dint;
 		rank_eno: bool;
+		x_pi: array[0..15] of lreal := [3.0, 1.0, 4.0, 1.0, 5.0, 9.0, 2.0, 6.0, 5.0, 3.0, 5.0, 8.0, 9.0, 7.0, 9.0, 3.0];
+		result_pi: array[0..15] of lreal;
+		work_pi: array[0..15] of lreal;
+		idx_pi: array[0..15] of dint;
+		expected_pi_first: array[0..15] of lreal := [4.0, 1.0, 7.0, 2.0, 8.0, 14.0, 3.0, 11.0, 9.0, 5.0, 10.0, 13.0, 15.0, 12.0, 16.0, 6.0];
+		expected_pi_average: array[0..15] of lreal := [5.0, 1.5, 7.0, 1.5, 9.0, 15.0, 3.0, 11.0, 9.0, 5.0, 9.0, 13.0, 15.0, 12.0, 15.0, 5.0];
+		k: dint;
 	end
 		// Basic unsorted sample
 		Stats_rankdata(data:=x_basic, rank:=result_basic, work1:=work_basic, work2:=idx_basic, rank_type:=0);
@@ -277,6 +284,22 @@ TEST_S(test_stats_rankdata)
 		Stats_rankdata(data:=x_basic, n:=-2, rank:=result_basic, work1:=work_basic, work2:=idx_basic, eno=>rank_eno);
 			// Assert
 		EXPECT_FALSE(rank_eno);
+
+		// Fact: In a longer sample with ties spread over the data, rank_type 3 (first) gives the tied values
+		// ranks in the order they appear, and rank_type 0 the average rank.
+		// [3, 1, 4, 1, 5, 9, 2, 6, 5, 3, 5, 8, 9, 7, 9, 3] -> scipy.stats.rankdata (ordinal / average).
+			// Act
+		Stats_rankdata(data:=x_pi, rank:=result_pi, work1:=work_pi, work2:=idx_pi, rank_type:=3);
+			// Assert
+		for k := 0 to 15 do
+			EXPECT_NEAR(expected_pi_first[k], result_pi[k], EPS);
+		end_for;
+			// Act
+		Stats_rankdata(data:=x_pi, rank:=result_pi, work1:=work_pi, work2:=idx_pi, rank_type:=0);
+			// Assert
+		for k := 0 to 15 do
+			EXPECT_NEAR(expected_pi_average[k], result_pi[k], EPS);
+		end_for;
 END_TEST_S
 
 {#undef EPS}

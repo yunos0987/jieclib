@@ -24,7 +24,9 @@ A diagonal element is too small when it is at most n * 2.22e-16 times the larges
 @input tolerance The iteration ends when the largest change of an element of x is below this value.
   Default value: 1e-6
 @error If an array is not regular, a is not square, the size of b or x does not match a,
-  a diagonal element of a is too small, or the iteration does not converge in max_iterations iterations.}*)
+  a diagonal element of a is too small, or the iteration does not converge in max_iterations iterations.
+  It is also an error when the iteration diverges (an element of x becomes infinite or NaN);
+  x then holds the values computed before that element.}*)
 function Matrix_solve_iterative
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -46,7 +48,7 @@ function Matrix_solve_iterative
 		n: dint;
 		a_size, b_size, x_size: dint;
 		a_rows, a_cols: dint;
-		sum_val, new_val, diff, max_diff: lreal;
+		sum_val, new_val, abs_new, diff, max_diff: lreal;
 		scale, tol, abs_elem: lreal;
 	end
 	a_size := Array_isRegular2d_lreal(a);
@@ -97,6 +99,14 @@ function Matrix_solve_iterative
 				end_if;
 			end_for;
 			new_val := (b[i] - sum_val) / a[i, i];
+			// A diverged iteration (an infinite or NaN element) never converges:
+			// a NaN change would pass the convergence test below. The NaN is tested
+			// by itself because jier returns 0 for abs(NaN).
+			abs_new := abs(new_val);
+			if (new_val <> new_val) or (not (abs_new <= 1.7976931348623157e308)) then
+				eno := false;
+				return;
+			end_if;
 			diff := abs(new_val - x[i]);
 			if diff > max_diff then
 				max_diff := diff;

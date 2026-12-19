@@ -155,8 +155,8 @@ end
 (*{doc Push one element onto the top of the stack.
 @inout self Target Stack.
 @input element Element to push.
-@return true on success, false when capacity is exceeded.
-@error ENO is set to false when capacity is exceeded. }*)
+@return true on success, false when capacity is exceeded (the stack is not changed).
+  As for the other containers, a full stack is not an error: ENO stays true. }*)
 function Stack_push: bool
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -166,7 +166,6 @@ function Stack_push: bool
 		element: StackElementType;
 	end
 	if self.top >= StackCapacity then
-		eno := false;
 		return;
 	end_if;
 	self.data[self.top] := element;
@@ -178,8 +177,8 @@ end
 Remove and return the top element.
 @inout self Target Stack.
 @inout value Output: the popped element.
-@return true on success, false when the stack is empty.
-@error ENO is set to false when the stack is empty. }*)
+@return true on success, false when the stack is empty (value is not changed).
+  As for the other containers, an empty stack is not an error: ENO stays true. }*)
 function Stack_pop: bool
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -189,7 +188,6 @@ function Stack_pop: bool
 		value: StackElementType;
 	end
 	if self.top <= 0 then
-		eno := false;
 		return;
 	end_if;
 	self.top := self.top - 1;
@@ -201,8 +199,8 @@ end
 Read the top element without modifying the stack.
 @inout self Target Stack.
 @inout value Output: the top element.
-@return true on success, false when the stack is empty.
-@error ENO is set to false when the stack is empty. }*)
+@return true on success, false when the stack is empty (value is not changed).
+  As for the other containers, an empty stack is not an error: ENO stays true. }*)
 function Stack_peek: bool
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -212,7 +210,6 @@ function Stack_peek: bool
 		value: StackElementType;
 	end
 	if self.top <= 0 then
-		eno := false;
 		return;
 	end_if;
 	value := self.data[self.top - 1];

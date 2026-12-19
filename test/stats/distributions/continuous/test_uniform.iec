@@ -12,7 +12,8 @@ DEFINE_CONFIGURATION(
 		test_stats_uniform_cdf,
 		test_stats_uniform_ppf,
 		test_stats_uniform_mean,
-		test_stats_uniform_variance
+		test_stats_uniform_variance,
+		test_stats_uniform_mean_variance_invalid
 	)
 )
 {#endif}
@@ -194,6 +195,40 @@ TEST_S(test_stats_uniform_variance)
 		EXPECT_NEAR(0.333333333333333333, variance_val, 1.0e-10);
 		variance_val := Stats_uniform_variance(a:=100.0, b:=200.0);
 		EXPECT_NEAR(833.333333333333333, variance_val, 1.0e-7);
+END_TEST_S
+
+TEST_S(test_stats_uniform_mean_variance_invalid)
+	var
+		result: lreal;
+		ok: bool;
+	end
+	// Fact: b < a is an error for the mean and the variance, as for the pdf, cdf and ppf.
+		// Act/Assert
+	result := Stats_uniform_mean(a:=2.0, b:=1.0, eno=>ok);
+	EXPECT_FALSE(ok);
+	EXPECT_NEAR(0.0, result, 0.0);
+	result := Stats_uniform_variance(a:=2.0, b:=1.0, eno=>ok);
+	EXPECT_FALSE(ok);
+	EXPECT_NEAR(0.0, result, 0.0);
+
+	// Fact: b = a (an empty interval) is an error.
+		// Act/Assert
+	result := Stats_uniform_mean(a:=3.0, b:=3.0, eno=>ok);
+	EXPECT_FALSE(ok);
+	result := Stats_uniform_variance(a:=3.0, b:=3.0, eno=>ok);
+	EXPECT_FALSE(ok);
+
+	// Fact: A narrow interval with b > a is accepted.
+		// Act
+	result := Stats_uniform_mean(a:=1.0, b:=1.5, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(1.25, result, EPS);
+		// Act
+	result := Stats_uniform_variance(a:=1.0, b:=1.5, eno=>ok);
+		// Assert: 0.25 / 12
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(0.020833333333333332, result, EPS);
 END_TEST_S
 
 {#undef EPS}

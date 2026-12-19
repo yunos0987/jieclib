@@ -69,9 +69,35 @@ END_TEST_S
 {#endif}
 
 TEST_S(test_xorshift32_nextFloat)
-	var prng: Xorshift32_t; end
+	var
+		prng: Xorshift32_t;
+		f: real;
+	end
 	Xorshift32_init(prng, dword#16#92d68ca2);
 	EXPECT_NEAR(real#1.68446391820908e-01, Xorshift32_nextFloat(prng), 1.0e-7);
+
+	// Fact: An output that rounds up to 1.0 in REAL (16#FFFFFF80 and above) gives the largest REAL below 1.0.
+		// Arrange: the next output of this state is 16#FFFFFF80.
+	Xorshift32_init(prng, dword#16#4A4D939F);
+		// Act
+	f := Xorshift32_nextFloat(prng);
+		// Assert
+	EXPECT_TRUE(f < real#1.0);
+	EXPECT_TRUE(f = real#0.99999994);
+		// Arrange: the next output of this state is 16#FFFFFFFF.
+	Xorshift32_init(prng, dword#16#5E6CFCE7);
+		// Act
+	f := Xorshift32_nextFloat(prng);
+		// Assert
+	EXPECT_TRUE(f < real#1.0);
+
+	// Fact: The largest output below the rounding boundary (16#FFFFFF7F) keeps its value, the largest REAL below 1.0.
+		// Arrange
+	Xorshift32_init(prng, dword#16#90BAC846);
+		// Act
+	f := Xorshift32_nextFloat(prng);
+		// Assert
+	EXPECT_TRUE(f = real#0.99999994);
 END_TEST_S
 
 TEST_S(test_xorshift32_nextDouble)
@@ -85,6 +111,7 @@ TEST_S(test_xorshift32_nextIntInRange)
 		prng: Xorshift32_t;
 		v: dint;
 		ok: bool;
+		i, low_hits: dint;
 	end
 	// min > max → error
 	Xorshift32_init(prng, dword#16#92d68ca2);
@@ -100,6 +127,28 @@ TEST_S(test_xorshift32_nextIntInRange)
 	EXPECT_LE_DINT(v, 100);
 	// Python reference value (seed=0x92d68ca2, range=-100..100)
 	EXPECT_EQ_DINT(dint#54, v);
+
+	// Fact: An output at or above the largest multiple of the width is drawn again (width 3e9: outputs from 3e9).
+		// Arrange: the next outputs of this state are 16#FFFFFFFF (rejected) and 16#0003E01F.
+	Xorshift32_init(prng, dword#16#5E6CFCE7);
+		// Act
+	v := Xorshift32_nextIntInRange(prng, -1500000000, 1499999999);
+		// Assert: -1500000000 + 16#0003E01F, not -1500000000 + (16#FFFFFFFF mod 3e9) = -205032705.
+	EXPECT_EQ_DINT(dint#-1499746017, v);
+
+	// Fact: A wide range is uniform: about half of 400 results of -1500000000..1499999999 are negative.
+		// Arrange
+	Xorshift32_init(prng, dword#12345);
+	low_hits := 0;
+		// Act
+	for i := 1 to 400 by 1 do
+		if Xorshift32_nextIntInRange(prng, -1500000000, 1499999999) < 0 then
+			low_hits := low_hits + 1;
+		end_if;
+	end_for;
+		// Assert: 200 +- 3 standard deviations (10 each); without rejection P(negative) is 0.65 (about 260).
+	EXPECT_GE_DINT(low_hits, 170);
+	EXPECT_LE_DINT(low_hits, 230);
 END_TEST_S
 
 TEST_S(test_xorshift32_nextRealInRange)
@@ -107,6 +156,7 @@ TEST_S(test_xorshift32_nextRealInRange)
 		prng: Xorshift32_t;
 		v: lreal;
 		ok: bool;
+		i, max_hits: dint;
 	end
 	// min >= max → error
 	Xorshift32_init(prng, dword#16#92d68ca2);
@@ -119,6 +169,36 @@ TEST_S(test_xorshift32_nextRealInRange)
 	EXPECT_LT_LREAL(v, lreal#1.0);
 	// Python reference value (seed=0x92d68ca2, range=-1.0..1.0)
 	EXPECT_NEAR(lreal#-6.631072225948642e-01, v, lreal#1.0e-15);
+
+	// Fact: max_val is never returned, also for a range one unit in the last place wide.
+		// Arrange
+	Xorshift32_init(prng, dword#12345);
+	max_hits := 0;
+		// Act
+	for i := 1 to 20 by 1 do
+		v := Xorshift32_nextRealInRange(prng, lreal#1.0, lreal#1.0000000000000002);
+		if v >= lreal#1.0000000000000002 then
+			max_hits := max_hits + 1;
+		end_if;
+	end_for;
+		// Assert
+	EXPECT_EQ_DINT(dint#0, max_hits);
+
+	// Fact: A finite range wider than the largest LREAL gives a finite value in the range.
+		// Arrange
+	Xorshift32_init(prng, dword#12345);
+		// Act
+	v := Xorshift32_nextRealInRange(self:=prng, min_val:=lreal#-1.0e308, max_val:=lreal#1.0e308, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_GE_LREAL(v, lreal#-1.0e308);
+	EXPECT_LT_LREAL(v, lreal#1.0e308);
+		// Arrange: the first nextDouble of this seed is u = 0.168446388702568.
+	Xorshift32_init(prng, dword#16#92d68ca2);
+		// Act
+	v := Xorshift32_nextRealInRange(prng, lreal#-1.0e308, lreal#1.0e308);
+		// Assert: -1e308 * (1 - u) + 1e308 * u = (2u - 1) * 1e308.
+	EXPECT_NEAR(lreal#-6.63107222594864e307, v, lreal#1.0e294);
 END_TEST_S
 
 TEST_S(test_xorshift32_nextBernoulli)
@@ -140,7 +220,23 @@ TEST_S(test_xorshift32_nextGaussian)
 	var
 		prng: Xorshift32_t;
 		ok: bool;
+		big_val, inf_val, nan_val: lreal;
 	end
+	// Fact: A NaN sigma or a NaN mean is an error.
+		// Arrange
+	big_val := lreal#1.0e308;
+	inf_val := big_val * 10.0;
+	nan_val := inf_val - inf_val;
+	Xorshift32_init(prng, dword#16#92d68ca2);
+		// Act
+	Xorshift32_nextGaussian(self:=prng, mean:=lreal#0.0, sigma:=nan_val, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Act
+	Xorshift32_nextGaussian(self:=prng, mean:=nan_val, sigma:=lreal#1.0, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+
 	// sigma < 0 → error
 	Xorshift32_init(prng, dword#16#92d68ca2);
 	Xorshift32_nextGaussian(self:=prng, mean:=lreal#0.0, sigma:=lreal#-1.0, eno=>ok);
@@ -158,7 +254,19 @@ TEST_S(test_xorshift32_nextExponential)
 		prng: Xorshift32_t;
 		v: lreal;
 		ok: bool;
+		big_val, inf_val, nan_val: lreal;
 	end
+	// Fact: A NaN lambda is an error.
+		// Arrange
+	big_val := lreal#1.0e308;
+	inf_val := big_val * 10.0;
+	nan_val := inf_val - inf_val;
+	Xorshift32_init(prng, dword#16#92d68ca2);
+		// Act
+	Xorshift32_nextExponential(self:=prng, lambda:=nan_val, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+
 	// lambda <= 0 → error
 	Xorshift32_init(prng, dword#16#92d68ca2);
 	Xorshift32_nextExponential(self:=prng, lambda:=lreal#0.0, eno=>ok);
@@ -176,7 +284,28 @@ TEST_S(test_xorshift32_nextPoisson)
 		prng: Xorshift32_t;
 		v: dint;
 		ok: bool;
+		big_val, inf_val, nan_val: lreal;
 	end
+	// Fact: A NaN lambda is an error (Knuth loop would not end on an IEEE target).
+		// Arrange
+	big_val := lreal#1.0e308;
+	inf_val := big_val * 10.0;
+	nan_val := inf_val - inf_val;
+	Xorshift32_init(prng, dword#16#92d68ca2);
+		// Act
+	Xorshift32_nextPoisson(self:=prng, lambda:=nan_val, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+	// Fact: The bounds of lambda: 500 is accepted, just above 500 is an error.
+		// Act
+	Xorshift32_nextPoisson(self:=prng, lambda:=lreal#500.0, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+		// Act
+	Xorshift32_nextPoisson(self:=prng, lambda:=lreal#500.00000000000006, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+
 	// lambda <= 0 → error
 	Xorshift32_init(prng, dword#16#92d68ca2);
 	Xorshift32_nextPoisson(self:=prng, lambda:=lreal#0.0, eno=>ok);

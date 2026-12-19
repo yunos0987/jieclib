@@ -8,22 +8,22 @@
 {#include <sys.iec>}
 {#include <array/array.iec>}
 
-(*{doc 2次元齢群座標を用いた一次何斡変換行列の生成。
-@input tx ♯移動 (x方向)。
-@input ty ♯移動 (y方向)。
-@in_out translation 3x3不次元一次何斡変換行列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@error translationが正規2次元配列でない場合、またはtranslationが3x3でない場合。}*)
+(*{doc Generate a translation matrix in 2-D homogeneous coordinates.
+@input tx Translation (x direction).
+@input ty Translation (y direction).
+@in_out translation 3x3 homogeneous translation matrix.
+  It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+@error If translation is not a regular 2-D array, or if translation is not 3x3.}*)
 function Matrix_translation_2d
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
-		(*{doc ♯移動 (x方向)。}*)
+		(*{doc Translation (x direction).}*)
 		tx: lreal;
-		(*{doc ♯移動 (y方向)。}*)
+		(*{doc Translation (y direction).}*)
 		ty: lreal;
 	end
 	var_in_out
-		(*{doc 3x3不次元一次何斡変換行列。}*)
+		(*{doc 3x3 homogeneous translation matrix.}*)
 		translation: array[*, *] of lreal;
 	end
 	var_temp
@@ -53,25 +53,25 @@ function Matrix_translation_2d
 	translation[2, 2] := 1.0;
 end
 
-(*{doc 3次元齢群座標を用いた一次何斡変換行列の生成。
-@input tx ♯移動 (x方向)。
-@input ty ♯移動 (y方向)。
-@input tz ♯移動 (z方向)。
-@in_out translation 4x4不次元一次何斡変換行列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@error translationが正規2次元配列でない場合、またはtranslationが4x4でない場合。}*)
+(*{doc Generate a translation matrix in 3-D homogeneous coordinates.
+@input tx Translation (x direction).
+@input ty Translation (y direction).
+@input tz Translation (z direction).
+@in_out translation 4x4 homogeneous translation matrix.
+  It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+@error If translation is not a regular 2-D array, or if translation is not 4x4.}*)
 function Matrix_translation_3d
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
-		(*{doc ♯移動 (x方向)。}*)
+		(*{doc Translation (x direction).}*)
 		tx: lreal;
-		(*{doc ♯移動 (y方向)。}*)
+		(*{doc Translation (y direction).}*)
 		ty: lreal;
-		(*{doc ♯移動 (z方向)。}*)
+		(*{doc Translation (z direction).}*)
 		tz: lreal;
 	end
 	var_in_out
-		(*{doc 4x4不次元一次何斡変換行列。}*)
+		(*{doc 4x4 homogeneous translation matrix.}*)
 		translation: array[*, *] of lreal;
 	end
 	var_temp

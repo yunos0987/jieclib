@@ -11,106 +11,424 @@
 {#include <math/atan2.iec>}
 
 // 3D Vector Cross Product
-(*{doc 3次元ベクトルの外積を計算する。
-result = a × b
-@in_out a 3次元ベクトルA（配列[0..2]）。
-@in_out b 3次元ベクトルB（配列[0..2]）。
-@in_out result 外積を格納する3次元ベクトル配列[0..2]。
-@error 入力配列のサイズが3でない場合。}*)
+(*{doc Compute the cross product of 3-dimensional vectors.
+result = a x b
+@in_out a 3-dimensional vector A (array[0..2]).
+@in_out b 3-dimensional vector B (array[0..2]).
+@in_out result 3-dimensional vector array[0..2] that receives the cross product.
+  It may be the same array as a or b.}*)
 function Vector_cross_product
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc 3次元ベクトルA。}*)
+		(*{doc 3-dimensional vector A.}*)
 		a: array[0..2] of lreal;
-		(*{doc 3次元ベクトルB。}*)
+		(*{doc 3-dimensional vector B.}*)
 		b: array[0..2] of lreal;
 	end
 	var_in_out
-		(*{doc 外積を格納する3次元ベクトル。}*)
+		(*{doc 3-dimensional vector that receives the cross product.}*)
 		result: array[0..2] of lreal;
-	end
-	result[0] := a[1] * b[2] - a[2] * b[1];
-	result[1] := a[2] * b[0] - a[0] * b[2];
-	result[2] := a[0] * b[1] - a[1] * b[0];
-end
-
-// Cross Product Magnitude
-(*{doc 外積のノルムを計算する。
-||a × b||
-@in_out a 3次元ベクトルA（配列[0..2]）。
-@in_out b 3次元ベクトルB（配列[0..2]）。
-@return 外積のノルム（大きさ）。
-@error 入力配列のサイズが3でない場合。}*)
-function Vector_cross_product_magnitude: lreal
-	_PROLOGUE_OF_FUNCTION_()
-	var_in_out
-		(*{doc 3次元ベクトルA。}*)
-		a: array[0..2] of lreal;
-		(*{doc 3次元ベクトルB。}*)
-		b: array[0..2] of lreal;
 	end
 	var_temp
 		cx, cy, cz: lreal;
 	end
+	// Every component is computed before result is written, because result may be the same array as a or b.
 	cx := a[1] * b[2] - a[2] * b[1];
 	cy := a[2] * b[0] - a[0] * b[2];
 	cz := a[0] * b[1] - a[1] * b[0];
-	Vector_cross_product_magnitude := sqrt(cx * cx + cy * cy + cz * cz);
+	result[0] := cx;
+	result[1] := cy;
+	result[2] := cz;
+end
+
+(*{doc Direction of a 3-dimensional vector, for the functions that depend only on the direction.
+dir receives v divided by its largest absolute component, so the largest one becomes 1 or -1 and the
+products of the components do not overflow or underflow. When a component is an infinity, dir is the
+limit of that division: 1 for an infinity, -1 for a negative infinity and 0 for a finite component
+(for example [inf, 5, 0] points along [1, 0, 0], and [inf, -inf, 0] along [1, -1, 0]).
+@in_out v 3-dimensional vector (array[0..2]).
+@in_out dir Receives the direction (array[0..2]). It is not changed when v has no direction.
+@output infinite True when a component of v is an infinity.
+@return True when v has a direction, false for the zero vector (every component exactly 0).
+@error If a component of v is a NaN.}*)
+function private_vector3_direction: bool
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc 3-dimensional vector.}*)
+		v: array[0..2] of lreal;
+		(*{doc Receives the direction.}*)
+		dir: array[0..2] of lreal;
+	end
+	var_output
+		(*{doc True when a component of v is an infinity.}*)
+		infinite: bool;
+	end
+	var_temp
+		idx: dint;
+		v_max, abs_val: lreal;
+	end
+	private_vector3_direction := false;
+	infinite := false;
+	v_max := 0.0;
+	for idx := 0 to 2 by 1 do
+		// A NaN is the only value that differs from itself. It is tested by itself,
+		// because the environments do not agree on abs() of a NaN (jier returns 0).
+		if v[idx] <> v[idx] then
+			eno := false;
+			return;
+		end_if;
+		if not ((v[idx] <= 1.7976931348623157e308) and (v[idx] >= -1.7976931348623157e308)) then
+			infinite := true;
+		end_if;
+		abs_val := abs(v[idx]);
+		if abs_val > v_max then
+			v_max := abs_val;
+		end_if;
+	end_for;
+	if infinite then
+		for idx := 0 to 2 by 1 do
+			if v[idx] > 1.7976931348623157e308 then
+				dir[idx] := 1.0;
+			elsif v[idx] < -1.7976931348623157e308 then
+				dir[idx] := -1.0;
+			else
+				dir[idx] := 0.0;
+			end_if;
+		end_for;
+		private_vector3_direction := true;
+		return;
+	end_if;
+	if v_max = 0.0 then
+		return;
+	end_if;
+	for idx := 0 to 2 by 1 do
+		dir[idx] := v[idx] / v_max;
+	end_for;
+	private_vector3_direction := true;
+end
+
+(*{doc Split a finite value into a value of a middle range and a step of the exponent:
+value = result * 2^(600 * step), with step -1, 0 or 1. The multiplication by a power of 2 is exact.
+The absolute value of the result is below 2^424, and at least 2^-474 when value is not 0, so the
+product of two such results neither overflows nor underflows.
+@input value A finite value.
+@output exp_step The step of the exponent: 1 for an absolute value of 2^300 or more, -1 below 2^-300
+  (0 excluded), otherwise 0.
+@return value / 2^(600 * step).}*)
+function private_vector_split_exponent: lreal
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc A finite value.}*)
+		value: lreal;
+	end
+	var_output
+		(*{doc The step of the exponent.}*)
+		exp_step: dint;
+	end
+	if (value >= 2.037035976334486e90) or (value <= -2.037035976334486e90) then
+		// 2^-600
+		private_vector_split_exponent := value * 2.409919865102884e-181;
+		exp_step := 1;
+	elsif (value < 4.909093465297727e-91) and (value > -4.909093465297727e-91) and (value <> 0.0) then
+		// 2^600
+		private_vector_split_exponent := value * 4.149515568880993e180;
+		exp_step := -1;
+	else
+		private_vector_split_exponent := value;
+		exp_step := 0;
+	end_if;
+end
+
+(*{doc Cross product of two finite 3-dimensional vectors, with the exponent kept apart:
+a x b = cross * 2^(600 * result). No product of components overflows or underflows on the way, whatever
+the sizes of the components are (for example a = [1e200, 1e-200, 0] and b = [1e200, 0, 0] give
+[0, 0, -1] with the result 0). A component of cross is rounded only where it is far below the
+rounding error of the terms it is added to.
+@in_out a 3-dimensional vector A (array[0..2]). Every component must be finite.
+@in_out b 3-dimensional vector B (array[0..2]). Every component must be finite.
+@in_out cross Receives the scaled cross product (array[0..2]); the absolute value of a component is
+  below 2^849. It must not be the same array as a or b.
+@return The step of the exponent, from -2 to 2 (0 when the cross product is the zero vector).}*)
+function private_vector3_cross_split: dint
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc 3-dimensional vector A.}*)
+		a: array[0..2] of lreal;
+		(*{doc 3-dimensional vector B.}*)
+		b: array[0..2] of lreal;
+		(*{doc Receives the scaled cross product.}*)
+		cross: array[0..2] of lreal;
+	end
+	var_temp
+		part_a, part_b: array[0..2] of lreal;
+		step_a, step_b, step_c: array[0..2] of dint;
+		idx, next1, next2, step_val, step_first, step_second, step_top: dint;
+		first, second: lreal;
+		any_nonzero: bool;
+	end
+	for idx := 0 to 2 by 1 do
+		part_a[idx] := private_vector_split_exponent(value:=a[idx], exp_step=>step_val);
+		step_a[idx] := step_val;
+		part_b[idx] := private_vector_split_exponent(value:=b[idx], exp_step=>step_val);
+		step_b[idx] := step_val;
+	end_for;
+	// cross[idx] = a[next1] * b[next2] - a[next2] * b[next1]. A product that is not 0 is at least 2^-948
+	// in absolute value, so the term of the lower step, multiplied by 2^-600 for each step of difference,
+	// loses only digits far below the rounding error of the other term.
+	for idx := 0 to 2 by 1 do
+		next1 := (idx + 1) mod 3;
+		next2 := (idx + 2) mod 3;
+		first := part_a[next1] * part_b[next2];
+		step_first := step_a[next1] + step_b[next2];
+		second := part_a[next2] * part_b[next1];
+		step_second := step_a[next2] + step_b[next1];
+		if second = 0.0 then
+			cross[idx] := first;
+			step_c[idx] := step_first;
+		elsif first = 0.0 then
+			cross[idx] := -second;
+			step_c[idx] := step_second;
+		else
+			while step_first < step_second do
+				first := first * 2.409919865102884e-181;
+				step_first := step_first + 1;
+			end_while;
+			while step_second < step_first do
+				second := second * 2.409919865102884e-181;
+				step_second := step_second + 1;
+			end_while;
+			cross[idx] := first - second;
+			step_c[idx] := step_first;
+		end_if;
+	end_for;
+	// The three components at the step of the highest one that is not 0.
+	any_nonzero := false;
+	step_top := 0;
+	for idx := 0 to 2 by 1 do
+		if cross[idx] <> 0.0 then
+			if (not any_nonzero) or (step_c[idx] > step_top) then
+				step_top := step_c[idx];
+			end_if;
+			any_nonzero := true;
+		end_if;
+	end_for;
+	for idx := 0 to 2 by 1 do
+		if cross[idx] <> 0.0 then
+			step_val := step_c[idx];
+			while step_val < step_top do
+				cross[idx] := cross[idx] * 2.409919865102884e-181;
+				step_val := step_val + 1;
+			end_while;
+		else
+			// Not a negative zero.
+			cross[idx] := 0.0;
+		end_if;
+	end_for;
+	private_vector3_cross_split := step_top;
+end
+
+// Cross Product Magnitude
+(*{doc Compute the norm of the cross product.
+||a x b||
+The exponents of the components are kept apart from the products (private_vector3_cross_split), and the
+cross product is divided by its largest absolute component before it is squared,
+so the products and squares do not overflow or underflow for finite components, whatever their sizes are
+([1e200, 1e-200, 0] and [1e200, 0, 0] give 1):
+the result is inf or 0 only when the norm itself is larger than the largest LREAL or smaller than the smallest one.
+When a component of a or b is an infinity, the result is inf if the directions of a and b (see
+private_vector3_direction) are not parallel; otherwise it is inf * 0, which is an error.
+@in_out a 3-dimensional vector A (array[0..2]).
+@in_out b 3-dimensional vector B (array[0..2]).
+@return Norm (magnitude) of the cross product.
+@error If a component of a or b is a NaN, or a component is an infinity and the directions of a and b
+  are parallel (or the other vector is a zero vector).}*)
+function Vector_cross_product_magnitude: lreal
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc 3-dimensional vector A.}*)
+		a: array[0..2] of lreal;
+		(*{doc 3-dimensional vector B.}*)
+		b: array[0..2] of lreal;
+	end
+	var_temp
+		cx, cy, cz: lreal;
+		c_max, norm: lreal;
+		abs0, abs1, abs2: lreal;
+		ua, ub, cross: array[0..2] of lreal;
+		has_a, has_b, inf_a, inf_b: bool;
+		idx, exp_step: dint;
+	end
+	has_a := private_vector3_direction(v:=a, dir:=ua, infinite=>inf_a, eno=>eno);
+	if not eno then
+		return;
+	end_if;
+	has_b := private_vector3_direction(v:=b, dir:=ub, infinite=>inf_b, eno=>eno);
+	if not eno then
+		return;
+	end_if;
+	if inf_a or inf_b then
+		// The product of an infinite length and the sine of the angle.
+		cx := ua[1] * ub[2] - ua[2] * ub[1];
+		cy := ua[2] * ub[0] - ua[0] * ub[2];
+		cz := ua[0] * ub[1] - ua[1] * ub[0];
+		if not (has_a and has_b) or ((cx = 0.0) and (cy = 0.0) and (cz = 0.0)) then
+			eno := false;
+			return;
+		end_if;
+		// The infinity is taken from the input, so that no overflow is needed to make it.
+		for idx := 0 to 2 by 1 do
+			if (a[idx] > 1.7976931348623157e308) or (b[idx] > 1.7976931348623157e308) then
+				Vector_cross_product_magnitude := a[idx];
+				if b[idx] > 1.7976931348623157e308 then
+					Vector_cross_product_magnitude := b[idx];
+				end_if;
+				return;
+			end_if;
+			if a[idx] < -1.7976931348623157e308 then
+				Vector_cross_product_magnitude := -a[idx];
+				return;
+			end_if;
+			if b[idx] < -1.7976931348623157e308 then
+				Vector_cross_product_magnitude := -b[idx];
+				return;
+			end_if;
+		end_for;
+	end_if;
+	// The components are finite here: the cross product times 2^(-600 * step) (private_vector3_cross_split).
+	exp_step := private_vector3_cross_split(a:=a, b:=b, cross:=cross);
+	// Sysmac Studio rejects a function call as an argument of max / min
+	// ("the combination of input parameter types is invalid"), so the inner call is separate.
+	abs0 := abs(cross[0]);
+	abs1 := abs(cross[1]);
+	abs2 := abs(cross[2]);
+	c_max := max(abs0, abs1);
+	c_max := max(c_max, abs2);
+	if c_max = 0.0 then
+		Vector_cross_product_magnitude := 0.0;
+		return;
+	end_if;
+	// c_max is below 2^849 and the square root at most sqrt(3), so the norm of cross does not overflow.
+	cx := cross[0] / c_max;
+	cy := cross[1] / c_max;
+	cz := cross[2] / c_max;
+	norm := c_max * sqrt(cx * cx + cy * cy + cz * cz);
+	// The steps of the exponent, one at a time: an intermediate value overflows or underflows
+	// only when the result itself does.
+	while exp_step > 0 do
+		norm := norm * 4.149515568880993e180;
+		exp_step := exp_step - 1;
+	end_while;
+	while exp_step < 0 do
+		norm := norm * 2.409919865102884e-181;
+		exp_step := exp_step + 1;
+	end_while;
+	Vector_cross_product_magnitude := norm;
 end
 
 // Unit Cross Product
-(*{doc 外積の方向を単位ベクトルで返す。
-(a × b) / ||a × b||
-@in_out a 3次元ベクトルA（配列[0..2]）。
-@in_out b 3次元ベクトルB（配列[0..2]）。 
-@in_out result 正規化された外積を格納する3次元ベクトル配列[0..2]。
-@error 入力配列のサイズが3でない場合、またはベクトルが平行（外積がゼロ）の場合。}*)
+(*{doc Return the direction of the cross product as a unit vector.
+(a x b) / ||a x b||
+The exponents of the components are kept apart from the products (private_vector3_cross_split), and the
+cross product is divided by its largest absolute component before it is squared,
+so the products and squares do not overflow or underflow for finite components, whatever their sizes are:
+[1e-8, 0, 0] x [0, 1e-8, 0] and [1e160, 0, 0] x [0, 1e160, 0] both give [0, 0, 1],
+and [1e200, 1e-200, 0] x [1e200, 0, 0] gives [0, 0, -1].
+An infinite component gives the limit direction (see private_vector3_direction): [inf, 5, 0]
+points along [1, 0, 0].
+@in_out a 3-dimensional vector A (array[0..2]).
+@in_out b 3-dimensional vector B (array[0..2]).
+@in_out result 3-dimensional vector array[0..2] that receives the normalized cross product.
+  It may be the same array as a or b. It is not changed on an error.
+@error If a component of a or b is a NaN, or if every component of the cross product of the
+  directions of a and b is exactly 0
+  (the vectors are exactly parallel in floating point, or a or b is a zero vector).
+  Vectors that are parallel only up to rounding (for example [0.1, 0.2, 0.3] and [0.3, 0.6, 0.9])
+  give a tiny nonzero cross product and no error; the direction returned is then set by the
+  rounding errors. Check the result of Vector_cross_product_magnitude against a tolerance of
+  your own when the inputs may be nearly parallel.}*)
 function Vector_cross_product_unit
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc 3次元ベクトルA。}*)
+		(*{doc 3-dimensional vector A.}*)
 		a: array[0..2] of lreal;
-		(*{doc 3次元ベクトルB。}*)
+		(*{doc 3-dimensional vector B.}*)
 		b: array[0..2] of lreal;
 	end
 	var_in_out
-		(*{doc 正規化された外積を格納する3次元ベクトル。}*)
+		(*{doc 3-dimensional vector that receives the normalized cross product.}*)
 		result: array[0..2] of lreal;
 	end
 	var_temp
 		cx, cy, cz, mag: lreal;
+		c_max: lreal;
+		abs0, abs1, abs2: lreal;
+		ua, ub, cross: array[0..2] of lreal;
+		has_a, has_b, inf_a, inf_b: bool;
+		exp_step: dint;
 	end
-	cx := a[1] * b[2] - a[2] * b[1];
-	cy := a[2] * b[0] - a[0] * b[2];
-	cz := a[0] * b[1] - a[1] * b[0];
-	mag := sqrt(cx * cx + cy * cy + cz * cz);
-	
-	if (mag < 1e-15) then
+	has_a := private_vector3_direction(v:=a, dir:=ua, infinite=>inf_a, eno=>eno);
+	if not eno then
+		return;
+	end_if;
+	has_b := private_vector3_direction(v:=b, dir:=ub, infinite=>inf_b, eno=>eno);
+	if not eno then
+		return;
+	end_if;
+	if not (has_a and has_b) then
 		eno := false;
 		return;
 	end_if;
-	
+
+	// The direction does not depend on the lengths. With an infinite component: the cross product of
+	// the directions (each component at most 2 in absolute value). Otherwise: the cross product with the
+	// exponent kept apart (private_vector3_cross_split), whose step does not change the direction.
+	// Both are then divided by their largest absolute component.
+	if inf_a or inf_b then
+		cx := ua[1] * ub[2] - ua[2] * ub[1];
+		cy := ua[2] * ub[0] - ua[0] * ub[2];
+		cz := ua[0] * ub[1] - ua[1] * ub[0];
+	else
+		exp_step := private_vector3_cross_split(a:=a, b:=b, cross:=cross);
+		cx := cross[0];
+		cy := cross[1];
+		cz := cross[2];
+	end_if;
+	// Sysmac Studio rejects a function call as an argument of max / min
+	// ("the combination of input parameter types is invalid"), so the inner call is separate.
+	abs0 := abs(cx);
+	abs1 := abs(cy);
+	abs2 := abs(cz);
+	c_max := max(abs0, abs1);
+	c_max := max(c_max, abs2);
+	if c_max = 0.0 then
+		eno := false;
+		return;
+	end_if;
+	cx := cx / c_max;
+	cy := cy / c_max;
+	cz := cz / c_max;
+	mag := sqrt(cx * cx + cy * cy + cz * cz);
+
 	result[0] := cx / mag;
 	result[1] := cy / mag;
 	result[2] := cz / mag;
 end
 
 // Scalar Triple Product
-(*{doc スカラー三重積を計算する。
-a・(b × c)
-@in_out a 3次元ベクトルA（配列[0..2]）。
-@in_out b 3次元ベクトルB（配列[0..2]）。
-@in_out c 3次元ベクトルC（配列[0..2]）。
-@return スカラー三重積の値。
-@error 入力配列のサイズが3でない場合。}*)
+(*{doc Compute the scalar triple product.
+a . (b x c)
+@in_out a 3-dimensional vector A (array[0..2]).
+@in_out b 3-dimensional vector B (array[0..2]).
+@in_out c 3-dimensional vector C (array[0..2]).
+@return Value of the scalar triple product.}*)
 function Vector_scalar_triple_product: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc 3次元ベクトルA。}*)
+		(*{doc 3-dimensional vector A.}*)
 		a: array[0..2] of lreal;
-		(*{doc 3次元ベクトルB。}*)
+		(*{doc 3-dimensional vector B.}*)
 		b: array[0..2] of lreal;
-		(*{doc 3次元ベクトルC。}*)
+		(*{doc 3-dimensional vector C.}*)
 		c: array[0..2] of lreal;
 	end
 	var_temp
@@ -123,36 +441,41 @@ function Vector_scalar_triple_product: lreal
 end
 
 // Vector Triple Product
-(*{doc ベクトル三重積を計算する。
-a × (b × c)
-@in_out a 3次元ベクトルA（配列[0..2]）。
-@in_out b 3次元ベクトルB（配列[0..2]）。
-@in_out c 3次元ベクトルC（配列[0..2]）。
-@in_out result ベクトル三重積を格納する3次元ベクトル配列[0..2]。
-@error 入力配列のサイズが3でない場合。}*)
+(*{doc Compute the vector triple product.
+a x (b x c)
+@in_out a 3-dimensional vector A (array[0..2]).
+@in_out b 3-dimensional vector B (array[0..2]).
+@in_out c 3-dimensional vector C (array[0..2]).
+@in_out result 3-dimensional vector array[0..2] that receives the vector triple product.
+  It may be the same array as a, b or c.}*)
 function Vector_vector_triple_product
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc 3次元ベクトルA。}*)
+		(*{doc 3-dimensional vector A.}*)
 		a: array[0..2] of lreal;
-		(*{doc 3次元ベクトルB。}*)
+		(*{doc 3-dimensional vector B.}*)
 		b: array[0..2] of lreal;
-		(*{doc 3次元ベクトルC。}*)
+		(*{doc 3-dimensional vector C.}*)
 		c: array[0..2] of lreal;
 	end
 	var_in_out
-		(*{doc ベクトル三重積を格納する3次元ベクトル。}*)
+		(*{doc 3-dimensional vector that receives the vector triple product.}*)
 		result: array[0..2] of lreal;
 	end
 	var_temp
 		bcx, bcy, bcz: lreal;
+		rx, ry, rz: lreal;
 	end
+	// Every component is computed before result is written, because result may be the same array as an input.
 	bcx := b[1] * c[2] - b[2] * c[1];
 	bcy := b[2] * c[0] - b[0] * c[2];
 	bcz := b[0] * c[1] - b[1] * c[0];
-	result[0] := a[1] * bcz - a[2] * bcy;
-	result[1] := a[2] * bcx - a[0] * bcz;
-	result[2] := a[0] * bcy - a[1] * bcx;
+	rx := a[1] * bcz - a[2] * bcy;
+	ry := a[2] * bcx - a[0] * bcz;
+	rz := a[0] * bcy - a[1] * bcx;
+	result[0] := rx;
+	result[1] := ry;
+	result[2] := rz;
 end
 
 // Angle Between Vectors
@@ -160,126 +483,175 @@ end
 atan2(||a x b||, a . b)
 The cross product gives the sine and the dot product gives the cosine, so obtuse angles are told from acute ones.
 Each vector is divided by its largest absolute component first, so very large or very small components
-do not overflow or underflow.
+do not overflow or underflow. An infinite component gives the limit direction (see private_vector3_direction): [inf, 5, 0]
+points along [1, 0, 0].
 @in_out a 3-dimensional vector A (array[0..2]).
 @in_out b 3-dimensional vector B (array[0..2]).
 @return Angle in radians, from 0 (same direction) to pi (opposite direction).
-@error If every component of a or of b is 0, or a component is a NaN or an infinity.}*)
+@error If every component of a or of b is 0, or a component is a NaN.}*)
 function Vector_angle_from_cross_product: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc 3次元ベクトルA。}*)
+		(*{doc 3-dimensional vector A.}*)
 		a: array[0..2] of lreal;
-		(*{doc 3次元ベクトルB。}*)
+		(*{doc 3-dimensional vector B.}*)
 		b: array[0..2] of lreal;
 	end
 	var_temp
-		cx, cy, cz, cross_mag, a_max, b_max, dot_product: lreal;
-		abs0, abs1, abs2: lreal;
-		ua0, ua1, ua2, ub0, ub1, ub2: lreal;
-		idx: dint;
+		cx, cy, cz, cross_mag, dot_product: lreal;
+		ua, ub: array[0..2] of lreal;
+		has_a, has_b, inf_a, inf_b: bool;
 	end
-	for idx := 0 to 2 by 1 do
-		// A NaN (the only value that differs from itself) or an infinity. Both tests are written out,
-		// because the environments do not agree on abs() and the comparisons of a NaN.
-		if (a[idx] <> a[idx]) or (not ((a[idx] <= 1.7976931348623157e308) and (a[idx] >= -1.7976931348623157e308))) then
-			eno := false;
-			return;
-		end_if;
-		if (b[idx] <> b[idx]) or (not ((b[idx] <= 1.7976931348623157e308) and (b[idx] >= -1.7976931348623157e308))) then
-			eno := false;
-			return;
-		end_if;
-	end_for;
-	// Sysmac Studio rejects a function call as an argument of max / min
-	// ("the combination of input parameter types is invalid"), so the inner call is separate.
-	abs0 := abs(a[0]);
-	abs1 := abs(a[1]);
-	abs2 := abs(a[2]);
-	a_max := max(abs0, abs1);
-	a_max := max(a_max, abs2);
-	abs0 := abs(b[0]);
-	abs1 := abs(b[1]);
-	abs2 := abs(b[2]);
-	b_max := max(abs0, abs1);
-	b_max := max(b_max, abs2);
-	if (a_max = 0.0) or (b_max = 0.0) then
+	has_a := private_vector3_direction(v:=a, dir:=ua, infinite=>inf_a, eno=>eno);
+	if not eno then
+		return;
+	end_if;
+	has_b := private_vector3_direction(v:=b, dir:=ub, infinite=>inf_b, eno=>eno);
+	if not eno then
+		return;
+	end_if;
+	if not (has_a and has_b) then
 		eno := false;
 		return;
 	end_if;
 
-	// The angle does not depend on the lengths: the largest absolute component of each becomes 1.
-	ua0 := a[0] / a_max;
-	ua1 := a[1] / a_max;
-	ua2 := a[2] / a_max;
-	ub0 := b[0] / b_max;
-	ub1 := b[1] / b_max;
-	ub2 := b[2] / b_max;
-	cx := ua1 * ub2 - ua2 * ub1;
-	cy := ua2 * ub0 - ua0 * ub2;
-	cz := ua0 * ub1 - ua1 * ub0;
+	// The angle does not depend on the lengths: the largest absolute component of each is 1 or -1.
+	cx := ua[1] * ub[2] - ua[2] * ub[1];
+	cy := ua[2] * ub[0] - ua[0] * ub[2];
+	cz := ua[0] * ub[1] - ua[1] * ub[0];
 	cross_mag := sqrt(cx * cx + cy * cy + cz * cz);
 
 	// asin(||a x b|| / (||a|| * ||b||)) cannot tell an obtuse angle from an acute one.
-	dot_product := ua0 * ub0 + ua1 * ub1 + ua2 * ub2;
+	dot_product := ua[0] * ub[0] + ua[1] * ub[1] + ua[2] * ub[2];
 	Vector_angle_from_cross_product := Math_atan2(y:=cross_mag, x:=dot_product);
 end
 
 // Vector Relationship Tests
-(*{doc 2つのベクトルが平行かどうかをチェックする。
-||a × b|| ≈ 0
-@in_out a 3次元ベクトルA（配列[0..2]）。
-@in_out b 3次元ベクトルB（配列[0..2]）。
-@input tolerance 許容誤差。
-@return 平行かどうか。
-@error 入力配列のサイズが3でない場合。}*)
+(*{doc Check whether two vectors are parallel (in the same or in the opposite direction).
+sin(angle) = ||a x b|| / (||a|| * ||b||) < tolerance
+The test is on the sine of the angle, so it does not depend on the lengths of the vectors:
+[1e-10, 0, 0] and [0, 1e-10, 0] are not parallel, and [1e200, 1e200, 0] and [2e200, 2e200, 0] are.
+Each vector is divided by its largest absolute component first, so the products do not overflow or underflow.
+An infinite component gives the limit direction (see private_vector3_direction): [inf, 5, 0]
+points along [1, 0, 0].
+A zero vector (every component exactly 0) has no direction and is taken as parallel to every vector
+(the sine is taken as 0).
+@in_out a 3-dimensional vector A (array[0..2]).
+@in_out b 3-dimensional vector B (array[0..2]).
+@input tolerance Upper limit (exclusive) of the sine of the angle between a and b, for example 1e-9.
+  It is not a length: a tolerance of 1e-9 accepts an angle of about 1e-9 rad.
+@return Whether the vectors are parallel.
+@error If a component of a or b is a NaN (the result is then false).}*)
 function Vector_is_parallel: bool
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc 3次元ベクトルA。}*)
+		(*{doc 3-dimensional vector A.}*)
 		a: array[0..2] of lreal;
-		(*{doc 3次元ベクトルB。}*)
+		(*{doc 3-dimensional vector B.}*)
 		b: array[0..2] of lreal;
 	end
 	var_input
-		(*{doc 許容誤差。}*)
+		(*{doc Upper limit (exclusive) of the sine of the angle between a and b.}*)
 		tolerance: lreal;
 	end
 	var_temp
-		cx, cy, cz, cross_mag: lreal;
+		cx, cy, cz, cross_mag, a_len, b_len: lreal;
+		c_max: lreal;
+		abs0, abs1, abs2: lreal;
+		ua, ub: array[0..2] of lreal;
+		has_a, has_b, inf_a, inf_b: bool;
 	end
-	cx := a[1] * b[2] - a[2] * b[1];
-	cy := a[2] * b[0] - a[0] * b[2];
-	cz := a[0] * b[1] - a[1] * b[0];
-	cross_mag := sqrt(cx * cx + cy * cy + cz * cz);
-	
-	Vector_is_parallel := (cross_mag < tolerance);
+	Vector_is_parallel := false;
+	has_a := private_vector3_direction(v:=a, dir:=ua, infinite=>inf_a, eno=>eno);
+	if not eno then
+		return;
+	end_if;
+	has_b := private_vector3_direction(v:=b, dir:=ub, infinite=>inf_b, eno=>eno);
+	if not eno then
+		return;
+	end_if;
+	if not (has_a and has_b) then
+		Vector_is_parallel := (0.0 < tolerance);
+		return;
+	end_if;
+
+	// The largest absolute component of each is 1 or -1, so each length is from 1 to sqrt(3).
+	cx := ua[1] * ub[2] - ua[2] * ub[1];
+	cy := ua[2] * ub[0] - ua[0] * ub[2];
+	cz := ua[0] * ub[1] - ua[1] * ub[0];
+	// The cross product is divided by its largest absolute component, so that a tiny sine is not lost
+	// in the squares.
+	// Sysmac Studio rejects a function call as an argument of max / min
+	// ("the combination of input parameter types is invalid"), so the inner call is separate.
+	abs0 := abs(cx);
+	abs1 := abs(cy);
+	abs2 := abs(cz);
+	c_max := max(abs0, abs1);
+	c_max := max(c_max, abs2);
+	if c_max = 0.0 then
+		cross_mag := 0.0;
+	else
+		cx := cx / c_max;
+		cy := cy / c_max;
+		cz := cz / c_max;
+		cross_mag := c_max * sqrt(cx * cx + cy * cy + cz * cz);
+	end_if;
+	a_len := sqrt(ua[0] * ua[0] + ua[1] * ua[1] + ua[2] * ua[2]);
+	b_len := sqrt(ub[0] * ub[0] + ub[1] * ub[1] + ub[2] * ub[2]);
+	Vector_is_parallel := (cross_mag / (a_len * b_len) < tolerance);
 end
 
-(*{doc 2つのベクトルが直交（垂直）かどうかをチェックする。
-a・b ≈ 0
-@in_out a 3次元ベクトルA（配列[0..2]）。
-@in_out b 3次元ベクトルB（配列[0..2]）。
-@input tolerance 許容誤差。
-@return 直交かどうか。
-@error 入力配列のサイズが3でない場合。}*)
+(*{doc Check whether two vectors are orthogonal (perpendicular).
+abs(cos(angle)) = abs(a . b) / (||a|| * ||b||) < tolerance
+The test is on the cosine of the angle, so it does not depend on the lengths of the vectors:
+[1e-10, 0, 0] and [1e-10, 1e-10, 0] are not orthogonal, and [1e200, 1e200, 0] and [1e200, -1e200, 0] are.
+Each vector is divided by its largest absolute component first, so the products do not overflow or underflow.
+An infinite component gives the limit direction (see private_vector3_direction): [inf, 5, 0]
+points along [1, 0, 0].
+A zero vector (every component exactly 0) has no direction and is taken as orthogonal to every vector
+(the cosine is taken as 0).
+@in_out a 3-dimensional vector A (array[0..2]).
+@in_out b 3-dimensional vector B (array[0..2]).
+@input tolerance Upper limit (exclusive) of the absolute value of the cosine of the angle between a and b,
+  for example 1e-9. It is not a length: a tolerance of 1e-9 accepts an angle that differs from pi / 2 by about 1e-9 rad.
+@return Whether the vectors are orthogonal.
+@error If a component of a or b is a NaN (the result is then false).}*)
 function Vector_is_orthogonal: bool
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc 3次元ベクトルA。}*)
+		(*{doc 3-dimensional vector A.}*)
 		a: array[0..2] of lreal;
-		(*{doc 3次元ベクトルB。}*)
+		(*{doc 3-dimensional vector B.}*)
 		b: array[0..2] of lreal;
 	end
 	var_input
-		(*{doc 許容誤差。}*)
+		(*{doc Upper limit (exclusive) of the absolute value of the cosine of the angle between a and b.}*)
 		tolerance: lreal;
 	end
 	var_temp
-		dot_product: lreal;
+		dot_product, a_len, b_len: lreal;
+		ua, ub: array[0..2] of lreal;
+		has_a, has_b, inf_a, inf_b: bool;
 	end
-	dot_product := a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-	Vector_is_orthogonal := (abs(dot_product) < tolerance);
+	Vector_is_orthogonal := false;
+	has_a := private_vector3_direction(v:=a, dir:=ua, infinite=>inf_a, eno=>eno);
+	if not eno then
+		return;
+	end_if;
+	has_b := private_vector3_direction(v:=b, dir:=ub, infinite=>inf_b, eno=>eno);
+	if not eno then
+		return;
+	end_if;
+	if not (has_a and has_b) then
+		Vector_is_orthogonal := (0.0 < tolerance);
+		return;
+	end_if;
+
+	// The largest absolute component of each is 1 or -1, so each length is from 1 to sqrt(3).
+	dot_product := ua[0] * ub[0] + ua[1] * ub[1] + ua[2] * ub[2];
+	a_len := sqrt(ua[0] * ua[0] + ua[1] * ua[1] + ua[2] * ua[2]);
+	b_len := sqrt(ub[0] * ub[0] + ub[1] * ub[1] + ub[2] * ub[2]);
+	Vector_is_orthogonal := (abs(dot_product) / (a_len * b_len) < tolerance);
 end
 
 {#endif}

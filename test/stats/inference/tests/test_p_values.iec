@@ -46,6 +46,14 @@ TEST_S(test_Stats_p_value_normal_two_tailed)
 	// Fact: A small p-value agrees in relative terms.
 		// Arrange/Act/Assert
 	EXPECT_NEAR_REL(6.795346249460124e-06, Stats_p_value_normal_two_tailed(z:=4.5), 1.0e-3);
+
+	// Fact: A tiny p-value keeps its relative precision, where 2 * (1 - Phi(|z|)) rounds to 0.
+		// Arrange
+		// References: math.erfc(abs(z) / sqrt(2)) in Python; Stats_erfc has a relative error below 1e-13 there.
+		// Act/Assert
+	EXPECT_NEAR_REL(1.523970604832119e-23, Stats_p_value_normal_two_tailed(z:=10.0), 1.0e-10);
+	EXPECT_NEAR_REL(1.523970604832119e-23, Stats_p_value_normal_two_tailed(z:=-10.0), 1.0e-10);
+	EXPECT_NEAR_REL(5.507248237212664e-89, Stats_p_value_normal_two_tailed(z:=20.0), 1.0e-10);
 END_TEST_S
 
 TEST_S(test_Stats_p_value_t_two_tailed)
@@ -62,6 +70,17 @@ TEST_S(test_Stats_p_value_t_two_tailed)
 	// Fact: A small p-value agrees in relative terms.
 		// Arrange/Act/Assert
 	EXPECT_NEAR_REL(6.8730285795422e-05, Stats_p_value_t_two_tailed(t:=5.0, df:=20.0), 1.0e-3);
+
+	// Fact: A tiny p-value keeps its relative precision, where 2 * (1 - F(|t|)) keeps only an absolute precision of about 1e-16.
+		// Arrange
+		// References: for an even df, p = 1 - sqrt(y) * sum(C(2k, k) / 4^k * x^k, k = 0 .. df / 2 - 1)
+		// with x = df / (df + t^2), y = t^2 / (df + t^2), in Python decimal with 80 digits.
+		// Stats_student_t_cdf has a relative error below 5e-12 in the lower tail.
+		// Act/Assert
+	EXPECT_NEAR_REL(2.44968955541982995e-16, Stats_p_value_t_two_tailed(t:=100.0, df:=10.0), 1.0e-9);
+	EXPECT_NEAR_REL(2.44968955541982995e-16, Stats_p_value_t_two_tailed(t:=-100.0, df:=10.0), 1.0e-9);
+	EXPECT_NEAR_REL(6.25179163060888783e-24, Stats_p_value_t_two_tailed(t:=30.0, df:=30.0), 1.0e-9);
+	EXPECT_NEAR_REL(5.99996000020999867e-12, Stats_p_value_t_two_tailed(t:=1000.0, df:=4.0), 1.0e-9);
 
 	// Fact: A non-positive degree of freedom is an error.
 		// Arrange

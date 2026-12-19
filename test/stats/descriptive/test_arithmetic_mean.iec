@@ -10,7 +10,8 @@ DEFINE_CONFIGURATION(
 	_JIEC_TESTNAMES_LIST_(
 		test_stats_arithmetic_mean,
 		test_stats_weighted_arithmetic_mean,
-		test_stats_moving_average
+		test_stats_moving_average,
+		test_stats_moving_average_n_zero
 	)
 )
 {#endif}
@@ -107,6 +108,26 @@ TEST_S(test_stats_moving_average)
 		EXPECT_NEAR(1.5, result4[0], EPS);
 		EXPECT_NEAR(2.5, result4[1], EPS);
 		EXPECT_NEAR(3.5, result4[2], EPS);
+END_TEST_S
+
+TEST_S(test_stats_moving_average_n_zero)
+	var
+		data: array[0..5] of lreal := [1.0, 2.0, 3.0, 4.0, 5.0, 6.0];
+		result: array[0..5] of lreal;
+		ok: bool;
+	end
+	// Fact: n = 0 is an error, as in Stats_mean (it used all the elements before).
+		// Act
+	Stats_moving_average(data:=data, n:=0, window:=2, result:=result, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+
+	// Fact: a negative n still uses all the elements.
+		// Act
+	Stats_moving_average(data:=data, n:=-1, window:=2, result:=result, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(5.5, result[4], EPS);
 END_TEST_S
 
 {#undef EPS}

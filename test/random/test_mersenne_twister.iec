@@ -152,6 +152,7 @@ TEST_S(test_MersenneTwister_nextFloat)
 		seeds: array[0..3] of dword := [16#123, 16#234, 16#345, 16#456];
 		seeds_length: dint := 4;
 		temp: dint;
+		float_val: real;
 	end
 	MersenneTwister_initByArray(mt, seeds, seeds_length);
 	// see https://www.math.sci.hiroshima-u.ac.jp/m-mat/MT/MT2002/mt19937ar.html
@@ -166,6 +167,33 @@ TEST_S(test_MersenneTwister_nextFloat)
 	end_for;
 	ASSERT_NEAR(0.74566046, MersenneTwister_nextFloat(mt), 1.0e-7);
 	ASSERT_NEAR(0.72157152, MersenneTwister_nextFloat(mt), 1.0e-7);
+
+	// Fact: An output that rounds up to 1.0 in REAL (16#FFFFFF80 and above) gives the largest REAL below 1.0.
+		// Arrange: set the next state word so that its tempered output is 16#FFFFFF80.
+	MersenneTwister_init(mt, dword#16#cafe_babe);
+	mt.mti := 1;
+	mt.mt[1] := dword#16#87E16AD2;
+		// Act
+	float_val := MersenneTwister_nextFloat(mt);
+		// Assert
+	EXPECT_TRUE(float_val < real#1.0);
+	EXPECT_TRUE(float_val = real#0.99999994);
+		// Arrange: the tempered output of this word is 16#FFFFFFFF.
+	mt.mti := 1;
+	mt.mt[1] := dword#16#12DD9BB3;
+		// Act
+	float_val := MersenneTwister_nextFloat(mt);
+		// Assert
+	EXPECT_TRUE(float_val < real#1.0);
+
+	// Fact: The largest output below the rounding boundary (16#FFFFFF7F) keeps its value, the largest REAL below 1.0.
+		// Arrange
+	mt.mti := 1;
+	mt.mt[1] := dword#16#02BFD77A;
+		// Act
+	float_val := MersenneTwister_nextFloat(mt);
+		// Assert
+	EXPECT_TRUE(float_val = real#0.99999994);
 END_TEST_S
 
 TEST_S(test_MersenneTwister_nextDouble)

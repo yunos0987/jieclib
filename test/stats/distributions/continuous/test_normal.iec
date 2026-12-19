@@ -11,6 +11,7 @@ DEFINE_CONFIGURATION(
 		test_stats_normal_pdf,
 		test_stats_normal_cdf,
 		test_stats_normal_ppf,
+		test_stats_normal_ppf_invalid_p,
 		test_stats_normal_mean,
 		test_stats_normal_variance
 	)
@@ -273,6 +274,41 @@ TEST_S(test_stats_normal_ppf)
 		result := Stats_normal_cdf(x:=Stats_normal_ppf(p:=arg, mu:=0.0, sigma:=1.0), mu:=0.0, sigma:=1.0);
 		// Assert
 		EXPECT_NEAR(1.0e-9, result, 1.0e-20);
+END_TEST_S
+
+TEST_S(test_stats_normal_ppf_invalid_p)
+	var
+		big_val, inf_val, nan_val, result: lreal;
+		ok: bool;
+	end
+	// Fact: p outside 0..1 is an error.
+		// Act/Assert
+	result := Stats_normal_ppf(p:=-0.1, eno=>ok);
+	EXPECT_FALSE(ok);
+	result := Stats_normal_ppf(p:=1.1, eno=>ok);
+	EXPECT_FALSE(ok);
+
+	// Fact: The boundaries p = 0 and p = 1 are accepted.
+		// Act/Assert
+	result := Stats_normal_ppf(p:=0.0, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(-10.0, result, 1.0e-12);
+	result := Stats_normal_ppf(p:=1.0, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(10.0, result, 1.0e-12);
+
+	// Fact: A NaN p is an error (it passed the range check and returned NaN).
+	// Only on jier: an overflow to make an infinity (and a NaN from it) cannot be made in the same way on every PLC tool.
+{#ifdef _JIER}
+		// Arrange
+	big_val := 1.0e308;
+	inf_val := big_val * 10.0;
+	nan_val := inf_val - inf_val;
+		// Act
+	result := Stats_normal_ppf(p:=nan_val, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+{#endif}
 END_TEST_S
 
 TEST_S(test_stats_normal_mean)

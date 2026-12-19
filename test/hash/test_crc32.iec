@@ -10,7 +10,8 @@
 DEFINE_CONFIGURATION(
 	_JIEC_TESTNAMES_LIST_(
 		test_CRC32_string,
-		test_CRC32_bytes
+		test_CRC32_bytes,
+		test_CRC32_bytes_work_not_used
 	)
 )
 {#endif}
@@ -108,6 +109,61 @@ TEST_S(test_CRC32_bytes)
 	EXPECT_FALSE(o);
 	CRC32_bytes(dat:=d4, offset:=6, length:=1, work:=work, eno=>o);
 	EXPECT_FALSE(o);
-	CRC32_bytes(dat:=d1, work:=d0, eno=>o);
+END_TEST_S
+
+TEST_S(test_CRC32_bytes_work_not_used)
+	var
+		r: string[8 + 1];
+		o: bool;
+		tiny: array[0..0] of byte := [byte#16#AA];
+		d1: array[0..2] of byte := [byte#16#00, byte#16#01, byte#16#02];
+		shifted: array[10..15] of byte := [byte#16#10, byte#16#20, byte#16#30, byte#16#40, byte#16#50, byte#16#60];
+	end
+	// Fact: work may be smaller than the input; CRC32 of 00 01 02 is 0854897f.
+		// Arrange/Act
+	r := CRC32_bytes(dat:=d1, work:=tiny, eno=>o);
+		// Assert
+	EXPECT_TRUE(o);
+	EXPECT_EQ_STRING('0854897f', r);
+
+	// Fact: work is not written.
+		// Arrange/Act/Assert
+	EXPECT_EQ_BYTE(byte#16#AA, tiny[0]);
+
+	// Fact: dat may be passed as work; dat is not changed.
+		// Arrange/Act
+	r := CRC32_bytes(dat:=d1, work:=d1, eno=>o);
+		// Assert
+	EXPECT_TRUE(o);
+	EXPECT_EQ_STRING('0854897f', r);
+	EXPECT_EQ_BYTE(byte#16#00, d1[0]);
+	EXPECT_EQ_BYTE(byte#16#01, d1[1]);
+	EXPECT_EQ_BYTE(byte#16#02, d1[2]);
+
+	// Fact: offset counts from the lower bound of dat also when it is not 0; CRC32 of 20 30 40 is 6e96e891.
+		// Arrange/Act
+	r := CRC32_bytes(dat:=shifted, offset:=1, length:=3, work:=tiny, eno=>o);
+		// Assert
+	EXPECT_TRUE(o);
+	EXPECT_EQ_STRING('6e96e891', r);
+
+	// Fact: length = -1 hashes up to the upper bound; CRC32 of 20 30 40 50 60 is 705b9174.
+		// Arrange/Act
+	r := CRC32_bytes(dat:=shifted, offset:=1, work:=tiny, eno=>o);
+		// Assert
+	EXPECT_TRUE(o);
+	EXPECT_EQ_STRING('705b9174', r);
+
+	// Fact: An empty range just after the upper bound is allowed and gives 00000000.
+		// Arrange/Act
+	r := CRC32_bytes(dat:=shifted, offset:=6, length:=0, work:=tiny, eno=>o);
+		// Assert
+	EXPECT_TRUE(o);
+	EXPECT_EQ_STRING('00000000', r);
+
+	// Fact: A range past the upper bound is still an error.
+		// Arrange/Act
+	CRC32_bytes(dat:=shifted, offset:=4, length:=3, work:=tiny, eno=>o);
+		// Assert
 	EXPECT_FALSE(o);
 END_TEST_S

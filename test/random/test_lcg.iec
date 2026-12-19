@@ -16,7 +16,8 @@ DEFINE_CONFIGURATION(
 		test_LCG_nextDouble,
 		test_LCG_nextIntInRange,
 		test_LCG_nextRealInRange,
-		test_LCG_nextBernoulli
+		test_LCG_nextBernoulli,
+		test_LCG_nextBernoulli_invalid_prob
 	)
 )
 {#endif}
@@ -66,6 +67,29 @@ TEST_S(test_LCG_nextFloat)
 	EXPECT_LT_LREAL(lreal_to_real(float_val), lreal#1.0);
 	// Python reference value
 	EXPECT_NEAR(real#4.58055943250656e-01, float_val, 1.0e-7);
+
+	// Fact: An output that rounds up to 1.0 in REAL (16#FFFFFF80 and above) gives the largest REAL below 1.0.
+		// Arrange: the next output of this seed is 16#FFFFFF80.
+	LCG_init(self:=lcg, seed:=udint#3047796069);
+		// Act
+	float_val := LCG_nextFloat(lcg);
+		// Assert
+	EXPECT_TRUE(float_val < real#1.0);
+	EXPECT_TRUE(float_val = real#0.99999994);
+		// Arrange: the next output of this seed is 16#FFFFFFFF.
+	LCG_init(self:=lcg, seed:=udint#653637408);
+		// Act
+	float_val := LCG_nextFloat(lcg);
+		// Assert
+	EXPECT_TRUE(float_val < real#1.0);
+
+	// Fact: The largest output below the rounding boundary (16#FFFFFF7F) keeps its value, the largest REAL below 1.0.
+		// Arrange
+	LCG_init(self:=lcg, seed:=udint#3066647712);
+		// Act
+	float_val := LCG_nextFloat(lcg);
+		// Assert
+	EXPECT_TRUE(float_val = real#0.99999994);
 END_TEST_S
 
 TEST_S(test_LCG_nextDouble)
@@ -137,4 +161,32 @@ TEST_S(test_LCG_nextBernoulli)
 	// prob=0.0: nextDouble >= 0.0 always → always false
 	LCG_init(self:=lcg, seed:=udint#16#12345678);
 	EXPECT_EQ_BOOL(false, LCG_nextBernoulli(lcg, lreal#0.0));
+END_TEST_S
+
+TEST_S(test_LCG_nextBernoulli_invalid_prob)
+	var
+		lcg: LCG_t;
+		fresh: LCG_t;
+		big_val, inf_val: lreal;
+		ok: bool;
+		flip: bool;
+	end
+	// Fact: prob outside 0.0 to 1.0 is an error and does not change the state, as for
+	// nextExponential (prob = 2.0 always returned true without an error).
+	LCG_init(self:=lcg, seed:=udint#16#12345678);
+	LCG_init(self:=fresh, seed:=udint#16#12345678);
+	flip := LCG_nextBernoulli(self:=lcg, prob:=lreal#2.0, eno=>ok);
+	EXPECT_FALSE(ok);
+	flip := LCG_nextBernoulli(self:=lcg, prob:=lreal#-0.5, eno=>ok);
+	EXPECT_FALSE(ok);
+	EXPECT_TRUE(LCG_nextUint32(fresh) = LCG_nextUint32(lcg));
+
+	// Fact: A NaN prob is an error.
+	// Only on jier: an overflow to make an infinity (and a NaN from it) cannot be made in the same way on every PLC tool.
+{#ifdef _JIER}
+	big_val := 1.0e308;
+	inf_val := big_val * 10.0;
+	flip := LCG_nextBernoulli(self:=lcg, prob:=inf_val - inf_val, eno=>ok);
+	EXPECT_FALSE(ok);
+{#endif}
 END_TEST_S

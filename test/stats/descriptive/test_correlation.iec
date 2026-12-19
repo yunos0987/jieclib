@@ -39,6 +39,10 @@ TEST_S(test_stats_pearson)
 	var x_one: array[0..0] of lreal := [1.0]; end
 	var y_one: array[0..0] of lreal := [2.0]; end
 	var pearson_eno: bool; end
+	var x_tiny: array[0..1] of lreal := [0.0, 1.0e-16]; end
+	var y_tiny: array[0..1] of lreal := [0.0, 1.0e-16]; end
+	var x_point_one: array[0..2] of lreal := [0.1, 0.1, 0.1]; end
+	var y_123: array[0..2] of lreal := [1.0, 2.0, 3.0]; end
 		// Correlation perfect positive
 		result := Stats_pearson(x:=x_pos, y:=y_pos);
 		EXPECT_NEAR(1.0, result, EPS);
@@ -96,6 +100,22 @@ TEST_S(test_stats_pearson)
 		EXPECT_NEAR(-1.0, result, EPS);
 		result := Stats_pearson(x:=x_ident, y:=y_pos, n:=4, eno=>pearson_eno);
 		EXPECT_FALSE(pearson_eno);
+
+	// Fact: A small but nonzero spread is not constant, so the correlation is computed.
+		// Act
+	result := Stats_pearson(x:=x_tiny, y:=y_tiny, eno=>pearson_eno);
+		// Assert
+	EXPECT_TRUE(pearson_eno);
+	EXPECT_NEAR(1.0, result, EPS);
+
+	// Fact: Constant data whose mean is rounded (0.1 0.1 0.1, standard deviation not exactly 0) is an error in x, in y, and in both.
+		// Act/Assert
+	result := Stats_pearson(x:=x_point_one, y:=y_123, eno=>pearson_eno);
+	EXPECT_FALSE(pearson_eno);
+	result := Stats_pearson(x:=y_123, y:=x_point_one, eno=>pearson_eno);
+	EXPECT_FALSE(pearson_eno);
+	result := Stats_pearson(x:=x_point_one, y:=x_point_one, eno=>pearson_eno);
+	EXPECT_FALSE(pearson_eno);
 END_TEST_S
 
 TEST_S(test_stats_spearman)

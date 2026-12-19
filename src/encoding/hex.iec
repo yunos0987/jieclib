@@ -45,15 +45,17 @@ function private_hex_nibble: dint
 	private_hex_nibble := -1;
 end
 
-(*{doc バイト配列を16進文字列へエンコードする。
-@in_out dat 入力バイト配列。
-@input offset datの開始オフセット。
-  デフォルト値: 0
-@input length エンコード対象の要素数。
-  -1を指定するとき、offsetから末尾までを対象とする。
-  デフォルト値: -1
-@return 16進文字列（大文字）。
-@error offset/lengthが配列範囲外を指す場合。}*)
+(*{doc Encode a byte array into a hexadecimal string.
+@in_out dat Input byte array.
+@input offset Start offset in dat.
+  Default value: 0
+@input length Number of elements to encode.
+  If -1 is specified, the elements from offset to the end are encoded.
+  Default value: -1
+@return Hexadecimal string (upper case).
+  It is an empty string for an empty range (length is 0, or length is -1 with offset at the end of dat).
+@error If offset is negative or past the end of dat, length is below -1, or the length bytes
+  from offset do not fit in dat.}*)
 function hexencode: STRING
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -74,15 +76,22 @@ function hexencode: STRING
 	out := '';
 	i0 := lower_bound(dat, 1);
 	i1 := upper_bound(dat, 1);
+	// Same rule as rle_encode: offset may be the end of dat, and an empty range
+	// (length = 0, or length = -1 with offset at the end) gives ''.
+	// Written without i0 + offset so that a large offset or length cannot overflow.
+	if (offset < 0) or (length < -1) or (offset > i1 - i0 + 1) then
+		eno := false;
+		return;
+	end_if;
+	if length > i1 - i0 + 1 - offset then
+		eno := false;
+		return;
+	end_if;
 	startindex := i0 + offset;
 	if length = -1 then
 		endindex := i1;
 	else
 		endindex := startindex + length - 1;
-	end_if;
-	if (startindex < i0) or (endindex < startindex) or (endindex > i1) then
-		eno := false;
-		return;
 	end_if;
 
 	for i := startindex to endindex by 1 do
@@ -96,13 +105,13 @@ function hexencode: STRING
 	hexencode := out;
 end
 
-(*{doc 16進文字列をデコードし、バイト配列へ格納する。
-@input txt 入力16進文字列。
-@in_out dat デコード結果を書き込む配列。
-@input offset datへの書き込み開始オフセット。
-  デフォルト値: 0
-@return datへ格納したバイト数。
-@error 文字列長が奇数、16進文字が不正、またはdat範囲外へ書き込む場合。}*)
+(*{doc Decode a hexadecimal string and store the result in a byte array.
+@input txt Input hexadecimal string.
+@in_out dat Array that receives the decoded result.
+@input offset Offset in dat at which writing starts.
+  Default value: 0
+@return Number of bytes stored in dat.
+@error If the string length is odd, a hexadecimal character is invalid, or a write goes outside dat.}*)
 function hexdecode: dint
 	_PROLOGUE_OF_FUNCTION_()
 	var_input

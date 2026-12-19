@@ -18,7 +18,10 @@ No padding character '=' is appended.
 @input length Number of elements to encode.
 	If -1 is specified, encodes from offset to the end.
 	Default value: -1
-@error If offset/length is out of the array bounds.}*)
+@return Base64URL string.
+  It is an empty string for an empty range (length is 0, or length is -1 with offset at the end of dat).
+@error If offset is negative or past the end of dat, length is below -1, or the length bytes
+  from offset do not fit in dat.}*)
 function base64url_encode: STRING
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -40,20 +43,24 @@ function base64url_encode: STRING
 		b1, b2, b3: byte;
 	end
 	base64url_encode := '';
-	if length = 0 then // ok
-		return;
-	end_if;
 	i0 := lower_bound(dat, 1);
 	i1 := upper_bound(dat, 1);
+	// Same rule as rle_encode: offset may be the end of dat, and an empty range
+	// (length = 0, or length = -1 with offset at the end) gives ''.
+	// Written without i0 + offset so that a large offset or length cannot overflow.
+	if (offset < 0) or (length < -1) or (offset > i1 - i0 + 1) then
+		eno := false;
+		return;
+	end_if;
+	if length > i1 - i0 + 1 - offset then
+		eno := false;
+		return;
+	end_if;
 	startindex := i0 + offset;
 	if length = -1 then
 		endindex := i1;
 	else
 		endindex := startindex + length - 1;
-	end_if;
-	if (startindex < i0) or (endindex < startindex) or (endindex > i1) then
-		eno := false;
-		return;
 	end_if;
 	i := startindex;
 	while i <= endindex do
@@ -136,6 +143,7 @@ function base64url_decode: dint
 		b1, b2, b3, b4: byte;
 		p, l: dint;
 		o: dint;
+		room: dint;
 		code: dint;
 		i0, i1: dint;
 	end
@@ -145,9 +153,14 @@ function base64url_decode: dint
 		eno := false;
 		return;
 	end_if;
+	// Number of elements of dat from offset to the end (negative when offset
+	// is past the end). Written without i0 + offset so that a large offset
+	// cannot overflow, as in hexdecode.
+	room := i1 - i0 + 1 - offset;
 	l := uint_to_dint(len(txt));
 	p := 0;
-	o := i0 + offset;
+	// Number of bytes written; the next byte goes to dat[i0 + offset + o].
+	o := 0;
 	while p < l do
 		// b1
 		code := String_asciiCharCodeAt(txt, p);
@@ -162,8 +175,8 @@ function base64url_decode: dint
 		b2 := C2B[code];
 		p := p + 1;
 		if b2 = byte#255 then eno := false; return; end_if;
-		if o > i1 then eno := false; return; end_if;
-		dat[o] := dword_to_byte(byte_to_dword(shl(b1, 2)) or shr(b2 and byte#16#30, 4));
+		if o >= room then eno := false; return; end_if;
+		dat[i0 + offset + o] := dword_to_byte(byte_to_dword(shl(b1, 2)) or shr(b2 and byte#16#30, 4));
 		o := o + 1;
 		// b3 (optional: end of 2-char group)
 		if p >= l then exit; end_if;
@@ -172,8 +185,8 @@ function base64url_decode: dint
 		b3 := C2B[code];
 		p := p + 1;
 		if b3 = byte#255 then eno := false; return; end_if;
-		if o > i1 then eno := false; return; end_if;
-		dat[o] := dword_to_byte(shl(b2 and byte#16#0f, 4) or shr(b3 and byte#16#3c, 2));
+		if o >= room then eno := false; return; end_if;
+		dat[i0 + offset + o] := dword_to_byte(shl(b2 and byte#16#0f, 4) or shr(b3 and byte#16#3c, 2));
 		o := o + 1;
 		// b4 (optional: end of 3-char group)
 		if p >= l then exit; end_if;
@@ -182,11 +195,11 @@ function base64url_decode: dint
 		b4 := C2B[code];
 		p := p + 1;
 		if b4 = byte#255 then eno := false; return; end_if;
-		if o > i1 then eno := false; return; end_if;
-		dat[o] := dword_to_byte(shl(b3 and byte#16#03, 6) or byte_to_dword(b4));
+		if o >= room then eno := false; return; end_if;
+		dat[i0 + offset + o] := dword_to_byte(shl(b3 and byte#16#03, 6) or byte_to_dword(b4));
 		o := o + 1;
 	end_while;
-	base64url_decode := o - (i0 + offset);
+	base64url_decode := o;
 end
 
 {#endif}

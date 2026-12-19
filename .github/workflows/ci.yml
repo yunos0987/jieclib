@@ -7,9 +7,20 @@ on:
   pull_request:
     branches: [main, develop]
   workflow_dispatch:
+  # The other runs use the fixed version of Jiecc in .github/actions/setup-jiecc.
+  # The weekly run uses the latest published one, to notice a change that breaks
+  # the tests.
+  schedule:
+    - cron: "57 3 * * 1"
 
 permissions:
   contents: read
+
+# A new push to a pull request cancels the run of its previous commit (the
+# compile and run jobs take long). Runs of pushes to main are not cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   format:

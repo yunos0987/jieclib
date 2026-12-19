@@ -8,27 +8,27 @@
 {#include <sys.iec>}
 {#include <array/array.iec>}
 
-(*{doc 最頻値（単一値。複数出現数が同じなら最小のもの）
-@inout data サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@input n 先頭n個を使用する。
-  デフォルト値: -1
-@inout work 作業配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+(*{doc Mode (a single value; if several values occur the same number of times, the smallest one).
+@inout data Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@input n Use the first n elements.
+  Default value: -1
+@inout work Work array.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@return Result of the computation.
+@error If an input value is invalid.}*)
 function Stats_mode: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc サンプルデータを含む配列。}*)
+		(*{doc Array containing the sample data.}*)
 		data: array[*] of lreal;
 	end
 	var_input
-		(*{doc 先頭n個を使用する。}*)
+		(*{doc Use the first n elements.}*)
 		n: dint := -1;
 	end
 	var_in_out
-		(*{doc 作業配列。}*)
+		(*{doc Work array.}*)
 		work: array[*] of lreal;
 	end
 	var_temp
@@ -39,8 +39,6 @@ function Stats_mode: lreal
 		best_val: lreal;
 		cur_count: dint;
 		cur_val: lreal;
-		j: dint;
-		tmp: lreal;
 	end
 	actual_n := Array_isRegular_lreal(data);
 	if (actual_n = 0) or (n > actual_n) or (n = 0) then
@@ -56,23 +54,14 @@ function Stats_mode: lreal
 		return;
 	end_if;
 
-	// ソートして連長を測る（単純な挿入ソート）
+	// Sort (quicksort, O(n log n) on average), then measure the run lengths
 	for i := 0 to actual_n - 1 do
 		work[i] := data[i];
 	end_for;
-	for i := 1 to actual_n - 1 do
-		tmp := work[i];
-		j := i - 1;
-		// The element is read only after the range check: ST does not guarantee short-circuit evaluation.
-		while j >= 0 do
-			if not (work[j] > tmp) then
-				exit;
-			end_if;
-			work[j + 1] := work[j];
-			j := j - 1;
-		end_while;
-		work[j + 1] := tmp;
-	end_for;
+	Array_quicksort_n_lreal(self:=work, ascending:=true, n:=actual_n, eno=>eno);
+	if not eno then
+		return;
+	end_if;
 
 	best_count := 0;
 	best_val := work[0];
@@ -82,6 +71,8 @@ function Stats_mode: lreal
 		if work[i] = cur_val then
 			cur_count := cur_count + 1;
 		else
+			// After an ascending sort a later run never has a smaller value, so the second
+			// condition is only a safeguard: it can hold only when NaN breaks the order.
 			if (cur_count > best_count) or ((cur_count = best_count) and (cur_val < best_val)) then
 				best_count := cur_count;
 				best_val := cur_val;

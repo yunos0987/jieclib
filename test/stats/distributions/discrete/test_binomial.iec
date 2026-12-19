@@ -12,7 +12,8 @@ DEFINE_CONFIGURATION(
 		test_stats_binomial_cdf,
 		test_stats_binomial_mean,
 		test_stats_binomial_variance,
-		test_stats_binomial_coefficient
+		test_stats_binomial_coefficient,
+		test_stats_binomial_mean_variance_invalid
 	)
 )
 {#endif}
@@ -364,6 +365,44 @@ TEST_S(test_stats_binomial_coefficient)
 		// C(1100, 550) is about 3.3e329.
 		EXPECT_FALSE(ok);
 		EXPECT_NEAR(0.0, result, 0.0);
+END_TEST_S
+
+TEST_S(test_stats_binomial_mean_variance_invalid)
+	var
+		result: lreal;
+		ok: bool;
+	end
+	// Fact: n < 0 is an error for the mean and the variance, as for the pmf and cdf.
+		// Act/Assert
+	result := Stats_binomial_mean(n:=-3, p:=0.5, eno=>ok);
+	EXPECT_FALSE(ok);
+	EXPECT_NEAR(0.0, result, 0.0);
+	result := Stats_binomial_variance(n:=-3, p:=0.5, eno=>ok);
+	EXPECT_FALSE(ok);
+	EXPECT_NEAR(0.0, result, 0.0);
+
+	// Fact: p outside 0..1 is an error for the mean and the variance.
+		// Act/Assert
+	result := Stats_binomial_mean(n:=10, p:=2.0, eno=>ok);
+	EXPECT_FALSE(ok);
+	result := Stats_binomial_mean(n:=10, p:=-0.1, eno=>ok);
+	EXPECT_FALSE(ok);
+	result := Stats_binomial_variance(n:=10, p:=2.0, eno=>ok);
+	EXPECT_FALSE(ok);
+	result := Stats_binomial_variance(n:=10, p:=-0.1, eno=>ok);
+	EXPECT_FALSE(ok);
+
+	// Fact: The boundaries n = 0, p = 0 and p = 1 are accepted.
+		// Act/Assert
+	result := Stats_binomial_mean(n:=0, p:=0.5, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(0.0, result, EPS);
+	result := Stats_binomial_variance(n:=10, p:=0.0, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(0.0, result, EPS);
+	result := Stats_binomial_mean(n:=10, p:=1.0, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(10.0, result, EPS);
 END_TEST_S
 
 {#undef EPS}

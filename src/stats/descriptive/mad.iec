@@ -11,21 +11,21 @@
 {#include "mean.iec"}
 {#include "median.iec"}
 
-(*{doc 平均絶対偏差: (1/n) * sum(|x - mean(x)|)
-@inout data サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@input n 先頭n個を使用する。
-  デフォルト値: -1
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+(*{doc Mean absolute deviation: (1/n) * sum(|x - mean(x)|)
+@inout data Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@input n Use the first n elements.
+  Default value: -1
+@return Result of the computation.
+@error If an input value is invalid.}*)
 function Stats_mean_absolute_deviation: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc サンプルデータを含む配列。}*)
+		(*{doc Array containing the sample data.}*)
 		data: array[*] of lreal;
 	end
 	var_input
-		(*{doc 先頭n個を使用する。}*)
+		(*{doc Use the first n elements.}*)
 		n: dint := -1;
 	end
 	var_temp
@@ -54,41 +54,41 @@ function Stats_mean_absolute_deviation: lreal
 	Stats_mean_absolute_deviation := acc / dint_to_lreal(actual_n);
 end
 
-(*{doc 中央絶対偏差: median(|x - median(x)|) * scale
-@inout data サンプルデータを含む配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@input n 先頭n個を使用する。
-  デフォルト値: -1
-@input scale 入力値。
-  デフォルト値: 1.0
-@inout work1 作業配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@inout work2 作業配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@inout work3 作業配列。
-  正規配列（次元の始点が0で要素数1以上）でなければいけない。
-@return 計算結果。
-@error 入力値が不正な場合。}*)
+(*{doc Median absolute deviation: median(|x - median(x)|) * scale
+@inout data Array containing the sample data.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@input n Use the first n elements.
+  Default value: -1
+@input scale Input value.
+  Default value: 1.0
+@inout work1 Work array.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@inout work2 Work array.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@inout work3 Work array.
+  It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
+@return Result of the computation.
+@error If an input value is invalid.}*)
 function Stats_median_absolute_deviation: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
-		(*{doc サンプルデータを含む配列。}*)
+		(*{doc Array containing the sample data.}*)
 		data: array[*] of lreal;
 	end
 	var_input
-		(*{doc 先頭n個を使用する。}*)
+		(*{doc Use the first n elements.}*)
 		n: dint := -1;
 	end
 	var_input
-		(*{doc スケール係数。}*)
+		(*{doc Scale factor.}*)
 		scale: lreal := 1.0;
 	end
 	var_in_out
-		(*{doc 作業配列。}*)
+		(*{doc Work array.}*)
 		work1: array[*] of lreal;
-		(*{doc 作業配列。}*)
+		(*{doc Work array.}*)
 		work2: array[*] of lreal;
-		(*{doc 作業配列。}*)
+		(*{doc Work array.}*)
 		work3: array[*] of lreal;
 	end
 	var_temp
