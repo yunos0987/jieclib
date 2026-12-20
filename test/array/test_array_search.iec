@@ -11,7 +11,9 @@ DEFINE_CONFIGURATION(
 		test_array_index_of,
 		test_array_last_index_of,
 		test_array_contains,
-		test_array_search_empty
+		test_array_search_empty,
+		test_array_is_sorted,
+		test_array_binary_search
 	)
 )
 {#endif}
@@ -203,4 +205,109 @@ TEST_S(test_array_search_empty)
 	ri := Array_index_of_dint(self:=yy, value:=99);
 		// Assert
 	EXPECT_EQ_INT32(-1, ri);
+END_TEST_S
+
+TEST_S(test_array_is_sorted)
+	var
+		sorted_lreal: array[0..4] of lreal := [1.0, 2.0, 2.0, 3.5, 5.0];
+		unsorted_lreal: array[0..4] of lreal := [1.0, 2.0, 1.5, 3.5, 5.0];
+		descending_dint: array[0..2] of dint := [3, 2, 1];
+		sorted_dint: array[-2..1] of dint := [-5, 0, 0, 7];
+		last_low_dint: array[0..3] of dint := [1, 2, 3, 2];
+		single_dint: array[4..4] of dint := [9];
+	end
+	// Fact: An array in ascending order, with equal neighbors allowed, is sorted.
+		// Act / Assert
+	EXPECT_TRUE(Array_is_sorted_lreal(self:=sorted_lreal));
+	EXPECT_TRUE(Array_is_sorted_dint(self:=sorted_dint));
+
+	// Fact: An array with an element less than the one before is not sorted, also when it is the last element.
+		// Act / Assert
+	EXPECT_FALSE(Array_is_sorted_lreal(self:=unsorted_lreal));
+	EXPECT_FALSE(Array_is_sorted_dint(self:=descending_dint));
+	EXPECT_FALSE(Array_is_sorted_dint(self:=last_low_dint));
+
+	// Fact: An array with one element is sorted.
+		// Act / Assert
+	EXPECT_TRUE(Array_is_sorted_dint(self:=single_dint));
+END_TEST_S
+
+TEST_S(test_array_binary_search)
+	var
+		values: array[0..6] of dint := [2, 3, 5, 5, 5, 11, 13];
+		offset_values: array[-3..1] of lreal := [-2.5, -1.0, 0.0, 4.0, 8.0];
+		single_value: array[7..7] of dint := [4];
+		position: dint;
+		found: bool;
+		ii: dint;
+	end
+	// Fact: A value in the array is found at its index.
+		// Act
+	position := Array_binary_search_dint(self:=values, value:=3, found=>found);
+		// Assert
+	EXPECT_EQ_INT32(1, position);
+	EXPECT_TRUE(found);
+
+	// Fact: The first and the last elements are found.
+		// Act / Assert
+	EXPECT_EQ_INT32(0, Array_binary_search_dint(self:=values, value:=2, found=>found));
+	EXPECT_TRUE(found);
+	EXPECT_EQ_INT32(6, Array_binary_search_dint(self:=values, value:=13, found=>found));
+	EXPECT_TRUE(found);
+
+	// Fact: For a value that occurs several times, the index of its first occurrence is returned.
+		// Act
+	position := Array_binary_search_dint(self:=values, value:=5, found=>found);
+		// Assert
+	EXPECT_EQ_INT32(2, position);
+	EXPECT_TRUE(found);
+
+	// Fact: For a value between two elements, found is false and the result is the index of the first greater element.
+		// Act
+	position := Array_binary_search_dint(self:=values, value:=7, found=>found);
+		// Assert
+	EXPECT_EQ_INT32(5, position);
+	EXPECT_FALSE(found);
+
+	// Fact: For a value less than every element, found is false and the result is the lower bound.
+		// Act
+	position := Array_binary_search_dint(self:=values, value:=-100, found=>found);
+		// Assert
+	EXPECT_EQ_INT32(0, position);
+	EXPECT_FALSE(found);
+
+	// Fact: For a value greater than every element, found is false and the result is the upper bound plus 1.
+		// Act
+	position := Array_binary_search_dint(self:=values, value:=100, found=>found);
+		// Assert
+	EXPECT_EQ_INT32(7, position);
+	EXPECT_FALSE(found);
+
+	// Fact: The result is the array index itself on an array with a negative lower bound.
+		// Act / Assert
+	EXPECT_EQ_INT32(-3, Array_binary_search_lreal(self:=offset_values, value:=-2.5, found=>found));
+	EXPECT_TRUE(found);
+	EXPECT_EQ_INT32(-1, Array_binary_search_lreal(self:=offset_values, value:=0.0, found=>found));
+	EXPECT_TRUE(found);
+	EXPECT_EQ_INT32(0, Array_binary_search_lreal(self:=offset_values, value:=1.0, found=>found));
+	EXPECT_FALSE(found);
+	EXPECT_EQ_INT32(2, Array_binary_search_lreal(self:=offset_values, value:=9.0, found=>found));
+	EXPECT_FALSE(found);
+
+	// Fact: An array with one element gives its index for a match or a smaller value, and the index plus 1 for a greater value.
+		// Act / Assert
+	EXPECT_EQ_INT32(7, Array_binary_search_dint(self:=single_value, value:=4, found=>found));
+	EXPECT_TRUE(found);
+	EXPECT_EQ_INT32(7, Array_binary_search_dint(self:=single_value, value:=3, found=>found));
+	EXPECT_FALSE(found);
+	EXPECT_EQ_INT32(8, Array_binary_search_dint(self:=single_value, value:=5, found=>found));
+	EXPECT_FALSE(found);
+
+	// Fact: Every element of a sorted array is found, and the result agrees with Array_index_of.
+		// Act / Assert
+	for ii := 0 to 6 by 1 do
+		position := Array_binary_search_dint(self:=values, value:=values[ii], found=>found);
+		EXPECT_TRUE(found);
+		EXPECT_EQ_INT32(Array_index_of_dint(self:=values, value:=values[ii]), position);
+	end_for;
 END_TEST_S

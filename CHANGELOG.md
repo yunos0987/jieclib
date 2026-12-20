@@ -7,6 +7,7 @@
 ### 追加 / Added
 
 - ringbuffer（`src/container/ringbuffer/ringbuffer_template.iec`）に、`len`（要素の数）・`empty`・`full`・`clear`（すべて消す）・`peek`（最も古い要素を取り出さずに読む）・`get`（古い方から数えた位置の要素を取り出さずに読む）を足しました。これまでは、要素の数を `w_idx - r_idx` で自分で計算し、中の要素は取り出さないと読めませんでした。`peek` は空のとき、`get` は位置が範囲外のとき `false` を返します（`eno` は変えません）。初期化していないリングバッファでは `eno` を偽にします。
+- array（`src/array/search_template.iec`）に、`Array_is_sorted_<型>`（昇順に並んでいるか）と `Array_binary_search_<型>`（昇順に並んだ配列の二分探索）を足しました（`lreal` と `dint`）。`Array_binary_search_<型>` は、値以上の最初の要素のインデックスを返し、見つかったかを出力 `found` で返します。見つからないときの結果は、順序を保って挿入できる位置です。これまでは、並べ替えた配列でも `Array_index_of_<型>` で先頭から順に探すしかありませんでした。
 
 ### その他 / Other
 

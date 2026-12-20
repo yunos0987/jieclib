@@ -3,8 +3,9 @@
 	Array search template
 	================================================================================
 
-	This template generates typed Array_index_of, Array_last_index_of, and
-	Array_contains functions from preprocessor macros.
+	This template generates typed Array_index_of, Array_last_index_of,
+	Array_contains, Array_is_sorted and Array_binary_search functions from
+	preprocessor macros.
 
 	Usage:
 	1. Define required macros.
@@ -22,10 +23,14 @@
 	  - Array_index_of_@@ArraySearchName@@(self, value) : dint
 	  - Array_last_index_of_@@ArraySearchName@@(self, value) : dint
 	  - Array_contains_@@ArraySearchName@@(self, value) : bool
+	  - Array_is_sorted_@@ArraySearchName@@(self) : bool
+	  - Array_binary_search_@@ArraySearchName@@(self, value, found=>) : dint
 	  - Convenience aliases:
 	      Array_index_of       -> Array_index_of_@@ArraySearchName@@
 	      Array_last_index_of  -> Array_last_index_of_@@ArraySearchName@@
 	      Array_contains       -> Array_contains_@@ArraySearchName@@
+	      Array_is_sorted      -> Array_is_sorted_@@ArraySearchName@@
+	      Array_binary_search  -> Array_binary_search_@@ArraySearchName@@
 
 	Example (lreal):
 	  {#define ArraySearchName lreal}
@@ -54,6 +59,14 @@
 {#define _ARRAY_CONTAINS_(T)      Array_contains_@@T}
 {#define ARRAY_CONTAINS(T)        _ARRAY_CONTAINS_(T)}
 {#define Array_contains           ARRAY_CONTAINS(ArraySearchName)}
+
+{#define _ARRAY_IS_SORTED_(T)     Array_is_sorted_@@T}
+{#define ARRAY_IS_SORTED(T)       _ARRAY_IS_SORTED_(T)}
+{#define Array_is_sorted          ARRAY_IS_SORTED(ArraySearchName)}
+
+{#define _ARRAY_BINARY_SEARCH_(T) Array_binary_search_@@T}
+{#define ARRAY_BINARY_SEARCH(T)   _ARRAY_BINARY_SEARCH_(T)}
+{#define Array_binary_search      ARRAY_BINARY_SEARCH(ArraySearchName)}
 
 (*{doc Return the array index of the first element equal to value, or -1 if not found.
 The result is the array index itself, not an offset from the lower bound. If the
@@ -148,6 +161,79 @@ function Array_contains: bool
 	Array_contains := false;
 end
 
+(*{doc Return true if the elements are in ascending order (each element is equal to or greater than the one before).
+An array with one element is sorted. For a real type, an array with a NaN is not sorted, unless it has one element.
+@inout self Source array.
+@return true if the array is sorted in ascending order, false otherwise.}*)
+function Array_is_sorted: bool
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc Source array.}*)
+		self: array[*] of ArraySearchElementType;
+	end
+	var_temp
+		ii, i_0, i_1: dint;
+	end
+	i_0 := lower_bound(self, 1);
+	i_1 := upper_bound(self, 1);
+	Array_is_sorted := true;
+	ii := i_0;
+	while ii < i_1 do
+		if not (self[ii] <= self[ii + 1]) then
+			Array_is_sorted := false;
+			return;
+		end_if;
+		ii := ii + 1;
+	end_while;
+end
+
+(*{doc Search an array sorted in ascending order for value by binary search.
+The result is the array index of the first element that is equal to or greater than value: the index of the
+first match when value is found, and the position where value can be inserted to keep the order when it is not
+(the upper bound plus 1 when every element is less than value). The number of comparisons is about log2 of the
+number of elements.
+The array must be sorted in ascending order (see Array_is_sorted); this is not checked, and the result for an
+array that is not sorted, or for a NaN, is not specified.
+@inout self Source array, sorted in ascending order.
+@input value Value to search for.
+@output found true if an element equal to value exists.
+@return Array index of the first element equal to or greater than value, or the upper bound plus 1.}*)
+function Array_binary_search: dint
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc Source array, sorted in ascending order.}*)
+		self: array[*] of ArraySearchElementType;
+	end
+	var_input
+		(*{doc Value to search for.}*)
+		value: ArraySearchElementType;
+	end
+	var_output
+		(*{doc true if an element equal to value exists.}*)
+		found: bool;
+	end
+	var_temp
+		low, high, middle, i_1: dint;
+	end
+	i_1 := upper_bound(self, 1);
+	// The first element equal to or greater than value is in low..high (high = i_1 + 1: none).
+	low := lower_bound(self, 1);
+	high := i_1 + 1;
+	while low < high do
+		middle := low + (high - low) / 2;
+		if self[middle] < value then
+			low := middle + 1;
+		else
+			high := middle;
+		end_if;
+	end_while;
+	found := false;
+	if low <= i_1 then
+		found := self[low] = value;
+	end_if;
+	Array_binary_search := low;
+end
+
 {#undef _ARRAY_INDEX_OF_}
 {#undef ARRAY_INDEX_OF}
 {#undef Array_index_of}
@@ -157,3 +243,9 @@ end
 {#undef _ARRAY_CONTAINS_}
 {#undef ARRAY_CONTAINS}
 {#undef Array_contains}
+{#undef _ARRAY_IS_SORTED_}
+{#undef ARRAY_IS_SORTED}
+{#undef Array_is_sorted}
+{#undef _ARRAY_BINARY_SEARCH_}
+{#undef ARRAY_BINARY_SEARCH}
+{#undef Array_binary_search}

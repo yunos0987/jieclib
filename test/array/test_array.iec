@@ -28,6 +28,8 @@ DEFINE_CONFIGURATION(
 		test_array_last_index_of,
 		test_array_contains,
 		test_array_search_empty,
+		test_array_is_sorted,
+		test_array_binary_search,
 		test_array_copy,
 		test_array_copy_offset,
 		test_array_copy_x_index_0,

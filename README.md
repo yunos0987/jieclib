@@ -172,6 +172,8 @@ IEC 61131-10 XML生成コマンド: `jiecc ./src/array/array.iec -I./src -o ./sr
 | [search.iec](./src/array/search.iec) | `Array_index_of_<型>` | 値が最初に出てくるインデックスを返す（見つからなければ -1） |
 | | `Array_last_index_of_<型>` | 値が最後に出てくるインデックスを返す（見つからなければ -1） |
 | | `Array_contains_<型>` | 値が含まれるか判定する |
+| | `Array_is_sorted_<型>` | 昇順に並んでいるか判定する（等しい値が隣り合ってよい） |
+| | `Array_binary_search_<型>` | 昇順に並んだ配列を二分探索する。値以上の最初の要素のインデックスを返す（見つかれば最初に出てくる位置、見つからなければ順序を保って挿入できる位置。すべての要素が値より小さければ上限 + 1）。見つかったかは出力 `found` で返す。配列が昇順かは確かめない |
 | [aggregate.iec](./src/array/aggregate.iec) | `Array_min_<型>`・`Array_max_<型>` | 最小値・最大値を返す |
 | | `Array_min_index_<型>`・`Array_max_index_<型>` | 最小値・最大値のインデックスを返す |
 | [equivalence.iec](./src/array/equivalence.iec) | `Array_equals_<型>` | 2 つの配列が等しいか判定する |
