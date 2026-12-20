@@ -27,7 +27,7 @@ TEST_S(test_LCG_nextUint32)
 		lcg: LCG_t;
 		v1: udint;
 	end
-	// seed=0: 1664525*0 + 1013904223 = 1013904223
+	// Fact: The first output is 1664525 * seed + 1013904223.
 	LCG_init(self:=lcg, seed:=udint#0);
 	EXPECT_EQ_UDINT(udint#1013904223, LCG_nextUint32(lcg));
 
@@ -35,7 +35,7 @@ TEST_S(test_LCG_nextUint32)
 	LCG_init(self:=lcg, seed:=udint#1);
 	EXPECT_EQ_UDINT(udint#1015568748, LCG_nextUint32(lcg));
 
-	// reproducibility: same seed yields same sequence
+	// Fact: The same seed gives the same output again.
 	LCG_init(self:=lcg, seed:=udint#16#CAFEBABE);
 	v1 := LCG_nextUint32(lcg);
 	LCG_init(self:=lcg, seed:=udint#16#CAFEBABE);
@@ -46,7 +46,7 @@ TEST_S(test_LCG_nextBool)
 	var
 		lcg: LCG_t;
 	end
-	// seed=0: first value=1013904223=0x3C6EF35F, MSB=0 -> false
+	// Fact: nextBool returns the most significant bit of the output, which is 0 (false) for the seeds 0 and 1.
 	LCG_init(self:=lcg, seed:=udint#0);
 	EXPECT_EQ_BOOL(false, LCG_nextBool(lcg));
 
@@ -97,7 +97,7 @@ TEST_S(test_LCG_nextDouble)
 		lcg: LCG_t;
 		lr: lreal;
 	end
-	// nextDouble must be in [0.0, 1.0)
+	// Fact: nextDouble is in [0.0, 1.0) and matches the Python reference value.
 	LCG_init(self:=lcg, seed:=udint#16#12345678);
 	lr := LCG_nextDouble(lcg);
 	EXPECT_GE_LREAL(lr, lreal#0.0);
@@ -112,16 +112,16 @@ TEST_S(test_LCG_nextIntInRange)
 		result: dint;
 		ok: bool;
 	end
-	// min > max -> error
+	// Fact: min_val > max_val is an error.
 	LCG_init(self:=lcg, seed:=udint#1);
 	LCG_nextIntInRange(self:=lcg, min_val:=10, max_val:=5, eno=>ok);
 	EXPECT_FALSE(ok);
 
-	// min == max -> always returns min
+	// Fact: min_val = max_val returns that value.
 	LCG_init(self:=lcg, seed:=udint#1);
 	EXPECT_EQ_DINT(dint#42, LCG_nextIntInRange(lcg, 42, 42));
 
-	// result must be in [min_val, max_val]
+	// Fact: The result is in [min_val, max_val] and matches the Python reference value.
 	LCG_init(self:=lcg, seed:=udint#16#DEADBEEF);
 	result := LCG_nextIntInRange(lcg, -5, 5);
 	EXPECT_GE_DINT(result, -5);
@@ -136,12 +136,12 @@ TEST_S(test_LCG_nextRealInRange)
 		result: lreal;
 		ok: bool;
 	end
-	// min >= max -> error
+	// Fact: min_val >= max_val is an error.
 	LCG_init(self:=lcg, seed:=udint#1);
 	LCG_nextRealInRange(self:=lcg, min_val:=lreal#5.0, max_val:=lreal#5.0, eno=>ok);
 	EXPECT_FALSE(ok);
 
-	// result must be in [min_val, max_val)
+	// Fact: The result is in [min_val, max_val) and matches the Python reference value.
 	LCG_init(self:=lcg, seed:=udint#16#12345678);
 	result := LCG_nextRealInRange(lcg, lreal#-1.0, lreal#1.0);
 	EXPECT_GE_LREAL(result, lreal#-1.0);
@@ -154,11 +154,11 @@ TEST_S(test_LCG_nextBernoulli)
 	var
 		lcg: LCG_t;
 	end
-	// prob=1.0: nextDouble < 1.0 always -> always true
+	// Fact: prob = 1.0 gives true.
 	LCG_init(self:=lcg, seed:=udint#16#12345678);
 	EXPECT_EQ_BOOL(true, LCG_nextBernoulli(lcg, lreal#1.0));
 
-	// prob=0.0: nextDouble >= 0.0 always -> always false
+	// Fact: prob = 0.0 gives false.
 	LCG_init(self:=lcg, seed:=udint#16#12345678);
 	EXPECT_EQ_BOOL(false, LCG_nextBernoulli(lcg, lreal#0.0));
 END_TEST_S

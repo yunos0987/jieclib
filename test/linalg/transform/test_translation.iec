@@ -49,6 +49,7 @@ TEST_S(test_matrix_translation_2d)
 		ty10: lreal := 4.5;
 		t10: array[0..2, 0..2] of lreal;
 	end
+	// Fact: Matrix_translation_2d puts the offsets tx and ty in the last column of the homogeneous matrix.
 	Matrix_translation_2d(tx:=tx1, ty:=ty1, translation:=t1);
 	EXPECT_NEAR(1.0, t1[0, 0], EPS);
 	EXPECT_NEAR(0.0, t1[0, 2], EPS);
@@ -126,6 +127,7 @@ TEST_S(test_matrix_translation_3d)
 		tz10: lreal := 2.5;
 		t10: array[0..3, 0..3] of lreal;
 	end
+	// Fact: Matrix_translation_3d puts the offsets tx, ty and tz in the last column of the homogeneous matrix.
 	Matrix_translation_3d(tx:=tx1, ty:=ty1, tz:=tz1, translation:=t1);
 	EXPECT_NEAR(1.0, t1[0, 0], EPS);
 	EXPECT_NEAR(0.0, t1[0, 3], EPS);

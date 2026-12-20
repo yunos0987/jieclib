@@ -32,7 +32,7 @@ DEFINE_CONFIGURATION(
 
 TEST_S(test_stats_uniform_pdf)
 	var result: lreal; end
-		// PDF on [0,1]: f(x) = 1 for x in [0,1]
+		// Fact: Inside [a, b] the PDF is 1 / (b - a).
 		result := Stats_uniform_pdf(x:=0.5, a:=0.0, b:=1.0);
 		EXPECT_NEAR(1.0, result, EPS);
 
@@ -46,7 +46,7 @@ TEST_S(test_stats_uniform_pdf)
 		result := Stats_uniform_pdf(x:=10.2, a:=10.0, b:=10.5);
 		EXPECT_NEAR(2.0, result, EPS);
 
-		// PDF outside interval should be 0
+		// Fact: The PDF is 0 outside [a, b].
 		result := Stats_uniform_pdf(x:=1.5, a:=0.0, b:=1.0);
 		EXPECT_NEAR(0.0, result, EPS);
 		result := Stats_uniform_pdf(x:=-4.0, a:=-3.0, b:=5.0);
@@ -54,7 +54,7 @@ TEST_S(test_stats_uniform_pdf)
 		result := Stats_uniform_pdf(x:=6.1, a:=0.0, b:=6.0);
 		EXPECT_NEAR(0.0, result, EPS);
 
-		// Standard uniform [0,1] tests
+		// Fact: Both ends a and b belong to the support of the PDF.
 		result := Stats_uniform_pdf(x:=0.3, a:=0.0, b:=1.0);
 		EXPECT_NEAR(1.0, result, EPS);
 		result := Stats_uniform_pdf(x:=0.0, a:=0.0, b:=1.0);
@@ -65,7 +65,7 @@ END_TEST_S
 
 TEST_S(test_stats_uniform_cdf)
 	var result: lreal; end
-		// CDF at lower bound
+		// Fact: The CDF is 0 at a, 0.5 at the midpoint and 1 at b.
 		result := Stats_uniform_cdf(x:=0.0, a:=0.0, b:=1.0);
 		EXPECT_NEAR(0.0, result, EPS);
 
@@ -76,14 +76,14 @@ TEST_S(test_stats_uniform_cdf)
 		// CDF at upper bound
 		result := Stats_uniform_cdf(x:=1.0, a:=0.0, b:=1.0);
 		EXPECT_NEAR(1.0, result, EPS);
-		// Below lower bound
+		// Fact: The CDF is 0 below a.
 		result := Stats_uniform_cdf(x:=-0.5, a:=0.0, b:=1.0);
 		EXPECT_NEAR(0.0, result, EPS);
-		// Above upper bound
+		// Fact: The CDF is 1 above b.
 		result := Stats_uniform_cdf(x:=1.5, a:=0.0, b:=1.0);
 		EXPECT_NEAR(1.0, result, EPS);
 
-		// CDF for [2,6] at x=4
+		// Fact: Inside [a, b] the CDF is (x - a) / (b - a).
 		result := Stats_uniform_cdf(x:=4.0, a:=2.0, b:=6.0);
 		EXPECT_NEAR(0.5, result, EPS);
 		result := Stats_uniform_cdf(x:=2.0, a:=2.0, b:=6.0);
@@ -104,19 +104,19 @@ END_TEST_S
 
 TEST_S(test_stats_uniform_ppf)
 	var result: lreal; end
-		// PPF(p=0) = a
+		// Fact: The PPF of p = 0 is a.
 		result := Stats_uniform_ppf(p:=0.0, a:=0.0, b:=1.0);
 		EXPECT_NEAR(0.0, result, EPS);
 
-		// PPF(p=0.5) = (a+b)/2
+		// Fact: The PPF of p = 0.5 is the midpoint.
 		result := Stats_uniform_ppf(p:=0.5, a:=0.0, b:=1.0);
 		EXPECT_NEAR(0.5, result, EPS);
 
-		// PPF(p=1) = b
+		// Fact: The PPF of p = 1 is b.
 		result := Stats_uniform_ppf(p:=1.0, a:=0.0, b:=1.0);
 		EXPECT_NEAR(1.0, result, EPS);
 
-		// PPF for [2,6] at p=0.25
+		// Fact: The PPF is a + p * (b - a).
 		result := Stats_uniform_ppf(p:=0.25, a:=2.0, b:=6.0);
 		EXPECT_NEAR(3.0, result, EPS);
 
@@ -136,7 +136,7 @@ END_TEST_S
 
 TEST_S(test_stats_uniform_mean)
 	var mean_val: lreal; end
-		// Mean = (a+b)/2
+		// Fact: The mean equals (a + b) / 2.
 		mean_val := Stats_uniform_mean(a:=2.0, b:=6.0);
 		EXPECT_NEAR(4.0, mean_val, EPS);
 
@@ -170,7 +170,7 @@ END_TEST_S
 
 TEST_S(test_stats_uniform_variance)
 	var variance_val: lreal; end
-		// Variance = (b-a)^2/12
+		// Fact: The variance equals (b - a)^2 / 12.
 		variance_val := Stats_uniform_variance(a:=2.0, b:=6.0);
 		EXPECT_NEAR(1.33333333333333333, variance_val, 1.0e-9);
 

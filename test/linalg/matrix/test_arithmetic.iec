@@ -53,6 +53,7 @@ TEST_S(test_matrix_add)
 		b10: array[0..1, 0..1] of lreal := [5e-5, 6e-5, 7e-5, 8e-5];
 		r10: array[0..1, 0..1] of lreal;
 	end
+	// Fact: Matrix_add stores the element-wise sum of a and b in result, for square and rectangular matrices.
 	Matrix_add(a:=a1, b:=b1, result:=r1);
 	EXPECT_NEAR(6.0, r1[0, 0], EPS);
 	EXPECT_NEAR(8.0, r1[0, 1], EPS);
@@ -130,6 +131,7 @@ TEST_S(test_matrix_sub)
 		b10: array[0..1, 0..1] of lreal := [5e-4, 1e-3, 1.5e-3, 2e-3];
 		r10: array[0..1, 0..1] of lreal;
 	end
+	// Fact: Matrix_sub stores the element-wise difference a - b in result, for square and rectangular matrices.
 	Matrix_sub(a:=a1, b:=b1, result:=r1);
 	EXPECT_NEAR(4.0, r1[0, 0], EPS);
 	EXPECT_NEAR(4.0, r1[0, 1], EPS);
@@ -211,6 +213,7 @@ TEST_S(test_matrix_scale)
 		s10: lreal := 1e5;
 		r10: array[0..0, 0..1] of lreal;
 	end
+	// Fact: Matrix_scale stores every element of a multiplied by scalar in result.
 	Matrix_scale(a:=a1, scalar:=s1, result:=r1);
 	EXPECT_NEAR(2.0, r1[0, 0], EPS);
 	EXPECT_NEAR(4.0, r1[0, 1], EPS);
@@ -289,6 +292,7 @@ TEST_S(test_matrix_multiply)
 		b10: array[0..1, 0..1] of lreal := [1.0, 0.0, 0.0, 1.0];
 		r10: array[0..1, 0..1] of lreal;
 	end
+	// Fact: Matrix_multiply stores the matrix product a * b in result, for compatible square and rectangular sizes.
 	Matrix_multiply(a:=a1, b:=b1, result:=r1);
 	EXPECT_NEAR(19.0, r1[0, 0], EPS);
 	EXPECT_NEAR(22.0, r1[0, 1], EPS);
@@ -357,6 +361,7 @@ TEST_S(test_matrix_transpose)
 		a10: array[0..0, 0..2] of lreal := [1e-5, 2e-5, 3e-5];
 		r10: array[0..2, 0..0] of lreal;
 	end
+	// Fact: Matrix_transpose stores a with its rows and columns exchanged in result.
 	Matrix_transpose(a:=a1, result:=r1);
 	EXPECT_NEAR(1.0, r1[0, 0], EPS);
 	EXPECT_NEAR(3.0, r1[0, 1], EPS);
@@ -441,6 +446,7 @@ TEST_S(test_matrix_vector_multiply)
 		v10: array[0..1] of lreal := [1.0, 0.0];
 		r10: array[0..1] of lreal;
 	end
+	// Fact: Matrix_vector_multiply stores the product of the matrix a and the column vector v in result.
 	Matrix_vector_multiply(a:=a1, v:=v1, result:=r1);
 	EXPECT_NEAR(17.0, r1[0], EPS);
 	EXPECT_NEAR(39.0, r1[1], EPS);

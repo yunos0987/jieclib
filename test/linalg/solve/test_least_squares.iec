@@ -54,6 +54,7 @@ TEST_S(test_matrix_solve_least_squares)
 		b11: array[0..3] of lreal := [10.0, 20.0, 30.0, 40.0];
 		x11: array[0..3] of lreal;
 	end
+	// Fact: x minimizes the length of a * x - b, for square and overdetermined systems.
 	Matrix_solve_least_squares(a:=a1, b:=b1, x:=x1);
 	EXPECT_NEAR(0.0, x1[0], EPS);
 	EXPECT_NEAR(1.0, x1[1], EPS);
@@ -73,9 +74,11 @@ TEST_S(test_matrix_solve_least_squares)
 	EXPECT_NEAR(1.0, x6[0], 1e-6);
 	EXPECT_NEAR(1.0, x6[1], 1e-6);
 	EXPECT_NEAR(1.0, x6[2], 1e-6);
+	// Fact: For linearly dependent columns (a7, and a11 below), x is the minimum norm least squares solution.
 	Matrix_solve_least_squares(a:=a7, b:=b7, x:=x7);
 	EXPECT_NEAR(0.6, x7[0], 1e-6);
 	EXPECT_NEAR(1.2, x7[1], 1e-6);
+	// Fact: With linearly independent columns, x is the only least squares solution.
 	Matrix_solve_least_squares(a:=a8, b:=b8, x:=x8);
 	EXPECT_NEAR(1.0, x8[0], EPS);
 	EXPECT_NEAR(2.0, x8[1], EPS);

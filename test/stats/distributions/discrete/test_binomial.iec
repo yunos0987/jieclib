@@ -197,7 +197,7 @@ TEST_S(test_stats_binomial_mean)
 	var result: lreal; end
 		// ========== Basic cases ==========
 
-		// Mean = n*p = 10*0.3 = 3.0
+		// Fact: The mean equals n * p.
 		result := Stats_binomial_mean(n:=10, p:=0.3);
 		EXPECT_NEAR(3.0, result, 1.0e-9);
 
@@ -211,7 +211,7 @@ TEST_S(test_stats_binomial_mean)
 
 		// ========== Edge cases ==========
 
-		// p=0: mean = 0
+		// Fact: The mean is 0 for p = 0 and n for p = 1.
 		result := Stats_binomial_mean(n:=10, p:=0.0);
 		EXPECT_NEAR(0.0, result, 1.0e-10);
 
@@ -219,12 +219,13 @@ TEST_S(test_stats_binomial_mean)
 		result := Stats_binomial_mean(n:=10, p:=1.0);
 		EXPECT_NEAR(10.0, result, 1.0e-9);
 
-		// n=1: Bernoulli
+		// Fact: With n = 1 (Bernoulli) the mean equals p.
 		result := Stats_binomial_mean(n:=1, p:=0.7);
 		EXPECT_NEAR(0.7, result, 1.0e-10);
 
 		// ========== Various p values ==========
 
+		// Fact: The mean equals n * p for other values of n and p.
 		result := Stats_binomial_mean(n:=20, p:=0.1);
 		EXPECT_NEAR(2.0, result, 1.0e-9);
 
@@ -237,7 +238,7 @@ TEST_S(test_stats_binomial_variance)
 	var result: lreal; end
 		// ========== Basic cases ==========
 
-		// Variance = n*p*(1-p) = 10*0.3*0.7 = 2.1
+		// Fact: The variance equals n * p * (1 - p).
 		result := Stats_binomial_variance(n:=10, p:=0.3);
 		EXPECT_NEAR(2.1, result, 1.0e-9);
 
@@ -251,7 +252,7 @@ TEST_S(test_stats_binomial_variance)
 
 		// ========== Edge cases ==========
 
-		// p=0: variance = 0
+		// Fact: The variance is 0 for p = 0 and p = 1.
 		result := Stats_binomial_variance(n:=10, p:=0.0);
 		EXPECT_NEAR(0.0, result, 1.0e-10);
 
@@ -259,17 +260,17 @@ TEST_S(test_stats_binomial_variance)
 		result := Stats_binomial_variance(n:=10, p:=1.0);
 		EXPECT_NEAR(0.0, result, 1.0e-10);
 
-		// Maximum variance at p=0.5
+		// Fact: At p = 0.5 the variance equals n / 4.
 		result := Stats_binomial_variance(n:=20, p:=0.5);
 		EXPECT_NEAR(5.0, result, 1.0e-9);
 
-		// n=1: Bernoulli variance = p*(1-p)
+		// Fact: With n = 1 (Bernoulli) the variance equals p * (1 - p).
 		result := Stats_binomial_variance(n:=1, p:=0.7);
 		EXPECT_NEAR(0.21, result, 1.0e-10);
 
 		// ========== Symmetry check ==========
 
-		// Var(n,p) = Var(n,1-p)
+		// Fact: The variance is the same for p and 1 - p.
 		EXPECT_NEAR(Stats_binomial_variance(n:=10, p:=0.3), Stats_binomial_variance(n:=10, p:=0.7), 1.0e-9);
 END_TEST_S
 

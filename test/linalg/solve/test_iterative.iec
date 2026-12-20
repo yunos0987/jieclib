@@ -75,6 +75,7 @@ TEST_S(test_matrix_solve_iterative)
 		max_iter11: int := 100;
 		tol11: lreal := 1e-8;
 	end
+	// Fact: For a diagonally dominant or symmetric positive definite a, the iteration converges to the solution of a * x = b.
 	Matrix_solve_iterative(a:=a1, b:=b1, x:=x1, max_iterations:=max_iter1, tolerance:=tol1);
 	EXPECT_NEAR(1.0, x1[0], EPS);
 	EXPECT_NEAR(2.0, x1[1], EPS);

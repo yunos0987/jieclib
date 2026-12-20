@@ -59,12 +59,14 @@ TEST_S(test_stats_chi_square_gof)
 		stat_tol: lreal := 1.0e-6;
 		pvalue_tol: lreal := 1.0e-4; // CONTRIBUTING: p-values of statistics are checked with abs_error=1.0e-4
 	end
+	// Fact: Observed frequencies equal to the expected ones give statistic 0, p-value 1 and df = number of classes - 1.
 	// Perfect fit (observed == expected)
 	Stats_chi_square_gof(observed:=observed_1, expected:=expected_1, result:=result_1);
 	EXPECT_NEAR(0.0, result_1.statistic, stat_tol);
 	EXPECT_NEAR(1.0, result_1.pvalue, pvalue_tol);
 	EXPECT_NEAR(3.0, result_1.df, EPS);
 
+	// Fact: The statistic is sum((O - E)^2 / E), and a larger deviation from the expected frequencies lowers the p-value.
 	// Small deviation
 	Stats_chi_square_gof(observed:=observed_2, expected:=expected_2, result:=result_2);
 	EXPECT_NEAR(10.0, result_2.statistic, stat_tol);
@@ -83,6 +85,7 @@ TEST_S(test_stats_chi_square_gof)
 	EXPECT_NEAR(2.538565531905e-09, result_4.pvalue, 1.0e-12);
 	EXPECT_NEAR(2.0, result_4.df, EPS);
 
+	// Fact: A perfect fit gives statistic 0 and p-value 1 for any number of classes.
 	// Perfect fit with 2 categories
 	Stats_chi_square_gof(observed:=observed_5, expected:=expected_5, result:=result_5);
 	EXPECT_NEAR(0.0, result_5.statistic, stat_tol);
@@ -95,6 +98,7 @@ TEST_S(test_stats_chi_square_gof)
 	EXPECT_NEAR(1.0, result_6.pvalue, pvalue_tol);
 	EXPECT_NEAR(4.0, result_6.df, EPS);
 
+	// Fact: Skewed, non-integer-expected and zero-observed inputs give the chi-square statistic, p-value and df.
 	// Moderate skew
 	Stats_chi_square_gof(observed:=observed_7, expected:=expected_7, result:=result_7);
 	EXPECT_NEAR(6.0, result_7.statistic, stat_tol);

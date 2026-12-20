@@ -41,7 +41,7 @@ TEST_S(test_stats_exponential_pdf)
 	var result_zero: lreal; end
 	var result_large: lreal; end
 	var result_small: lreal; end
-		// PDF(x=0, lambda=1) = 1
+		// Fact: For x >= 0 the PDF is lambda * exp(-lambda * x).
 		result := Stats_exponential_pdf(x:=0.0, lambda:=1.0);
 		EXPECT_NEAR(1.0, result, EPS);
 
@@ -73,15 +73,15 @@ TEST_S(test_stats_exponential_pdf)
 		result := Stats_exponential_pdf(x:=0.0, lambda:=0.5);
 		EXPECT_NEAR(0.5, result, EPS);
 
-		// PDF for negative x should be 0
+		// Fact: The PDF is 0 for a negative x.
 		result_neg := Stats_exponential_pdf(x:=-1.0, lambda:=1.0);
 		EXPECT_NEAR(0.0, result_neg, EPS);
 
-		// PDF for large x approaches 0
+		// Fact: The PDF is near 0 for a large x.
 		result_large := Stats_exponential_pdf(x:=10.0, lambda:=1.0);
 		EXPECT_TRUE(result_large < 0.001);
 
-		// PDF for small positive x is close to lambda
+		// Fact: The PDF is slightly below lambda for a small positive x.
 		result_small := Stats_exponential_pdf(x:=0.001, lambda:=1.0);
 		EXPECT_TRUE(result_small < 1.0);
 		EXPECT_TRUE(result_small > 0.99);
@@ -97,7 +97,7 @@ TEST_S(test_stats_exponential_cdf)
 	var cdf_lambda1: lreal; end
 	var cdf_lambda2: lreal; end
 	var cdf_neg: lreal; end
-		// CDF(x=0, lambda=1) = 0
+		// Fact: For x >= 0 the CDF is 1 - exp(-lambda * x).
 		result := Stats_exponential_cdf(x:=0.0, lambda:=1.0);
 		EXPECT_NEAR(0.0, result, EPS);
 
@@ -125,18 +125,18 @@ TEST_S(test_stats_exponential_cdf)
 		result := Stats_exponential_cdf(x:=2.0, lambda:=0.5);
 		EXPECT_NEAR(0.632120558828557678, result, 1.0e-10);
 
-		// CDF is monotonically increasing
+		// Fact: The CDF increases with x.
 		cdf1 := Stats_exponential_cdf(x:=1.0, lambda:=1.0);
 		cdf2 := Stats_exponential_cdf(x:=2.0, lambda:=1.0);
 		cdf3 := Stats_exponential_cdf(x:=3.0, lambda:=1.0);
 		EXPECT_TRUE(cdf1 < cdf2);
 		EXPECT_TRUE(cdf2 < cdf3);
 
-		// CDF approaches 1 for large x
+		// Fact: The CDF approaches 1 for a large x.
 		cdf_large := Stats_exponential_cdf(x:=10.0, lambda:=1.0);
 		EXPECT_GT_LREAL(cdf_large, 0.99);
 
-		// CDF for negative x should be 0
+		// Fact: The CDF is 0 for a negative x.
 		cdf_neg := Stats_exponential_cdf(x:=-1.0, lambda:=1.0);
 		EXPECT_NEAR(0.0, cdf_neg, EPS);
 END_TEST_S
@@ -153,7 +153,7 @@ TEST_S(test_stats_exponential_ppf)
 	var ppf_lambda2: lreal; end
 	var cdf_val: lreal; end
 	var inv_val: lreal; end
-		// PPF(p=0, lambda=1) = 0
+		// Fact: The PPF is -ln(1 - p) / lambda.
 		ppf_0 := Stats_exponential_ppf(p:=0.0, lambda:=1.0);
 		EXPECT_NEAR(0.0, ppf_0, EPS);
 
@@ -185,7 +185,7 @@ TEST_S(test_stats_exponential_ppf)
 		ppf_lambda2 := Stats_exponential_ppf(p:=0.5, lambda:=2.0);
 		EXPECT_NEAR(0.346573590279972655, ppf_lambda2, 1.0e-10);
 
-		// PPF(CDF(x)) = x
+		// Fact: The PPF is the inverse of the CDF.
 		cdf_val := Stats_exponential_cdf(x:=1.5, lambda:=1.0);
 		inv_val := Stats_exponential_ppf(p:=cdf_val, lambda:=1.0);
 		EXPECT_NEAR(1.5, inv_val, 1.0e-9);
@@ -228,7 +228,7 @@ TEST_S(test_stats_exponential_mean)
 	var mean_lambda05: lreal; end
 	var mean_lambda3: lreal; end
 	var mean_lambda4: lreal; end
-		// Mean = 1/lambda
+		// Fact: The mean equals 1 / lambda.
 		mean_lambda1 := Stats_exponential_mean(lambda:=1.0);
 		EXPECT_NEAR(1.0, mean_lambda1, EPS);
 
@@ -256,7 +256,7 @@ TEST_S(test_stats_exponential_variance)
 	var var_lambda05: lreal; end
 	var var_lambda3: lreal; end
 	var var_lambda4: lreal; end
-		// Variance = 1/lambda^2
+		// Fact: The variance equals 1 / lambda^2.
 		var_lambda1 := Stats_exponential_variance(lambda:=1.0);
 		EXPECT_NEAR(1.0, var_lambda1, EPS);
 

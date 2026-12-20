@@ -38,6 +38,7 @@ TEST_S(test_stats_sums_sum)
 		x_sum_ascending: array[0..7] of lreal := [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0];
 		result: lreal;
 	end
+		// Fact: The result is the total of all elements, for positive, negative, zero, fractional, small and large values.
 		result := Stats_sums_sum(data:=x_basic);
 		EXPECT_NEAR(505.0, result, 0.001);
 		result := Stats_sums_sum(data:=x_neg);
@@ -95,6 +96,7 @@ TEST_S(test_stats_sums_sum_of_squares)
 		x_sq_two: array[0..1] of lreal := [6.0, 8.0];
 		result: lreal;
 	end
+		// Fact: The result is the sum of the squared elements, so negative values count as positive.
 		result := Stats_sums_sum_of_squares(data:=x_sq_basic);
 		EXPECT_NEAR(55.0, result, 0.001);
 		result := Stats_sums_sum_of_squares(data:=x_sq_ones);
@@ -162,6 +164,7 @@ TEST_S(test_stats_sums_sum_of_products)
 		y_prod_large: array[0..2] of lreal := [10.0, 20.0, 30.0];
 		result: lreal;
 	end
+		// Fact: The result is the sum of x[i] * y[i] over all elements, keeping the sign of each product.
 		result := Stats_sums_sum_of_products(x:=x_prod1, y:=y_prod1);
 		EXPECT_NEAR(110.0, result, 0.001);
 		result := Stats_sums_sum_of_products(x:=x1_prod, y:=y1_prod);
@@ -344,6 +347,7 @@ TEST_S(test_stats_sums_fsum)
 		x_fsum_alternating: array[0..5] of lreal := [1.0e8, -1.0e8, 1.0, 1.0e8, -1.0e8, 1.0];
 		result: lreal;
 	end
+		// Fact: Small terms are not lost when large terms cancel each other.
 		result := Stats_sums_fsum(data:=x_fsum1);
 		EXPECT_NEAR(result, 15.0, EPS);
 		result := Stats_sums_fsum(data:=x_fsum_prec);
@@ -353,6 +357,7 @@ TEST_S(test_stats_sums_fsum)
 		result := Stats_sums_fsum(data:=x_fsum3);
 		EXPECT_NEAR(3.0, result, EPS);
 
+		// Fact: Single, zero, negative, canceling and very small inputs are summed correctly.
 		// Single element
 		result := Stats_sums_fsum(data:=x_fsum_single);
 		EXPECT_NEAR(42.0, result, EPS);
@@ -373,6 +378,7 @@ TEST_S(test_stats_sums_fsum)
 		result := Stats_sums_fsum(data:=x_fsum_tiny);
 		EXPECT_NEAR(15.0e-15, result, 1.0e-15);
 
+		// Fact: Large cancellations and repeated decimal fractions keep the expected total.
 		// Large number cancellation
 		result := Stats_sums_fsum(data:=x_fsum_large_cancel);
 		EXPECT_NEAR(2.0, result, EPS);

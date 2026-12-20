@@ -47,6 +47,7 @@ TEST_S(test_matrix_determinant)
 		a10: array[0..2, 0..2] of lreal := [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0];
 		det10: lreal;
 	end
+	// Fact: Matrix_determinant returns the determinant of a square matrix, which is 0 for a singular one.
 	det1 := Matrix_determinant(a:=a1);
 	EXPECT_NEAR(1.0, det1, EPS);
 	det2 := Matrix_determinant(a:=a2);
@@ -92,6 +93,7 @@ TEST_S(test_matrix_trace)
 		a10: array[0..2, 0..2] of lreal := [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0];
 		tr10: lreal;
 	end
+	// Fact: Matrix_trace returns the sum of the diagonal elements.
 	tr1 := Matrix_trace(a:=a1);
 	EXPECT_NEAR(2.0, tr1, EPS);
 	tr2 := Matrix_trace(a:=a2);
@@ -137,6 +139,7 @@ TEST_S(test_matrix_norm_frobenius)
 		a10: array[0..2, 0..1] of lreal := [1.0, 2.0, 3.0, 4.0, 5.0, 6.0];
 		n10: lreal;
 	end
+	// Fact: Matrix_norm_frobenius returns the square root of the sum of the squares of all elements.
 	n1 := Matrix_norm_frobenius(a:=a1);
 	EXPECT_NEAR(1.41421356, n1, 1e-7);
 	n2 := Matrix_norm_frobenius(a:=a2);
@@ -395,6 +398,7 @@ TEST_S(test_matrix_rank)
 		a10: array[0..2, 0..2] of lreal := [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0];
 		rk10: dint;
 	end
+	// Fact: Matrix_rank returns the number of linearly independent rows, for square and rectangular matrices.
 	rk1 := Matrix_rank(a:=a1);
 	EXPECT_TRUE(rk1 = 2);
 	rk2 := Matrix_rank(a:=a2);
@@ -440,6 +444,7 @@ TEST_S(test_matrix_norm_l1)
 		a10: array[0..1, 0..1] of lreal := [0.5, 1.5, 2.5, 3.5];
 		n10: lreal;
 	end
+	// Fact: Matrix_norm_l1 returns the largest column sum of absolute values.
 	n1 := Matrix_norm_l1(a:=a1);
 	EXPECT_NEAR(1.0, n1, EPS);
 	n2 := Matrix_norm_l1(a:=a2);
@@ -485,6 +490,7 @@ TEST_S(test_matrix_norm_linf)
 		a10: array[0..1, 0..1] of lreal := [0.5, 1.5, 2.5, 3.5];
 		n10: lreal;
 	end
+	// Fact: Matrix_norm_linf returns the largest row sum of absolute values.
 	n1 := Matrix_norm_linf(a:=a1);
 	EXPECT_NEAR(1.0, n1, EPS);
 	n2 := Matrix_norm_linf(a:=a2);

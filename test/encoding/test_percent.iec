@@ -19,12 +19,14 @@ TEST_S(test_percentencode)
 		r: STRING;
 		o: bool;
 	end
+	// Fact: percentencode keeps letters, digits and the characters - . _ ~ as they are.
 	r := percentencode(txt:='');
 	EXPECT_EQ_STRING('', r);
 	r := percentencode(txt:='abcXYZ012');
 	EXPECT_EQ_STRING('abcXYZ012', r);
 	r := percentencode(txt:='a-b.c_d~');
 	EXPECT_EQ_STRING('a-b.c_d~', r);
+	// Fact: percentencode writes other ASCII characters as % and two upper-case hex digits.
 	r := percentencode(txt:='hello world');
 	EXPECT_EQ_STRING('hello%20world', r);
 	r := percentencode(txt:='A+B=C');
@@ -39,12 +41,12 @@ TEST_S(test_percentencode)
 	EXPECT_EQ_STRING('%23%24%26%2B%2C%2F%3A%3B%3D%3F%40', r);
 	r := percentencode(txt:='[]{}<>');
 	EXPECT_EQ_STRING('%5B%5D%7B%7D%3C%3E', r);
-	// control characters
+	// Fact: percentencode also encodes control characters.
 	r := percentencode(txt:='A$09B');
 	EXPECT_EQ_STRING('A%09B', r);
 	r := percentencode(txt:='$09$0A');
 	EXPECT_EQ_STRING('%09%0A', r);
-	// multi-byte (UTF-8 bytes)
+	// Fact: percentencode reports an error for a non-ASCII character.
 	percentencode(txt:='$E3$81$82', eno=>o);
 	EXPECT_FALSE(o);
 END_TEST_S
@@ -54,10 +56,11 @@ TEST_S(test_percentdecode)
 		t: STRING;
 		o: bool;
 	end
+	// Fact: percentdecode of an empty string succeeds with an empty string.
 	t := percentdecode(txt:='', eno=>o);
 	EXPECT_TRUE(o);
 	EXPECT_EQ_STRING('', t);
-	// normal cases
+	// Fact: percentdecode turns %XX (upper or lower case hex) back into characters and keeps the rest.
 	t := percentdecode(txt:='abcXYZ012');
 	EXPECT_EQ_STRING('abcXYZ012', t);
 	t := percentdecode(txt:='hello%20world');
@@ -74,17 +77,17 @@ TEST_S(test_percentdecode)
 	EXPECT_EQ_STRING('#$$&+,/:;=?@', t);
 	t := percentdecode(txt:='%5b%5d%7b%7d%3c%3e');
 	EXPECT_EQ_STRING('[]{}<>', t);
-	// control characters
+	// Fact: percentdecode also decodes control characters.
 	t := percentdecode(txt:='A%09B', eno=>o);
 	EXPECT_TRUE(o);
 	EXPECT_EQ_STRING('A$09B', t);
 	t := percentdecode(txt:='%09%0A', eno=>o);
 	EXPECT_TRUE(o);
 	EXPECT_EQ_STRING('$09$0A', t);
-	// multi-byte (UTF-8 bytes)
+	// Fact: percentdecode reports an error for a decoded byte above 16#7F.
 	percentdecode(txt:='%E3%81%82', eno=>o);
 	EXPECT_FALSE(o);
-	// error cases
+	// Fact: percentdecode reports an error for an incomplete or non-hex % sequence, anywhere in the input.
 	percentdecode(txt:='%', eno=>o);
 	EXPECT_FALSE(o);
 	percentdecode(txt:='%2', eno=>o);

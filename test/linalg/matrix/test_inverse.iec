@@ -40,6 +40,7 @@ TEST_S(test_matrix_inverse)
 		r10: array[0..1, 0..1] of lreal;
 		result_eno: bool;
 	end
+	// Fact: Matrix_inverse stores the inverse of a regular square matrix in result.
 	Matrix_inverse(a:=a1, result:=r1);
 	EXPECT_NEAR(1.0, r1[0, 0], EPS);
 	EXPECT_NEAR(0.0, r1[0, 1], EPS);
@@ -95,8 +96,10 @@ TEST_S(test_matrix_inverse)
 	EXPECT_NEAR(0.0, r8[2, 0], EPS);
 	EXPECT_NEAR(0.0, r8[2, 1], EPS);
 	EXPECT_NEAR(0.25, r8[2, 2], EPS);
+	// Fact: A singular matrix is an error.
 	Matrix_inverse(a:=a9, result:=r9, eno=>result_eno);
 	EXPECT_FALSE(result_eno);
+	// Fact: A regular matrix is inverted after a call that failed.
 	Matrix_inverse(a:=a10, result:=r10);
 	EXPECT_NEAR(1.0, r10[0, 0], EPS);
 	EXPECT_NEAR(-1.0, r10[0, 1], EPS);

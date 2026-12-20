@@ -592,7 +592,7 @@ TEST_S(test_stats_chi_square_mean)
 	var
 		mean_val: lreal;
 	end
-		// Mean = df
+		// Fact: The mean equals df.
 		mean_val := Stats_chi_square_mean(df:=1.0);
 		EXPECT_NEAR(1.0, mean_val, 1.0e-10);
 
@@ -617,7 +617,7 @@ TEST_S(test_stats_chi_square_variance)
 	var
 		variance_val: lreal;
 	end
-		// Variance = 2*df
+		// Fact: The variance equals 2 * df.
 		variance_val := Stats_chi_square_variance(df:=1.0);
 		EXPECT_NEAR(2.0, variance_val, 1.0e-9);
 

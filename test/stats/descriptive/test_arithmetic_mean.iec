@@ -30,6 +30,7 @@ TEST_S(test_stats_arithmetic_mean)
 		result: lreal;
 		result_eno: bool;
 	end
+		// Fact: The result is the sum divided by the number of elements, including for negative, zero, single, fractional and large values.
 		result := Stats_arithmetic_mean(data:=x_basic);
 		EXPECT_NEAR(3.0, result, EPS);
 
@@ -61,13 +62,16 @@ TEST_S(test_stats_weighted_arithmetic_mean)
 		weights4: array[0..2] of lreal := [2.0, 3.0, 5.0];
 		result, regular_mean: lreal;
 	end
+		// Fact: The result is sum(w * x) / sum(w).
 		result := Stats_weighted_arithmetic_mean(data:=data1, weights:=weights1);
 		EXPECT_NEAR(3.0, result, EPS);
 
+		// Fact: Equal weights give the plain arithmetic mean.
 		result := Stats_weighted_arithmetic_mean(data:=data2, weights:=weights2);
 		regular_mean := Stats_arithmetic_mean(data:=data2);
 		EXPECT_NEAR(regular_mean, result, EPS);
 
+		// Fact: Fractional weights and weights that do not sum to 1 are normalized by their sum.
 		result := Stats_weighted_arithmetic_mean(data:=data3, weights:=weights3);
 		EXPECT_NEAR(60.0, result, EPS);
 
@@ -86,6 +90,7 @@ TEST_S(test_stats_moving_average)
 		data4: array[0..5] of lreal := [1.0, 2.0, 3.0, 4.0, 5.0, 6.0];
 		result4: array[0..2] of lreal;
 	end
+		// Fact: Each result element is the mean of one window of consecutive elements.
 		Stats_moving_average(data:=data1, window:=3, result:=result1);
 		EXPECT_NEAR(2.0, result1[0], EPS);
 		EXPECT_NEAR(3.0, result1[1], EPS);
@@ -104,6 +109,7 @@ TEST_S(test_stats_moving_average)
 		EXPECT_NEAR(8.0, result3[2], EPS);
 		EXPECT_NEAR(10.0, result3[3], EPS);
 
+		// Fact: n limits the calculation to the first n elements.
 		Stats_moving_average(data:=data4, n:=4, window:=2, result:=result4);
 		EXPECT_NEAR(1.5, result4[0], EPS);
 		EXPECT_NEAR(2.5, result4[1], EPS);

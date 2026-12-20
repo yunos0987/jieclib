@@ -206,7 +206,7 @@ TEST_S(test_stats_poisson_mean)
 	var result: lreal; end
 		// ========== Basic cases ==========
 
-		// Mean = lambda = 3.0
+		// Fact: The mean equals lambda.
 		result := Stats_poisson_mean(lambda:=3.0);
 		EXPECT_NEAR(3.0, result, 1.0e-9);
 
@@ -220,7 +220,7 @@ TEST_S(test_stats_poisson_mean)
 
 		// ========== Edge cases ==========
 
-		// Small lambda
+		// Fact: The mean equals lambda also for a small and a large lambda.
 		result := Stats_poisson_mean(lambda:=0.5);
 		EXPECT_NEAR(0.5, result, 1.0e-10);
 
@@ -245,7 +245,7 @@ TEST_S(test_stats_poisson_variance)
 	var result: lreal; end
 		// ========== Basic cases ==========
 
-		// Variance = lambda = 3.0
+		// Fact: The variance equals lambda.
 		result := Stats_poisson_variance(lambda:=3.0);
 		EXPECT_NEAR(3.0, result, 1.0e-9);
 
@@ -259,7 +259,7 @@ TEST_S(test_stats_poisson_variance)
 
 		// ========== Edge cases ==========
 
-		// Small lambda
+		// Fact: The variance equals lambda also for a small and a large lambda.
 		result := Stats_poisson_variance(lambda:=0.5);
 		EXPECT_NEAR(0.5, result, 1.0e-10);
 
@@ -269,7 +269,7 @@ TEST_S(test_stats_poisson_variance)
 
 		// ========== Property: Mean = Variance ==========
 
-		// For Poisson distribution, mean = variance
+		// Fact: The mean and the variance are equal.
 		EXPECT_NEAR(Stats_poisson_mean(lambda:=7.0), Stats_poisson_variance(lambda:=7.0), 1.0e-9);
 		EXPECT_NEAR(Stats_poisson_mean(lambda:=15.5), Stats_poisson_variance(lambda:=15.5), 1.0e-8);
 		EXPECT_NEAR(Stats_poisson_mean(lambda:=100.0), Stats_poisson_variance(lambda:=100.0), 1.0e-8);

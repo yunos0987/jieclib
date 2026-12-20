@@ -44,6 +44,7 @@ TEST_S(test_matrix_eigenvector_compute)
 		a12: array[0..3, 0..3] of lreal := [2.0, 1.0, 0.0, 0.0, 1.0, 3.0, 1.0, 0.0, 0.0, 1.0, 3.0, 1.0, 0.0, 0.0, 1.0, 2.0];
 		ev12: array[0..3] of lreal;
 	end
+	// Fact: Matrix_eigenvector_compute gives a unit eigenvector (up to its sign) of a symmetric matrix for the given eigenvalue.
 	Matrix_eigenvector_compute(a:=a1, eigenvalue:=1.0, eigenvector:=ev1);
 	EXPECT_NEAR(1.0, abs(ev1[0]), EPS);
 	EXPECT_NEAR(0.0, abs(ev1[1]), EPS);

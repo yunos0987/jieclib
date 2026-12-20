@@ -474,7 +474,7 @@ END_TEST_S
 
 TEST_S(test_stats_student_t_mean)
 	var mean_val: lreal; end
-		// Mean is 0 for df > 1
+		// Fact: The mean is 0 for df > 1, integer or not.
 		mean_val := Stats_student_t_mean(df:=3.0);
 		EXPECT_NEAR(0.000000000000000, mean_val, 1.0e-10);
 
@@ -517,7 +517,7 @@ END_TEST_S
 
 TEST_S(test_stats_student_t_variance)
 	var variance_val: lreal; end
-		// Variance = df/(df-2) for df > 2
+		// Fact: The variance equals df / (df - 2) for df > 2.
 		variance_val := Stats_student_t_variance(df:=3.0);
 		EXPECT_NEAR(3.000000000000000, variance_val, 1.0e-9);
 

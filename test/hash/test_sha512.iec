@@ -26,6 +26,7 @@ TEST_S(test_SHA512_string)
 		rb1: array[0..8] of byte := [byte#16#97, byte#16#F1, byte#16#E2, byte#16#58, byte#16#EE, byte#16#19, byte#16#D9, byte#16#18, byte#16#C8];
 		rb2: array[0..12] of byte := [byte#16#2A, byte#16#41, byte#16#0D, byte#16#52, byte#16#94, byte#16#C2, byte#16#AF, byte#16#89, byte#16#0F, byte#16#CB, byte#16#B8, byte#16#8E, byte#16#D5];
 	end
+	// Fact: SHA512_string returns the SHA512 digest of the text as 128 lowercase hex characters.
 	r := SHA512_string(txt:='', work:=work);
 	EXPECT_EQ_STRING('cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e', r);
 
@@ -54,6 +55,7 @@ TEST_S(test_SHA512_string)
 	r := SHA512_string(txt:='!@#$$%^&*()_+-=[]{}|;$':",./<>?`~', work:=work);
 	EXPECT_EQ_STRING('18afda998e5de481ca679399f252976d71d00ac3a66c74d1bd1a34c8c711d9df9b7384afa35b9d66fa54e742ed773474c2e4b0162ac621e288d913b216e5ac22', r);
 
+	// Fact: SHA512_string reports an error for a non-ASCII character or a work array that is too small.
 	SHA512_string(txt:='$E3$81$82', work:=work, eno=>o);
 	EXPECT_FALSE(o);
 	SHA512_string(txt:='abc', work:=work_small, eno=>o);
@@ -74,6 +76,7 @@ TEST_S(test_SHA512_bytes)
 		rb2: array[0..12] of byte := [byte#16#2A, byte#16#41, byte#16#0D, byte#16#52, byte#16#94, byte#16#C2, byte#16#AF, byte#16#89, byte#16#0F, byte#16#CB, byte#16#B8, byte#16#8E, byte#16#D5];
 		rb1000: array[0..999] of byte := TEST_HASH_RB1000_LITERAL();
 	end
+	// Fact: SHA512_bytes returns the digest of length bytes, or of the whole array when length is omitted.
 	r := SHA512_bytes(dat:=d0, length:=0, work:=work);
 	EXPECT_EQ_STRING('cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e', r);
 
@@ -97,6 +100,7 @@ TEST_S(test_SHA512_bytes)
 	r := SHA512_bytes(dat:=rb1000, offset:=0, length:=1000, work:=work);
 	EXPECT_EQ_STRING('7a905c9fad3d3c7962eb045b237f3806a10f0de8a28aa522d0ddcaf578cc694e2a3bdfd295dcee44d8761aedacef52781325f2c7b2365a3ab59149774338ce30', r);
 
+	// Fact: offset and length select a part of dat; length -1 means up to the end.
 	r := SHA512_bytes(dat:=d4, offset:=0, length:=5, work:=work);
 	EXPECT_EQ_STRING('6b76a6e34b264aa9a24bca7c73498b0f1d7dc46db836d83c390f7c1cda560dd88e080ad0e4ec3b7f57ea4531a2dc4e578c905585b0b3abbb87ffac1c3dd184cb', r);
 
@@ -107,6 +111,7 @@ TEST_S(test_SHA512_bytes)
 	r := SHA512_bytes(dat:=d4, offset:=6, length:=0, work:=work);
 	EXPECT_EQ_STRING('cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e', r);
 
+	// Fact: A bad offset or length, or a work array that is too small, is an error.
 	SHA512_bytes(dat:=d4, offset:=-1, length:=1, work:=work, eno=>o);
 	EXPECT_FALSE(o);
 	SHA512_bytes(dat:=d4, offset:=0, length:=-2, work:=work, eno=>o);

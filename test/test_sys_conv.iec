@@ -22,6 +22,7 @@ DEFINE_CONFIGURATION(
 {#endif}
 
 TEST_S(test_udint_to_string)
+	// Fact: udint_to_string writes the decimal digits of a UDINT, up to the maximum 4294967295.
 	EXPECT_EQ_STRING('0', udint_to_string(0));
 	EXPECT_EQ_STRING('1', udint_to_string(1));
 	EXPECT_EQ_STRING('2147483647', udint_to_string(2147483647));
@@ -30,6 +31,7 @@ TEST_S(test_udint_to_string)
 END_TEST_S
 
 TEST_S(test_dint_to_string)
+	// Fact: dint_to_string writes the decimal digits of a DINT, with a minus sign for negative values.
 	EXPECT_EQ_STRING('-2147483648', dint_to_string(-2147483648));
 	EXPECT_EQ_STRING('-1', dint_to_string(-1));
 	EXPECT_EQ_STRING('0', dint_to_string(0));
@@ -56,6 +58,7 @@ TEST_S(test_lreal_to_string)
 END_TEST_S
 
 TEST_S(test_bool_to_string)
+	// Fact: bool_to_string writes true and false, in upper case on CODESYS.
 {#if not (_CODESYS)}
 	EXPECT_EQ_STRING('true', bool_to_string(true));
 	EXPECT_EQ_STRING('false', bool_to_string(false));

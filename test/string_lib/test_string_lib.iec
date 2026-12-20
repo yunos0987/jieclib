@@ -49,12 +49,13 @@ DEFINE_CONFIGURATION(
 {#endif}
 
 TEST_S(test_String_length)
+	// Fact: String_length returns the number of characters, 0 for an empty string.
 	EXPECT_EQ_INT32(5, String_length('hello'));
 	EXPECT_EQ_INT32(0, String_length(''));
 END_TEST_S
 
 TEST_S(test_String_at)
-	//
+	// Fact: String_at counts from the end for a negative position and gives an empty string outside the string.
 	EXPECT_EQ_STRING('', String_at('aAb', -5));
 	EXPECT_EQ_STRING('', String_at('aAb', -4));
 	EXPECT_EQ_STRING('a', String_at('aAb', -3));
@@ -65,24 +66,24 @@ TEST_S(test_String_at)
 	EXPECT_EQ_STRING('b', String_at('aAb', 2));
 	EXPECT_EQ_STRING('', String_at('aAb', 3));
 	EXPECT_EQ_STRING('', String_at('aAb', 4));
-	//
+	// Fact: String_at on an empty string gives an empty string.
 	EXPECT_EQ_STRING('', String_at('', -1));
 	EXPECT_EQ_STRING('', String_at('', 0));
 	EXPECT_EQ_STRING('', String_at('', 1));
 END_TEST_S
 
 TEST_S(test_String_charAt)
-	//
+	// Fact: String_charAt takes a 0-origin position and gives an empty string outside the string, also for -1.
 	EXPECT_EQ_STRING('', String_charAt('aAb', -1));
 	EXPECT_EQ_STRING('a', String_charAt('aAb', 0));
 	EXPECT_EQ_STRING('A', String_charAt('aAb', 1));
 	EXPECT_EQ_STRING('b', String_charAt('aAb', 2));
 	EXPECT_EQ_STRING('', String_charAt('aAb', 3));
-	//
+	// Fact: String_charAt on an empty string gives an empty string.
 	EXPECT_EQ_STRING('', String_charAt('', -1));
 	EXPECT_EQ_STRING('', String_charAt('', 0));
 	EXPECT_EQ_STRING('', String_charAt('', 1));
-	//
+	// Fact: An escaped character such as a tab, a line feed or a dollar sign counts as one character.
 	EXPECT_EQ_STRING('$T', String_charAt('$T$N$$', 0));
 	EXPECT_EQ_STRING('$N', String_charAt('$T$N$$', 1));
 	EXPECT_EQ_STRING('$$', String_charAt('$T$N$$', 2));
@@ -93,28 +94,30 @@ TEST_S(test_String_charAt)
 END_TEST_S
 
 TEST_S(test_String_empty)
+	// Fact: String_empty is true only for an empty string.
 	EXPECT_EQ_BOOL(false, String_empty('hello'));
 	EXPECT_EQ_BOOL(true, String_empty(''));
 END_TEST_S
 
 TEST_S(test_String_concat)
+	// Fact: String_concat joins all its arguments in order, from 1 up to 7 here.
 	EXPECT_EQ_STRING('abcdefghijklmnopqrstuvwxyz', String_concat('a', 'bc', 'def', 'ghij', 'klmn', 'opqrs', 'tuvwxyz'));
 	EXPECT_EQ_STRING('ab', String_concat('a', 'b'));
 	EXPECT_EQ_STRING('a', String_concat('a'));
 END_TEST_S
 
 TEST_S(test_String_asciiCharCodeAt)
-	//
+	// Fact: String_asciiCharCodeAt returns the code at a 0-origin position and -1 outside the string.
 	EXPECT_EQ_INT32(-1, String_asciiCharCodeAt('aAb', -1));
 	EXPECT_EQ_INT32(16#61, String_asciiCharCodeAt('aAb', 0));
 	EXPECT_EQ_INT32(16#41, String_asciiCharCodeAt('aAb', 1));
 	EXPECT_EQ_INT32(16#62, String_asciiCharCodeAt('aAb', 2));
 	EXPECT_EQ_INT32(-1, String_asciiCharCodeAt('aAb', 3));
-	//
+	// Fact: String_asciiCharCodeAt on an empty string returns -1.
 	EXPECT_EQ_INT32(-1, String_asciiCharCodeAt('', -1));
 	EXPECT_EQ_INT32(-1, String_asciiCharCodeAt('', 0));
 	EXPECT_EQ_INT32(-1, String_asciiCharCodeAt('', 1));
-	//
+	// Fact: Control characters and the dollar sign give their ASCII codes.
 	EXPECT_EQ_INT32(16#09, String_asciiCharCodeAt('$T$N$$', 0));
 	EXPECT_EQ_INT32(16#0a, String_asciiCharCodeAt('$T$N$$', 1));
 	EXPECT_EQ_INT32(16#24, String_asciiCharCodeAt('$T$N$$', 2));
@@ -157,6 +160,7 @@ TEST_S(test_String_asciiCharCodeAt_all_codes)
 END_TEST_S
 
 TEST_S(test_String_fromAsciiCharCode)
+	// Fact: String_fromAsciiCharCode gives the one-character string for every code 0..127.
 	EXPECT_EQ_STRING('$00', String_fromAsciiCharCode(16#00));
 	EXPECT_EQ_STRING('$01', String_fromAsciiCharCode(16#01));
 	EXPECT_EQ_STRING('$02', String_fromAsciiCharCode(16#02));
@@ -285,13 +289,13 @@ TEST_S(test_String_fromAsciiCharCode)
 	EXPECT_EQ_STRING('}', String_fromAsciiCharCode(16#7D));
 	EXPECT_EQ_STRING('~', String_fromAsciiCharCode(16#7E));
 	EXPECT_EQ_STRING('$7F', String_fromAsciiCharCode(16#7F));
-	//
+	// Fact: With several codes, String_fromAsciiCharCode gives the characters in order.
 	EXPECT_EQ_STRING('ab', String_fromAsciiCharCode(16#61, 16#62));
 	EXPECT_EQ_STRING('abcdefg', String_fromAsciiCharCode(16#61, 16#62, 16#63, 16#64, 16#65, 16#66, 16#67));
 END_TEST_S
 
 TEST_S(test_String_lower_upper)
-	//
+	// Fact: String_lower turns A..Z into lower case and leaves other characters as they are.
 	EXPECT_EQ_STRING('0', String_lower('0'));
 	EXPECT_EQ_STRING('a', String_lower('a'));
 	EXPECT_EQ_STRING('b', String_lower('b'));
@@ -323,7 +327,7 @@ TEST_S(test_String_lower_upper)
 		'$50$51$52$53$54$55$56$57$58$59$5A$5B$5C$5D$5E$5F'
 		'$60$61$62$63$64$65$66$67$68$69$6A$6B$6C$6D$6E$6F'
 		'$70$71$72$73$74$75$76$77$78$79$7A$7B$7C$7D$7E$7F'));
-	//
+	// Fact: String_upper turns a..z into upper case and leaves other characters as they are.
 	EXPECT_EQ_STRING('0', String_upper('0'));
 	EXPECT_EQ_STRING('A', String_upper('a'));
 	EXPECT_EQ_STRING('B', String_upper('b'));
@@ -363,6 +367,7 @@ TEST_S(test_String_equals)
 		s2: STRING;
 		r: bool;
 	end
+	// Fact: String_equals is true for identical strings, also for two empty ones.
 	s1 := '';
 	s2 := '';
 	r := String_equals(s1, s2);
@@ -371,6 +376,7 @@ TEST_S(test_String_equals)
 	s2 := 'abc';
 	r := String_equals(s1, s2);
 	EXPECT_EQ_BOOL(true, r);
+	// Fact: String_equals is false when the case or the length differs.
 	s1 := 'abc';
 	s2 := 'ABC';
 	r := String_equals(s1, s2);
@@ -393,6 +399,7 @@ TEST_S(test_String_equalsAsciiIgnoreCase)
 		s2: STRING;
 		r: bool;
 	end
+	// Fact: String_equalsAsciiIgnoreCase is true for strings that differ only in ASCII case.
 	s1 := '';
 	s2 := '';
 	r := String_equalsAsciiIgnoreCase(s1, s2);
@@ -409,6 +416,7 @@ TEST_S(test_String_equalsAsciiIgnoreCase)
 	s2 := 'aBc012_+-';
 	r := String_equalsAsciiIgnoreCase(s1, s2);
 	EXPECT_EQ_BOOL(true, r);
+	// Fact: String_equalsAsciiIgnoreCase is false when a character or the length differs.
 	s1 := 'abc';
 	s2 := 'ab';
 	r := String_equalsAsciiIgnoreCase(s1, s2);
@@ -428,6 +436,7 @@ TEST_S(test_String_equalsAsciiIgnoreCase)
 END_TEST_S
 
 TEST_S(test_String_hash)
+	// Fact: String_hash returns the 32-bit FNV-1a hash, and upper and lower case give different values.
 	EXPECT_EQ_UDINT(udint#2166136261, String_hash(''));
 	EXPECT_EQ_UDINT(udint#3826002220, String_hash('a'));
 	EXPECT_EQ_UDINT(udint#3289118412, String_hash('A'));
@@ -436,6 +445,7 @@ TEST_S(test_String_hash)
 END_TEST_S
 
 TEST_S(test_String_hashAsciiIgnoreCase)
+	// Fact: String_hashAsciiIgnoreCase gives the FNV-1a hash of the lower-case string, so case does not matter.
 	EXPECT_EQ_UDINT(udint#2166136261, String_hashAsciiIgnoreCase(''));
 	EXPECT_EQ_UDINT(udint#3826002220, String_hashAsciiIgnoreCase('a'));
 	EXPECT_EQ_UDINT(udint#3826002220, String_hashAsciiIgnoreCase('A'));
@@ -445,15 +455,15 @@ TEST_S(test_String_hashAsciiIgnoreCase)
 END_TEST_S
 
 TEST_S(test_String_remove)
-	//
+	// Fact: count limits the number of removals: -1 removes every match and 0 removes none.
 	EXPECT_EQ_STRING('adad', String_remove('abcdabcd', 'bc', -1));
 	EXPECT_EQ_STRING('abcdabcd', String_remove('abcdabcd', 'bc', 0));
 	EXPECT_EQ_STRING('adabcd', String_remove('abcdabcd', 'bc', 1));
 	EXPECT_EQ_STRING('adad', String_remove('abcdabcd', 'bc', 2));
 	EXPECT_EQ_STRING('adad', String_remove('abcdabcd', 'bc', 3));
-	//
+	// Fact: String_remove also removes a control character such as a line feed.
 	EXPECT_EQ_STRING('abc', String_remove('a$Lb$lc$L', '$L', -1));
-	//
+	// Fact: An empty del removes nothing; otherwise every match of del, up to the whole string, is removed.
 	EXPECT_EQ_STRING('abcdabcd', String_remove('abcdabcd', '', -1));
 	EXPECT_EQ_STRING('bcdbcd', String_remove('abcdabcd', 'a', -1));
 	EXPECT_EQ_STRING('cdcd', String_remove('abcdabcd', 'ab', -1));
@@ -463,13 +473,14 @@ TEST_S(test_String_remove)
 	EXPECT_EQ_STRING('cd', String_remove('abcdabcd', 'abcdab', -1));
 	EXPECT_EQ_STRING('d', String_remove('abcdabcd', 'abcdabc', -1));
 	EXPECT_EQ_STRING('', String_remove('abcdabcd', 'abcdabcd', -1));
-	// note:
+	// Fact: A match formed by joining the remaining parts is not removed again.
 	EXPECT_EQ_STRING('ab', String_remove('abaabb', 'ab', -1));
-	//
+	// Fact: String_remove distinguishes upper case and lower case.
 	EXPECT_EQ_STRING('Abcd', String_remove('Abcd', 'a', -1));
 END_TEST_S
 
 TEST_S(test_String_reverse)
+	// Fact: String_reverse returns the characters in reverse order.
 	EXPECT_EQ_STRING('DCBAdcba', String_reverse('abcdABCD'));
 	EXPECT_EQ_STRING('', String_reverse(''));
 	EXPECT_EQ_STRING('a', String_reverse('a'));
@@ -478,6 +489,7 @@ TEST_S(test_String_reverse)
 END_TEST_S
 
 TEST_S(test_String_startswith)
+	// Fact: String_startswith is true when self begins with prefix (an empty prefix always matches), else false.
 	EXPECT_EQ_BOOL(true, String_startswith('abcdabCD', 'a'));
 	EXPECT_EQ_BOOL(true, String_startswith('abcdabCD', 'ab'));
 	EXPECT_EQ_BOOL(true, String_startswith('abcdabCD', 'abcdabCD'));
@@ -497,6 +509,7 @@ TEST_S(test_String_startswith)
 END_TEST_S
 
 TEST_S(test_String_endswith)
+	// Fact: String_endswith is true when self ends with suffix (an empty suffix always matches), else false.
 	EXPECT_EQ_BOOL(false, String_endswith('abcdabCD', 'a'));
 	EXPECT_EQ_BOOL(false, String_endswith('abcdabCD', 'ab'));
 	EXPECT_EQ_BOOL(true, String_endswith('abcdabCD', 'abcdabCD'));
@@ -871,7 +884,7 @@ TEST_S(test_String_lastIndexOf)
 END_TEST_S
 
 TEST_S(test_String_includes)
-	// 0
+	// Fact: From position 0, String_includes is true for every substring of self (case-sensitive) and false otherwise.
 	EXPECT_EQ_BOOL(true, String_includes('hello', '', 0));
 	//
 	EXPECT_EQ_BOOL(true, String_includes('hello', 'h', 0));
@@ -908,7 +921,7 @@ TEST_S(test_String_includes)
 	//
 	EXPECT_EQ_BOOL(true, String_includes('', '', 0));
 	EXPECT_EQ_BOOL(false, String_includes('', 'a', 0));
-	// 1
+	// Fact: With a position of 1 to 5, String_includes finds only matches that start at or after that position.
 	EXPECT_EQ_BOOL(true, String_includes('hello', '', 1));
 	//
 	EXPECT_EQ_BOOL(false, String_includes('hello', 'h', 1));
@@ -1187,6 +1200,7 @@ TEST_S(test_String_split)
 END_TEST_S
 
 TEST_S(test_String_substring)
+	// Fact: String_substring returns the part between two indexes, swaps them if reversed and limits them to the string.
 	EXPECT_EQ_STRING('h', String_substring('hello', 0, 1));
 	EXPECT_EQ_STRING('h', String_substring('hello', 1, 0));
 	EXPECT_EQ_STRING('hell', String_substring('hello', 0, 4));
@@ -1196,9 +1210,11 @@ TEST_S(test_String_substring)
 	EXPECT_EQ_STRING('hello', String_substring('hello', 0, 5));
 	EXPECT_EQ_STRING('hello', String_substring('hello', 0, 8));
 	//
+	// Fact: A negative index of String_substring is treated as 0.
 	EXPECT_EQ_STRING('he', String_substring('hello', -5, 2)); // -5 -> 0
 	EXPECT_EQ_STRING('he', String_substring('hello', 2, -5)); // -5 -> 0
 	//
+	// Fact: Equal indexes, or an empty self, give an empty string.
 	EXPECT_EQ_STRING('', String_substring('hello', 0, 0));
 	EXPECT_EQ_STRING('', String_substring('hello', 1, 1));
 	EXPECT_EQ_STRING('', String_substring('hello', 5, 5));
@@ -1208,6 +1224,7 @@ TEST_S(test_String_substring)
 END_TEST_S
 
 TEST_S(test_String_trim)
+	// Fact: trim, ltrim and rtrim remove spaces, tabs and line feeds at both ends, the left end or the right end only.
 	EXPECT_EQ_STRING('abc', String_trim('abc'));
 	EXPECT_EQ_STRING('abc', String_ltrim('abc'));
 	EXPECT_EQ_STRING('abc', String_rtrim('abc'));
@@ -1244,6 +1261,7 @@ TEST_S(test_String_trim)
 	EXPECT_EQ_STRING('abc  ', String_ltrim('  abc  '));
 	EXPECT_EQ_STRING('  abc', String_rtrim('  abc  '));
 
+	// Fact: An empty or all-space string trims to an empty string.
 	EXPECT_EQ_STRING('', String_trim(''));
 	EXPECT_EQ_STRING('', String_ltrim(''));
 	EXPECT_EQ_STRING('', String_rtrim(''));
@@ -1263,35 +1281,38 @@ TEST_S(test_String_join)
 		e: array[2] of STRING := ['', ''];
 		a: array[1] of STRING := ['xyz'];
 	end_var
+	// Fact: String_join puts the delimiter between the elements of the array.
 	EXPECT_EQ_STRING('time,type,data', String_join(',', v));
 	EXPECT_EQ_STRING('time + type + data', String_join(' + ', v));
 	//
+	// Fact: Empty elements still get a delimiter between them.
 	EXPECT_EQ_STRING(',', String_join(',', e));
 	//
+	// Fact: A one-element array gives that element without a delimiter.
 	EXPECT_EQ_STRING('xyz', String_join(',', a));
 	EXPECT_EQ_STRING('xyz', String_join('', a));
 END_TEST_S
 
 TEST_S(test_String_substitute)
-	//
+	// Fact: String_substitute replaces every occurrence of old with new, which may be empty or of another length.
 	EXPECT_EQ_STRING('adad', String_substitute(self:='abcdabcd', old:='bc', new:=''));
 	EXPECT_EQ_STRING('a*da*d', String_substitute(self:='abcdabcd', old:='bc', new:='*'));
 	EXPECT_EQ_STRING('a**da**d', String_substitute(self:='abcdabcd', old:='bc', new:='**'));
 	EXPECT_EQ_STRING('a***da***d', String_substitute(self:='abcdabcd', old:='bc', new:='***'));
-	//
+	// Fact: count limits the number of replacements: -1 is no limit and 0 replaces nothing.
 	EXPECT_EQ_STRING('a*da*d', String_substitute(self:='abcdabcd', old:='bc', new:='*', count:=-1));
 	EXPECT_EQ_STRING('abcdabcd', String_substitute(self:='abcdabcd', old:='bc', new:='*', count:=0));
 	EXPECT_EQ_STRING('a*dabcd', String_substitute(self:='abcdabcd', old:='bc', new:='*', count:=1));
 	EXPECT_EQ_STRING('a*da*d', String_substitute(self:='abcdabcd', old:='bc', new:='*', count:=2));
 	EXPECT_EQ_STRING('a*da*d', String_substitute(self:='abcdabcd', old:='bc', new:='*', count:=3));
-	//
+	// Fact: An old that does not occur (the case differs) or is empty leaves self unchanged.
 	EXPECT_EQ_STRING('abcdabcd', String_substitute(self:='abcdabcd', old:='A', new:='*', count:=-1));
 	//
 	EXPECT_EQ_STRING('abcdabcd', String_substitute(self:='abcdabcd', old:='', new:='*', count:=-1));
 END_TEST_S
 
 TEST_S(test_String_repeat)
-	//
+	// Fact: String_repeat returns self repeated count times.
 	EXPECT_EQ_STRING('', String_repeat(self:='abc', count:=0));
 	EXPECT_EQ_STRING('abc', String_repeat(self:='abc', count:=1));
 	EXPECT_EQ_STRING('abcabc', String_repeat(self:='abc', count:=2));
@@ -1299,18 +1320,18 @@ TEST_S(test_String_repeat)
 	//
 	EXPECT_EQ_STRING('a', String_repeat(self:='a', count:=1));
 	EXPECT_EQ_STRING('aaaa', String_repeat(self:='a', count:=4));
-	//
+	// Fact: An empty self, a count of 0 or a negative count gives an empty string.
 	EXPECT_EQ_STRING('', String_repeat(self:='', count:=5));
 	//
 	EXPECT_EQ_STRING('', String_repeat(self:='abc', count:=-1));
 END_TEST_S
 
 TEST_S(test_String_padStart)
-	//
+	// Fact: String_padStart adds spaces on the left by default up to targetLength.
 	EXPECT_EQ_STRING('hello', String_padStart(self:='hello', targetLength:=5));
 	EXPECT_EQ_STRING(' hello', String_padStart(self:='hello', targetLength:=6));
 	EXPECT_EQ_STRING('  hello', String_padStart(self:='hello', targetLength:=7));
-	//
+	// Fact: padString is repeated on the left and its last copy is cut as needed.
 	EXPECT_EQ_STRING('***hello', String_padStart(self:='hello', targetLength:=8, padString:='*'));
 	EXPECT_EQ_STRING('0000hello', String_padStart(self:='hello', targetLength:=9, padString:='0'));
 	//
@@ -1321,18 +1342,18 @@ TEST_S(test_String_padStart)
 	EXPECT_EQ_STRING('abchello', String_padStart(self:='hello', targetLength:=8, padString:='abc'));
 	EXPECT_EQ_STRING('abcahello', String_padStart(self:='hello', targetLength:=9, padString:='abc'));
 	EXPECT_EQ_STRING('abcabhello', String_padStart(self:='hello', targetLength:=10, padString:='abc'));
-	//
+	// Fact: String_padStart leaves self unchanged when it is long enough or padString is empty.
 	EXPECT_EQ_STRING('hello', String_padStart(self:='hello', targetLength:=3));
 	//
 	EXPECT_EQ_STRING('hello', String_padStart(self:='hello', targetLength:=10, padString:=''));
 END_TEST_S
 
 TEST_S(test_String_padEnd)
-	//
+	// Fact: String_padEnd adds spaces on the right by default up to targetLength.
 	EXPECT_EQ_STRING('hello', String_padEnd(self:='hello', targetLength:=5));
 	EXPECT_EQ_STRING('hello ', String_padEnd(self:='hello', targetLength:=6));
 	EXPECT_EQ_STRING('hello  ', String_padEnd(self:='hello', targetLength:=7));
-	//
+	// Fact: padString is repeated on the right and its last copy is cut as needed.
 	EXPECT_EQ_STRING('hello***', String_padEnd(self:='hello', targetLength:=8, padString:='*'));
 	EXPECT_EQ_STRING('hello0000', String_padEnd(self:='hello', targetLength:=9, padString:='0'));
 	//
@@ -1343,7 +1364,7 @@ TEST_S(test_String_padEnd)
 	EXPECT_EQ_STRING('helloabc', String_padEnd(self:='hello', targetLength:=8, padString:='abc'));
 	EXPECT_EQ_STRING('helloabca', String_padEnd(self:='hello', targetLength:=9, padString:='abc'));
 	EXPECT_EQ_STRING('helloabcab', String_padEnd(self:='hello', targetLength:=10, padString:='abc'));
-	//
+	// Fact: String_padEnd leaves self unchanged when it is long enough or padString is empty.
 	EXPECT_EQ_STRING('hello', String_padEnd(self:='hello', targetLength:=3));
 	//
 	EXPECT_EQ_STRING('hello', String_padEnd(self:='hello', targetLength:=10, padString:=''));

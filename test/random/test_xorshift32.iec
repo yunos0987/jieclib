@@ -50,12 +50,14 @@ END_TEST_S
 
 TEST_S(test_xorshift32_nextUint32)
 	var prng: Xorshift32_t; end
+	// Fact: The first output of the seed 16#92D68CA2 is 723471715.
 	Xorshift32_init(prng, dword#16#92d68ca2);
 	EXPECT_EQ_UDINT(udint#723471715, Xorshift32_nextUint32(prng));
 END_TEST_S
 
 TEST_S(test_xorshift32_nextBool)
 	var prng: Xorshift32_t; end
+	// Fact: The first boolean of the seed 16#92D68CA2 is false.
 	Xorshift32_init(prng, dword#16#92d68ca2);
 	EXPECT_EQ_BOOL(false, Xorshift32_nextBool(prng));
 END_TEST_S
@@ -63,6 +65,7 @@ END_TEST_S
 {#if not (_KEYENCE)}
 TEST_S(test_xorshift32_nextUint64)
 	var prng: Xorshift32_t; end
+	// Fact: The first 64-bit output of the seed 16#92D68CA2 is 3107287358003399546.
 	Xorshift32_init(prng, dword#16#92d68ca2);
 	EXPECT_EQ_ULINT(ulint#3107287358003399546, Xorshift32_nextUint64(prng));
 END_TEST_S
@@ -102,6 +105,7 @@ END_TEST_S
 
 TEST_S(test_xorshift32_nextDouble)
 	var prng: Xorshift32_t; end
+	// Fact: The first nextDouble of the seed 16#92D68CA2 matches the reference value.
 	Xorshift32_init(prng, dword#16#92d68ca2);
 	EXPECT_NEAR(lreal#1.68446388702568e-01, Xorshift32_nextDouble(prng), 1.0e-15);
 END_TEST_S
@@ -205,13 +209,13 @@ TEST_S(test_xorshift32_nextBernoulli)
 	var
 		prng: Xorshift32_t;
 	end
-	// prob=1.0: always true
+	// Fact: prob = 1.0 gives true.
 	Xorshift32_init(prng, dword#16#92d68ca2);
 	EXPECT_EQ_BOOL(true, Xorshift32_nextBernoulli(prng, lreal#1.0));
-	// prob=0.0: always false
+	// Fact: prob = 0.0 gives false.
 	Xorshift32_init(prng, dword#16#92d68ca2);
 	EXPECT_EQ_BOOL(false, Xorshift32_nextBernoulli(prng, lreal#0.0));
-	// Python reference value: seed=0x92d68ca2, nextDouble=0.168... < 0.2 -> true
+	// Fact: A draw below prob gives true (the first nextDouble of this seed is 0.168, prob is 0.2).
 	Xorshift32_init(prng, dword#16#92d68ca2);
 	EXPECT_EQ_BOOL(true, Xorshift32_nextBernoulli(prng, lreal#0.2));
 END_TEST_S

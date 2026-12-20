@@ -1025,7 +1025,7 @@ END_TEST_S
 
 TEST_S(test_stats_beta_continued_fraction)
 	var result: lreal; end
-		// Continued fraction helper h values (betacf)
+		// Fact: The continued fraction of the incomplete beta function matches the reference values h for each a, b and x.
 		result := Stats_beta_continued_fraction(a:=0.5, b:=2.0, x:=0.5);
 		EXPECT_NEAR(3.33333333333333333, result, 1.0e-9);
 

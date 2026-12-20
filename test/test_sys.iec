@@ -28,7 +28,7 @@ DEFINE_CONFIGURATION(
 {#include "test_sys_conv.iec"}
 
 TEST_S(test_jiec_concat)
-	// 0~16
+	// Fact: jiec_concat joins its 0 to 16 arguments in order.
 	EXPECT_EQ_STRING('', jiec_concat());
 	EXPECT_EQ_STRING('ab', jiec_concat('ab'));
 	EXPECT_EQ_STRING('abcd', jiec_concat('ab', 'cd'));
@@ -46,7 +46,7 @@ TEST_S(test_jiec_concat)
 	EXPECT_EQ_STRING('abcdefghijklmnopqrstuvwxyzAB', jiec_concat('ab', 'cd', 'ef', 'gh', 'ij', 'kl', 'mn', 'op', 'qr', 'st', 'uv', 'wx', 'yz', 'AB'));
 	EXPECT_EQ_STRING('abcdefghijklmnopqrstuvwxyzABCD', jiec_concat('ab', 'cd', 'ef', 'gh', 'ij', 'kl', 'mn', 'op', 'qr', 'st', 'uv', 'wx', 'yz', 'AB', 'CD'));
 	EXPECT_EQ_STRING('abcdefghijklmnopqrstuvwxyzABCDEF', jiec_concat('ab', 'cd', 'ef', 'gh', 'ij', 'kl', 'mn', 'op', 'qr', 'st', 'uv', 'wx', 'yz', 'AB', 'CD', 'EF'));
-	//
+	// Fact: jiec_concat of one empty string is an empty string.
 	EXPECT_EQ_STRING('', jiec_concat(''));
 END_TEST_S
 
