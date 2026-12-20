@@ -34,6 +34,8 @@ DEFINE_CONFIGURATION(
 		test_Signal_lowPass_pass_through,
 		test_Signal_rateLimiter,
 		test_Signal_hysteresis,
+		test_Signal_scale,
+		test_Signal_debounce,
 		test_Signal_movingAverage,
 		test_Signal_median
 	)
@@ -278,4 +280,113 @@ TEST_S(test_Signal_median)
 		// Assert
 	EXPECT_EQ_LREAL(30.0, median.output_value);
 	EXPECT_EQ_DINT(2, median.filled_count);
+END_TEST_S
+
+TEST_S(test_Signal_scale)
+	var
+		ok: bool;
+	end
+	// Fact: A value inside the input range is mapped linearly to the output range.
+		// Arrange/Act/Assert
+	EXPECT_EQ_LREAL(50.0, Signal_scale(input_value:=12.0, in_low:=4.0, in_high:=20.0, out_low:=0.0, out_high:=100.0));
+	EXPECT_EQ_LREAL(25.0, Signal_scale(input_value:=8.0, in_low:=4.0, in_high:=20.0, out_low:=0.0, out_high:=100.0));
+	EXPECT_EQ_LREAL(-5.0, Signal_scale(input_value:=0.25, in_low:=0.0, in_high:=1.0, out_low:=-10.0, out_high:=10.0));
+
+	// Fact: in_low gives out_low and in_high gives out_high exactly, also when out_low + (out_high - out_low) is rounded.
+		// Arrange/Act/Assert
+	EXPECT_EQ_LREAL(0.1, Signal_scale(input_value:=4.0, in_low:=4.0, in_high:=20.0, out_low:=0.1, out_high:=0.7));
+	EXPECT_EQ_LREAL(0.7, Signal_scale(input_value:=20.0, in_low:=4.0, in_high:=20.0, out_low:=0.1, out_high:=0.7));
+
+	// Fact: Without clamp, a value outside the input range is extrapolated on the same line.
+		// Arrange/Act/Assert
+	EXPECT_EQ_LREAL(125.0, Signal_scale(input_value:=24.0, in_low:=4.0, in_high:=20.0, out_low:=0.0, out_high:=100.0));
+	EXPECT_EQ_LREAL(-25.0, Signal_scale(input_value:=0.0, in_low:=4.0, in_high:=20.0, out_low:=0.0, out_high:=100.0));
+
+	// Fact: With clamp, the result is limited to the output range.
+		// Arrange/Act/Assert
+	EXPECT_EQ_LREAL(100.0, Signal_scale(input_value:=24.0, in_low:=4.0, in_high:=20.0, out_low:=0.0, out_high:=100.0, clamp:=true));
+	EXPECT_EQ_LREAL(0.0, Signal_scale(input_value:=0.0, in_low:=4.0, in_high:=20.0, out_low:=0.0, out_high:=100.0, clamp:=true));
+	EXPECT_EQ_LREAL(50.0, Signal_scale(input_value:=12.0, in_low:=4.0, in_high:=20.0, out_low:=0.0, out_high:=100.0, clamp:=true));
+
+	// Fact: A descending output range or input range reverses the direction, and clamp limits to the same range.
+		// Arrange/Act/Assert
+	EXPECT_EQ_LREAL(75.0, Signal_scale(input_value:=8.0, in_low:=4.0, in_high:=20.0, out_low:=100.0, out_high:=0.0));
+	EXPECT_EQ_LREAL(75.0, Signal_scale(input_value:=8.0, in_low:=20.0, in_high:=4.0, out_low:=0.0, out_high:=100.0));
+	EXPECT_EQ_LREAL(100.0, Signal_scale(input_value:=0.0, in_low:=4.0, in_high:=20.0, out_low:=100.0, out_high:=0.0, clamp:=true));
+	EXPECT_EQ_LREAL(0.0, Signal_scale(input_value:=24.0, in_low:=4.0, in_high:=20.0, out_low:=100.0, out_high:=0.0, clamp:=true));
+
+	// Fact: in_low = in_high is an error with the result 0.
+		// Arrange
+		// Act
+	EXPECT_EQ_LREAL(0.0, Signal_scale(input_value:=5.0, in_low:=4.0, in_high:=4.0, out_low:=1.0, out_high:=100.0, eno=>ok));
+		// Assert
+	EXPECT_FALSE(ok);
+END_TEST_S
+
+TEST_S(test_Signal_debounce)
+	var
+		contact: Signal_debounce;
+		instant: Signal_debounce;
+		broken: Signal_debounce;
+	end
+	// Fact: The output turns on in the call in which the input has been on for on_delay (2 calls of 0.25 s for 0.5 s).
+		// Arrange
+	contact(input_state:=false, on_delay:=0.5, off_delay:=0.25, sample_time:=0.25, reset:=true);
+	EXPECT_FALSE(contact.output_state);
+		// Act/Assert
+	contact(input_state:=true, on_delay:=0.5, off_delay:=0.25, sample_time:=0.25, reset:=false);
+	EXPECT_FALSE(contact.output_state);
+	contact(input_state:=true, on_delay:=0.5, off_delay:=0.25, sample_time:=0.25, reset:=false);
+	EXPECT_TRUE(contact.output_state);
+
+	// Fact: The output turns off after off_delay, which is separate from on_delay (1 call of 0.25 s).
+		// Act/Assert
+	contact(input_state:=false, on_delay:=0.5, off_delay:=0.25, sample_time:=0.25, reset:=false);
+	EXPECT_FALSE(contact.output_state);
+
+	// Fact: A break in the input clears the count, so chatter shorter than on_delay does not turn the output on.
+		// Act/Assert
+	contact(input_state:=true, on_delay:=0.5, off_delay:=0.25, sample_time:=0.25, reset:=false);
+	EXPECT_FALSE(contact.output_state);
+	contact(input_state:=false, on_delay:=0.5, off_delay:=0.25, sample_time:=0.25, reset:=false);
+	EXPECT_FALSE(contact.output_state);
+	contact(input_state:=true, on_delay:=0.5, off_delay:=0.25, sample_time:=0.25, reset:=false);
+	EXPECT_FALSE(contact.output_state);
+	contact(input_state:=true, on_delay:=0.5, off_delay:=0.25, sample_time:=0.25, reset:=false);
+	EXPECT_TRUE(contact.output_state);
+
+	// Fact: reset sets the output to the input at once.
+		// Act
+	contact(input_state:=false, on_delay:=0.5, off_delay:=10.0, sample_time:=0.25, reset:=true);
+		// Assert
+	EXPECT_FALSE(contact.output_state);
+		// Act
+	contact(input_state:=true, on_delay:=10.0, off_delay:=10.0, sample_time:=0.25, reset:=true);
+		// Assert
+	EXPECT_TRUE(contact.output_state);
+
+	// Fact: A delay of 0 changes the output in the first call.
+		// Arrange
+	instant(input_state:=false, on_delay:=0.0, off_delay:=0.0, sample_time:=0.25, reset:=true);
+		// Act/Assert
+	instant(input_state:=true, on_delay:=0.0, off_delay:=0.0, sample_time:=0.25, reset:=false);
+	EXPECT_TRUE(instant.output_state);
+	instant(input_state:=false, on_delay:=0.0, off_delay:=0.0, sample_time:=0.25, reset:=false);
+	EXPECT_FALSE(instant.output_state);
+
+	// Fact: sample_time <= 0 or a negative delay is an error that leaves the output as it was, also with reset.
+		// Arrange
+	broken(input_state:=true, on_delay:=0.0, off_delay:=0.0, sample_time:=0.25, reset:=true);
+	EXPECT_TRUE(broken.eno);
+	EXPECT_TRUE(broken.output_state);
+		// Act/Assert
+	broken(input_state:=false, on_delay:=0.0, off_delay:=0.0, sample_time:=0.0, reset:=true);
+	EXPECT_FALSE(broken.eno);
+	EXPECT_TRUE(broken.output_state);
+	broken(input_state:=false, on_delay:=-1.0, off_delay:=0.0, sample_time:=0.25, reset:=true);
+	EXPECT_FALSE(broken.eno);
+	EXPECT_TRUE(broken.output_state);
+	broken(input_state:=false, on_delay:=0.0, off_delay:=-1.0, sample_time:=0.25, reset:=true);
+	EXPECT_FALSE(broken.eno);
+	EXPECT_TRUE(broken.output_state);
 END_TEST_S

@@ -39,6 +39,67 @@ function Signal_deadband: lreal
 	end_if;
 end
 
+(*{doc Linear scaling: map input_value from the range in_low..in_high to the range out_low..out_high.
+scale(12.0, 4.0, 20.0, 0.0, 100.0) = 50.0 (a 4-20 mA signal as 0-100 %). in_low gives out_low and in_high gives
+out_high exactly. Either range may be given in descending order (in_low > in_high, or out_low > out_high),
+which reverses the direction.
+With clamp = false, a value outside in_low..in_high is extrapolated on the same line. With clamp = true, the
+result is limited to the range between out_low and out_high.
+@input input_value The value.
+@input in_low The input that maps to out_low.
+@input in_high The input that maps to out_high. It must differ from in_low.
+@input out_low The output for in_low.
+@input out_high The output for in_high.
+@input clamp True to limit the result to the range between out_low and out_high. Default: false.
+@return The scaled value.
+The results for NaN and infinity are undefined.
+@error If in_low = in_high (the result is then 0.0).}*)
+function Signal_scale: lreal
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The value.}*)
+		input_value: lreal;
+		(*{doc The input that maps to out_low.}*)
+		in_low: lreal;
+		(*{doc The input that maps to out_high.}*)
+		in_high: lreal;
+		(*{doc The output for in_low.}*)
+		out_low: lreal;
+		(*{doc The output for in_high.}*)
+		out_high: lreal;
+		(*{doc True to limit the result to the range between out_low and out_high. Default: false.}*)
+		clamp: bool := false;
+	end
+	var_temp
+		scaled, limit_low, limit_high: lreal;
+	end
+	if in_low = in_high then
+		eno := false;
+		return;
+	end_if;
+	if input_value = in_high then
+		// out_low + 1.0 * (out_high - out_low) is not always out_high.
+		scaled := out_high;
+	else
+		scaled := out_low + (input_value - in_low) / (in_high - in_low) * (out_high - out_low);
+	end_if;
+	if clamp then
+		if out_low <= out_high then
+			limit_low := out_low;
+			limit_high := out_high;
+		else
+			limit_low := out_high;
+			limit_high := out_low;
+		end_if;
+		if scaled < limit_low then
+			scaled := limit_low;
+		elsif scaled > limit_high then
+			scaled := limit_high;
+		end_if;
+	end_if;
+	Signal_scale := scaled;
+end
+
 (*{doc First-order lag (low-pass filter): output := output + alpha * (input_value - output),
 with alpha = sample_time / (time_constant + sample_time).
 The first call after reset (and the very first call) sets the output to input_value.
@@ -176,6 +237,69 @@ function_block Signal_hysteresis
 		output_state := true;
 	elsif input_value <= off_threshold then
 		output_state := false;
+	end_if;
+end_function_block
+
+(*{doc Debounce: the output follows input_state only after the input has differed from the output for
+on_delay seconds (to turn on) or off_delay seconds (to turn off) without a break. It removes the chatter of
+a contact and short pulses.
+Each call in which the input differs from the output counts as sample_time seconds; a call in which they are
+equal clears the count. The output changes in the call in which the count reaches the delay, so a delay of 0
+(or one not greater than sample_time) changes the output in the first call.
+@input input_state The input.
+@input on_delay The time in seconds for which the input must stay on before the output turns on (0 or more).
+@input off_delay The time in seconds for which the input must stay off before the output turns off (0 or more).
+@input sample_time The time between two calls in seconds (more than 0).
+@input reset True to set the output to input_state at once and clear the count.
+@output output_state The debounced state.
+The results for NaN and infinity are undefined.
+@error If sample_time <= 0, on_delay < 0 or off_delay < 0. The output and the state are then not changed
+(reset is ignored too).}*)
+function_block Signal_debounce
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The input.}*)
+		input_state: bool;
+		(*{doc The time in seconds for which the input must stay on before the output turns on.}*)
+		on_delay: lreal;
+		(*{doc The time in seconds for which the input must stay off before the output turns off.}*)
+		off_delay: lreal;
+		(*{doc The time between two calls in seconds.}*)
+		sample_time: lreal;
+		(*{doc True to set the output to input_state at once and clear the count.}*)
+		reset: bool;
+	end
+	var_output
+		(*{doc The debounced state.}*)
+		output_state: bool;
+	end
+	var
+		(*{doc The time in seconds for which the input has differed from the output.}*)
+		elapsed: lreal;
+	end
+	var_temp
+		delay: lreal;
+	end
+	if (sample_time <= 0.0) or (on_delay < 0.0) or (off_delay < 0.0) then
+		eno := false;
+		return;
+	end_if;
+	if reset then
+		output_state := input_state;
+		elapsed := 0.0;
+	elsif input_state = output_state then
+		elapsed := 0.0;
+	else
+		elapsed := elapsed + sample_time;
+		if input_state then
+			delay := on_delay;
+		else
+			delay := off_delay;
+		end_if;
+		if elapsed >= delay then
+			output_state := input_state;
+			elapsed := 0.0;
+		end_if;
 	end_if;
 end_function_block
 

@@ -9,6 +9,7 @@
 - ringbuffer（`src/container/ringbuffer/ringbuffer_template.iec`）に、`len`（要素の数）・`empty`・`full`・`clear`（すべて消す）・`peek`（最も古い要素を取り出さずに読む）・`get`（古い方から数えた位置の要素を取り出さずに読む）を足しました。これまでは、要素の数を `w_idx - r_idx` で自分で計算し、中の要素は取り出さないと読めませんでした。`peek` は空のとき、`get` は位置が範囲外のとき `false` を返します（`eno` は変えません）。初期化していないリングバッファでは `eno` を偽にします。
 - array（`src/array/search_template.iec`）に、`Array_is_sorted_<型>`（昇順に並んでいるか）と `Array_binary_search_<型>`（昇順に並んだ配列の二分探索）を足しました（`lreal` と `dint`）。`Array_binary_search_<型>` は、値以上の最初の要素のインデックスを返し、見つかったかを出力 `found` で返します。見つからないときの結果は、順序を保って挿入できる位置です。これまでは、並べ替えた配列でも `Array_index_of_<型>` で先頭から順に探すしかありませんでした。
 - hash（`src/hash/crc16.iec`）に、`CRC16_arc`（CRC-16/ARC。CRC-16/IBM とも呼ぶ。多項式 16#8005 の反転、初期値 0。`123456789` の CRC は 16#BB3D）と `CRC16_kermit`（CRC-16/KERMIT。CRC-16/CCITT とも呼ぶ。多項式 16#1021 の反転、初期値 0。`123456789` の CRC は 16#2189）を足しました。引数は、ほかの `CRC16_*` と同じです（`offset`・`length`・`crc_init`）。
+- signal（`src/signal/signal.iec`）に、`Signal_scale`（線形のスケーリング。入力の範囲を出力の範囲に写す。`clamp := true` で出力の範囲に制限する。`in_low` は `out_low`、`in_high` は `out_high` をちょうど返す）と、`Signal_debounce`（チャタリングの除去。入力が `on_delay` 秒オンを続けたらオン、`off_delay` 秒オフを続けたらオフにするファンクションブロック。周期は `sample_time` で受け取る）を足しました。
 
 ### その他 / Other
 

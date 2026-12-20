@@ -871,6 +871,8 @@ IEC 61131-10 XML生成コマンド: `jiecc ./src/signal/signal.iec -I./src -o ./
 | `Signal_lowPass` | ファンクションブロック | 一次遅れ（`alpha = sample_time / (time_constant + sample_time)`） |
 | `Signal_rateLimiter` | ファンクションブロック | 変化率の上限（上昇・下降を別に指定） |
 | `Signal_hysteresis` | ファンクションブロック | オン・オフの閾値を別に持つ比較 |
+| `Signal_scale` | 関数 | 線形のスケーリング（入力の範囲 `in_low`〜`in_high` を出力の範囲 `out_low`〜`out_high` に写す。例: 4〜20 mA を 0〜100 % に）。`clamp := true` で出力の範囲に制限する。範囲は降順でもよい |
+| `Signal_debounce` | ファンクションブロック | チャタリングの除去（入力が `on_delay` 秒オンを続けたらオン、`off_delay` 秒オフを続けたらオフにする） |
 | `Signal_movingAverage_<名前>` | テンプレート（[moving_average_template.iec](./src/signal/moving_average_template.iec)） | 単純移動平均。容量はマクロ `SignalMovingAverageCapacity` |
 | `Signal_median_<名前>` | テンプレート（[median_template.iec](./src/signal/median_template.iec)） | メディアンフィルタ。容量はマクロ `SignalMedianCapacity`（奇数） |
 
