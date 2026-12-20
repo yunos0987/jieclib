@@ -56,7 +56,7 @@ TEST_S(test_matrix_lu_decompose)
 		u12: array[0..3, 0..3] of lreal;
 		result_eno: bool;
 	end
-	// Fact: A regular matrix is decomposed into l with a unit diagonal and u with l * u = a; a singular matrix (a4, a11, a12) is an error.
+	// Fact: For regular matrices, the checked elements of l and u match the known LU factors (l[0, 0] is 1); a singular matrix is an error.
 	Matrix_lu_decompose(a:=a1, l:=l1, u:=u1);
 	EXPECT_NEAR(1.0, l1[0, 0], 1.0e-9);
 	EXPECT_NEAR(2.0, u1[0, 1], 1.0e-9);

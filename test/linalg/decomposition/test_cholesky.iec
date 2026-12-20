@@ -43,7 +43,7 @@ TEST_S(test_matrix_cholesky_decompose)
 		a12: array[0..3, 0..3] of lreal := [4.0, 1.0, 0.0, 0.0, 1.0, 5.0, 1.0, 0.0, 0.0, 1.0, 6.0, 1.0, 0.0, 0.0, 1.0, 7.0];
 		l12: array[0..3, 0..3] of lreal;
 	end
-	// Fact: For a symmetric positive definite a, l is the lower triangular matrix with a positive diagonal such that l * l^T = a.
+	// Fact: For symmetric positive definite matrices, the checked elements of l match the known Cholesky factor (l * l^T = a, zero above the diagonal).
 	Matrix_cholesky_decompose(a:=a1, l:=l1);
 	EXPECT_NEAR(2.0, l1[0, 0], EPS);
 	EXPECT_NEAR(0.0, l1[0, 1], EPS);
