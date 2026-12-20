@@ -177,7 +177,7 @@ TEST_S(test_stats_kurtosis_from_moments)
 		m2, m4, result: lreal;
 		result_eno: bool;
 	end
-		// Case 1: Basic - uniform [1,5] has excess kurtosis ≈-1.3
+		// Case 1: Basic - uniform [1,5] has excess kurtosis ~=-1.3
 		m2 := Stats_central_moment(data:=x_basic, k:=2);
 		m4 := Stats_central_moment(data:=x_basic, k:=4);
 		result := Stats_kurtosis_from_moments(m2:=m2, m4:=m4, fisher:=true);

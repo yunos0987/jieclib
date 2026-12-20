@@ -36,25 +36,25 @@ TEST_S(test_stats_binomial_pmf)
 	var result: lreal; end
 		// ========== Fair coin (p=0.5) ==========
 
-		// All failures: P(k=0|n=10,p=0.5) = (1/2)^10 ≈ 0.0009766
+		// All failures: P(k=0|n=10,p=0.5) = (1/2)^10 ~= 0.0009766
 		result := Stats_binomial_pmf(k:=0, n:=10, p:=0.5);
 		EXPECT_NEAR(0.0009765625, result, 1.0e-13);
 
-		// Mean: P(k=5|n=10,p=0.5) ≈ 0.2461
+		// Mean: P(k=5|n=10,p=0.5) ~= 0.2461
 		result := Stats_binomial_pmf(k:=5, n:=10, p:=0.5);
 		EXPECT_NEAR(0.24609375, result, 1.0e-10);
 
-		// All successes: P(k=10|n=10,p=0.5) = (1/2)^10 ≈ 0.0009766
+		// All successes: P(k=10|n=10,p=0.5) = (1/2)^10 ~= 0.0009766
 		result := Stats_binomial_pmf(k:=10, n:=10, p:=0.5);
 		EXPECT_NEAR(0.0009765625, result, 1.0e-13);
 
 		// ========== Skewed distribution (p=0.3) ==========
 
-		// P(k=0|n=10,p=0.3) = 0.7^10 ≈ 0.0282
+		// P(k=0|n=10,p=0.3) = 0.7^10 ~= 0.0282
 		result := Stats_binomial_pmf(k:=0, n:=10, p:=0.3);
 		EXPECT_NEAR(0.0282475249, result, 1.0e-11);
 
-		// P(k=3|n=10,p=0.3) ≈ 0.2668 (mode)
+		// P(k=3|n=10,p=0.3) ~= 0.2668 (mode)
 		result := Stats_binomial_pmf(k:=3, n:=10, p:=0.3);
 		EXPECT_NEAR(0.266827932, result, 1.0e-10);
 

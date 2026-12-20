@@ -113,11 +113,11 @@ TEST_S(test_xorshift32_nextIntInRange)
 		ok: bool;
 		i, low_hits: dint;
 	end
-	// min > max → error
+	// min > max -> error
 	Xorshift32_init(prng, dword#16#92d68ca2);
 	Xorshift32_nextIntInRange(self:=prng, min_val:=10, max_val:=5, eno=>ok);
 	EXPECT_FALSE(ok);
-	// min == max → always returns min
+	// min == max -> always returns min
 	Xorshift32_init(prng, dword#16#92d68ca2);
 	EXPECT_EQ_DINT(dint#3, Xorshift32_nextIntInRange(prng, 3, 3));
 	// result must be in [min_val, max_val]
@@ -158,7 +158,7 @@ TEST_S(test_xorshift32_nextRealInRange)
 		ok: bool;
 		i, max_hits: dint;
 	end
-	// min >= max → error
+	// min >= max -> error
 	Xorshift32_init(prng, dword#16#92d68ca2);
 	Xorshift32_nextRealInRange(self:=prng, min_val:=lreal#5.0, max_val:=lreal#5.0, eno=>ok);
 	EXPECT_FALSE(ok);
@@ -211,7 +211,7 @@ TEST_S(test_xorshift32_nextBernoulli)
 	// prob=0.0: always false
 	Xorshift32_init(prng, dword#16#92d68ca2);
 	EXPECT_EQ_BOOL(false, Xorshift32_nextBernoulli(prng, lreal#0.0));
-	// Python reference value: seed=0x92d68ca2, nextDouble=0.168... < 0.2 → true
+	// Python reference value: seed=0x92d68ca2, nextDouble=0.168... < 0.2 -> true
 	Xorshift32_init(prng, dword#16#92d68ca2);
 	EXPECT_EQ_BOOL(true, Xorshift32_nextBernoulli(prng, lreal#0.2));
 END_TEST_S
@@ -237,11 +237,11 @@ TEST_S(test_xorshift32_nextGaussian)
 		// Assert
 	EXPECT_FALSE(ok);
 
-	// sigma < 0 → error
+	// sigma < 0 -> error
 	Xorshift32_init(prng, dword#16#92d68ca2);
 	Xorshift32_nextGaussian(self:=prng, mean:=lreal#0.0, sigma:=lreal#-1.0, eno=>ok);
 	EXPECT_FALSE(ok);
-	// sigma=0 → returns mean exactly
+	// sigma=0 -> returns mean exactly
 	Xorshift32_init(prng, dword#16#92d68ca2);
 	EXPECT_NEAR(lreal#5.0, Xorshift32_nextGaussian(prng, lreal#5.0, lreal#0.0), lreal#1.0e-10);
 	// Python reference value (seed=0x92d68ca2, mean=0, sigma=1)
@@ -267,7 +267,7 @@ TEST_S(test_xorshift32_nextExponential)
 		// Assert
 	EXPECT_FALSE(ok);
 
-	// lambda <= 0 → error
+	// lambda <= 0 -> error
 	Xorshift32_init(prng, dword#16#92d68ca2);
 	Xorshift32_nextExponential(self:=prng, lambda:=lreal#0.0, eno=>ok);
 	EXPECT_FALSE(ok);
@@ -306,7 +306,7 @@ TEST_S(test_xorshift32_nextPoisson)
 		// Assert
 	EXPECT_FALSE(ok);
 
-	// lambda <= 0 → error
+	// lambda <= 0 -> error
 	Xorshift32_init(prng, dword#16#92d68ca2);
 	Xorshift32_nextPoisson(self:=prng, lambda:=lreal#0.0, eno=>ok);
 	EXPECT_FALSE(ok);

@@ -121,7 +121,7 @@ TEST_S(test_stats_moment)
 
 		// ========== k=4: Fourth raw moment ==========
 
-		// [1,2,3]: sum of fourth powers = 1+16+81 = 98, mean ≈ 32.67
+		// [1,2,3]: sum of fourth powers = 1+16+81 = 98, mean ~= 32.67
 		result := Stats_moment(data:=small_seq, k:=4);
 		EXPECT_NEAR(32.6667, result, 0.001);
 

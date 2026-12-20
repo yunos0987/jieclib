@@ -87,9 +87,9 @@ TEST_S(test_String_charAt)
 	EXPECT_EQ_STRING('$N', String_charAt('$T$N$$', 1));
 	EXPECT_EQ_STRING('$$', String_charAt('$T$N$$', 2));
 	// note:
-	//EXPECT_EQ_STRING('⬅', String_charAt('⬅➡', 0));
-	//EXPECT_EQ_STRING('➡', String_charAt('⬅➡', 1));
-	//EXPECT_EQ_STRING('', String_charAt('⬅➡', 2));
+	//EXPECT_EQ_STRING('<U+2B05>', String_charAt('<U+2B05><U+27A1>', 0));
+	//EXPECT_EQ_STRING('<U+27A1>', String_charAt('<U+2B05><U+27A1>', 1));
+	//EXPECT_EQ_STRING('', String_charAt('<U+2B05><U+27A1>', 2));
 END_TEST_S
 
 TEST_S(test_String_empty)
@@ -126,8 +126,8 @@ TEST_S(test_String_asciiCharCodeAt)
 	EXPECT_EQ_INT32(16#7e, String_asciiCharCodeAt('$01$1f$20$21$7e$7f', 4));
 	EXPECT_EQ_INT32(16#7f, String_asciiCharCodeAt('$01$1f$20$21$7e$7f', 5));
 	// note:
-	//EXPECT_EQ_INT32(16#e29c8aefb88f, String_asciiCharCodeAt('✊️', 0));
-	//EXPECT_EQ_INT32(-1, String_asciiCharCodeAt('✊️', 1));
+	//EXPECT_EQ_INT32(16#e29c8aefb88f, String_asciiCharCodeAt('<U+270A><U+FE0F>', 0));
+	//EXPECT_EQ_INT32(-1, String_asciiCharCodeAt('<U+270A><U+FE0F>', 1));
 END_TEST_S
 
 TEST_S(test_String_asciiCharCodeAt_all_codes)
@@ -474,7 +474,7 @@ TEST_S(test_String_reverse)
 	EXPECT_EQ_STRING('', String_reverse(''));
 	EXPECT_EQ_STRING('a', String_reverse('a'));
 	// note:
-	//EXPECT_EQ_STRING('➡⬅', String_reverse('⬅➡'));
+	//EXPECT_EQ_STRING('<U+27A1><U+2B05>', String_reverse('<U+2B05><U+27A1>'));
 END_TEST_S
 
 TEST_S(test_String_startswith)
@@ -492,8 +492,8 @@ TEST_S(test_String_startswith)
 	EXPECT_EQ_BOOL(true, String_startswith('a', 'a'));
 	EXPECT_EQ_BOOL(true, String_startswith('', ''));
 	//
-	//EXPECT_EQ_BOOL(true, String_startswith('⬅', '⬅⬅➡➡'));
-	//EXPECT_EQ_BOOL(false, String_startswith('➡', '⬅⬅➡➡'));
+	//EXPECT_EQ_BOOL(true, String_startswith('<U+2B05>', '<U+2B05><U+2B05><U+27A1><U+27A1>'));
+	//EXPECT_EQ_BOOL(false, String_startswith('<U+27A1>', '<U+2B05><U+2B05><U+27A1><U+27A1>'));
 END_TEST_S
 
 TEST_S(test_String_endswith)
@@ -511,8 +511,8 @@ TEST_S(test_String_endswith)
 	EXPECT_EQ_BOOL(true, String_endswith('a', 'a'));
 	EXPECT_EQ_BOOL(true, String_endswith('', ''));
 	//
-	//EXPECT_EQ_BOOL(false, String_endswith('⬅', '⬅⬅➡➡'));
-	//EXPECT_EQ_BOOL(true, String_endswith('➡', '⬅⬅➡➡'));
+	//EXPECT_EQ_BOOL(false, String_endswith('<U+2B05>', '<U+2B05><U+2B05><U+27A1><U+27A1>'));
+	//EXPECT_EQ_BOOL(true, String_endswith('<U+27A1>', '<U+2B05><U+2B05><U+27A1><U+27A1>'));
 END_TEST_S
 
 TEST_S(test_String_indexOf)

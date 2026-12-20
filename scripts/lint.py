@@ -14,7 +14,7 @@ Rules (rule id, severity):
   doc-missing    error    Every POU under src/ is directly preceded by a doc
                           pragma.
   doc-style      error    Doc pragmas are written as (*{doc ...}*).
-  doc-language   warning  Doc pragmas and comments use ASCII only (English).
+  doc-language   error    Doc pragmas and comments use ASCII only (English).
   no-continue    error    continue is not used.
   no-c-comment   error    /* */ comments are not used.
   test-fact      warning  Every TEST_S / TEST_M has a "// Fact:" comment.
@@ -90,7 +90,7 @@ RULES = collections.OrderedDict([
     ('doc-apostrophe', ERROR),
     ('doc-missing', ERROR),
     ('doc-style', ERROR),
-    ('doc-language', WARNING),
+    ('doc-language', ERROR),
     ('no-continue', ERROR),
     ('no-c-comment', ERROR),
     ('test-fact', WARNING),

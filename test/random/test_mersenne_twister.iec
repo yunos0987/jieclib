@@ -123,7 +123,7 @@ TEST_S(test_MersenneTwister_nextBool)
 		seeds_length: dint := 4;
 		b1: bool;
 	end
-	// first nextBool from reference seed: MSB of 1st output (1067595299) = 0 → false
+	// first nextBool from reference seed: MSB of 1st output (1067595299) = 0 -> false
 	MersenneTwister_initByArray(mt, seeds, seeds_length);
 	EXPECT_EQ_BOOL(false, MersenneTwister_nextBool(mt));
 	// reproducibility
@@ -226,11 +226,11 @@ TEST_S(test_MersenneTwister_nextIntInRange)
 		idx: dint;
 		ok: bool;
 	end
-	// min > max → error
+	// min > max -> error
 	MersenneTwister_init(mt, dword#16#cafe_babe);
 	MersenneTwister_nextIntInRange(self:=mt, min_val:=10, max_val:=5, eno=>ok);
 	EXPECT_FALSE(ok);
-	// min == max → always returns min
+	// min == max -> always returns min
 	MersenneTwister_init(mt, dword#16#cafe_babe);
 	EXPECT_EQ_DINT(dint#3, MersenneTwister_nextIntInRange(mt, 3, 3));
 	// result must be in [min_val, max_val]
@@ -275,7 +275,7 @@ TEST_S(test_MersenneTwister_nextRealInRange)
 		result: lreal;
 		ok: bool;
 	end
-	// min >= max → error
+	// min >= max -> error
 	MersenneTwister_init(mt, dword#16#cafe_babe);
 	MersenneTwister_nextRealInRange(self:=mt, min_val:=lreal#5.0, max_val:=lreal#5.0, eno=>ok);
 	EXPECT_FALSE(ok);
@@ -305,11 +305,11 @@ TEST_S(test_MersenneTwister_nextGaussian)
 		mt: MersenneTwister_t;
 		ok: bool;
 	end
-	// sigma < 0 → error
+	// sigma < 0 -> error
 	MersenneTwister_init(mt, dword#16#cafe_babe);
 	MersenneTwister_nextGaussian(self:=mt, mean:=lreal#0.0, sigma:=lreal#-1.0, eno=>ok);
 	EXPECT_FALSE(ok);
-	// sigma=0 → returns mean exactly
+	// sigma=0 -> returns mean exactly
 	MersenneTwister_init(mt, dword#16#cafe_babe);
 	EXPECT_NEAR(lreal#5.0, MersenneTwister_nextGaussian(mt, lreal#5.0, lreal#0.0), lreal#1.0e-10);
 	// Python reference value (seed=0xCAFEBABE, mean=0, sigma=1)
@@ -323,7 +323,7 @@ TEST_S(test_MersenneTwister_nextExponential)
 		result: lreal;
 		ok: bool;
 	end
-	// lambda <= 0 → error
+	// lambda <= 0 -> error
 	MersenneTwister_init(mt, dword#16#cafe_babe);
 	MersenneTwister_nextExponential(self:=mt, lambda:=lreal#0.0, eno=>ok);
 	EXPECT_FALSE(ok);
@@ -341,7 +341,7 @@ TEST_S(test_MersenneTwister_nextPoisson)
 		result: dint;
 		ok: bool;
 	end
-	// lambda <= 0 → error
+	// lambda <= 0 -> error
 	MersenneTwister_init(mt, dword#16#cafe_babe);
 	MersenneTwister_nextPoisson(self:=mt, lambda:=lreal#0.0, eno=>ok);
 	EXPECT_FALSE(ok);

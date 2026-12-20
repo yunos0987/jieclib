@@ -46,11 +46,11 @@ TEST_S(test_LCG_nextBool)
 	var
 		lcg: LCG_t;
 	end
-	// seed=0: first value=1013904223=0x3C6EF35F, MSB=0 → false
+	// seed=0: first value=1013904223=0x3C6EF35F, MSB=0 -> false
 	LCG_init(self:=lcg, seed:=udint#0);
 	EXPECT_EQ_BOOL(false, LCG_nextBool(lcg));
 
-	// seed=1: first value=1015568748=0x3C6EF36C, MSB=0 → false
+	// seed=1: first value=1015568748=0x3C6EF36C, MSB=0 -> false
 	LCG_init(self:=lcg, seed:=udint#1);
 	EXPECT_EQ_BOOL(false, LCG_nextBool(lcg));
 END_TEST_S
@@ -112,12 +112,12 @@ TEST_S(test_LCG_nextIntInRange)
 		result: dint;
 		ok: bool;
 	end
-	// min > max → error
+	// min > max -> error
 	LCG_init(self:=lcg, seed:=udint#1);
 	LCG_nextIntInRange(self:=lcg, min_val:=10, max_val:=5, eno=>ok);
 	EXPECT_FALSE(ok);
 
-	// min == max → always returns min
+	// min == max -> always returns min
 	LCG_init(self:=lcg, seed:=udint#1);
 	EXPECT_EQ_DINT(dint#42, LCG_nextIntInRange(lcg, 42, 42));
 
@@ -136,7 +136,7 @@ TEST_S(test_LCG_nextRealInRange)
 		result: lreal;
 		ok: bool;
 	end
-	// min >= max → error
+	// min >= max -> error
 	LCG_init(self:=lcg, seed:=udint#1);
 	LCG_nextRealInRange(self:=lcg, min_val:=lreal#5.0, max_val:=lreal#5.0, eno=>ok);
 	EXPECT_FALSE(ok);
@@ -154,11 +154,11 @@ TEST_S(test_LCG_nextBernoulli)
 	var
 		lcg: LCG_t;
 	end
-	// prob=1.0: nextDouble < 1.0 always → always true
+	// prob=1.0: nextDouble < 1.0 always -> always true
 	LCG_init(self:=lcg, seed:=udint#16#12345678);
 	EXPECT_EQ_BOOL(true, LCG_nextBernoulli(lcg, lreal#1.0));
 
-	// prob=0.0: nextDouble >= 0.0 always → always false
+	// prob=0.0: nextDouble >= 0.0 always -> always false
 	LCG_init(self:=lcg, seed:=udint#16#12345678);
 	EXPECT_EQ_BOOL(false, LCG_nextBernoulli(lcg, lreal#0.0));
 END_TEST_S

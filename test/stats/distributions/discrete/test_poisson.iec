@@ -36,39 +36,39 @@ TEST_S(test_stats_poisson_pmf)
 	var pmf1, pmf2: lreal; end
 		// ========== Basic cases (lambda=3) ==========
 
-		// P(k=0|λ=3) = e^-3 ≈ 0.0498
+		// P(k=0|lambda=3) = e^-3 ~= 0.0498
 		result := Stats_poisson_pmf(k:=0, lambda:=3.0);
 		EXPECT_NEAR(0.049787068367863943, result, 1.0e-11);
 
-		// P(k=2|λ=3) = (3^2 * e^-3) / 2! ≈ 0.2240
+		// P(k=2|lambda=3) = (3^2 * e^-3) / 2! ~= 0.2240
 		result := Stats_poisson_pmf(k:=2, lambda:=3.0);
 		EXPECT_NEAR(0.224041807655387743, result, 1.0e-10);
 
-		// P(k=3|λ=3) = (3^3 * e^-3) / 3! ≈ 0.2240 (mode)
+		// P(k=3|lambda=3) = (3^3 * e^-3) / 3! ~= 0.2240 (mode)
 		result := Stats_poisson_pmf(k:=3, lambda:=3.0);
 		EXPECT_NEAR(0.224041807655387743, result, 1.0e-10);
 
-		// P(k=5|λ=3) ≈ 0.1008
+		// P(k=5|lambda=3) ~= 0.1008
 		result := Stats_poisson_pmf(k:=5, lambda:=3.0);
 		EXPECT_NEAR(0.100818813444924485, result, 1.0e-10);
 
 		// ========== Different lambda values ==========
 
-		// P(k=1|λ=1) = e^-1 ≈ 0.3679
+		// P(k=1|lambda=1) = e^-1 ~= 0.3679
 		result := Stats_poisson_pmf(k:=1, lambda:=1.0);
 		EXPECT_NEAR(0.367879441171442322, result, 1.0e-10);
 
-		// P(k=5|λ=5) = (5^5 * e^-5) / 5! ≈ 0.1755
+		// P(k=5|lambda=5) = (5^5 * e^-5) / 5! ~= 0.1755
 		result := Stats_poisson_pmf(k:=5, lambda:=5.0);
 		EXPECT_NEAR(0.175467369767850706, result, 1.0e-10);
 
-		// P(k=10|λ=10) ≈ 0.1251
+		// P(k=10|lambda=10) ~= 0.1251
 		result := Stats_poisson_pmf(k:=10, lambda:=10.0);
 		EXPECT_NEAR(0.125110035721133299, result, 1.0e-10);
 
 		// ========== Edge cases ==========
 
-		// Small lambda: P(k=0|λ=0.5) = e^-0.5 ≈ 0.6065
+		// Small lambda: P(k=0|lambda=0.5) = e^-0.5 ~= 0.6065
 		result := Stats_poisson_pmf(k:=0, lambda:=0.5);
 		EXPECT_NEAR(0.606530659712633424, result, 1.0e-10);
 
@@ -82,7 +82,7 @@ TEST_S(test_stats_poisson_pmf)
 		result := Stats_poisson_pmf(k:=7, lambda:=4.0);
 		EXPECT_TRUE(result > 0.0);
 
-		// At mode: P(k=λ-1) ≈ P(k=λ) when λ is integer
+		// At mode: P(k=lambda-1) ~= P(k=lambda) when lambda is integer
 		pmf1 := Stats_poisson_pmf(k:=4, lambda:=5.0);
 		pmf2 := Stats_poisson_pmf(k:=5, lambda:=5.0);
 		EXPECT_TRUE(pmf1 > 0.0);
@@ -206,15 +206,15 @@ TEST_S(test_stats_poisson_mean)
 	var result: lreal; end
 		// ========== Basic cases ==========
 
-		// Mean = λ = 3.0
+		// Mean = lambda = 3.0
 		result := Stats_poisson_mean(lambda:=3.0);
 		EXPECT_NEAR(3.0, result, 1.0e-9);
 
-		// Mean = λ = 5.0
+		// Mean = lambda = 5.0
 		result := Stats_poisson_mean(lambda:=5.0);
 		EXPECT_NEAR(5.0, result, 1.0e-9);
 
-		// Mean = λ = 100.0
+		// Mean = lambda = 100.0
 		result := Stats_poisson_mean(lambda:=100.0);
 		EXPECT_NEAR(100.0, result, 1.0e-8);
 
@@ -245,15 +245,15 @@ TEST_S(test_stats_poisson_variance)
 	var result: lreal; end
 		// ========== Basic cases ==========
 
-		// Variance = λ = 3.0
+		// Variance = lambda = 3.0
 		result := Stats_poisson_variance(lambda:=3.0);
 		EXPECT_NEAR(3.0, result, 1.0e-9);
 
-		// Variance = λ = 3.5
+		// Variance = lambda = 3.5
 		result := Stats_poisson_variance(lambda:=3.5);
 		EXPECT_NEAR(3.5, result, 1.0e-9);
 
-		// Variance = λ = 50.0
+		// Variance = lambda = 50.0
 		result := Stats_poisson_variance(lambda:=50.0);
 		EXPECT_NEAR(50.0, result, 1.0e-8);
 

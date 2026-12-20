@@ -45,11 +45,11 @@ TEST_S(test_stats_exponential_pdf)
 		result := Stats_exponential_pdf(x:=0.0, lambda:=1.0);
 		EXPECT_NEAR(1.0, result, EPS);
 
-		// PDF(x=1, lambda=1) = e^(-1) ≈0.3679
+		// PDF(x=1, lambda=1) = e^(-1) ~=0.3679
 		result := Stats_exponential_pdf(x:=1.0, lambda:=1.0);
 		EXPECT_NEAR(0.367879441171442322, result, 1.0e-10);
 
-		// PDF(x=2, lambda=0.5) = 0.5*e^(-1) ≈0.1839
+		// PDF(x=2, lambda=0.5) = 0.5*e^(-1) ~=0.1839
 		result := Stats_exponential_pdf(x:=2.0, lambda:=0.5);
 		EXPECT_NEAR(0.183939720585721161, result, 1.0e-10);
 
@@ -101,7 +101,7 @@ TEST_S(test_stats_exponential_cdf)
 		result := Stats_exponential_cdf(x:=0.0, lambda:=1.0);
 		EXPECT_NEAR(0.0, result, EPS);
 
-		// CDF(x=1, lambda=1) = 1-e^(-1) ≈0.6321
+		// CDF(x=1, lambda=1) = 1-e^(-1) ~=0.6321
 		result := Stats_exponential_cdf(x:=1.0, lambda:=1.0);
 		EXPECT_NEAR(0.632120558828557678, result, 1.0e-10);
 
@@ -157,11 +157,11 @@ TEST_S(test_stats_exponential_ppf)
 		ppf_0 := Stats_exponential_ppf(p:=0.0, lambda:=1.0);
 		EXPECT_NEAR(0.0, ppf_0, EPS);
 
-		// PPF(p=0.5, lambda=1) = ln(2) ≈0.6931
+		// PPF(p=0.5, lambda=1) = ln(2) ~=0.6931
 		ppf_median := Stats_exponential_ppf(p:=0.5, lambda:=1.0);
 		EXPECT_NEAR(0.693147180559945309, ppf_median, 1.0e-10);
 
-		// PPF(p=0.9, lambda=1) = -ln(0.1) ≈2.3026
+		// PPF(p=0.9, lambda=1) = -ln(0.1) ~=2.3026
 		ppf_90 := Stats_exponential_ppf(p:=0.9, lambda:=1.0);
 		EXPECT_NEAR(2.30258509299404568, ppf_90, 1.0e-9);
 

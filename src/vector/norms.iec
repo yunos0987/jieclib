@@ -115,7 +115,7 @@ function Vector_norm_l2: lreal
 	Vector_norm_l2 := scale * root_val;
 end
 
-// L∞ Norm
+// Linf Norm
 (*{doc Compute the L-infinity norm (maximum norm) of a vector.
 ||v||_inf = max |v_i|
 @in_out vector Target vector. It must be a regular array.

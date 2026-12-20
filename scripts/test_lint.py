@@ -173,10 +173,10 @@ class RuleTest(unittest.TestCase):
 class BaselineTest(unittest.TestCase):
 
     def test_dump_and_load(self):
-        baseline = {'test-fact': {'b', 'a'}, 'doc-language': {'z: 日本'}}
+        baseline = {'test-fact': {'b', 'a'}, 'keyence-names': {'z: 日本'}}
         text = lint.dump_baseline(baseline)
         self.assertEqual(
-            '{\n  "doc-language": [\n    "z: 日本"\n  ],\n  "test-fact": [\n    "a",\n    "b"\n  ]\n}\n',
+            '{\n  "keyence-names": [\n    "z: 日本"\n  ],\n  "test-fact": [\n    "a",\n    "b"\n  ]\n}\n',
             text)
         self.assertEqual(baseline, lint.load_baseline_text(text, 'x'))
 
@@ -195,7 +195,7 @@ class BaselineTest(unittest.TestCase):
                          lint.baseline_additions({'test-fact': {'a', 'b'}}, base))
         # A section that the base does not have is a new rule and may be added.
         self.assertEqual([], lint.baseline_additions(
-            {'test-fact': {'a'}, 'doc-language': {'x'}}, base))
+            {'test-fact': {'a'}, 'keyence-names': {'x'}}, base))
 
 
 _BAD_TEST = 'TEST_S(test_one)\n\tEXPECT_EQ(1, 1);\nEND_TEST_S\n'
@@ -228,7 +228,7 @@ class MainTest(unittest.TestCase):
     def test_new_warning_fails_until_it_is_in_the_baseline(self):
         self.assertEqual(1, self.run_main())
         self.assertEqual(0, self.run_main('--reset-baseline'))
-        self.assertEqual({'doc-language': [], 'test-fact': ['test/test_a.iec: test_one']},
+        self.assertEqual({'test-fact': ['test/test_a.iec: test_one']},
                          self.read_baseline())
         self.assertEqual(0, self.run_main())
 
@@ -237,16 +237,16 @@ class MainTest(unittest.TestCase):
         self.write('test/test_a.iec', _GOOD_TEST)
         self.write('test/test_b.iec', _BAD_TEST.replace('test_one', 'test_three'))
         self.assertEqual(1, self.run_main('--update-baseline'))
-        self.assertEqual({'doc-language': [], 'test-fact': []}, self.read_baseline())
+        self.assertEqual({'test-fact': []}, self.read_baseline())
 
     def test_update_baseline_needs_an_existing_baseline(self):
         self.assertEqual(2, self.run_main('--update-baseline'))
         self.assertFalse(os.path.exists(os.path.join(self.root, 'scripts', 'lint_baseline.json')))
 
     def test_update_baseline_creates_the_section_of_a_new_rule(self):
-        self.write('scripts/lint_baseline.json', '{"doc-language": []}')
+        self.write('scripts/lint_baseline.json', '{"keyence-names": []}')
         self.assertEqual(0, self.run_main('--update-baseline'))
-        self.assertEqual({'doc-language': [], 'test-fact': ['test/test_a.iec: test_one']},
+        self.assertEqual({'keyence-names': [], 'test-fact': ['test/test_a.iec: test_one']},
                          self.read_baseline())
 
     def test_each_file_is_read_once_per_run(self):
@@ -344,7 +344,7 @@ class CheckBaselineAgainstTest(unittest.TestCase):
         self.write_baseline({'test-fact': ['a', 'b']})
         self.git('add', '-A')
         self.git('commit', '-q', '-m', 'baseline')
-        self.write_baseline({'test-fact': ['a'], 'doc-language': ['x']})
+        self.write_baseline({'test-fact': ['a'], 'keyence-names': ['x']})
         self.assertEqual(0, self.check())
 
     def test_unknown_commit_is_an_error(self):

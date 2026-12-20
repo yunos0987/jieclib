@@ -63,13 +63,13 @@ TEST_S(test_LFSR32_nextBool)
 		lfsr: LFSR32_t;
 		b1: bool;
 	end
-	// seed=1: LSB=1 → first bit is true
+	// seed=1: LSB=1 -> first bit is true
 	LFSR32_init(self:=lfsr, seed:=dword#1);
 	EXPECT_EQ_BOOL(true, LFSR32_nextBool(lfsr));
-	// second bit: state=0xB4BCD35C, LSB=0 → false
+	// second bit: state=0xB4BCD35C, LSB=0 -> false
 	EXPECT_EQ_BOOL(false, LFSR32_nextBool(lfsr));
 
-	// seed=0xB4BCD35C (default poly): LSB=0 → first bit is false
+	// seed=0xB4BCD35C (default poly): LSB=0 -> first bit is false
 	LFSR32_init(self:=lfsr, seed:=dword#16#B4BCD35C);
 	EXPECT_EQ_BOOL(false, LFSR32_nextBool(lfsr));
 
@@ -87,7 +87,7 @@ TEST_S(test_LFSR32_nextByte)
 		expected: dword;
 	end
 	// seed=1, default poly=0xB4BCD35C:
-	// bits 0-7 = 1,0,0,1,1,1,1,1 → 0xF9 = 249
+	// bits 0-7 = 1,0,0,1,1,1,1,1 -> 0xF9 = 249
 	LFSR32_init(self:=lfsr, seed:=dword#1);
 	EXPECT_EQ_BYTE(byte#16#F9, LFSR32_nextByte(lfsr));
 
@@ -127,12 +127,12 @@ TEST_S(test_LFSR32_nextIntInRange)
 		result: dint;
 		ok: bool;
 	end
-	// min > max → error
+	// min > max -> error
 	LFSR32_init(self:=lfsr, seed:=dword#1);
 	LFSR32_nextIntInRange(self:=lfsr, min_val:=10, max_val:=5, eno=>ok);
 	EXPECT_FALSE(ok);
 
-	// min == max → always returns min
+	// min == max -> always returns min
 	LFSR32_init(self:=lfsr, seed:=dword#1);
 	EXPECT_EQ_DINT(dint#7, LFSR32_nextIntInRange(lfsr, 7, 7));
 
