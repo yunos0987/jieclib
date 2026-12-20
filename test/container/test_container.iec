@@ -180,7 +180,10 @@ DEFINE_CONFIGURATION(
 		test_stack_dint_full_empty_eno,
 		test_ringbuffer_init,
 		test_ringbuffer_enqueue,
-		test_ringbuffer_dequeue
+		test_ringbuffer_dequeue,
+		test_ringbuffer_len_empty_full,
+		test_ringbuffer_clear,
+		test_ringbuffer_peek_get
 	)
 )
 {#undef _TEST_}

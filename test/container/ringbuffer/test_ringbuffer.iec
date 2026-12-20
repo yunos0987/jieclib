@@ -12,7 +12,10 @@ DEFINE_CONFIGURATION(
 	_JIEC_TESTNAMES_LIST_(
 		test_ringbuffer_init,
 		test_ringbuffer_enqueue,
-		test_ringbuffer_dequeue
+		test_ringbuffer_dequeue,
+		test_ringbuffer_len_empty_full,
+		test_ringbuffer_clear,
+		test_ringbuffer_peek_get
 	)
 )
 
@@ -304,4 +307,203 @@ TEST_S(test_ringbuffer_dequeue)
 	end_for;
 	EXPECT_TRUE((x_wrap.r_idx >= 0) and (x_wrap.r_idx < 4));
 	EXPECT_EQ_INT32(1, x_wrap.w_idx - x_wrap.r_idx);
+END_TEST_S
+
+TEST_S(test_ringbuffer_len_empty_full)
+	var
+		x_1: RingBuffer_t;
+		x_overwrite: RingBuffer_t;
+		x_bad: RingBuffer_t;
+		buf: array[3] of int;
+		value: int;
+		ok: bool;
+	end
+
+	// Fact: A new buffer has length 0, is empty and is not full.
+		// Arrange
+	RingBuffer_int_init(x_1, 3, false);
+		// Act / Assert
+	EXPECT_EQ_INT32(0, RingBuffer_int_len(self:=x_1, eno=>ok));
+	EXPECT_TRUE(ok);
+	EXPECT_TRUE(RingBuffer_int_empty(self:=x_1, eno=>ok));
+	EXPECT_TRUE(ok);
+	EXPECT_FALSE(RingBuffer_int_full(self:=x_1, eno=>ok));
+	EXPECT_TRUE(ok);
+
+	// Fact: The length follows enqueue and dequeue, and full is true only at the capacity.
+		// Act / Assert
+	ASSERT_TRUE(RingBuffer_int_enqueue(x_1, buf, 2));
+	EXPECT_EQ_INT32(1, RingBuffer_int_len(x_1));
+	EXPECT_FALSE(RingBuffer_int_empty(x_1));
+	EXPECT_FALSE(RingBuffer_int_full(x_1));
+	ASSERT_TRUE(RingBuffer_int_enqueue(x_1, buf, 3));
+	ASSERT_TRUE(RingBuffer_int_enqueue(x_1, buf, 5));
+	EXPECT_EQ_INT32(3, RingBuffer_int_len(x_1));
+	EXPECT_FALSE(RingBuffer_int_empty(x_1));
+	EXPECT_TRUE(RingBuffer_int_full(x_1));
+	ASSERT_TRUE(RingBuffer_int_dequeue(x_1, buf, value));
+	EXPECT_EQ_INT32(2, RingBuffer_int_len(x_1));
+	EXPECT_FALSE(RingBuffer_int_full(x_1));
+
+	// Fact: A rejected enqueue on a full buffer without overwrite does not change the length.
+		// Arrange
+	ASSERT_TRUE(RingBuffer_int_enqueue(x_1, buf, 7));
+		// Act
+	EXPECT_FALSE(RingBuffer_int_enqueue(x_1, buf, 11));
+		// Assert
+	EXPECT_EQ_INT32(3, RingBuffer_int_len(x_1));
+
+	// Fact: In overwrite mode the length stays at the capacity after more enqueues than the capacity.
+		// Arrange
+	RingBuffer_int_init(x_overwrite, 3, true);
+	ASSERT_TRUE(RingBuffer_int_enqueue(x_overwrite, buf, 2));
+	ASSERT_TRUE(RingBuffer_int_enqueue(x_overwrite, buf, 3));
+	ASSERT_TRUE(RingBuffer_int_enqueue(x_overwrite, buf, 5));
+	ASSERT_TRUE(RingBuffer_int_enqueue(x_overwrite, buf, 7));
+	ASSERT_TRUE(RingBuffer_int_enqueue(x_overwrite, buf, 11));
+		// Act / Assert
+	EXPECT_EQ_INT32(3, RingBuffer_int_len(x_overwrite));
+	EXPECT_TRUE(RingBuffer_int_full(x_overwrite));
+
+	// Fact: len, empty and full on a buffer that is not initialized are errors with the results 0, false and false.
+		// Act / Assert
+	EXPECT_EQ_INT32(0, RingBuffer_int_len(self:=x_bad, eno=>ok));
+	EXPECT_FALSE(ok);
+	EXPECT_FALSE(RingBuffer_int_empty(self:=x_bad, eno=>ok));
+	EXPECT_FALSE(ok);
+	EXPECT_FALSE(RingBuffer_int_full(self:=x_bad, eno=>ok));
+	EXPECT_FALSE(ok);
+END_TEST_S
+
+TEST_S(test_ringbuffer_clear)
+	var
+		x_1: RingBuffer_t;
+		x_bad: RingBuffer_t;
+		buf: array[3] of int;
+		value: int;
+		ok: bool;
+	end
+
+	// Fact: clear removes all items and keeps the capacity and the overwrite mode.
+		// Arrange
+	RingBuffer_int_init(x_1, 3, true);
+	ASSERT_TRUE(RingBuffer_int_enqueue(x_1, buf, 2));
+	ASSERT_TRUE(RingBuffer_int_enqueue(x_1, buf, 3));
+	ASSERT_TRUE(RingBuffer_int_enqueue(x_1, buf, 5));
+	ASSERT_TRUE(RingBuffer_int_enqueue(x_1, buf, 7));
+		// Act
+	RingBuffer_int_clear(self:=x_1, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_INT32(0, RingBuffer_int_len(x_1));
+	EXPECT_TRUE(RingBuffer_int_empty(x_1));
+	EXPECT_EQ_INT32(3, x_1.buf_size);
+	EXPECT_TRUE(x_1.overwrite);
+	EXPECT_FALSE(RingBuffer_int_dequeue(x_1, buf, value));
+
+	// Fact: After clear the buffer takes items again in FIFO order.
+		// Act
+	ASSERT_TRUE(RingBuffer_int_enqueue(x_1, buf, 11));
+	ASSERT_TRUE(RingBuffer_int_enqueue(x_1, buf, 13));
+		// Assert
+	ASSERT_TRUE(RingBuffer_int_dequeue(x_1, buf, value));
+	EXPECT_EQ_INT32(11, value);
+	ASSERT_TRUE(RingBuffer_int_dequeue(x_1, buf, value));
+	EXPECT_EQ_INT32(13, value);
+
+	// Fact: clear on a buffer that is not initialized is an error and leaves it as it was.
+		// Act
+	RingBuffer_int_clear(self:=x_bad, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+	EXPECT_EQ_INT32(0, x_bad.buf_size);
+END_TEST_S
+
+TEST_S(test_ringbuffer_peek_get)
+	var
+		x_1: RingBuffer_t;
+		x_overwrite: RingBuffer_t;
+		x_bad: RingBuffer_t;
+		x_large: RingBuffer_t;
+		buf: array[3] of int;
+		buf_offset: array[5..7] of int;
+		value: int;
+		ok: bool;
+	end
+
+	// Fact: peek and get on an empty buffer return false without an error.
+		// Arrange
+	RingBuffer_int_init(x_1, 3, false);
+		// Act / Assert
+	EXPECT_FALSE(RingBuffer_int_peek(self:=x_1, buf:=buf, item=>value, eno=>ok));
+	EXPECT_TRUE(ok);
+	EXPECT_FALSE(RingBuffer_int_get(self:=x_1, buf:=buf, index:=0, item=>value, eno=>ok));
+	EXPECT_TRUE(ok);
+
+	// Fact: peek returns the oldest item and does not remove it.
+		// Arrange
+	ASSERT_TRUE(RingBuffer_int_enqueue(x_1, buf, 2));
+	ASSERT_TRUE(RingBuffer_int_enqueue(x_1, buf, 3));
+		// Act / Assert
+	ASSERT_TRUE(RingBuffer_int_peek(x_1, buf, value));
+	EXPECT_EQ_INT32(2, value);
+	ASSERT_TRUE(RingBuffer_int_peek(x_1, buf, value));
+	EXPECT_EQ_INT32(2, value);
+	EXPECT_EQ_INT32(2, RingBuffer_int_len(x_1));
+	ASSERT_TRUE(RingBuffer_int_dequeue(x_1, buf, value));
+	EXPECT_EQ_INT32(2, value);
+	ASSERT_TRUE(RingBuffer_int_peek(x_1, buf, value));
+	EXPECT_EQ_INT32(3, value);
+
+	// Fact: get returns the item at a position from the oldest (0) to the newest (length - 1).
+		// Arrange
+	ASSERT_TRUE(RingBuffer_int_enqueue(x_1, buf, 5));
+	ASSERT_TRUE(RingBuffer_int_enqueue(x_1, buf, 7));
+		// Act / Assert
+	ASSERT_TRUE(RingBuffer_int_get(x_1, buf, 0, value));
+	EXPECT_EQ_INT32(3, value);
+	ASSERT_TRUE(RingBuffer_int_get(x_1, buf, 1, value));
+	EXPECT_EQ_INT32(5, value);
+	ASSERT_TRUE(RingBuffer_int_get(x_1, buf, 2, value));
+	EXPECT_EQ_INT32(7, value);
+	EXPECT_EQ_INT32(3, RingBuffer_int_len(x_1));
+
+	// Fact: get with a negative position, or one at or beyond the length, returns false without an error.
+		// Act / Assert
+	EXPECT_FALSE(RingBuffer_int_get(self:=x_1, buf:=buf, index:=-1, item=>value, eno=>ok));
+	EXPECT_TRUE(ok);
+	EXPECT_FALSE(RingBuffer_int_get(self:=x_1, buf:=buf, index:=3, item=>value, eno=>ok));
+	EXPECT_TRUE(ok);
+
+	// Fact: After an overwrite, peek and get follow the kept items, also on a storage array with a lower bound other than 0.
+		// Arrange
+	RingBuffer_int_init(x_overwrite, 3, true);
+	ASSERT_TRUE(RingBuffer_int_enqueue(x_overwrite, buf_offset, 2));
+	ASSERT_TRUE(RingBuffer_int_enqueue(x_overwrite, buf_offset, 3));
+	ASSERT_TRUE(RingBuffer_int_enqueue(x_overwrite, buf_offset, 5));
+	ASSERT_TRUE(RingBuffer_int_enqueue(x_overwrite, buf_offset, 7));
+	ASSERT_TRUE(RingBuffer_int_enqueue(x_overwrite, buf_offset, 11));
+		// Act / Assert
+	ASSERT_TRUE(RingBuffer_int_peek(x_overwrite, buf_offset, value));
+	EXPECT_EQ_INT32(5, value);
+	ASSERT_TRUE(RingBuffer_int_get(x_overwrite, buf_offset, 0, value));
+	EXPECT_EQ_INT32(5, value);
+	ASSERT_TRUE(RingBuffer_int_get(x_overwrite, buf_offset, 1, value));
+	EXPECT_EQ_INT32(7, value);
+	ASSERT_TRUE(RingBuffer_int_get(x_overwrite, buf_offset, 2, value));
+	EXPECT_EQ_INT32(11, value);
+
+	// Fact: peek and get on a buffer that is not initialized, or with a capacity above the storage array, are errors.
+		// Act / Assert
+	EXPECT_FALSE(RingBuffer_int_peek(self:=x_bad, buf:=buf, item=>value, eno=>ok));
+	EXPECT_FALSE(ok);
+	EXPECT_FALSE(RingBuffer_int_get(self:=x_bad, buf:=buf, index:=0, item=>value, eno=>ok));
+	EXPECT_FALSE(ok);
+		// Arrange
+	RingBuffer_int_init(x_large, 4, false);
+		// Act / Assert
+	EXPECT_FALSE(RingBuffer_int_peek(self:=x_large, buf:=buf, item=>value, eno=>ok));
+	EXPECT_FALSE(ok);
+	EXPECT_FALSE(RingBuffer_int_get(self:=x_large, buf:=buf, index:=0, item=>value, eno=>ok));
+	EXPECT_FALSE(ok);
 END_TEST_S
