@@ -10,6 +10,7 @@
 - array（`src/array/search_template.iec`）に、`Array_is_sorted_<型>`（昇順に並んでいるか）と `Array_binary_search_<型>`（昇順に並んだ配列の二分探索）を足しました（`lreal` と `dint`）。`Array_binary_search_<型>` は、値以上の最初の要素のインデックスを返し、見つかったかを出力 `found` で返します。見つからないときの結果は、順序を保って挿入できる位置です。これまでは、並べ替えた配列でも `Array_index_of_<型>` で先頭から順に探すしかありませんでした。
 - hash（`src/hash/crc16.iec`）に、`CRC16_arc`（CRC-16/ARC。CRC-16/IBM とも呼ぶ。多項式 16#8005 の反転、初期値 0。`123456789` の CRC は 16#BB3D）と `CRC16_kermit`（CRC-16/KERMIT。CRC-16/CCITT とも呼ぶ。多項式 16#1021 の反転、初期値 0。`123456789` の CRC は 16#2189）を足しました。引数は、ほかの `CRC16_*` と同じです（`offset`・`length`・`crc_init`）。
 - signal（`src/signal/signal.iec`）に、`Signal_scale`（線形のスケーリング。入力の範囲を出力の範囲に写す。`clamp := true` で出力の範囲に制限する。`in_low` は `out_low`、`in_high` は `out_high` をちょうど返す）と、`Signal_debounce`（チャタリングの除去。入力が `on_delay` 秒オンを続けたらオン、`off_delay` 秒オフを続けたらオフにするファンクションブロック。周期は `sample_time` で受け取る）を足しました。
+- stats に、工程能力指数の `Stats_cp`（Cp = (usl - lsl) / 6s）と `Stats_cpk`（Cpk = min((usl - 平均) / 3s, (平均 - lsl) / 3s)）を足しました（`src/stats/quality/process_capability.iec`）。s は、使う値すべての標本標準偏差です（この計算を Pp・Ppk と呼ぶ文献もあります）。値が 2 個未満、`usl` が `lsl` 以下、すべての値が等しいときはエラーです。
 
 ### その他 / Other
 

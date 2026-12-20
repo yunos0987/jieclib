@@ -163,7 +163,10 @@ DEFINE_CONFIGURATION(
 		test_stats_basic_median,
 		test_Stats_p_value_normal_two_tailed,
 		test_Stats_p_value_t_two_tailed,
-		test_Stats_p_value_chi_square_right
+		test_Stats_p_value_chi_square_right,
+		test_stats_cp,
+		test_stats_cpk,
+		test_stats_process_capability_errors
 	)
 )
 {#undef _TEST_}
@@ -211,3 +214,4 @@ DEFINE_CONFIGURATION(
 {#include "sequences/test_sort_select.iec"}
 {#include "test_stats_basic.iec"}
 {#include "inference/tests/test_p_values.iec"}
+{#include "quality/test_process_capability.iec"}
