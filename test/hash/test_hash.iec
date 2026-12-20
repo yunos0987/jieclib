@@ -24,6 +24,8 @@ DEFINE_CONFIGURATION(
 		test_CRC16_modbus,
 		test_CRC16_ccittFalse,
 		test_CRC16_xmodem,
+		test_CRC16_arc,
+		test_CRC16_kermit,
 		test_CRC16_toHex,
 		test_Checksum_sum8,
 		test_Checksum_xor8,

@@ -1,5 +1,5 @@
 (*
- * Test for CRC16_modbus, CRC16_ccittFalse, CRC16_xmodem and CRC16_toHex
+ * Test for CRC16_modbus, CRC16_ccittFalse, CRC16_xmodem, CRC16_arc, CRC16_kermit and CRC16_toHex
  * $ cd <JiecLib Project Root>
  * $ jiecc ./test/hash/test_crc16.iec -I. -I./src -I./vendor/jiecunit -D_TEST_ -o ./test/hash/test_crc16.xml -t omron
  *
@@ -8,6 +8,9 @@
  * CRC-16/MODBUS 16#4B37, CRC-16/CCITT-FALSE 16#29B1, CRC-16/XMODEM
  * 16#31C3, and CRC-16/MODBUS of the Modbus RTU request 01 03 00 00 00 0A
  * is 16#CDC5 (the frame ends with C5 CD, the low byte first).
+ * CRC-16/ARC 16#BB3D (16#14BA for 1234, 16#30C0 for the byte 16#41) and
+ * CRC-16/KERMIT 16#2189 (16#8832 for 1234, 16#538D for the byte 16#41)
+ * were computed in the same way.
  *)
 {#include <jiecunit.iec>}
 {#include <hash/crc16.iec>}
@@ -18,6 +21,8 @@ DEFINE_CONFIGURATION(
 		test_CRC16_modbus,
 		test_CRC16_ccittFalse,
 		test_CRC16_xmodem,
+		test_CRC16_arc,
+		test_CRC16_kermit,
 		test_CRC16_toHex
 	)
 )
@@ -129,6 +134,80 @@ TEST_S(test_CRC16_xmodem)
 		// Arrange
 		// Act
 	CRC16_xmodem(dat:=digits, offset:=9, length:=1, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+END_TEST_S
+
+TEST_S(test_CRC16_arc)
+	var
+		CRC16_TEST_DIGITS
+		letter: array[0..0] of byte := [16#41];
+		offset_digits: array[10..20] of byte := [16#00, 16#31, 16#32, 16#33, 16#34, 16#35, 16#36, 16#37, 16#38, 16#39, 16#00];
+		first_part: word;
+		ok: bool;
+	end
+	// Fact: CRC-16/ARC of 123456789 is the check value 16#BB3D, and the default crc_init is 0.
+		// Arrange/Act/Assert
+	EXPECT_EQ_WORD(word#16#BB3D, CRC16_arc(dat:=digits));
+	EXPECT_EQ_WORD(word#16#0000, CRC16_arc(dat:=digits, offset:=0, length:=0));
+
+	// Fact: CRC-16/ARC of the single byte 16#41 is 16#30C0.
+		// Arrange/Act/Assert
+	EXPECT_EQ_WORD(word#16#30C0, CRC16_arc(dat:=letter));
+
+	// Fact: offset and length select a part of the array, also when it does not start at 0.
+		// Arrange/Act/Assert
+	EXPECT_EQ_WORD(word#16#BB3D, CRC16_arc(dat:=offset_digits, offset:=1, length:=9));
+
+	// Fact: The CRC of 1234 is 16#14BA, and passing it as crc_init for 56789 gives the CRC of 123456789.
+		// Arrange
+		// Act
+	first_part := CRC16_arc(dat:=digits, offset:=0, length:=4);
+		// Assert
+	EXPECT_EQ_WORD(word#16#14BA, first_part);
+	EXPECT_EQ_WORD(word#16#BB3D, CRC16_arc(dat:=digits, offset:=4, length:=5, crc_init:=first_part));
+
+	// Fact: A range outside the array is an error.
+		// Arrange
+		// Act
+	CRC16_arc(dat:=digits, offset:=9, length:=1, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+END_TEST_S
+
+TEST_S(test_CRC16_kermit)
+	var
+		CRC16_TEST_DIGITS
+		letter: array[0..0] of byte := [16#41];
+		offset_digits: array[10..20] of byte := [16#00, 16#31, 16#32, 16#33, 16#34, 16#35, 16#36, 16#37, 16#38, 16#39, 16#00];
+		first_part: word;
+		ok: bool;
+	end
+	// Fact: CRC-16/KERMIT of 123456789 is the check value 16#2189, and the default crc_init is 0.
+		// Arrange/Act/Assert
+	EXPECT_EQ_WORD(word#16#2189, CRC16_kermit(dat:=digits));
+	EXPECT_EQ_WORD(word#16#0000, CRC16_kermit(dat:=digits, offset:=0, length:=0));
+
+	// Fact: CRC-16/KERMIT of the single byte 16#41 is 16#538D.
+		// Arrange/Act/Assert
+	EXPECT_EQ_WORD(word#16#538D, CRC16_kermit(dat:=letter));
+
+	// Fact: offset and length select a part of the array, also when it does not start at 0.
+		// Arrange/Act/Assert
+	EXPECT_EQ_WORD(word#16#2189, CRC16_kermit(dat:=offset_digits, offset:=1, length:=9));
+
+	// Fact: The CRC of 1234 is 16#8832, and passing it as crc_init for 56789 gives the CRC of 123456789.
+		// Arrange
+		// Act
+	first_part := CRC16_kermit(dat:=digits, offset:=0, length:=4);
+		// Assert
+	EXPECT_EQ_WORD(word#16#8832, first_part);
+	EXPECT_EQ_WORD(word#16#2189, CRC16_kermit(dat:=digits, offset:=4, length:=5, crc_init:=first_part));
+
+	// Fact: A range outside the array is an error.
+		// Arrange
+		// Act
+	CRC16_kermit(dat:=digits, offset:=9, length:=1, eno=>ok);
 		// Assert
 	EXPECT_FALSE(ok);
 END_TEST_S

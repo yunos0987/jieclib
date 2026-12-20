@@ -686,7 +686,7 @@ IEC 61131-10 XML生成コマンド: `jiecc ./src/hash/<ファイル>.iec -I./src
 | ファイル | POU | 説明 |
 |---|---|---|
 | [crc32.iec](./src/hash/crc32.iec) | `CRC32_string`・`CRC32_bytes` | CRC32 |
-| [crc16.iec](./src/hash/crc16.iec) | `CRC16_modbus`・`CRC16_ccittFalse`・`CRC16_xmodem` | CRC-16/MODBUS・CRC-16/CCITT-FALSE・CRC-16/XMODEM。バイト配列の CRC を `word` で返す（`offset`・`length` を指定できる。作業用の配列は要らない）。引数 `crc_init` に前の配列の結果を渡すと、2 つの配列にまたがる電文の CRC を続けて計算できる |
+| [crc16.iec](./src/hash/crc16.iec) | `CRC16_modbus`・`CRC16_ccittFalse`・`CRC16_xmodem`・`CRC16_arc`・`CRC16_kermit` | CRC-16/MODBUS・CRC-16/CCITT-FALSE・CRC-16/XMODEM・CRC-16/ARC（CRC-16/IBM）・CRC-16/KERMIT（CRC-16/CCITT）。バイト配列の CRC を `word` で返す（`offset`・`length` を指定できる。作業用の配列は要らない）。引数 `crc_init` に前の配列の結果を渡すと、2 つの配列にまたがる電文の CRC を続けて計算できる |
 | | `CRC16_toHex` | CRC を 4 桁の 16 進の文字列（小文字）にする |
 | [checksum.iec](./src/hash/checksum.iec) | `Checksum_sum8`・`Checksum_xor8`・`Checksum_lrc` | 8 ビットの和・全バイトの XOR・Modbus ASCII の LRC（16 進の文字を 2 進のバイトに戻した後のバイト列に使う） |
 | [md5.iec](./src/hash/md5.iec) | `MD5_string`・`MD5_bytes` | MD5 |
