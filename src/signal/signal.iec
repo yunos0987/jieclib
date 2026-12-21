@@ -15,7 +15,7 @@ It has the same output as the Band instruction of NJ/NX, and also works on other
 @input upper The upper limit of the band. It must not be less than lower.
 @return input_value - upper above the band, input_value - lower below it, 0.0 inside it.
 The results for NaN and infinity are undefined.
-@error If lower > upper (the result is then 0.0).}*)
+@error If lower > upper. Do not use the result then.}*)
 function Signal_deadband: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
@@ -53,7 +53,7 @@ result is limited to the range between out_low and out_high.
 @input clamp True to limit the result to the range between out_low and out_high. Default: false.
 @return The scaled value.
 The results for NaN and infinity are undefined.
-@error If in_low = in_high (the result is then 0.0).}*)
+@error If in_low = in_high. Do not use the result then.}*)
 function Signal_scale: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input

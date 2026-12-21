@@ -561,6 +561,8 @@ IEC 61131-10 XML生成コマンド: `jiecc ./src/control/control.iec -I./src -o 
 |---|---|---|
 | `Control_pid` | ファンクションブロック | 並列形の PID（`kp * e + ki * ∫e + kd * 微分`）。出力の上下限、アンチワインドアップ（上下限に達したら、その向きの積分を止める）、手動・自動の切替（切り替えても出力が飛ばない）、微分先行（測定値の微分）、不完全微分（時定数 `derivative_filter`） |
 | `Control_ramp` | ファンクションブロック | 目標値へ、毎秒 `rate` 以内の変化で近づける |
+| `Control_onOff` | ファンクションブロック | 二位置（オンオフ）制御。目標値の上下に幅 `band_width` のヒステリシスを持つ。`cooling_mode` が偽なら加熱（測定値が下がるとオン）、真なら冷却（上がるとオン） |
+| `Control_timeProportional` | ファンクションブロック | 時間比例出力（周期の長い PWM）。`cycle_time` 秒の周期のうち `duty_percent` % の間だけ出力をオンにする。`Control_pid` の出力（0〜100 %）で、ヒーターの SSR やオンオフ弁を動かすのに使う。`min_pulse` より短いオン・オフは出さない。時間は呼び出しの回数で数える（デューティは周期の先頭で読む） |
 
 - NJ/NX には、オートチューニング付きの 2 自由度 PID（`PIDAT`・`PIDAT_HeatCool`）と、多段のプログラムパターン（`AC_StepProgram`）があります。omron でしか使わない場合は、標準命令も検討してください。これらの POU は、簡素で、ベンダーをまたいで同じ書き方で使え、テストで振る舞いを確かめられます。
 - 使い方は、[samples/pid_loop](./samples/pid_loop) を参照してください。
