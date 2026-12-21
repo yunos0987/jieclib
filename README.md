@@ -232,7 +232,7 @@ IEC 61131-10 XML生成コマンド: `jiecc ./src/compress/<ファイル>.iec -I.
 
 ### [container](./src/container)
 
-テンプレートのコンテナのライブラリです（arraylist・linkedlist・dequeue・hashmap・orderedmap・linkedhashmap・hashset・orderedset・linkedhashset・stack・ringbuffer）。
+テンプレートのコンテナのライブラリです（arraylist・linkedlist・dequeue・hashmap・orderedmap・linkedhashmap・hashset・orderedset・linkedhashset・stack・ringbuffer・priorityqueue）。
 
 テンプレートだけなので、ライブラリの XML は作りません。各コンテナは、型・容量・比較の関数・ハッシュの関数などをマクロで指定してから include し、具体化します（[利用例（samples）](#利用例samples)）。POU の名前は `<種類>_<名前>_<関数>` です（例: マクロ `HashMapName` を `PartCount` にした hashmap の `init` は `HashMap_PartCount_init`。ringbuffer の `<名前>` は要素の型）。表には `<関数>` の部分を書いています。
 
@@ -504,6 +504,33 @@ LinkedHashMap による、挿入順を保つ集合です。`LinkedHashSetAccessO
 {#define StackElementHashFunction Dint_hash}
 {#include <container/stack/stack_template.iec>}
 ```
+
+#### priorityqueue（[priorityqueue_template](./src/container/priorityqueue/priorityqueue_template.iec)）
+
+固定長の配列による優先度つきキュー（2 分ヒープ）です。入れた順に関係なく、最も小さい要素から取り出します。`push`・`pop` の時間は要素数の対数に比例します。
+
+| POU | 説明 |
+|---|---|
+| `init` | 初期化する |
+| `push` | 要素を追加する（満杯のときは `false`。`eno` は変えない） |
+| `pop` | 先頭の要素（最も小さい要素）を取り出して削除する（空のときは `false`） |
+| `peek` | 先頭の要素を参照する（削除しない） |
+| `len` | 要素数を返す |
+| `empty`・`full` | 空か・満杯か判定する |
+| `clear` | 全要素を削除する |
+| `copy` | コピーする |
+
+生成例（dint の要素。小さい値から取り出す）:
+
+```
+{#define PriorityQueueName dint}
+{#define PriorityQueueCapacity 64}
+{#define PriorityQueueElementType dint}
+{#include <container/priorityqueue/priorityqueue_template.iec>}
+```
+
+- 取り出す順は、`PriorityQueueLessFunction`（2 つの要素を受け取り、1 つ目を先に取り出すなら真を返す関数）で変えられます。省くと `<` で比べます。大きい値から取り出すなら `a > b` を返す関数を、構造体なら優先度のメンバーを比べる関数を指定します。
+- 順序が同じ要素どうしを取り出す順は決まっていません（ヒープは安定ではありません）。同じ優先度の中で入れた順に取り出すには、要素に通し番号を持たせ、比較の関数で通し番号も比べます（例: [test/container/priorityqueue/priorityqueue_types.iec](./test/container/priorityqueue/priorityqueue_types.iec) の `PqTestJob_before`）。
 
 #### ringbuffer（[ringbuffer_template](./src/container/ringbuffer/ringbuffer_template.iec)）
 

@@ -23,6 +23,7 @@
 - interp に、形を保つ滑らかな補間の `Interp_pchip1d` を足しました（PCHIP。Fritsch と Butland の傾きを使う区分的 3 次エルミート補間。MATLAB の `pchip`・SciPy の `PchipInterpolator` と同じ方法）。すべての点を通り、傾きが連続し、3 次スプラインのように行き過ぎません（点が増加する区間では増加します）。引数は `Interp_linear1d` と同じで、作業用の配列は要りません。範囲外は、`extrapolate` が真なら端の点の傾きの直線で延長します。
 - stats に、管理図の管理限界を計算する `Stats_xbar_r_limits`（X-bar 管理図と R 管理図。群の大きさは 2〜10、係数 A2・D3・D4）と `Stats_imr_limits`（個々の値と移動範囲の管理図。係数 2.66 と 3.267）、指数加重移動平均の `Stats_ewma` を足しました（`src/stats/quality/control_chart.iec`）。管理限界は出力で返します（中心線・下限・上限）。値の数が群の大きさの倍数でないとき、群が 2 つ未満のときなどはエラーです。
 - stats に、ヒストグラムの `Stats_histogram` を足しました（`src/stats/descriptive/histogram.iec`）。範囲を等しい幅の区間に分けて個数を数えます（区間の数は、結果を受け取る配列 `bin_counts` の要素数）。区間の境界の値は上の区間に、上限の値は最後の区間に入れます（`numpy.histogram` と同じ）。割り算の丸めで隣の区間に入らないよう、区間の境界と比べて直します。範囲の外の個数は、出力 `below_count`・`above_count` で返します。
+- container に、優先度つきキューのテンプレート priorityqueue を足しました（`src/container/priorityqueue/priorityqueue_template.iec`。固定長の配列の 2 分ヒープ）。`init`・`push`・`pop`・`peek`・`len`・`empty`・`full`・`clear`・`copy` を生成します。`pop` は、入れた順に関係なく最も小さい要素から取り出します。取り出す順は `PriorityQueueLessFunction` で変えられます（大きい値から、構造体の優先度のメンバーで、など）。満杯の `push` と空の `pop`・`peek` は、ほかのコンテナと同じく `false` を返し、`eno` は変えません。順序が同じ要素どうしを取り出す順は決まっていません。
 - stats に、工程能力指数の `Stats_cp`（Cp = (usl - lsl) / 6s）と `Stats_cpk`（Cpk = min((usl - 平均) / 3s, (平均 - lsl) / 3s)）を足しました（`src/stats/quality/process_capability.iec`）。s は、使う値すべての標本標準偏差です（この計算を Pp・Ppk と呼ぶ文献もあります）。値が 2 個未満、`usl` が `lsl` 以下、すべての値が等しいときはエラーです。
 
 ### 修正 / Fixed

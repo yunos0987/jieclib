@@ -183,7 +183,14 @@ DEFINE_CONFIGURATION(
 		test_ringbuffer_dequeue,
 		test_ringbuffer_len_empty_full,
 		test_ringbuffer_clear,
-		test_ringbuffer_peek_get
+		test_ringbuffer_peek_get,
+		test_priorityqueue_dint_init,
+		test_priorityqueue_dint_push_pop,
+		test_priorityqueue_dint_peek,
+		test_priorityqueue_dint_full_empty,
+		test_priorityqueue_dint_clear_copy,
+		test_priorityqueue_dint_interleaved,
+		test_priorityqueue_job_usecase
 	)
 )
 {#undef _TEST_}
@@ -198,5 +205,6 @@ DEFINE_CONFIGURATION(
 {#include "linkedlist/test_linkedlist.iec"}
 {#include "orderedmap/test_orderedmap.iec"}
 {#include "orderedset/test_orderedset.iec"}
+{#include "priorityqueue/test_priorityqueue.iec"}
 {#include "ringbuffer/test_ringbuffer.iec"}
 {#include "stack/test_stack.iec"}

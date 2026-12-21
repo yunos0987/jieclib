@@ -1,0 +1,345 @@
+(*
+	================================================================================
+	Priority Queue Template Generator - Fixed-array Binary Heap
+	================================================================================
+
+	This template generates a typed priority queue from preprocessor macros.
+	pop returns the smallest element first (the element that is "less" than the
+	others), whatever the order of the pushes.
+	The internal implementation is a binary heap in a fixed-size array.
+
+	Usage:
+	1. Define required macros.
+	2. Optionally define behavior macros.
+	3. Include this template once per generated type.
+
+	Required macros:
+	  - PriorityQueueName
+	    Suffix used for generated types and functions.
+	  - PriorityQueueElementType
+	    Element type stored in the queue.
+	  - PriorityQueueCapacity
+	    Maximum number of elements.
+
+	Optional macros:
+	  - PriorityQueueLessFunction
+	    Function (a, b) -> bool that returns true when a must come out before b.
+	    Default: a < b (the smallest value comes out first).
+	    For the largest value first, give a function that returns a > b.
+	    For a structure, give a function that compares its priority member (job_priority in the example below).
+
+	Generated APIs:
+	  - init, copy, push, pop, peek
+	  - len, empty, full, clear
+
+	Example (dint, the smallest value first):
+	  {#define PriorityQueueName dint}
+	  {#define PriorityQueueCapacity 64}
+	  {#define PriorityQueueElementType dint}
+	  {#include <container/priorityqueue/priorityqueue_template.iec>}
+
+	Example (a structure, the highest priority first):
+	  function Job_before: bool
+	      var_input
+	          left_job: Job_t;
+	          right_job: Job_t;
+	      end
+	      Job_before := left_job.job_priority > right_job.job_priority;
+	  end
+	  {#define PriorityQueueName job}
+	  {#define PriorityQueueCapacity 32}
+	  {#define PriorityQueueElementType Job_t}
+	  {#define PriorityQueueLessFunction Job_before}
+	  {#include <container/priorityqueue/priorityqueue_template.iec>}
+
+	Algorithm:
+	  Binary heap: data[0] is the first element to come out, and the children of
+	  data[i] are data[2 i + 1] and data[2 i + 2]. push and pop take a time
+	  proportional to log2(len); peek takes a constant time.
+	  Elements that are equal in the order (neither is less than the other) come
+	  out in an order that is not defined (the heap is not stable). To keep the
+	  order of arrival among equal priorities, add a sequence number to the
+	  element and compare it in PriorityQueueLessFunction.
+	================================================================================
+*)
+{#include <sys.iec>}
+{#include <sys_conv.iec>}
+
+{#ifndef PriorityQueueName}
+	{#error require PriorityQueueName macro.}
+{#endif}
+
+{#ifndef PriorityQueueElementType}
+	{#error require PriorityQueueElementType macro.}
+{#endif}
+
+{#ifndef PriorityQueueCapacity}
+	{#error require PriorityQueueCapacity macro.}
+{#endif}
+
+{#ifdef PriorityQueueLessFunction}
+	{#define _PRIORITYQUEUE_LESS_(A, B) PriorityQueueLessFunction((A), (B))}
+{#else}
+	{#define _PRIORITYQUEUE_LESS_(A, B) ((A) < (B))}
+{#endif}
+
+{#define _PRIORITYQUEUE_CORE_TYPE_(T) PriorityQueue_@@T@@_t}
+{#define _PRIORITYQUEUE_INIT_(T) PriorityQueue_@@T@@_init}
+{#define _PRIORITYQUEUE_COPY_(T) PriorityQueue_@@T@@_copy}
+{#define _PRIORITYQUEUE_PUSH_(T) PriorityQueue_@@T@@_push}
+{#define _PRIORITYQUEUE_POP_(T) PriorityQueue_@@T@@_pop}
+{#define _PRIORITYQUEUE_PEEK_(T) PriorityQueue_@@T@@_peek}
+{#define _PRIORITYQUEUE_LEN_(T) PriorityQueue_@@T@@_len}
+{#define _PRIORITYQUEUE_EMPTY_(T) PriorityQueue_@@T@@_empty}
+{#define _PRIORITYQUEUE_FULL_(T) PriorityQueue_@@T@@_full}
+{#define _PRIORITYQUEUE_CLEAR_(T) PriorityQueue_@@T@@_clear}
+
+{#define PRIORITYQUEUE_CORE_TYPE(T) _PRIORITYQUEUE_CORE_TYPE_(T)}
+{#define PRIORITYQUEUE_INIT(T) _PRIORITYQUEUE_INIT_(T)}
+{#define PRIORITYQUEUE_COPY(T) _PRIORITYQUEUE_COPY_(T)}
+{#define PRIORITYQUEUE_PUSH(T) _PRIORITYQUEUE_PUSH_(T)}
+{#define PRIORITYQUEUE_POP(T) _PRIORITYQUEUE_POP_(T)}
+{#define PRIORITYQUEUE_PEEK(T) _PRIORITYQUEUE_PEEK_(T)}
+{#define PRIORITYQUEUE_LEN(T) _PRIORITYQUEUE_LEN_(T)}
+{#define PRIORITYQUEUE_EMPTY(T) _PRIORITYQUEUE_EMPTY_(T)}
+{#define PRIORITYQUEUE_FULL(T) _PRIORITYQUEUE_FULL_(T)}
+{#define PRIORITYQUEUE_CLEAR(T) _PRIORITYQUEUE_CLEAR_(T)}
+
+{#define PriorityQueueCoreType PRIORITYQUEUE_CORE_TYPE(PriorityQueueName)}
+{#define PriorityQueue_init PRIORITYQUEUE_INIT(PriorityQueueName)}
+{#define PriorityQueue_copy PRIORITYQUEUE_COPY(PriorityQueueName)}
+{#define PriorityQueue_push PRIORITYQUEUE_PUSH(PriorityQueueName)}
+{#define PriorityQueue_pop PRIORITYQUEUE_POP(PriorityQueueName)}
+{#define PriorityQueue_peek PRIORITYQUEUE_PEEK(PriorityQueueName)}
+{#define PriorityQueue_len PRIORITYQUEUE_LEN(PriorityQueueName)}
+{#define PriorityQueue_empty PRIORITYQUEUE_EMPTY(PriorityQueueName)}
+{#define PriorityQueue_full PRIORITYQUEUE_FULL(PriorityQueueName)}
+{#define PriorityQueue_clear PRIORITYQUEUE_CLEAR(PriorityQueueName)}
+
+type
+	(* Priority queue runtime state. *)
+	PriorityQueueCoreType: struct
+		(* Element storage array (a binary heap in its first used_count elements). *)
+		data: array[PriorityQueueCapacity] of PriorityQueueElementType;
+		(* Number of elements currently in the queue. *)
+		used_count: dint;
+	end
+end
+
+(*{doc Initialize the priority queue.
+Reset the number of elements to zero.
+@inout self Target priority queue. }*)
+function PriorityQueue_init
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		self: PriorityQueueCoreType;
+	end
+	self.used_count := 0;
+end
+
+(*{doc Copy the state of a priority queue.
+Copy all elements and the number of elements.
+@inout self Source priority queue.
+@inout dest Destination priority queue.
+@return true on success. }*)
+function PriorityQueue_copy: bool
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		self: PriorityQueueCoreType;
+		dest: PriorityQueueCoreType;
+	end
+	var_temp
+		idx: dint;
+	end
+	dest.used_count := self.used_count;
+	for idx := 0 to self.used_count - 1 by 1 do
+		dest.data[idx] := self.data[idx];
+	end_for;
+	PriorityQueue_copy := true;
+end
+
+(*{doc Add one element to the priority queue.
+The time is proportional to log2 of the number of elements.
+@inout self Target priority queue.
+@input element Element to add.
+@return true on success, false when the queue is full (the queue is not changed).
+  As for the other containers, a full queue is not an error: ENO stays true. }*)
+function PriorityQueue_push: bool
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		self: PriorityQueueCoreType;
+	end
+	var_input
+		element: PriorityQueueElementType;
+	end
+	var_temp
+		idx, parent_idx: dint;
+	end
+	if self.used_count >= PriorityQueueCapacity then
+		PriorityQueue_push := false;
+		return;
+	end_if;
+	// Move the parents that must come out after the new element one level down.
+	idx := self.used_count;
+	while idx > 0 do
+		parent_idx := (idx - 1) / 2;
+		if not _PRIORITYQUEUE_LESS_(element, self.data[parent_idx]) then
+			exit;
+		end_if;
+		self.data[idx] := self.data[parent_idx];
+		idx := parent_idx;
+	end_while;
+	self.data[idx] := element;
+	self.used_count := self.used_count + 1;
+	PriorityQueue_push := true;
+end
+
+(*{doc Take the first element out of the priority queue: the smallest one, or the one that
+PriorityQueueLessFunction puts before all the others.
+The time is proportional to log2 of the number of elements.
+@inout self Target priority queue.
+@inout value Output: the element taken out.
+@return true on success, false when the queue is empty (value is not changed).
+  As for the other containers, an empty queue is not an error: ENO stays true. }*)
+function PriorityQueue_pop: bool
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		self: PriorityQueueCoreType;
+	end
+	var_in_out
+		value: PriorityQueueElementType;
+	end
+	var_temp
+		idx, child_idx: dint;
+		last_element: PriorityQueueElementType;
+	end
+	if self.used_count <= 0 then
+		PriorityQueue_pop := false;
+		return;
+	end_if;
+	value := self.data[0];
+	self.used_count := self.used_count - 1;
+	if self.used_count > 0 then
+		// Put the last element at the root, and move it down below the children that come out before it.
+		last_element := self.data[self.used_count];
+		idx := 0;
+		while true do
+			child_idx := 2 * idx + 1;
+			if child_idx >= self.used_count then
+				exit;
+			end_if;
+			if child_idx + 1 < self.used_count then
+				if _PRIORITYQUEUE_LESS_(self.data[child_idx + 1], self.data[child_idx]) then
+					child_idx := child_idx + 1;
+				end_if;
+			end_if;
+			if not _PRIORITYQUEUE_LESS_(self.data[child_idx], last_element) then
+				exit;
+			end_if;
+			self.data[idx] := self.data[child_idx];
+			idx := child_idx;
+		end_while;
+		self.data[idx] := last_element;
+	end_if;
+	PriorityQueue_pop := true;
+end
+
+(*{doc Read the first element (the one that pop would take out) without removing it.
+@inout self Target priority queue.
+@inout value Output: the first element.
+@return true on success, false when the queue is empty (value is not changed).
+  As for the other containers, an empty queue is not an error: ENO stays true. }*)
+function PriorityQueue_peek: bool
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		self: PriorityQueueCoreType;
+	end
+	var_in_out
+		value: PriorityQueueElementType;
+	end
+	if self.used_count <= 0 then
+		PriorityQueue_peek := false;
+		return;
+	end_if;
+	value := self.data[0];
+	PriorityQueue_peek := true;
+end
+
+(*{doc Return the number of elements currently in the priority queue.
+@inout self Target priority queue.
+@return Element count. }*)
+function PriorityQueue_len: dint
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		self: PriorityQueueCoreType;
+	end
+	PriorityQueue_len := self.used_count;
+end
+
+(*{doc Return true when the priority queue is empty.
+@inout self Target priority queue.
+@return true if there is no element, otherwise false. }*)
+function PriorityQueue_empty: bool
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		self: PriorityQueueCoreType;
+	end
+	PriorityQueue_empty := self.used_count = 0;
+end
+
+(*{doc Return true when the priority queue is full (push would return false).
+@inout self Target priority queue.
+@return true if the number of elements is PriorityQueueCapacity, otherwise false. }*)
+function PriorityQueue_full: bool
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		self: PriorityQueueCoreType;
+	end
+	PriorityQueue_full := self.used_count >= PriorityQueueCapacity;
+end
+
+(*{doc Remove all elements.
+@inout self Target priority queue.
+@return true on success. }*)
+function PriorityQueue_clear: bool
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		self: PriorityQueueCoreType;
+	end
+	self.used_count := 0;
+	PriorityQueue_clear := true;
+end
+
+{#undef PriorityQueueCoreType}
+{#undef PriorityQueue_init}
+{#undef PriorityQueue_copy}
+{#undef PriorityQueue_push}
+{#undef PriorityQueue_pop}
+{#undef PriorityQueue_peek}
+{#undef PriorityQueue_len}
+{#undef PriorityQueue_empty}
+{#undef PriorityQueue_full}
+{#undef PriorityQueue_clear}
+
+{#undef PRIORITYQUEUE_CORE_TYPE}
+{#undef PRIORITYQUEUE_INIT}
+{#undef PRIORITYQUEUE_COPY}
+{#undef PRIORITYQUEUE_PUSH}
+{#undef PRIORITYQUEUE_POP}
+{#undef PRIORITYQUEUE_PEEK}
+{#undef PRIORITYQUEUE_LEN}
+{#undef PRIORITYQUEUE_EMPTY}
+{#undef PRIORITYQUEUE_FULL}
+{#undef PRIORITYQUEUE_CLEAR}
+
+{#undef _PRIORITYQUEUE_CORE_TYPE_}
+{#undef _PRIORITYQUEUE_INIT_}
+{#undef _PRIORITYQUEUE_COPY_}
+{#undef _PRIORITYQUEUE_PUSH_}
+{#undef _PRIORITYQUEUE_POP_}
+{#undef _PRIORITYQUEUE_PEEK_}
+{#undef _PRIORITYQUEUE_LEN_}
+{#undef _PRIORITYQUEUE_EMPTY_}
+{#undef _PRIORITYQUEUE_FULL_}
+{#undef _PRIORITYQUEUE_CLEAR_}
+{#undef _PRIORITYQUEUE_LESS_}
