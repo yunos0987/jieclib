@@ -65,7 +65,7 @@ function_block Signal_movingAverage
 		filled_count: dint;
 	end
 	var
-		kept: array[0..SignalMovingAverageCapacity - 1] of lreal;
+		kept: array[SignalMovingAverageCapacity] of lreal;
 		next_index: dint;
 	end
 	var_temp

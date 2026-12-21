@@ -12,6 +12,10 @@
 - signal（`src/signal/signal.iec`）に、`Signal_scale`（線形のスケーリング。入力の範囲を出力の範囲に写す。`clamp := true` で出力の範囲に制限する。`in_low` は `out_low`、`in_high` は `out_high` をちょうど返す）と、`Signal_debounce`（チャタリングの除去。入力が `on_delay` 秒オンを続けたらオン、`off_delay` 秒オフを続けたらオフにするファンクションブロック。周期は `sample_time` で受け取る）を足しました。
 - stats に、工程能力指数の `Stats_cp`（Cp = (usl - lsl) / 6s）と `Stats_cpk`（Cpk = min((usl - 平均) / 3s, (平均 - lsl) / 3s)）を足しました（`src/stats/quality/process_capability.iec`）。s は、使う値すべての標本標準偏差です（この計算を Pp・Ppk と呼ぶ文献もあります）。値が 2 個未満、`usl` が `lsl` 以下、すべての値が等しいときはエラーです。
 
+### 修正 / Fixed
+
+- signal の `SignalMovingAverage`（`src/signal/moving_average_template.iec`）と `SignalMedian`（`src/signal/median_template.iec`）で、内部の配列の宣言を `array[0..容量 - 1]` から `array[容量]` に変えました。範囲に式を書くと、XML の配列の上限が計算されずに `10-1` のように出力され、Sysmac Studio が「データ型名の配列の書式が不正です」でビルドを拒みます（jiecc と jier では通ります）。要素の数と添字の範囲（0 〜 容量 - 1）は変わりません。`samples/ringbuffer_recent_values` と `test/bytes/test_ieee754.iec` の同じ書き方も直しました。
+
 ### その他 / Other
 
 - lint に `omron-negative-array-bound`（エラー）を足しました。負の添字の範囲で宣言した配列（`array[-2..2] of lreal` など）を検出します。Sysmac Studio は、この宣言を「データ型名の配列の書式が不正です」で拒みます（jiecc と jier では通ります）。`test/stats/sequences/test_sort_select.iec` の、正規でない配列（下限が 0 でない）のテストは、`array[-2..2]` を `array[1..5]` に変えました。

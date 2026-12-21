@@ -66,11 +66,11 @@ function_block Signal_median
 		filled_count: dint;
 	end
 	var
-		kept: array[0..SignalMedianCapacity - 1] of lreal;
+		kept: array[SignalMedianCapacity] of lreal;
 		next_index: dint;
 	end
 	var_temp
-		sorted: array[0..SignalMedianCapacity - 1] of lreal;
+		sorted: array[SignalMedianCapacity] of lreal;
 		idx: dint;
 		pos: dint;
 		value: lreal;

@@ -171,10 +171,10 @@ DEFINE_CONFIGURATION(
 
 TEST_S(test_private_bytes_real_to_dword)
 	var
-		values: array[0..REAL_CASE_COUNT - 1] of lreal := REAL_CASE_VALUES;
-		bits: array[0..REAL_CASE_COUNT - 1] of dword := REAL_CASE_BITS;
-		numerators: array[0..REAL_SUBNORMAL_COUNT - 1] of lreal := REAL_SUBNORMAL_NUMERATORS;
-		subnormal_bits: array[0..REAL_SUBNORMAL_COUNT - 1] of dword := REAL_SUBNORMAL_BITS;
+		values: array[REAL_CASE_COUNT] of lreal := REAL_CASE_VALUES;
+		bits: array[REAL_CASE_COUNT] of dword := REAL_CASE_BITS;
+		numerators: array[REAL_SUBNORMAL_COUNT] of lreal := REAL_SUBNORMAL_NUMERATORS;
+		subnormal_bits: array[REAL_SUBNORMAL_COUNT] of dword := REAL_SUBNORMAL_BITS;
 		idx: dint;
 		value, big_val, inf_val, nan_val, zero_val: real;
 	end
@@ -213,10 +213,10 @@ END_TEST_S
 
 TEST_S(test_private_bytes_dword_to_real)
 	var
-		values: array[0..REAL_CASE_COUNT - 1] of lreal := REAL_CASE_VALUES;
-		bits: array[0..REAL_CASE_COUNT - 1] of dword := REAL_CASE_BITS;
-		numerators: array[0..REAL_SUBNORMAL_COUNT - 1] of lreal := REAL_SUBNORMAL_NUMERATORS;
-		subnormal_bits: array[0..REAL_SUBNORMAL_COUNT - 1] of dword := REAL_SUBNORMAL_BITS;
+		values: array[REAL_CASE_COUNT] of lreal := REAL_CASE_VALUES;
+		bits: array[REAL_CASE_COUNT] of dword := REAL_CASE_BITS;
+		numerators: array[REAL_SUBNORMAL_COUNT] of lreal := REAL_SUBNORMAL_NUMERATORS;
+		subnormal_bits: array[REAL_SUBNORMAL_COUNT] of dword := REAL_SUBNORMAL_BITS;
 		specials: array[0..5] of dword := [dword#16#7F800000, dword#16#FF800000, dword#16#7FC00000, dword#16#7F800001, dword#16#FFFFFFFF, dword#16#7FFFFFFF];
 		idx: dint;
 		value: real;
@@ -265,10 +265,10 @@ END_TEST_S
 
 TEST_S(test_private_bytes_lreal_to_lword)
 	var
-		values: array[0..LREAL_CASE_COUNT - 1] of lreal := LREAL_CASE_VALUES;
-		bits: array[0..LREAL_CASE_COUNT - 1] of lword := LREAL_CASE_BITS;
-		numerators: array[0..LREAL_SUBNORMAL_COUNT - 1] of lreal := LREAL_SUBNORMAL_NUMERATORS;
-		subnormal_bits: array[0..LREAL_SUBNORMAL_COUNT - 1] of lword := LREAL_SUBNORMAL_BITS;
+		values: array[LREAL_CASE_COUNT] of lreal := LREAL_CASE_VALUES;
+		bits: array[LREAL_CASE_COUNT] of lword := LREAL_CASE_BITS;
+		numerators: array[LREAL_SUBNORMAL_COUNT] of lreal := LREAL_SUBNORMAL_NUMERATORS;
+		subnormal_bits: array[LREAL_SUBNORMAL_COUNT] of lword := LREAL_SUBNORMAL_BITS;
 		idx: dint;
 		value, big_val, inf_val, nan_val, zero_val: lreal;
 	end
@@ -307,10 +307,10 @@ END_TEST_S
 
 TEST_S(test_private_bytes_lword_to_lreal)
 	var
-		values: array[0..LREAL_CASE_COUNT - 1] of lreal := LREAL_CASE_VALUES;
-		bits: array[0..LREAL_CASE_COUNT - 1] of lword := LREAL_CASE_BITS;
-		numerators: array[0..LREAL_SUBNORMAL_COUNT - 1] of lreal := LREAL_SUBNORMAL_NUMERATORS;
-		subnormal_bits: array[0..LREAL_SUBNORMAL_COUNT - 1] of lword := LREAL_SUBNORMAL_BITS;
+		values: array[LREAL_CASE_COUNT] of lreal := LREAL_CASE_VALUES;
+		bits: array[LREAL_CASE_COUNT] of lword := LREAL_CASE_BITS;
+		numerators: array[LREAL_SUBNORMAL_COUNT] of lreal := LREAL_SUBNORMAL_NUMERATORS;
+		subnormal_bits: array[LREAL_SUBNORMAL_COUNT] of lword := LREAL_SUBNORMAL_BITS;
 		specials: array[0..5] of lword := [lword#16#7FF0000000000000, lword#16#FFF0000000000000, lword#16#7FF8000000000000, lword#16#7FF0000000000001, lword#16#FFFFFFFFFFFFFFFF, lword#16#7FFFFFFFFFFFFFFF];
 		idx: dint;
 		value: lreal;
