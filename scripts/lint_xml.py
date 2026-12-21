@@ -12,7 +12,9 @@ Rules (rule id, severity):
                                be read. The rules do not pass silently when a
                                compile failed.
   pou-name-length     error    A POU name is at most 64 bytes (KEYENCE).
-  reserved-name       error    left, right, len, cmp and dec are not used as
+  reserved-name       error    left, right, len, cmp, dec, text and fraction
+                               (Sysmac Studio: a predefined keyword, the name
+                               of a basic instruction) are not used as
                                variable or member names (IEC 61131-3, OMRON).
   omron-p-prefix      error    No variable or member name starts with p_ or P_
                                (OMRON).
@@ -88,7 +90,7 @@ RULES = (
 )
 
 _MAX_POU_NAME_BYTES = 64
-_RESERVED = frozenset(['left', 'right', 'len', 'cmp', 'dec'])
+_RESERVED = frozenset(['left', 'right', 'len', 'cmp', 'dec', 'text', 'fraction'])
 _KEYENCE_TARGETS = frozenset(['keyence', 'mitsubishi'])
 _RE_KEYENCE_REGISTER = re.compile(r'^[rRtTcC][0-9]+$')
 _RE_POU = re.compile(r'(?im)^[ \t]*(?:function_block|function)[ \t]+([A-Za-z_]\w*)')
@@ -223,6 +225,10 @@ class XmlChecker(object):
             return
         for var in pou.iter(_NS + 'Variable'):
             key = '{}.{}'.format(name, var.get('name', ''))
+            if var.get('name', '').lower() in _RESERVED:
+                # The variables of the Programs too: _check_name sees only the other POUs.
+                self._add('reserved-name', ERROR, display, key,
+                          '"{}" is reserved (CONTRIBUTING.md, 命名規則)'.format(var.get('name', '')))
             for index_range in var.iter(_NS + 'IndexRange'):
                 for bound in (index_range.get('lower', ''), index_range.get('upper', '')):
                     if bound != '*' and not bound.isdigit():

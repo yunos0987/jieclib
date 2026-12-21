@@ -1,0 +1,13 @@
+(*{doc concat with more than 5 strings.}*)
+function Lint_concat_args_bad: string
+	var_input
+		first: string;
+		second: string;
+	end
+	var
+		result: string;
+	end
+	result := concat(first, '-', second, '-', first, '-');
+	result := CONCAT(result, mid(first, 1, 1), ',', left(second, 2), ':', second, '.');
+	Lint_concat_args_bad := result;
+end

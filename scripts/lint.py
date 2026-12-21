@@ -34,6 +34,10 @@ Rules (rule id, severity):
                           "the value is out of range"). Use JIEC_LREAL_MAX
                           (sys.iec). A literal inside [ ] (an array initial
                           value) is accepted and not reported.
+  omron-concat-args error  concat is called with at most 5 strings (Sysmac
+                          Studio rejects more: "too many variables are
+                          specified"). Use two statements, or jiec_concat
+                          (sys.iec).
   omron-negative-array-bound error  No array is declared with a negative
                           bound (array[-2..2] of ...; Sysmac Studio rejects
                           it: "the data type name has an invalid array
@@ -109,6 +113,7 @@ RULES = collections.OrderedDict([
     ('omron-nested-minmax', ERROR),
     ('omron-subnormal-literal', ERROR),
     ('omron-overrange-literal', ERROR),
+    ('omron-concat-args', ERROR),
     ('omron-negative-array-bound', ERROR),
     ('parse', ERROR),
 ])
@@ -506,6 +511,31 @@ def _overrange_literals(code):
     return result
 
 
+_RE_CONCAT = re.compile(r'(?<![\w.#@])concat\s*\(', re.IGNORECASE)
+
+
+def _long_concat_calls(code):
+    # type: (str) -> list
+    """Return [(offset, count)] of the concat calls with more than 5 arguments."""
+    result = []
+    for m in _RE_CONCAT.finditer(code):
+        depth = 1
+        count = 1
+        i = m.end()
+        while i < len(code) and depth > 0:
+            c = code[i]
+            if c in '([':
+                depth += 1
+            elif c in ')]':
+                depth -= 1
+            elif c == ',' and depth == 1:
+                count += 1
+            i += 1
+        if depth == 0 and count > 5:
+            result.append((m.start(), count))
+    return result
+
+
 _RE_ARRAY_BOUNDS = re.compile(r'\barray\s*\[([^\]]*)\]', re.IGNORECASE)
 
 
@@ -596,6 +626,13 @@ def lint_text(text, path, macros=frozenset(), scan=None):
             '{} is above 1.79769313486231e308; Sysmac Studio rejects it in a statement '
             '(the value is out of range): use JIEC_LREAL_MAX (sys.iec) for the largest '
             'LREAL'.format(literal))
+    # sys.iec defines jiec_concat_N with one concat call per target; the ones with
+    # more than 5 arguments are not used on OMRON.
+    for offset, count in ([] if os.path.basename(path) == 'sys.iec'
+                          else _long_concat_calls(code)):
+        add('omron-concat-args', offset,
+            'concat has {} arguments; Sysmac Studio takes at most 5 (too many variables are '
+            'specified): use two statements or jiec_concat'.format(count))
     for offset, bounds in _negative_array_bounds(code):
         add('omron-negative-array-bound', offset,
             'array[{}] has a negative bound; Sysmac Studio rejects it (the data type name has an '

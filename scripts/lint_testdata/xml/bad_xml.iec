@@ -45,6 +45,10 @@ function Bad_returns_struct: Bad_record_t
 		below: array[-1..1] of dint;
 		(*{doc omron-initial-quote.}*)
 		quoted: string[8] := 'a"b';
+		(*{doc reserved-name (a predefined keyword of Sysmac Studio).}*)
+		text: dint;
+		(*{doc reserved-name (a basic instruction of Sysmac Studio).}*)
+		fraction: dint;
 	end_var
 	Bad_returns_struct.v := x;
 end_function

@@ -407,7 +407,7 @@ END_TEST_S
 TEST_S(test_json_round_trip)
 	var
 		w: JsonWriter_t;
-		text: STRING;
+		result_text: STRING;
 		ok: bool;
 	end
 	// Fact: A text made by the writer is valid and its values are read back.
@@ -421,12 +421,12 @@ TEST_S(test_json_round_trip)
 	Json_endArray(w := w);
 	Json_endObject(w := w);
 		// Act
-	text := Json_writerText(w := w, eno => ok);
+	result_text := Json_writerText(w := w, eno => ok);
 		// Assert
 	EXPECT_TRUE(ok);
-	EXPECT_TRUE(Json_validate(text));
-	EXPECT_EQ_STRING('mm "x"', Json_getString(txt := text, path := 'unit'));
-	EXPECT_EQ_LREAL(1.25, Json_getLreal(txt := text, path := 'data[0]'));
-	EXPECT_NEAR_REL(-6.02214076e23, Json_getLreal(txt := text, path := 'data[1]'), 1.0e-15);
-	EXPECT_EQ_INT32(2, Json_count(txt := text, path := 'data'));
+	EXPECT_TRUE(Json_validate(result_text));
+	EXPECT_EQ_STRING('mm "x"', Json_getString(txt := result_text, path := 'unit'));
+	EXPECT_EQ_LREAL(1.25, Json_getLreal(txt := result_text, path := 'data[0]'));
+	EXPECT_NEAR_REL(-6.02214076e23, Json_getLreal(txt := result_text, path := 'data[1]'), 1.0e-15);
+	EXPECT_EQ_INT32(2, Json_count(txt := result_text, path := 'data'));
 END_TEST_S

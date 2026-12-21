@@ -148,16 +148,16 @@ function private_convert_ulint_text: string[24]
 	var_temp
 		DIGITS: PRIVATE_CONVERT_DIGITS;
 		rest: ulint;
-		text: string[24];
+		result_text: string[24];
 	end
 	rest := value;
-	text := DIGITS[ulint_to_dint(rest mod ulint#10)];
+	result_text := DIGITS[ulint_to_dint(rest mod ulint#10)];
 	rest := rest / ulint#10;
 	while rest > ulint#0 do
-		text := concat(DIGITS[ulint_to_dint(rest mod ulint#10)], text);
+		result_text := concat(DIGITS[ulint_to_dint(rest mod ulint#10)], result_text);
 		rest := rest / ulint#10;
 	end_while;
-	private_convert_ulint_text := text;
+	private_convert_ulint_text := result_text;
 end
 
 (*{doc Internal helper of the convert library: multiply a value by a power of ten.

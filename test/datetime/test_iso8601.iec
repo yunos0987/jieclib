@@ -16,15 +16,15 @@ DEFINE_CONFIGURATION(
 
 TEST_S(test_datetime_toIso8601)
 	var
-		text: string[40];
+		result_text: string[40];
 		ok: bool;
 	end
 	// Fact: The time is written with the offset, without converting it.
 		// Act
-	text := DateTime_toIso8601(value := dt#2026-12-02-09:30:00, fraction_digits := 0, offset_minutes := 540, use_z := true, eno => ok);
+	result_text := DateTime_toIso8601(value := dt#2026-12-02-09:30:00, fraction_digits := 0, offset_minutes := 540, use_z := true, eno => ok);
 		// Assert
 	EXPECT_TRUE(ok);
-	EXPECT_EQ_STRING('2026-12-02T09:30:00+09:00', text);
+	EXPECT_EQ_STRING('2026-12-02T09:30:00+09:00', result_text);
 
 	// Fact: By default, there is no fraction and the offset 0 is written as Z.
 		// Act/Assert
@@ -49,23 +49,23 @@ TEST_S(test_datetime_toIso8601)
 
 	// Fact: A number of fraction digits other than 0, 3, 6 and 9 is an error.
 		// Act
-	text := DateTime_toIso8601(value := dt#2026-12-02-09:30:00, fraction_digits := 2, offset_minutes := 0, use_z := true, eno => ok);
+	result_text := DateTime_toIso8601(value := dt#2026-12-02-09:30:00, fraction_digits := 2, offset_minutes := 0, use_z := true, eno => ok);
 		// Assert
 	EXPECT_FALSE(ok);
 
 	// Fact: An offset outside -1439..1439 is an error.
 		// Act
-	text := DateTime_toIso8601(value := dt#2026-12-02-09:30:00, fraction_digits := 0, offset_minutes := 1440, use_z := true, eno => ok);
+	result_text := DateTime_toIso8601(value := dt#2026-12-02-09:30:00, fraction_digits := 0, offset_minutes := 1440, use_z := true, eno => ok);
 		// Assert
 	EXPECT_FALSE(ok);
 		// Act
-	text := DateTime_toIso8601(value := dt#2026-12-02-09:30:00, fraction_digits := 0, offset_minutes := -1440, use_z := true, eno => ok);
+	result_text := DateTime_toIso8601(value := dt#2026-12-02-09:30:00, fraction_digits := 0, offset_minutes := -1440, use_z := true, eno => ok);
 		// Assert
 	EXPECT_FALSE(ok);
 
 	// Fact: A DT after the range is an error.
 		// Act
-	text := DateTime_toIso8601(value := dt#2400-01-01-00:00:00, fraction_digits := 0, offset_minutes := 0, use_z := true, eno => ok);
+	result_text := DateTime_toIso8601(value := dt#2400-01-01-00:00:00, fraction_digits := 0, offset_minutes := 0, use_z := true, eno => ok);
 		// Assert
 	EXPECT_FALSE(ok);
 END_TEST_S
@@ -75,7 +75,7 @@ TEST_S(test_datetime_fromIso8601)
 		value: dt;
 		offset_minutes: dint;
 		has_offset: bool;
-		text: string[40];
+		result_text: string[40];
 		ok: bool;
 	end
 	// Fact: A date alone is read as 00:00:00 without an offset.
@@ -245,18 +245,18 @@ TEST_S(test_datetime_fromIso8601)
 
 	// Fact: A text written by DateTime_toIso8601 is read back to the same DT and offset.
 		// Arrange
-	text := DateTime_toIso8601(value := dt#2000-02-29-12:34:56.789012345, fraction_digits := 9, offset_minutes := -480, use_z := true);
+	result_text := DateTime_toIso8601(value := dt#2000-02-29-12:34:56.789012345, fraction_digits := 9, offset_minutes := -480, use_z := true);
 		// Act
-	value := DateTime_fromIso8601(txt := text, offset_minutes => offset_minutes, has_offset => has_offset, eno => ok);
+	value := DateTime_fromIso8601(txt := result_text, offset_minutes => offset_minutes, has_offset => has_offset, eno => ok);
 		// Assert
 	EXPECT_TRUE(ok);
 	EXPECT_EQ_DT(dt#2000-02-29-12:34:56.789012345, value);
 	EXPECT_EQ_INT32(-480, offset_minutes);
 	EXPECT_TRUE(has_offset);
 		// Arrange
-	text := DateTime_toIso8601(value := dt#1970-01-01-00:00:00, fraction_digits := 3, offset_minutes := 0, use_z := true);
+	result_text := DateTime_toIso8601(value := dt#1970-01-01-00:00:00, fraction_digits := 3, offset_minutes := 0, use_z := true);
 		// Act
-	value := DateTime_fromIso8601(txt := text, offset_minutes => offset_minutes, has_offset => has_offset, eno => ok);
+	value := DateTime_fromIso8601(txt := result_text, offset_minutes => offset_minutes, has_offset => has_offset, eno => ok);
 		// Assert
 	EXPECT_TRUE(ok);
 	EXPECT_EQ_DT(dt#1970-01-01-00:00:00, value);

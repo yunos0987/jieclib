@@ -97,6 +97,18 @@
 			</InitialValue>
 		</Variable>
 	</TempVars>
+	<TempVars>
+		<Variable name="text">
+			<Documentation xsi:type="SimpleText">reserved-name (a predefined keyword of Sysmac Studio).</Documentation>
+			<Type><TypeName>dint</TypeName></Type>
+		</Variable>
+	</TempVars>
+	<TempVars>
+		<Variable name="fraction">
+			<Documentation xsi:type="SimpleText">reserved-name (a basic instruction of Sysmac Studio).</Documentation>
+			<Type><TypeName>dint</TypeName></Type>
+		</Variable>
+	</TempVars>
 	<MainBody>
 		<BodyContent xsi:type="ST"><ST>	Bad_returns_struct.v := x;
 </ST></BodyContent>
