@@ -1,0 +1,153 @@
+(*
+ * $ cd <JiecLib Project Root>
+ * $ jiecc ./src/datetime/format.iec -I./src -o ./src/datetime/format.xml -t omron
+ *)
+{#ifndef __DATETIME_FORMAT_IEC__}
+{#define __DATETIME_FORMAT_IEC__}
+
+{#include <sys.iec>}
+{#include <convert/convert_private.iec>}
+{#include "calendar.iec"}
+{#include "iso8601.iec"}
+
+{#define STRING string[STRING_MAX_SIZE]}
+
+// ASCII codes of the characters of the format (see DateTime_format).
+{#define PRIVATE_DATETIME_CODE_PERCENT 37}
+{#define PRIVATE_DATETIME_CODE_3 51}
+{#define PRIVATE_DATETIME_CODE_6 54}
+{#define PRIVATE_DATETIME_CODE_9 57}
+{#define PRIVATE_DATETIME_CODE_UPPER_H 72}
+{#define PRIVATE_DATETIME_CODE_UPPER_M 77}
+{#define PRIVATE_DATETIME_CODE_UPPER_S 83}
+{#define PRIVATE_DATETIME_CODE_UPPER_Y 89}
+{#define PRIVATE_DATETIME_CODE_LOWER_D 100}
+{#define PRIVATE_DATETIME_CODE_LOWER_F 102}
+{#define PRIVATE_DATETIME_CODE_LOWER_J 106}
+{#define PRIVATE_DATETIME_CODE_LOWER_M 109}
+{#define PRIVATE_DATETIME_CODE_LOWER_U 117}
+{#define PRIVATE_DATETIME_CODE_LOWER_Y 121}
+
+(*{doc Convert a DT to a text with a format, as strftime does.
+The format is copied to the result, and each of these directives is replaced:
+%Y the year (4 digits), %y the last 2 digits of the year, %m the month (01..12), %d the day (01..31),
+%H the hour (00..23), %M the minute (00..59), %S the second (00..59),
+%f the microsecond (6 digits), %3f the millisecond (3 digits), %6f the microsecond, %9f the nanosecond (9 digits),
+%j the day of the year (001..366), %u the day of the week as in ISO 8601 (1 for Monday .. 7 for Sunday),
+and %% a percent sign.
+The numbers have leading zeros, and the fraction of a second is cut off, not rounded.
+For example, the format %Y/%m/%d %H:%M:%S gives 2026/12/02 09:30:00, and %y%m%d_%H%M%S gives 261202_093000
+(a text for the name of a log file).
+@input value The date and time.
+@input format_text The format.
+@return The text. Do not use it on an error.
+@error If value is outside the range of the datetime library, the format has a % that is not followed by one of
+	the directives above, or the text is longer than STRING_MAX_SIZE - 1 characters.}*)
+function DateTime_format: STRING
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The date and time.}*)
+		value: dt;
+		(*{doc The format.}*)
+		format_text: STRING;
+	end
+	var_temp
+		year, month, day, hour_of_day, minute, second, nanosecond: dint;
+		char_index, format_length, code, run_start, out_length, directive_length, days: dint;
+		piece: string[16];
+		out_text: STRING;
+		ok: bool;
+	end
+	DateTime_format := '';
+	private_datetime_split(value := value, year => year, month => month, day => day, hour_of_day => hour_of_day, minute => minute, second => second, nanosecond => nanosecond, eno => ok);
+	if not ok then
+		eno := false;
+		return;
+	end_if;
+	format_length := uint_to_dint(len(format_text));
+	out_text := '';
+	out_length := 0;
+	run_start := 0;
+	char_index := 0;
+	while char_index < format_length do
+		code := private_convert_char_code(txt := format_text, pos := char_index);
+		if code <> PRIVATE_DATETIME_CODE_PERCENT then
+			// An ordinary character, ASCII or not: it is copied later as part of a run.
+			char_index := char_index + 1;
+		else
+			// The run of ordinary characters before the percent sign.
+			if char_index > run_start then
+				out_length := out_length + (char_index - run_start);
+				if out_length > STRING_MAX_SIZE - 1 then
+					eno := false;
+					return;
+				end_if;
+				out_text := concat(out_text, mid(format_text, dint_to_uint(char_index - run_start), dint_to_uint(run_start + 1)));
+			end_if;
+			// The character after the percent sign (-1 at the end of the format).
+			code := private_convert_char_code(txt := format_text, pos := char_index + 1);
+			directive_length := 2;
+			if code = PRIVATE_DATETIME_CODE_UPPER_Y then
+				piece := private_datetime_digits(value := year, width := 4);
+			elsif code = PRIVATE_DATETIME_CODE_LOWER_Y then
+				piece := private_datetime_digits(value := year mod 100, width := 2);
+			elsif code = PRIVATE_DATETIME_CODE_LOWER_M then
+				piece := private_datetime_digits(value := month, width := 2);
+			elsif code = PRIVATE_DATETIME_CODE_LOWER_D then
+				piece := private_datetime_digits(value := day, width := 2);
+			elsif code = PRIVATE_DATETIME_CODE_UPPER_H then
+				piece := private_datetime_digits(value := hour_of_day, width := 2);
+			elsif code = PRIVATE_DATETIME_CODE_UPPER_M then
+				piece := private_datetime_digits(value := minute, width := 2);
+			elsif code = PRIVATE_DATETIME_CODE_UPPER_S then
+				piece := private_datetime_digits(value := second, width := 2);
+			elsif code = PRIVATE_DATETIME_CODE_LOWER_F then
+				piece := private_datetime_digits(value := nanosecond / 1000, width := 6);
+			elsif (code = PRIVATE_DATETIME_CODE_3) or (code = PRIVATE_DATETIME_CODE_6) or (code = PRIVATE_DATETIME_CODE_9) then
+				if private_convert_char_code(txt := format_text, pos := char_index + 2) <> PRIVATE_DATETIME_CODE_LOWER_F then
+					eno := false;
+					return;
+				end_if;
+				directive_length := 3;
+				if code = PRIVATE_DATETIME_CODE_3 then
+					piece := private_datetime_digits(value := nanosecond / 1000000, width := 3);
+				elsif code = PRIVATE_DATETIME_CODE_6 then
+					piece := private_datetime_digits(value := nanosecond / 1000, width := 6);
+				else
+					piece := private_datetime_digits(value := nanosecond, width := 9);
+				end_if;
+			elsif code = PRIVATE_DATETIME_CODE_LOWER_J then
+				days := private_datetime_days_from_civil(year := year, month := month, day := day) - private_datetime_days_from_civil(year := year, month := 1, day := 1) + 1;
+				piece := private_datetime_digits(value := days, width := 3);
+			elsif code = PRIVATE_DATETIME_CODE_LOWER_U then
+				// 1970-01-01 is a Thursday (4).
+				days := private_datetime_days_from_civil(year := year, month := month, day := day) - private_datetime_days_from_civil(year := 1970, month := 1, day := 1);
+				piece := private_datetime_digits(value := (days + 3) mod 7 + 1, width := 1);
+			elsif code = PRIVATE_DATETIME_CODE_PERCENT then
+				piece := '%';
+			else
+				eno := false;
+				return;
+			end_if;
+			out_length := out_length + uint_to_dint(len(piece));
+			if out_length > STRING_MAX_SIZE - 1 then
+				eno := false;
+				return;
+			end_if;
+			out_text := concat(out_text, piece);
+			char_index := char_index + directive_length;
+			run_start := char_index;
+		end_if;
+	end_while;
+	if format_length > run_start then
+		out_length := out_length + (format_length - run_start);
+		if out_length > STRING_MAX_SIZE - 1 then
+			eno := false;
+			return;
+		end_if;
+		out_text := concat(out_text, mid(format_text, dint_to_uint(format_length - run_start), dint_to_uint(run_start + 1)));
+	end_if;
+	DateTime_format := out_text;
+end
+
+{#endif}

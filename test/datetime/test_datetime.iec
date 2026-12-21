@@ -23,7 +23,10 @@ DEFINE_CONFIGURATION(
 		test_datetime_fromUnixMillis,
 		test_datetime_diffSeconds,
 		test_datetime_toIso8601,
-		test_datetime_fromIso8601
+		test_datetime_fromIso8601,
+		test_datetime_format,
+		test_datetime_format_calendar,
+		test_datetime_format_errors
 	)
 )
 {#undef _TEST_}
@@ -32,3 +35,4 @@ DEFINE_CONFIGURATION(
 {#include "test_calendar.iec"}
 {#include "test_unix.iec"}
 {#include "test_iso8601.iec"}
+{#include "test_format.iec"}

@@ -1,0 +1,173 @@
+(*
+ * Test for DateTime_format
+ * $ cd <JiecLib Project Root>
+ * $ jiecc ./test/datetime/test_format.iec -I. -I./src -I./vendor/jiecunit -D_TEST_ -o ./test/datetime/test_format.xml -t omron
+ *
+ * The days of the week and the days of the year were computed in Python
+ * (datetime.date.isoweekday() and timetuple().tm_yday): 2026-12-02 is a
+ * Wednesday (3) and day 336, 1970-01-01 a Thursday (4) and day 1, 2024-12-31
+ * a Tuesday (2) and day 366, 2000-02-29 a Tuesday (2) and day 60, 2399-12-31
+ * a Friday (5) and day 365, 2026-12-06 a Sunday (7), 2026-12-07 a Monday (1).
+ *)
+{#include <jiecunit.iec>}
+{#include <datetime/format.iec>}
+
+{#ifdef _TEST_}
+DEFINE_CONFIGURATION(
+	_JIEC_TESTNAMES_LIST_(
+		test_datetime_format,
+		test_datetime_format_calendar,
+		test_datetime_format_errors
+	)
+)
+{#endif}
+
+TEST_S(test_datetime_format)
+	var
+		result_text: string[STRING_MAX_SIZE];
+		ok: bool;
+	end
+	// Fact: %Y, %m, %d, %H, %M and %S are replaced with the parts of the date and time, with leading zeros,
+	// and the other characters are copied.
+		// Act
+	result_text := DateTime_format(value := dt#2026-12-02-09:30:00, format_text := '%Y/%m/%d %H:%M:%S', eno => ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_STRING('2026/12/02 09:30:00', result_text);
+	EXPECT_EQ_STRING('2001-02-03T04:05:06', DateTime_format(value := dt#2001-02-03-04:05:06, format_text := '%Y-%m-%dT%H:%M:%S'));
+
+	// Fact: %y is the last 2 digits of the year, so %y%m%d_%H%M%S gives a text for the name of a log file.
+		// Act/Assert
+	EXPECT_EQ_STRING('log_261202_093000.csv', DateTime_format(value := dt#2026-12-02-09:30:00, format_text := 'log_%y%m%d_%H%M%S.csv'));
+	EXPECT_EQ_STRING('00', DateTime_format(value := dt#2000-01-01-00:00:00, format_text := '%y'));
+	EXPECT_EQ_STRING('99', DateTime_format(value := dt#2399-12-31-23:59:59, format_text := '%y'));
+
+	// Fact: %f is the microsecond, %3f the millisecond, %6f the microsecond and %9f the nanosecond,
+	// and the fraction is cut off, not rounded.
+		// Act/Assert
+	EXPECT_EQ_STRING('00.123456', DateTime_format(value := dt#2026-12-02-00:30:00.123456789, format_text := '%S.%f'));
+	EXPECT_EQ_STRING('00.123', DateTime_format(value := dt#2026-12-02-00:30:00.123456789, format_text := '%S.%3f'));
+	EXPECT_EQ_STRING('00.123456', DateTime_format(value := dt#2026-12-02-00:30:00.123456789, format_text := '%S.%6f'));
+	EXPECT_EQ_STRING('00.123456789', DateTime_format(value := dt#2026-12-02-00:30:00.123456789, format_text := '%S.%9f'));
+	EXPECT_EQ_STRING('000', DateTime_format(value := dt#2026-12-02-00:30:00.000999999, format_text := '%3f'));
+	EXPECT_EQ_STRING('250000', DateTime_format(value := dt#2026-12-02-00:30:00.25, format_text := '%f'));
+
+	// Fact: %% is a percent sign, also next to a directive.
+		// Act/Assert
+	EXPECT_EQ_STRING('100%', DateTime_format(value := dt#2026-12-02-09:30:00, format_text := '100%%'));
+	EXPECT_EQ_STRING('%12%', DateTime_format(value := dt#2026-12-02-09:30:00, format_text := '%%%m%%'));
+	EXPECT_EQ_STRING('%Y', DateTime_format(value := dt#2026-12-02-09:30:00, format_text := '%%Y'));
+
+	// Fact: A format without a directive is returned as it is, and an empty format gives an empty text.
+		// Act/Assert
+	EXPECT_EQ_STRING('no directive', DateTime_format(value := dt#2026-12-02-09:30:00, format_text := 'no directive'));
+		// Act
+	result_text := DateTime_format(value := dt#2026-12-02-09:30:00, format_text := '', eno => ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_STRING('', result_text);
+
+	// Fact: The same directive may appear more than once, and directives may follow each other directly.
+		// Act/Assert
+	EXPECT_EQ_STRING('2026202612', DateTime_format(value := dt#2026-12-02-09:30:00, format_text := '%Y%Y%m'));
+END_TEST_S
+
+TEST_S(test_datetime_format_calendar)
+	// Fact: %j is the day of the year with 3 digits (366 on December 31 of a leap year).
+		// Act/Assert
+	EXPECT_EQ_STRING('336', DateTime_format(value := dt#2026-12-02-09:30:00, format_text := '%j'));
+	EXPECT_EQ_STRING('001', DateTime_format(value := dt#1970-01-01-00:00:00, format_text := '%j'));
+	EXPECT_EQ_STRING('366', DateTime_format(value := dt#2024-12-31-23:59:59, format_text := '%j'));
+	EXPECT_EQ_STRING('060', DateTime_format(value := dt#2000-02-29-12:00:00, format_text := '%j'));
+	EXPECT_EQ_STRING('365', DateTime_format(value := dt#2399-12-31-23:59:59, format_text := '%j'));
+
+	// Fact: %u is the day of the week as in ISO 8601: 1 for Monday .. 7 for Sunday.
+		// Act/Assert
+	EXPECT_EQ_STRING('3', DateTime_format(value := dt#2026-12-02-09:30:00, format_text := '%u'));
+	EXPECT_EQ_STRING('4', DateTime_format(value := dt#1970-01-01-00:00:00, format_text := '%u'));
+	EXPECT_EQ_STRING('2', DateTime_format(value := dt#2024-12-31-23:59:59, format_text := '%u'));
+	EXPECT_EQ_STRING('5', DateTime_format(value := dt#2399-12-31-23:59:59, format_text := '%u'));
+	EXPECT_EQ_STRING('7', DateTime_format(value := dt#2026-12-06-00:00:00, format_text := '%u'));
+	EXPECT_EQ_STRING('1', DateTime_format(value := dt#2026-12-07-00:00:00, format_text := '%u'));
+
+	// Fact: %u agrees with DateTime_dayOfWeek, and %j with DateTime_dayOfYear.
+		// Act/Assert
+	EXPECT_EQ_DINT(2, DateTime_dayOfWeek(value := dt#2000-02-29-12:00:00));
+	EXPECT_EQ_STRING('2 060', DateTime_format(value := dt#2000-02-29-12:00:00, format_text := '%u %j'));
+	EXPECT_EQ_DINT(60, DateTime_dayOfYear(value := dt#2000-02-29-12:00:00));
+END_TEST_S
+
+TEST_S(test_datetime_format_errors)
+	var
+		result_text: string[STRING_MAX_SIZE];
+		block: string[STRING_MAX_SIZE];
+		long_format: string[STRING_MAX_SIZE];
+		repeat_index: dint;
+		ok: bool;
+	end
+	// Fact: A % that is not followed by a directive is an error, also at the end of the format.
+		// Act
+	DateTime_format(value := dt#2026-12-02-09:30:00, format_text := '%Y-%q', eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Act
+	DateTime_format(value := dt#2026-12-02-09:30:00, format_text := '%Y-%', eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+
+	// Fact: %3, %6 and %9 must be followed by f, and other digits are not directives.
+		// Act
+	DateTime_format(value := dt#2026-12-02-09:30:00, format_text := '%3', eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Act
+	DateTime_format(value := dt#2026-12-02-09:30:00, format_text := '%3d', eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Act
+	DateTime_format(value := dt#2026-12-02-09:30:00, format_text := '%2f', eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+
+	// Fact: The directives are case-sensitive: %D is not a directive.
+		// Act
+	DateTime_format(value := dt#2026-12-02-09:30:00, format_text := '%D', eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+
+	// Fact: A text of STRING_MAX_SIZE - 1 characters is returned, and one character more is an error.
+		// Arrange: block is 64 characters, long_format is STRING_MAX_SIZE - 5 characters followed by %Y.
+	block := 'a';
+	for repeat_index := 1 to 6 do
+		block := concat(block, block);
+	end_for;
+	long_format := '';
+	for repeat_index := 1 to (STRING_MAX_SIZE - 5) / 64 do
+		long_format := concat(long_format, block);
+	end_for;
+	if ((STRING_MAX_SIZE - 5) mod 64) > 0 then
+		long_format := concat(long_format, mid(block, dint_to_uint((STRING_MAX_SIZE - 5) mod 64), 1));
+	end_if;
+	EXPECT_EQ_DINT(STRING_MAX_SIZE - 5, uint_to_dint(len(long_format)));
+		// Act
+	result_text := DateTime_format(value := dt#2026-12-02-09:30:00, format_text := concat(long_format, '%Y'), eno => ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(STRING_MAX_SIZE - 1, uint_to_dint(len(result_text)));
+	EXPECT_EQ_STRING('aa2026', right(result_text, 6));
+
+	// Fact: The length is checked for a directive at the end, for the characters after the last directive, and
+	// for the characters between two directives (the formats themselves fit in a STRING).
+		// Act: STRING_MAX_SIZE - 5 characters and 9 digits.
+	DateTime_format(value := dt#2026-12-02-09:30:00, format_text := concat(long_format, '%9f'), eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Act: 9 digits and STRING_MAX_SIZE - 5 characters.
+	DateTime_format(value := dt#2026-12-02-09:30:00, format_text := concat('%9f', long_format), eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Act: 18 digits, STRING_MAX_SIZE - 12 characters, and a directive.
+	DateTime_format(value := dt#2026-12-02-09:30:00, format_text := concat('%9f%9f', left(long_format, STRING_MAX_SIZE - 12), '%Y'), eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+END_TEST_S

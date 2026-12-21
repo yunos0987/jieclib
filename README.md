@@ -559,7 +559,7 @@ IEC 61131-10 XML生成コマンド: `jiecc ./src/convert/convert.iec -I./src -o 
 
 ### [datetime](./src/datetime)
 
-日付と時刻（DT）のライブラリです（[datetime.iec](./src/datetime/datetime.iec)）。年月日・時分秒との変換、日・月の加算、Unix 時刻、ISO 8601（RFC 3339）の文字列との変換を行います。扱う範囲は 1970-01-01T00:00:00〜2399-12-31T23:59:59.999999999 で、範囲外の入力・結果は `eno := false` で知らせます。
+日付と時刻（DT）のライブラリです（[datetime.iec](./src/datetime/datetime.iec)）。年月日・時分秒との変換、日・月の加算、Unix 時刻、ISO 8601（RFC 3339）の文字列との変換、書式を指定した文字列への変換を行います。扱う範囲は 1970-01-01T00:00:00〜2399-12-31T23:59:59.999999999 で、範囲外の入力・結果は `eno := false` で知らせます。
 
 IEC 61131-10 XML生成コマンド: `jiecc ./src/datetime/datetime.iec -I./src -o ./src/datetime/datetime.xml -t omron`
 
@@ -575,6 +575,7 @@ IEC 61131-10 XML生成コマンド: `jiecc ./src/datetime/datetime.iec -I./src -
 | `DateTime_diffSeconds` | 2 つの DT の差（秒。秒未満は 0 の方向へ切り捨てる） |
 | `DateTime_toIso8601` | `2026-12-02T09:30:00+09:00` の形の文字列にする。小数秒は 0・3・6・9 桁（切り捨て）。時差 0 は `Z`（`use_z` で `+00:00` にもできる）。時刻は変換しない |
 | `DateTime_fromIso8601` | `YYYY-MM-DD`・`YYYY-MM-DDThh:mm`・`…:ss`・`…:ss.f`（小数 1〜9 桁）に、時差（`Z`・`+hh:mm`・`-hh:mm`・`+hhmm`）が続く文字列を読む。`T` の代わりに空白も可。時刻は書かれたまま返し、時差は出力 `offset_minutes`・`has_offset` で返す |
+| `DateTime_format` | 書式を指定して文字列にする（strftime と同じ書き方）。`%Y`（年 4 桁）・`%y`（年の下 2 桁）・`%m`・`%d`・`%H`・`%M`・`%S`・`%f`（マイクロ秒 6 桁）・`%3f`（ミリ秒）・`%6f`・`%9f`（ナノ秒）・`%j`（年内の日 3 桁）・`%u`（曜日。月曜 1〜日曜 7）・`%%`。数は 0 で埋め、秒未満は切り捨てる。ほかの文字はそのまま写す。例: `%Y/%m/%d %H:%M:%S` は `2026/12/02 09:30:00`、`log_%y%m%d_%H%M%S.csv` は `log_261202_093000.csv` |
 
 - 暦の計算は整数だけで行い、DT との変換だけをターゲットごとに分けています。OMRON は `DtToDateStruct`・`DateStructToDt`（`_sDT`）を使い、jier は TIME の加減算で計算します。
 - 1970 年より前と 2400 年以後は扱いません（OMRON の DT の範囲は 1970-01-01〜2554-07-21）。うるう秒は扱いません。
