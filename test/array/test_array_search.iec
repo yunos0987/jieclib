@@ -212,7 +212,7 @@ TEST_S(test_array_is_sorted)
 		sorted_lreal: array[0..4] of lreal := [1.0, 2.0, 2.0, 3.5, 5.0];
 		unsorted_lreal: array[0..4] of lreal := [1.0, 2.0, 1.5, 3.5, 5.0];
 		descending_dint: array[0..2] of dint := [3, 2, 1];
-		sorted_dint: array[-2..1] of dint := [-5, 0, 0, 7];
+		sorted_dint: array[3..6] of dint := [-5, 0, 0, 7];
 		last_low_dint: array[0..3] of dint := [1, 2, 3, 2];
 		single_dint: array[4..4] of dint := [9];
 	end
@@ -235,7 +235,7 @@ END_TEST_S
 TEST_S(test_array_binary_search)
 	var
 		values: array[0..6] of dint := [2, 3, 5, 5, 5, 11, 13];
-		offset_values: array[-3..1] of lreal := [-2.5, -1.0, 0.0, 4.0, 8.0];
+		offset_values: array[2..6] of lreal := [-2.5, -1.0, 0.0, 4.0, 8.0];
 		single_value: array[7..7] of dint := [4];
 		position: dint;
 		found: bool;
@@ -283,15 +283,15 @@ TEST_S(test_array_binary_search)
 	EXPECT_EQ_INT32(7, position);
 	EXPECT_FALSE(found);
 
-	// Fact: The result is the array index itself on an array with a negative lower bound.
+	// Fact: The result is the array index itself on an array with a lower bound other than 0.
 		// Act / Assert
-	EXPECT_EQ_INT32(-3, Array_binary_search_lreal(self:=offset_values, value:=-2.5, found=>found));
+	EXPECT_EQ_INT32(2, Array_binary_search_lreal(self:=offset_values, value:=-2.5, found=>found));
 	EXPECT_TRUE(found);
-	EXPECT_EQ_INT32(-1, Array_binary_search_lreal(self:=offset_values, value:=0.0, found=>found));
+	EXPECT_EQ_INT32(4, Array_binary_search_lreal(self:=offset_values, value:=0.0, found=>found));
 	EXPECT_TRUE(found);
-	EXPECT_EQ_INT32(0, Array_binary_search_lreal(self:=offset_values, value:=1.0, found=>found));
+	EXPECT_EQ_INT32(5, Array_binary_search_lreal(self:=offset_values, value:=1.0, found=>found));
 	EXPECT_FALSE(found);
-	EXPECT_EQ_INT32(2, Array_binary_search_lreal(self:=offset_values, value:=9.0, found=>found));
+	EXPECT_EQ_INT32(7, Array_binary_search_lreal(self:=offset_values, value:=9.0, found=>found));
 	EXPECT_FALSE(found);
 
 	// Fact: An array with one element gives its index for a match or a smaller value, and the index plus 1 for a greater value.

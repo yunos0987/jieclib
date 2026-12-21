@@ -1,0 +1,18 @@
+(*{doc Arrays with bounds of 0 or more, and negative numbers that are not bounds.}*)
+function Lint_negative_array_bound_good: lreal
+	var_in_out
+		data_any: array[*] of lreal;
+	end
+	var
+		data_zero: array[0..4] of lreal := [-1.0, -2.0, 0.0, 1.0, 2.0];
+		data_offset: array[3..6] of dint := [-5, 0, 0, 7];
+		data_two: array[0..1, 2..3] of lreal;
+		data_count: array[5] of lreal;
+		message: string;
+	end
+	// array[-2..2] in a comment is not a declaration.
+	(* array[-1..1] too. *)
+	message := 'array[-2..2]';
+	data_zero[0] := data_zero[4 - 1] - 1.0;
+	Lint_negative_array_bound_good := data_zero[0] + data_any[0] + data_two[0, 2] + data_count[0];
+end

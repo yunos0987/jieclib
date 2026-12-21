@@ -1,0 +1,10 @@
+(*{doc Arrays with a negative bound.}*)
+function Lint_negative_array_bound_bad: lreal
+	var
+		data_low: array[-2..2] of lreal;
+		data_spaced: array [ -1 .. 3 ] of dint;
+		data_second: array[0..1, -3..0] of lreal;
+		data_empty: array[0..-1] of lreal;
+	end
+	Lint_negative_array_bound_bad := data_low[0];
+end

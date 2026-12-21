@@ -45,6 +45,7 @@ _EXPECTED = {
     ('test-fact', 'bad.iec'): 2,
     ('omron-nested-minmax', 'bad.iec'): 5,
     ('omron-subnormal-literal', 'bad.iec'): 4,
+    ('omron-negative-array-bound', 'bad.iec'): 4,
     ('parse', 'bad_comment.iec'): 1,
     ('parse', 'bad_nested.iec'): 1,
 }

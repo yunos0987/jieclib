@@ -28,6 +28,11 @@ Rules (rule id, severity):
                           (nonzero and below 2^-1022 = 2.2250738585072014e-308;
                           Sysmac Studio rejects it: "the value is out of
                           range"). Compute the value at run time instead.
+  omron-negative-array-bound error  No array is declared with a negative
+                          bound (array[-2..2] of ...; Sysmac Studio rejects
+                          it: "the data type name has an invalid array
+                          format"). Use bounds of 0 or more. A bound hidden
+                          in a macro is not seen.
   parse          error    The file can be split into code, comments, strings
                           and pragmas (e.g. no unterminated comment).
   target-consistency error  The entry files under src/<module>/ and the test
@@ -96,6 +101,7 @@ RULES = collections.OrderedDict([
     ('test-fact', WARNING),
     ('omron-nested-minmax', ERROR),
     ('omron-subnormal-literal', ERROR),
+    ('omron-negative-array-bound', ERROR),
     ('parse', ERROR),
 ])
 SOURCE_RULES = tuple(RULES)
@@ -466,6 +472,21 @@ def _subnormal_literals(code):
     return result
 
 
+_RE_ARRAY_BOUNDS = re.compile(r'\barray\s*\[([^\]]*)\]', re.IGNORECASE)
+
+
+def _negative_array_bounds(code):
+    # type: (str) -> list
+    """Return [(offset, bounds)] of the array declarations with a negative bound."""
+    result = []
+    for m in _RE_ARRAY_BOUNDS.finditer(code):
+        for dimension in m.group(1).split(','):
+            if any(bound.strip().startswith('-') for bound in dimension.split('..')):
+                result.append((m.start(), ' '.join(m.group(1).split())))
+                break
+    return result
+
+
 class Sources(object):
     """The files scanned in one run. Each file is read and scanned once."""
 
@@ -536,6 +557,10 @@ def lint_text(text, path, macros=frozenset(), scan=None):
             '{} is a subnormal LREAL (below 2.2250738585072014e-308); Sysmac Studio rejects it '
             '(the value is out of range): compute it at run time, e.g. '
             '2.2250738585072014e-308 / 4503599627370496.0 for 2^-1074'.format(literal))
+    for offset, bounds in _negative_array_bounds(code):
+        add('omron-negative-array-bound', offset,
+            'array[{}] has a negative bound; Sysmac Studio rejects it (the data type name has an '
+            'invalid array format): use bounds of 0 or more'.format(bounds))
 
     for doc in scan.docs:
         if doc.style != '(*{doc':

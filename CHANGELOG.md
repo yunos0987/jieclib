@@ -14,6 +14,7 @@
 
 ### その他 / Other
 
+- lint に `omron-negative-array-bound`（エラー）を足しました。負の添字の範囲で宣言した配列（`array[-2..2] of lreal` など）を検出します。Sysmac Studio は、この宣言を「データ型名の配列の書式が不正です」で拒みます（jiecc と jier では通ります）。`test/stats/sequences/test_sort_select.iec` の、正規でない配列（下限が 0 でない）のテストは、`array[-2..2]` を `array[1..5]` に変えました。
 - `src/` と `test/` のコメントと doc プラグマに残っていた ASCII 以外の記号を、ASCII に書き換えました（17 ファイル。`≈` は `~=`、`→` は `->`、`λ` は `lambda`、`π` は `pi`、`∞` は `inf`、範囲の `–` は `-`。コメントにしてあるテストの絵文字は `<U+2B05>` のようにコードポイントで書きました）。コードは変えていません。コンパイルした XML の `Documentation` では、`src/bitset/bitset.iec` の範囲の表記（`0–31` が `0-31`）が変わります。テストのデータとして文字列に書いた日本語は、そのままです。
 - lint の `doc-language` を、警告からエラーにしました。基準値（`scripts/lint_baseline.json`）の 160 件が 0 件になったので、節を消しました。コメントと doc プラグマに ASCII 以外の文字を書くと、lint が失敗します。
 
