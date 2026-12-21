@@ -72,7 +72,7 @@ function Random_nextIntInRange: dint
 	end
 	var_temp
 		offset: udint;
-		width, value, limit: lint;
+		width, value, accept_limit: lint;
 		draw: dint;
 	end
 	if min_val > max_val then
@@ -92,12 +92,12 @@ function Random_nextIntInRange: dint
 		else
 			// The largest multiple of width that is at most 2^32: outputs below it
 			// map onto the range evenly.
-			limit := lint#4294967296 - (lint#4294967296 mod width);
+			accept_limit := lint#4294967296 - (lint#4294967296 mod width);
 			draw := 0;
 			repeat
 				offset := Random_nextUint32(self);
 				draw := draw + 1;
-			until (udint_to_lint(offset) < limit) or (draw >= 64)
+			until (udint_to_lint(offset) < accept_limit) or (draw >= 64)
 			end_repeat;
 			value := dint_to_lint(min_val) + (udint_to_lint(offset) mod width);
 		end_if;

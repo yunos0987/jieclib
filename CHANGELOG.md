@@ -21,7 +21,7 @@
 ### 修正 / Fixed
 
 - 最大の LREAL（`1.7976931348623157e308`）のリテラルを文の中に書いていた箇所を、`JIEC_LREAL_MAX` に置き換えました。Sysmac Studio は、文の中の `1.79769313486231e308` を超える実数リテラルを「値が範囲外です」で拒むので、これらのライブラリはビルドできませんでした（jiecc と jier では通ります）。対象は、bytes（`src/bytes/ieee754.iec`）・convert（`src/convert/convert_private.iec`。json も使います）・linalg（`qr.iec`・`svd.iec`・`eigenvalue.iec`・`properties.iec`・`iterative.iec`・`least_squares.iec`）・random（`src/random/real_in_range_template.iec`）・vector（`dot.iec`・`norms.iec`）です。`JIEC_LREAL_MAX` は `(lreal#8.9884656743115785e307 * lreal#2.0)` で、値は正確に最大の LREAL です（1 つ目の因子は最大の LREAL の半分）。判定の結果は変わりません。convert・math・stats・vector のテストの同じリテラルも置き換えました。
-- 変数名 `text` と `fraction` を、`result_text` と `frac_part` に変えました（convert の `Convert_lrealToFixed`・`Convert_lrealToGeneral`、datetime の `DateTime_toIso8601`、math の `Math_roundHalfEven`、random の `*_nextRealInRange`。どれも内部の変数で、引数は変わりません）。Sysmac Studio は、この 2 つの名前を変数名に使うことを拒みます。
+- 変数名 `text` と `fraction` を、`result_text` と `frac_part` に変えました（convert の `Convert_lrealToFixed`・`Convert_lrealToGeneral`、datetime の `DateTime_toIso8601`、math の `Math_roundHalfEven`、random の `*_nextRealInRange`。どれも内部の変数で、引数は変わりません）。Sysmac Studio は、この 2 つの名前を変数名に使うことを拒みます。random の `*_nextIntInRange` の内部の変数 `limit`（標準関数の名前）も `accept_limit` に変えました。
 - datetime を Sysmac Studio でビルドできるようにしました。`DtToDateStruct` の構造体を出力（`DateStruct => parts`）で渡すようにし（`src/datetime/calendar.iec`）、`DateTime_toIso8601` の 6 個の文字列の `concat` を 2 つの文に分けました（Sysmac Studio の `concat` は 5 個まで）。
 - control（`Control_pid`・`Control_ramp`）と signal（`Signal_lowPass`・`Signal_rateLimiter`・`Signal_hysteresis`・`Signal_debounce`・`Signal_movingAverage`・`Signal_median`）のファンクションブロックを、Sysmac Studio でビルドできるようにしました。これまでは、`en` を宣言していること（「EN はファンクションブロックの変数名に使えません」）と、`var_temp` を使っていること（宣言した変数が未定義になる）で、ビルドできませんでした。前置きを `_PROLOGUE_OF_FUNCTION_BLOCK_()`（`eno` だけを出力変数として宣言する）に変え、本体の最初の文で `eno := true;` を実行し、作業用の変数を `var` に移しました。入力・出力と計算の結果は変わりません（`en` の入力は無くなります）。
 - string_lib の `String_asciiCharCodeAt`（`src/string_lib/equivalence.iec`）と convert（`src/convert/convert_private.iec`）で、ASCII の表の初期値の二重引用符を `$22` に変えました。Sysmac Studio は、文字列の変数の初期値に二重引用符があると「初期値がデータ型に対して不正です」で拒むので、string_lib と、それを使うライブラリ（container・convert・json など）はビルドできませんでした。表の内容は変わりません。
@@ -30,7 +30,7 @@
 
 ### その他 / Other
 
-- lint に `omron-concat-args`（エラー。`concat` に 6 個以上の文字列を渡す）を足しました。`reserved-name` に `text` と `fraction` を足し、プログラム（テスト）の変数も検査するようにしました。
+- lint に `omron-concat-args`（エラー。`concat` に 6 個以上の文字列を渡す）を足しました。`reserved-name` に `text`・`fraction` と標準関数の名前（`limit` など）を足し、プログラム（テスト）の変数も検査するようにしました。
 - lint（`--xml-dir` の検査）に、`omron-fb-en`（エラー。ファンクションブロックが `en` を宣言する）と `omron-fb-temp`（エラー。ファンクションブロックに `var_temp` がある）を足しました。
 - lint（`--xml-dir` の検査）に、`omron-array-bound`（エラー。配列の範囲が XML で 0 以上の 10 進数でない）と `omron-initial-quote`（エラー。文字列の変数の初期値に二重引用符がある）を足しました。プログラム（テスト）の変数も検査します。
 - lint に `omron-overrange-literal`（エラー）を足しました。文の中の `1.79769313486231e308` を超える実数リテラルを検出します（`[ ]` の中の、配列の初期値のリテラルは検出しません）。

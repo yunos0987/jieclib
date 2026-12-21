@@ -49,6 +49,8 @@ function Bad_returns_struct: Bad_record_t
 		text: dint;
 		(*{doc reserved-name (a basic instruction of Sysmac Studio).}*)
 		fraction: dint;
+		(*{doc reserved-name (a standard function).}*)
+		limit: dint;
 	end_var
 	Bad_returns_struct.v := x;
 end_function

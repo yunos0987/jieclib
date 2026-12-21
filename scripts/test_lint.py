@@ -374,6 +374,7 @@ _XML_EXPECTED = {
     ('reserved-name', 'Bad_returns_struct.cmp'),
     ('reserved-name', 'Bad_returns_struct.text'),
     ('reserved-name', 'Bad_returns_struct.fraction'),
+    ('reserved-name', 'Bad_returns_struct.limit'),
     ('omron-p-prefix', 'Bad_returns_struct.P_count'),
     ('omron-array-bound', 'Bad_returns_struct.shifted'),
     ('omron-array-bound', 'Bad_returns_struct.based'),

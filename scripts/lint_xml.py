@@ -12,9 +12,11 @@ Rules (rule id, severity):
                                be read. The rules do not pass silently when a
                                compile failed.
   pou-name-length     error    A POU name is at most 64 bytes (KEYENCE).
-  reserved-name       error    left, right, len, cmp, dec, text and fraction
-                               (Sysmac Studio: a predefined keyword, the name
-                               of a basic instruction) are not used as
+  reserved-name       error    left, right, len, cmp, dec, text, fraction and
+                               the names of the standard functions (limit, max,
+                               min, mid, find and so on. Sysmac Studio: a
+                               predefined keyword, the name of a basic
+                               instruction) are not used as
                                variable or member names (IEC 61131-3, OMRON).
   omron-p-prefix      error    No variable or member name starts with p_ or P_
                                (OMRON).
@@ -90,7 +92,12 @@ RULES = (
 )
 
 _MAX_POU_NAME_BYTES = 64
-_RESERVED = frozenset(['left', 'right', 'len', 'cmp', 'dec', 'text', 'fraction'])
+_RESERVED = frozenset([
+    'left', 'right', 'len', 'cmp', 'dec', 'text', 'fraction',
+    # The standard functions (Sysmac Studio: the name is already used for a basic instruction).
+    'abs', 'sqrt', 'ln', 'log', 'exp', 'expt', 'sin', 'cos', 'tan', 'asin', 'acos', 'atan',
+    'atan2', 'trunc', 'move', 'shl', 'shr', 'rol', 'ror', 'sel', 'max', 'min', 'limit', 'mux',
+    'mid', 'concat', 'insert', 'delete', 'replace', 'find'])
 _KEYENCE_TARGETS = frozenset(['keyence', 'mitsubishi'])
 _RE_KEYENCE_REGISTER = re.compile(r'^[rRtTcC][0-9]+$')
 _RE_POU = re.compile(r'(?im)^[ \t]*(?:function_block|function)[ \t]+([A-Za-z_]\w*)')

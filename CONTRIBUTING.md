@@ -114,7 +114,7 @@ $ python scripts/lint.py --xml-dir out
 |---|---|---|
 | `xml-missing` | エラー | ヘッダーで宣言したターゲットの XML がない、または読めない（コンパイルの失敗を見逃さない） |
 | `pou-name-length` | エラー | POU 名が 64 バイトを超える |
-| `reserved-name` | エラー | 変数・構造体のメンバーの名前が `left`・`right`・`len`・`cmp`・`dec`・`text`・`fraction`（プログラム（テスト）の変数も検査する） |
+| `reserved-name` | エラー | 変数・構造体のメンバーの名前が `left`・`right`・`len`・`cmp`・`dec`・`text`・`fraction`、または標準関数の名前（`limit`・`max`・`min`・`mid`・`find` など。プログラム（テスト）の変数も検査する） |
 | `omron-p-prefix` | エラー | 変数・構造体のメンバーの名前が `p_`・`P_` で始まる |
 | `varlen-array-inout` | エラー | 可変長配列（`array[*]`）を `var_in_out` 以外で使う |
 | `no-struct-return` | エラー | 関数が構造体を返す |
@@ -215,8 +215,8 @@ end_if;
 - 以下の名前で定義することを禁止する。
   - left, right, len
     - IEC 61131-3 の定義と重複するため。
-  - text, fraction
-    - Sysmac Studio が拒むため（`text` は「定義済みのキーワード」、`fraction` は「基本命令の名前」。変数にも構造体のメンバーにも使えない）。
+  - text, fraction, 標準関数の名前（limit, max, min, mid, find など）
+    - Sysmac Studio が拒むため（`text` は「定義済みのキーワード」、`fraction` と標準関数の名前は「基本命令の名前」。変数にも構造体のメンバーにも使えない）。
   - `h`, `H`で始まり、`_`を含まない変数名
     - キーエンス環境の制約
   - `^[rRtTcC]\d+$` にマッチする変数名

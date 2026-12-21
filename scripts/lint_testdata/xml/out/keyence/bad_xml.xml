@@ -109,6 +109,12 @@
 			<Type><TypeName>dint</TypeName></Type>
 		</Variable>
 	</TempVars>
+	<TempVars>
+		<Variable name="limit">
+			<Documentation xsi:type="SimpleText">reserved-name (a standard function).</Documentation>
+			<Type><TypeName>dint</TypeName></Type>
+		</Variable>
+	</TempVars>
 	<MainBody>
 		<BodyContent xsi:type="ST"><ST>	Bad_returns_struct.v := x;
 </ST></BodyContent>
