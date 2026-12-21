@@ -199,13 +199,13 @@ TEST_S(test_datetime_fromIso8601)
 		// Assert
 	EXPECT_FALSE(ok);
 
-	// Fact: On an error, the outputs are 0 and false, even when an offset was read.
+	// Fact: A date that does not exist is an error, even when a valid offset follows.
+	// (The outputs are not checked on an error: Sysmac Studio does not write
+	// them to the variables of the caller when eno is false.)
 		// Act
 	value := DateTime_fromIso8601(txt := '2026-02-30T10:00+09:00', offset_minutes => offset_minutes, has_offset => has_offset, eno => ok);
 		// Assert
 	EXPECT_FALSE(ok);
-	EXPECT_EQ_INT32(0, offset_minutes);
-	EXPECT_FALSE(has_offset);
 
 	// Fact: A text cut short in the date, the time or the offset is an error.
 		// Act/Assert

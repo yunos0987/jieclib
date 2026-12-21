@@ -86,7 +86,7 @@ TEST_S(test_xorshift32_nextFloat)
 	f := Xorshift32_nextFloat(prng);
 		// Assert
 	EXPECT_TRUE(f < real#1.0);
-	EXPECT_TRUE(f = real#0.99999994);
+	EXPECT_TRUE(real_to_lreal(f) = 0.9999999403953552); // 1 - 2^-24, compared as LREAL (see AGENTS.md)
 		// Arrange: the next output of this state is 16#FFFFFFFF.
 	Xorshift32_init(prng, dword#16#5E6CFCE7);
 		// Act
@@ -100,7 +100,7 @@ TEST_S(test_xorshift32_nextFloat)
 		// Act
 	f := Xorshift32_nextFloat(prng);
 		// Assert
-	EXPECT_TRUE(f = real#0.99999994);
+	EXPECT_TRUE(real_to_lreal(f) = 0.9999999403953552); // 1 - 2^-24, compared as LREAL (see AGENTS.md)
 END_TEST_S
 
 TEST_S(test_xorshift32_nextDouble)

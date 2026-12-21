@@ -178,7 +178,7 @@ TEST_S(test_MersenneTwister_nextFloat)
 	float_val := MersenneTwister_nextFloat(mt);
 		// Assert
 	EXPECT_TRUE(float_val < real#1.0);
-	EXPECT_TRUE(float_val = real#0.99999994);
+	EXPECT_TRUE(real_to_lreal(float_val) = 0.9999999403953552); // 1 - 2^-24, compared as LREAL (see AGENTS.md)
 		// Arrange: the tempered output of this word is 16#FFFFFFFF.
 	mt.mti := 1;
 	mt.mt[1] := dword#16#12DD9BB3;
@@ -194,7 +194,7 @@ TEST_S(test_MersenneTwister_nextFloat)
 		// Act
 	float_val := MersenneTwister_nextFloat(mt);
 		// Assert
-	EXPECT_TRUE(float_val = real#0.99999994);
+	EXPECT_TRUE(real_to_lreal(float_val) = 0.9999999403953552); // 1 - 2^-24, compared as LREAL (see AGENTS.md)
 END_TEST_S
 
 TEST_S(test_MersenneTwister_nextDouble)

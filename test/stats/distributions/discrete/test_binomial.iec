@@ -365,7 +365,6 @@ TEST_S(test_stats_binomial_coefficient)
 		// Assert
 		// C(1100, 550) is about 3.3e329.
 		EXPECT_FALSE(ok);
-		EXPECT_NEAR(0.0, result, 0.0);
 END_TEST_S
 
 TEST_S(test_stats_binomial_mean_variance_invalid)

@@ -153,6 +153,8 @@ GitHub の [Releases](https://github.com/yunos0987/jieclib/releases) から、�
 3. POU の表
 4. 補足と、利用例へのリンク
 
+誤りは `eno` で知らせます。**`eno` が偽のときは、戻り値と出力を使わないでください。** Sysmac Studio（オムロン）は、`eno` が偽の呼び出しの戻り値と出力を、呼び出し側の変数に書き込みません（変数は呼び出す前の値のままです）。各 POU の説明の「誤りのときは 0」は関数の中での値で、呼び出し側の変数が 0 になることは意味しません。先に `eno` を確かめてください。
+
 ### [array](./src/array)
 
 基本的な配列操作のライブラリです（[array.iec](./src/array/array.iec)）。各 POU は `lreal` 版と `dint` 版があります（表の `<型>` は `lreal` か `dint`。例: `Array_copy_lreal`）。

@@ -157,9 +157,10 @@ digits of the fraction). A space may be used instead of T. A time may be followe
 (use DateTime_toUtc to convert it). A missing time is 00:00:00. Spaces before or after the text are not
 accepted.
 @input txt The text.
-@output offset_minutes The offset from UTC in minutes (-1439..1439; 540 for +09:00); 0 without an offset or on
-	an error.
-@output has_offset true if the text has an offset (Z, +hh:mm, ...); false on an error.
+@output offset_minutes The offset from UTC in minutes (-1439..1439; 540 for +09:00); 0 without an offset. Do
+	not use it on an error: Sysmac Studio leaves the variable of the caller unchanged when eno is false.
+@output has_offset true if the text has an offset (Z, +hh:mm, ...). Do not use it on an error, for the same
+	reason.
 @return The date and time as written.
 @error If the text is not in one of the forms, has extra characters, a part is outside its range (month 13,
 	2026-02-30, hour 24, second 60, offset +24:00), or the date and time is outside the range of the datetime
