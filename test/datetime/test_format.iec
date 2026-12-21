@@ -167,7 +167,7 @@ TEST_S(test_datetime_format_errors)
 		// Assert
 	EXPECT_FALSE(ok);
 		// Act: 18 digits, STRING_MAX_SIZE - 12 characters, and a directive.
-	DateTime_format(value := dt#2026-12-02-09:30:00, format_text := concat('%9f%9f', left(long_format, STRING_MAX_SIZE - 12), '%Y'), eno => ok);
+	DateTime_format(value := dt#2026-12-02-09:30:00, format_text := concat('%9f%9f', left(long_format, dint_to_uint(STRING_MAX_SIZE - 12)), '%Y'), eno => ok);
 		// Assert
 	EXPECT_FALSE(ok);
 END_TEST_S
