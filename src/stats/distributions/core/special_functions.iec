@@ -151,7 +151,7 @@ Gamma(x) does not fit an LREAL for x > 171.624 or x <= 2^-1024 (about
 5.562684646268003e-309, a subnormal LREAL, where 1 / x exceeds the largest
 LREAL); these are errors.
 @input x Input value (5.562684646268003e-309 < x <= 171.624).
-@return Gamma(x). 0 on an error.
+@return Gamma(x). Do not use it on an error.
 @error x <= 0, x > 171.624, or x <= 5.562684646268003e-309 (2^-1024); in the
 last two cases the result does not fit an LREAL.}*)
 function Stats_gamma: lreal
@@ -259,7 +259,7 @@ lgamma(x) passes through 0). Results for a subnormal x (below 2.2e-308) were
 checked on jier only; they depend on the support of subnormal LREAL values on
 the target (with subnormal values flushed to 0, ln(x) is not finite).
 @input x Input value (x > 0).
-@return ln(Gamma(x)). 0 on an error.
+@return ln(Gamma(x)). Do not use it on an error.
 @error x <= 0, or x > 2.5599e305 (the result does not fit in an LREAL).}*)
 function Stats_lgamma: lreal
 	_PROLOGUE_OF_FUNCTION_()
@@ -354,7 +354,7 @@ same as before.
 @input a Shape parameter (a > 0).
 @input z Upper limit of the integral (z >= 0).
 @input gln ln(Gamma(a)), for example from Stats_lgamma. Not used for a < 1e-3.
-@return P(a, z), in the range 0 to 1. 0 on an error.
+@return P(a, z), in the range 0 to 1. Do not use it on an error.
 @error a <= 0 (with z <> 0), z < 0, or the series or the continued fraction
 has not converged after 100000 steps (z near a, with a above about 1e8).}*)
 function Stats_gammainc: lreal
@@ -479,7 +479,7 @@ Q is a normal LREAL).
 @input a Shape parameter (a > 0).
 @input z Lower limit of the integral (z >= 0).
 @input gln ln(Gamma(a)), for example from Stats_lgamma. Not used for a < 1e-3.
-@return Q(a, z), in the range 0 to 1. 0 on an error.
+@return Q(a, z), in the range 0 to 1. Do not use it on an error.
 @error a <= 0 (with z <> 0), z < 0, or the series or the continued fraction
 has not converged after 100000 steps (z near a, with a above about 1e8).}*)
 function Stats_gammaincc: lreal
@@ -667,7 +667,7 @@ were checked on jier only, and they depend on the support of subnormal
 LREAL values on the target.
 @input a Parameter a (a > 0).
 @input b Parameter b (b > 0).
-@return Beta(a, b). 0 on an error.
+@return Beta(a, b). Do not use it on an error.
 @error a <= 0, b <= 0, or ln(Beta(a, b)) > 709.782712893384 (the result does
 not fit an LREAL, for example for a or b below about 5.6e-309).}*)
 function Stats_beta: lreal
@@ -707,7 +707,7 @@ x < (a + 1) / (a + b + 2); the number of steps grows with sqrt(max(a, b)).
 @input x Input value (0 <= x <= 1).
 @input a Parameter a (a > 0).
 @input b Parameter b (b > 0).
-@return Value of the continued fraction. 0 on an error.
+@return Value of the continued fraction. Do not use it on an error.
 @error The continued fraction has not converged after 100000 steps.}*)
 function Stats_beta_continued_fraction: lreal
 	_PROLOGUE_OF_FUNCTION_()
@@ -791,7 +791,7 @@ b = 1e-10, 1e-7 for b = 1e-8 and 7e-11 for b = 1e-6.
 @input x Input value (0 <= x <= 1).
 @input a Parameter a (a > 0).
 @input b Parameter b (b > 0).
-@return I_x(a, b), in the range 0 to 1. 0 on an error.
+@return I_x(a, b), in the range 0 to 1. Do not use it on an error.
 @error x < 0, x > 1, a <= 0, b <= 0, a or b below 3.183098861837907e-16
 (about 1e-15 / pi; for 0 < x < 1; the limit is the same as in earlier
 versions, where Stats_lgamma failed there; the loss of precision for x

@@ -29,7 +29,7 @@ support of subnormal LREAL values on the target.
 At x = 0 the result is 0.5 for df = 2, and 0 otherwise.
 @input x Input value (x >= 0).
 @input df Degrees of freedom (df > 0).
-@return Density at x. 0 on an error.
+@return Density at x. Do not use it on an error.
 @error df <= 0, x < 0, x > 0 with df below 4.4501477170144028e-308 (2^-1021,
 so that df / 2 is a normal LREAL), or the density exceeds the largest LREAL
 (ln(f(x)) > 709.782712893384; a tiny x with df < 2, for example x = 1e-320
@@ -126,7 +126,7 @@ only; they use subnormal intermediate values, and they depend on the
 support of subnormal LREAL values on the target.
 @input x Input value (x >= 0).
 @input df Degrees of freedom (df > 0).
-@return Probability that a value is at most x. 0 on an error.
+@return Probability that a value is at most x. Do not use it on an error.
 @error df <= 0, x < 0, df below 4.4501477170144028e-308 (2^-1021) with x > 0
 (there df / 2 is a subnormal LREAL), or the incomplete gamma function does
 not converge within 100000 steps (see Stats_gammainc and Stats_gammaincc). That happens
@@ -218,7 +218,7 @@ subnormal x keeps its digits. Otherwise (df >= 2e-3 and x/2 < df/2 + 1) it is
 @input x Input value (x > 0).
 @input df Degrees of freedom (df >= 6.366197723675814e-16).
 @input gln ln(Gamma(df/2)), from Stats_lgamma.
-@return Q(df/2, x/2). 0 on an error.
+@return Q(df/2, x/2). Do not use it on an error.
 @error Stats_gammaincc fails (it does not converge).}*)
 function Stats_private_chi_square_upper: lreal
 	_PROLOGUE_OF_FUNCTION_()
@@ -331,7 +331,7 @@ digits.
 p = 0 returns 0 and p = 1 returns df + 10 * sqrt(df).
 @input p Probability (0..1).
 @input df Degrees of freedom (df > 0).
-@return x such that Stats_chi_square_cdf(x, df) = p. 0 on an error.
+@return x such that Stats_chi_square_cdf(x, df) = p. Do not use it on an error.
 @error df <= 0, df below 6.366197723675814e-16 (about 2e-15 / pi; for every p
 except 0 and 1; the limit is the same as in earlier versions, where
 Stats_lgamma failed there), p < 0, p > 1,

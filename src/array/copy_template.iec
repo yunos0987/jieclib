@@ -59,7 +59,7 @@ src and dst may be the same array, also with overlapping ranges (the elements ar
 @inout dst Destination array.
 @input dst_index Starting index in dst.
 @input n Number of elements to copy; -1 copies to end of src.
-@return Number of elements actually copied (0 on an error).
+@return Number of elements actually copied (do not use it on an error).
 @error If any index is out of bounds (below the lower bound or more than one past the upper bound),
   n is below -1, or n exceeds available space.}*)
 function Array_copy_x: dint

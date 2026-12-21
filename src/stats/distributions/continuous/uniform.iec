@@ -97,7 +97,7 @@ end
 (*{doc Mean of the uniform distribution = (a + b) / 2
 @input a Lower bound.
 @input b Upper bound.
-@return Result. 0 on an error.
+@return Result. Do not use it on an error.
 @error The input value is invalid: b <= a, as in the other functions of the
   uniform distribution.}*)
 function Stats_uniform_mean: lreal
@@ -119,7 +119,7 @@ end
 (*{doc Variance of the uniform distribution = (b - a)^2 / 12
 @input a Lower bound.
 @input b Upper bound.
-@return Result. 0 on an error.
+@return Result. Do not use it on an error.
 @error The input value is invalid: b <= a, as in the other functions of the
   uniform distribution.}*)
 function Stats_uniform_variance: lreal
