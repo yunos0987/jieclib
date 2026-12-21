@@ -38,6 +38,12 @@ Rules (rule id, severity):
                           Studio rejects more: "too many variables are
                           specified"). Use two statements, or jiec_concat
                           (sys.iec).
+  omron-unassigned-result error  A function assigns its result before every
+                          return (Sysmac Studio does not initialize the result
+                          at each call: without an assignment the value of an
+                          earlier call is returned). A return after
+                          eno := false, or in "if not eno then", is not
+                          reported: the caller does not get the result then.
   omron-negative-array-bound error  No array is declared with a negative
                           bound (array[-2..2] of ...; Sysmac Studio rejects
                           it: "the data type name has an invalid array
@@ -114,6 +120,7 @@ RULES = collections.OrderedDict([
     ('omron-subnormal-literal', ERROR),
     ('omron-overrange-literal', ERROR),
     ('omron-concat-args', ERROR),
+    ('omron-unassigned-result', ERROR),
     ('omron-negative-array-bound', ERROR),
     ('parse', ERROR),
 ])
@@ -536,6 +543,35 @@ def _long_concat_calls(code):
     return result
 
 
+_RE_FUNCTION_WITH_RESULT = re.compile(r'(?im)^[ \t]*function[ \t]+([A-Za-z_]\w*)[ \t]*:')
+_RE_POU_END = re.compile(r'(?im)^(?:end|end_function)\b(?!_)|^[ \t]*(?:function_block|function|program)[ \t]')
+_RE_RETURN = re.compile(r'(?i)\breturn\s*;')
+_RE_ENO_FALSE = re.compile(r'(?i)\beno\s*:=\s*false\b')
+_RE_IF_NOT_ENO = re.compile(r'(?i)\bif\s+not\s+\(?\s*\w*eno\s*\)?\s*then\s*$')
+
+
+def _unassigned_result_returns(code):
+    # type: (str) -> list
+    """Return [(offset, name)] of the first return of a function that no assignment
+    of the result precedes (textually). A return after eno := false, or directly in
+    "if not eno then", is skipped: the caller does not get the result then."""
+    result = []
+    for m in _RE_FUNCTION_WITH_RESULT.finditer(code):
+        name = m.group(1)
+        end = _RE_POU_END.search(code, m.end())
+        stop = end.start() if end else len(code)
+        assign = re.compile(r'(?i)(?<![\w.#@])%s\s*:=' % re.escape(name)).search(code, m.end(), stop)
+        limit = assign.start() if assign else stop
+        for r in _RE_RETURN.finditer(code, m.end(), limit):
+            before = code[max(m.end(), r.start() - 200):r.start()]
+            last = re.split(r'(?i)\bthen\b', before)[-1]
+            if _RE_ENO_FALSE.search(last) or _RE_IF_NOT_ENO.search(before):
+                continue
+            result.append((r.start(), name))
+            break
+    return result
+
+
 _RE_ARRAY_BOUNDS = re.compile(r'\barray\s*\[([^\]]*)\]', re.IGNORECASE)
 
 
@@ -633,6 +669,10 @@ def lint_text(text, path, macros=frozenset(), scan=None):
         add('omron-concat-args', offset,
             'concat has {} arguments; Sysmac Studio takes at most 5 (too many variables are '
             'specified): use two statements or jiec_concat'.format(count))
+    for offset, name in _unassigned_result_returns(code):
+        add('omron-unassigned-result', offset,
+            '{0} returns before its result is assigned; Sysmac Studio then returns the value of '
+            'an earlier call: assign it first ({0} := false;)'.format(name))
     for offset, bounds in _negative_array_bounds(code):
         add('omron-negative-array-bound', offset,
             'array[{}] has a negative bound; Sysmac Studio rejects it (the data type name has an '

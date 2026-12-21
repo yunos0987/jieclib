@@ -1,0 +1,31 @@
+(*{doc A return before the result is assigned (the stack is empty).}*)
+function Lint_unassigned_pop: bool
+	var_in_out
+		top: dint;
+	end
+	if top <= 0 then
+		// Lint_unassigned_pop := false; (a comment is not an assignment)
+		return;
+	end_if;
+	top := top - 1;
+	Lint_unassigned_pop := true;
+end
+
+(*{doc A return in a loop before the result is assigned; only the first one is reported.}*)
+function Lint_unassigned_find: dint
+	var_input
+		key: dint;
+	end
+	var
+		idx: dint;
+	end
+	for idx := 0 to 3 do
+		if idx = key then
+			return;
+		end_if;
+	end_for;
+	if key < 0 then
+		return;
+	end_if;
+	Lint_unassigned_find := -1;
+end

@@ -47,6 +47,7 @@ _EXPECTED = {
     ('omron-subnormal-literal', 'bad.iec'): 4,
     ('omron-negative-array-bound', 'bad.iec'): 4,
     ('omron-concat-args', 'bad.iec'): 2,
+    ('omron-unassigned-result', 'bad.iec'): 2,
     ('omron-overrange-literal', 'bad.iec'): 4,
     ('parse', 'bad_comment.iec'): 1,
     ('parse', 'bad_nested.iec'): 1,

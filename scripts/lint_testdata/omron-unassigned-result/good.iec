@@ -1,0 +1,51 @@
+(*{doc The result is assigned before every return.}*)
+function Lint_assigned_pop: bool
+	var_in_out
+		top: dint;
+	end
+	if top <= 0 then
+		Lint_assigned_pop := false;
+		return;
+	end_if;
+	top := top - 1;
+	Lint_assigned_pop := true;
+end
+
+(*{doc A return on an error: the caller does not get the result when eno is false.}*)
+function Lint_assigned_error: dint
+	var_input
+		key: dint;
+	end
+	var
+		ok: bool;
+		found: dint;
+	end
+	if key < 0 then
+		eno := false;
+		return;
+	end_if;
+	found := Lint_assigned_helper(key := key, eno => eno);
+	if not eno then
+		return;
+	end_if;
+	Lint_assigned_error := found;
+end
+
+(*{doc A function without a return statement.}*)
+function Lint_assigned_helper: dint
+	var_input
+		key: dint;
+	end
+	Lint_assigned_helper := key + 1;
+end
+
+(*{doc A function without a result may return at any place.}*)
+function Lint_assigned_no_result
+	var_in_out
+		top: dint;
+	end
+	if top <= 0 then
+		return;
+	end_if;
+	top := 0;
+end
