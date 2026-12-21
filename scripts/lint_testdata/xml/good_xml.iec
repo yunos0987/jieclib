@@ -25,6 +25,15 @@ function Good_fill_record: bool
 		(*{doc A name with an underscore.}*)
 		high_value: dint;
 	end_var
+	var
+		(*{doc An array declared by its size, and one with decimal bounds.}*)
+		sized: array[4] of dint;
+		offset_values: array[1..5] of dint;
+		(*{doc The double quote is written as $22; the apostrophe may be written.}*)
+		quoted: string[8] := 'a$22b$'c';
+		(*{doc Values in an array initial value.}*)
+		labels: array[0..1] of string[8] := ['a$22', 'b'];
+	end_var
 	record.total_value := values[lower_bound(values, 1)] + high_value;
 	Good_fill_record := true;
 end_function

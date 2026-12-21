@@ -22,11 +22,25 @@ Rules (rule id, severity):
   no-alias-type       error    No directly derived (alias) type
                                ("type name : dint; end_type") is declared
                                (OMRON).
+  omron-array-bound   error    The bounds of an array are decimal numbers of 0
+                               or more in the XML. Sysmac Studio rejects a
+                               bound written as an expression (array[0..N - 1]
+                               is emitted as upper="10-1"; write array[N]), as
+                               a based literal (16#7f) or as a negative number:
+                               "the data type name has an invalid array
+                               format".
+  omron-initial-quote error    The initial value of a string variable has no
+                               double quote. Sysmac Studio rejects it ("the
+                               initial value is invalid for the data type");
+                               write $22.
   keyence-names       warning  In the files that declare the keyence or the
                                mitsubishi target: no one-letter name, no
                                variable name that starts with h or H and has
                                no "_", and no variable name like r1, T2 or c10
                                (^[rRtTcC][0-9]+$).
+
+omron-array-bound and omron-initial-quote also check the variables of the
+Programs (the tests are built in Sysmac Studio too).
 
 The names checked are the Variable elements of every Function and
 FunctionBlock (parameters, local and temporary variables) and the Member
@@ -58,6 +72,8 @@ RULES = (
     ('varlen-array-inout', ERROR),
     ('no-struct-return', ERROR),
     ('no-alias-type', ERROR),
+    ('omron-array-bound', ERROR),
+    ('omron-initial-quote', ERROR),
     ('keyence-names', WARNING),
 )
 
@@ -185,6 +201,30 @@ class XmlChecker(object):
         for tag in ('Function', 'FunctionBlock'):
             for pou in tree.iter(_NS + tag):
                 self._check_pou(pou, tag, types, display, keyence)
+        for tag in ('Function', 'FunctionBlock', 'Program'):
+            for pou in tree.iter(_NS + tag):
+                self._check_omron_values(pou, display)
+
+    def _check_omron_values(self, pou, display):
+        # type: (ET.Element, str) -> None
+        """The array bounds and the string initial values that Sysmac Studio rejects."""
+        name = pou.get('name', '')
+        if self._excluded(name, self.excluded_pous):
+            return
+        for var in pou.iter(_NS + 'Variable'):
+            key = '{}.{}'.format(name, var.get('name', ''))
+            for index_range in var.iter(_NS + 'IndexRange'):
+                for bound in (index_range.get('lower', ''), index_range.get('upper', '')):
+                    if bound != '*' and not bound.isdigit():
+                        self._add('omron-array-bound', ERROR, display, key,
+                                  'the array bound "{}" is not a decimal number of 0 or more '
+                                  '(OMRON)'.format(bound))
+            for initial in var.iter(_NS + 'InitialValue'):
+                for value in initial.iter(_NS + 'SimpleValue'):
+                    text = value.get('value', '')
+                    if text.startswith("'") and '"' in text:
+                        self._add('omron-initial-quote', ERROR, display, key,
+                                  'the initial value has a double quote; write $22 (OMRON)')
 
     def _check_name(self, owner, name, display, keyence, variable=True):
         # type: (str, str, str, bool, bool) -> None

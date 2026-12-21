@@ -118,6 +118,8 @@ $ python scripts/lint.py --xml-dir out
 | `varlen-array-inout` | エラー | 可変長配列（`array[*]`）を `var_in_out` 以外で使う |
 | `no-struct-return` | エラー | 関数が構造体を返す |
 | `no-alias-type` | エラー | 直接派生型（エイリアス型）を宣言する |
+| `omron-array-bound` | エラー | 配列の範囲が、XML で 0 以上の 10 進数になっていない。Sysmac Studio は、式で書いた範囲（`array[0..N - 1]` は XML に `10-1` と出る。`array[N]` と書く）、16 進で書いた範囲（`array[16#00..16#7f]`）、負の範囲を「データ型名の配列の書式が不正です」で拒む。プログラム（テスト）の変数も検査する |
+| `omron-initial-quote` | エラー | 文字列の変数の初期値に二重引用符（`"`）がある。Sysmac Studio は「初期値がデータ型に対して不正です」で拒む。`$22` と書く。プログラム（テスト）の変数も検査する |
 | `keyence-names` | 警告 | keyence（または mitsubishi）を宣言したファイルで、1 文字の名前、`h` / `H` で始まり `_` を含まない変数名、`^[rRtTcC]\d+$` の変数名を使う |
 
 - 対象は、関数・ファンクションブロックの変数（引数・局所変数・一時変数）と、構造体のメンバーです。テストのプログラム（`Program`）と、構成（`Configuration`）のグローバル変数（テストにだけある）と、JiecUnit の POU と型（`vendor/jiecunit` で定義し、`src/` で定義していないもの、`JiecTest_` で始まるもの）は検査しません。

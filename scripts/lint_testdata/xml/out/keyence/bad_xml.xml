@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Project xmlns="www.iec.ch/public/TC65SC65BWG7TF10" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="www.iec.ch/public/TC65SC65BWG7TF10%20IEC61131_10_Ed1_0.xsd" schemaVersion="1.0">
 <FileHeader companyName="" productName="" productVersion="" />
-<ContentHeader name="" creationDateTime="2026-11-06T00:00:00+09:00">
+<ContentHeader name="" creationDateTime="2026-12-22T00:00:00+09:00">
 </ContentHeader>
 <Types><GlobalNamespace>
 <DataTypeDecl name="Bad_count_t">
@@ -70,6 +70,33 @@
 		</Variable>
 	</InputVars>
 	</Parameters>
+	<TempVars>
+		<Variable name="shifted">
+			<Documentation xsi:type="SimpleText">omron-array-bound (an expression).</Documentation>
+			<Type><InstantlyDefinedType xsi:type="ArrayTypeSpec"><BaseType><TypeName>dint</TypeName></BaseType><DimensionSpec dimensionNumber="1"><IndexRange lower="0" upper="4-1" /></DimensionSpec></InstantlyDefinedType></Type>
+		</Variable>
+	</TempVars>
+	<TempVars>
+		<Variable name="based">
+			<Documentation xsi:type="SimpleText">omron-array-bound (a based literal).</Documentation>
+			<Type><InstantlyDefinedType xsi:type="ArrayTypeSpec"><BaseType><TypeName>dint</TypeName></BaseType><DimensionSpec dimensionNumber="1"><IndexRange lower="16#00" upper="16#0f" /></DimensionSpec></InstantlyDefinedType></Type>
+		</Variable>
+	</TempVars>
+	<TempVars>
+		<Variable name="below">
+			<Documentation xsi:type="SimpleText">omron-array-bound (a negative bound).</Documentation>
+			<Type><InstantlyDefinedType xsi:type="ArrayTypeSpec"><BaseType><TypeName>dint</TypeName></BaseType><DimensionSpec dimensionNumber="1"><IndexRange lower="-1" upper="1" /></DimensionSpec></InstantlyDefinedType></Type>
+		</Variable>
+	</TempVars>
+	<TempVars>
+		<Variable name="quoted">
+			<Documentation xsi:type="SimpleText">omron-initial-quote.</Documentation>
+			<Type><TypeName>string[8]</TypeName></Type>
+			<InitialValue>
+				<SimpleValue value="string#'a&quot;b'" />
+			</InitialValue>
+		</Variable>
+	</TempVars>
 	<MainBody>
 		<BodyContent xsi:type="ST"><ST>	Bad_returns_struct.v := x;
 </ST></BodyContent>

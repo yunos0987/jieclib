@@ -372,6 +372,10 @@ _XML_EXPECTED = {
     ('keyence-names', 'Bad_returns_struct.r1'),
     ('reserved-name', 'Bad_returns_struct.cmp'),
     ('omron-p-prefix', 'Bad_returns_struct.P_count'),
+    ('omron-array-bound', 'Bad_returns_struct.shifted'),
+    ('omron-array-bound', 'Bad_returns_struct.based'),
+    ('omron-array-bound', 'Bad_returns_struct.below'),
+    ('omron-initial-quote', 'Bad_returns_struct.quoted'),
     ('pou-name-length', 'Bad_function_block_whose_name_is_longer_than_sixty_four_bytes_xxx'),
     ('varlen-array-inout', 'Bad_function_block_whose_name_is_longer_than_sixty_four_bytes_xxx.arr'),
 }

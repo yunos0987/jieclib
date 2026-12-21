@@ -16,10 +16,13 @@
 ### 修正 / Fixed
 
 - 最大の LREAL（`1.7976931348623157e308`）のリテラルを文の中に書いていた箇所を、`JIEC_LREAL_MAX` に置き換えました。Sysmac Studio は、文の中の `1.79769313486231e308` を超える実数リテラルを「値が範囲外です」で拒むので、これらのライブラリはビルドできませんでした（jiecc と jier では通ります）。対象は、bytes（`src/bytes/ieee754.iec`）・convert（`src/convert/convert_private.iec`。json も使います）・linalg（`qr.iec`・`svd.iec`・`eigenvalue.iec`・`properties.iec`・`iterative.iec`・`least_squares.iec`）・random（`src/random/real_in_range_template.iec`）・vector（`dot.iec`・`norms.iec`）です。`JIEC_LREAL_MAX` は `(lreal#8.9884656743115785e307 * lreal#2.0)` で、値は正確に最大の LREAL です（1 つ目の因子は最大の LREAL の半分）。判定の結果は変わりません。convert・math・stats・vector のテストの同じリテラルも置き換えました。
+- string_lib の `String_asciiCharCodeAt`（`src/string_lib/equivalence.iec`）と convert（`src/convert/convert_private.iec`）で、ASCII の表の初期値の二重引用符を `$22` に変えました。Sysmac Studio は、文字列の変数の初期値に二重引用符があると「初期値がデータ型に対して不正です」で拒むので、string_lib と、それを使うライブラリ（container・convert・json など）はビルドできませんでした。表の内容は変わりません。
+- string_lib の `String_fromAsciiCharCode1`（`src/string_lib/string_lib.iec`）で、表の配列の範囲を `array[16#00..16#7f]` から `array[0..127]` に変えました。Sysmac Studio は、16 進で書いた範囲を「データ型名の配列の書式が不正です」で拒みます。
 - signal の `SignalMovingAverage`（`src/signal/moving_average_template.iec`）と `SignalMedian`（`src/signal/median_template.iec`）で、内部の配列の宣言を `array[0..容量 - 1]` から `array[容量]` に変えました。範囲に式を書くと、XML の配列の上限が計算されずに `10-1` のように出力され、Sysmac Studio が「データ型名の配列の書式が不正です」でビルドを拒みます（jiecc と jier では通ります）。要素の数と添字の範囲（0 〜 容量 - 1）は変わりません。`samples/ringbuffer_recent_values` と `test/bytes/test_ieee754.iec` の同じ書き方も直しました。
 
 ### その他 / Other
 
+- lint（`--xml-dir` の検査）に、`omron-array-bound`（エラー。配列の範囲が XML で 0 以上の 10 進数でない）と `omron-initial-quote`（エラー。文字列の変数の初期値に二重引用符がある）を足しました。プログラム（テスト）の変数も検査します。
 - lint に `omron-overrange-literal`（エラー）を足しました。文の中の `1.79769313486231e308` を超える実数リテラルを検出します（`[ ]` の中の、配列の初期値のリテラルは検出しません）。
 - lint に `omron-negative-array-bound`（エラー）を足しました。負の添字の範囲で宣言した配列（`array[-2..2] of lreal` など）を検出します。Sysmac Studio は、この宣言を「データ型名の配列の書式が不正です」で拒みます（jiecc と jier では通ります）。`test/stats/sequences/test_sort_select.iec` の、正規でない配列（下限が 0 でない）のテストは、`array[-2..2]` を `array[1..5]` に変えました。
 - `src/` と `test/` のコメントと doc プラグマに残っていた ASCII 以外の記号を、ASCII に書き換えました（17 ファイル。`≈` は `~=`、`→` は `->`、`λ` は `lambda`、`π` は `pi`、`∞` は `inf`、範囲の `–` は `-`。コメントにしてあるテストの絵文字は `<U+2B05>` のようにコードポイントで書きました）。コードは変えていません。コンパイルした XML の `Documentation` では、`src/bitset/bitset.iec` の範囲の表記（`0–31` が `0-31`）が変わります。テストのデータとして文字列に書いた日本語は、そのままです。

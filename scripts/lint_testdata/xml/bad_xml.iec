@@ -36,6 +36,16 @@ function Bad_returns_struct: Bad_record_t
 		(*{doc omron-p-prefix.}*)
 		P_count: dint;
 	end_var
+	var
+		(*{doc omron-array-bound (an expression).}*)
+		shifted: array[0..4 - 1] of dint;
+		(*{doc omron-array-bound (a based literal).}*)
+		based: array[16#00..16#0f] of dint;
+		(*{doc omron-array-bound (a negative bound).}*)
+		below: array[-1..1] of dint;
+		(*{doc omron-initial-quote.}*)
+		quoted: string[8] := 'a"b';
+	end_var
 	Bad_returns_struct.v := x;
 end_function
 
