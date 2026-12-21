@@ -28,6 +28,12 @@ Rules (rule id, severity):
                           (nonzero and below 2^-1022 = 2.2250738585072014e-308;
                           Sysmac Studio rejects it: "the value is out of
                           range"). Compute the value at run time instead.
+  omron-overrange-literal error  No real literal in a statement is above
+                          1.79769313486231e308 (the largest LREAL is
+                          1.7976931348623157e308; Sysmac Studio rejects it:
+                          "the value is out of range"). Use JIEC_LREAL_MAX
+                          (sys.iec). A literal inside [ ] (an array initial
+                          value) is accepted and not reported.
   omron-negative-array-bound error  No array is declared with a negative
                           bound (array[-2..2] of ...; Sysmac Studio rejects
                           it: "the data type name has an invalid array
@@ -101,6 +107,7 @@ RULES = collections.OrderedDict([
     ('test-fact', WARNING),
     ('omron-nested-minmax', ERROR),
     ('omron-subnormal-literal', ERROR),
+    ('omron-overrange-literal', ERROR),
     ('omron-negative-array-bound', ERROR),
     ('parse', ERROR),
 ])
@@ -472,6 +479,32 @@ def _subnormal_literals(code):
     return result
 
 
+# Sysmac Studio accepts a real literal in a statement up to this value (15 digits).
+_OMRON_LREAL_LITERAL_MAX = decimal.Decimal('1.79769313486231e308')
+
+
+def _overrange_literals(code):
+    # type: (str) -> list
+    """Return [(offset, literal)] of the real literals above the Sysmac Studio limit.
+
+    A literal inside square brackets (an array initial value) is not returned.
+    """
+    result = []
+    depth = 0
+    position = 0
+    for m in _RE_REAL_LITERAL.finditer(code):
+        start = m.start()
+        depth += code.count('[', position, start) - code.count(']', position, start)
+        position = start
+        if depth > 0:
+            continue
+        if start >= 2 and code[start - 1] == '#' and code[start - 2].isdigit():
+            continue  # the digits of a based literal such as 16#1E
+        if decimal.Decimal(m.group(1).replace('_', '')) > _OMRON_LREAL_LITERAL_MAX:
+            result.append((start, m.group(1)))
+    return result
+
+
 _RE_ARRAY_BOUNDS = re.compile(r'\barray\s*\[([^\]]*)\]', re.IGNORECASE)
 
 
@@ -557,6 +590,11 @@ def lint_text(text, path, macros=frozenset(), scan=None):
             '{} is a subnormal LREAL (below 2.2250738585072014e-308); Sysmac Studio rejects it '
             '(the value is out of range): compute it at run time, e.g. '
             '2.2250738585072014e-308 / 4503599627370496.0 for 2^-1074'.format(literal))
+    for offset, literal in _overrange_literals(code):
+        add('omron-overrange-literal', offset,
+            '{} is above 1.79769313486231e308; Sysmac Studio rejects it in a statement '
+            '(the value is out of range): use JIEC_LREAL_MAX (sys.iec) for the largest '
+            'LREAL'.format(literal))
     for offset, bounds in _negative_array_bounds(code):
         add('omron-negative-array-bound', offset,
             'array[{}] has a negative bound; Sysmac Studio rejects it (the data type name has an '

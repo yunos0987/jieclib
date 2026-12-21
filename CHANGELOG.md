@@ -6,6 +6,7 @@
 
 ### 追加 / Added
 
+- `src/sys.iec` に、マクロ `JIEC_LREAL_MAX`（最大の LREAL。`(lreal#8.9884656743115785e307 * lreal#2.0)`）を足しました。Sysmac Studio が文の中の最大の LREAL のリテラルを拒むので、その代わりに使います。
 - ringbuffer（`src/container/ringbuffer/ringbuffer_template.iec`）に、`len`（要素の数）・`empty`・`full`・`clear`（すべて消す）・`peek`（最も古い要素を取り出さずに読む）・`get`（古い方から数えた位置の要素を取り出さずに読む）を足しました。これまでは、要素の数を `w_idx - r_idx` で自分で計算し、中の要素は取り出さないと読めませんでした。`peek` は空のとき、`get` は位置が範囲外のとき `false` を返します（`eno` は変えません）。初期化していないリングバッファでは `eno` を偽にします。
 - array（`src/array/search_template.iec`）に、`Array_is_sorted_<型>`（昇順に並んでいるか）と `Array_binary_search_<型>`（昇順に並んだ配列の二分探索）を足しました（`lreal` と `dint`）。`Array_binary_search_<型>` は、値以上の最初の要素のインデックスを返し、見つかったかを出力 `found` で返します。見つからないときの結果は、順序を保って挿入できる位置です。これまでは、並べ替えた配列でも `Array_index_of_<型>` で先頭から順に探すしかありませんでした。
 - hash（`src/hash/crc16.iec`）に、`CRC16_arc`（CRC-16/ARC。CRC-16/IBM とも呼ぶ。多項式 16#8005 の反転、初期値 0。`123456789` の CRC は 16#BB3D）と `CRC16_kermit`（CRC-16/KERMIT。CRC-16/CCITT とも呼ぶ。多項式 16#1021 の反転、初期値 0。`123456789` の CRC は 16#2189）を足しました。引数は、ほかの `CRC16_*` と同じです（`offset`・`length`・`crc_init`）。
@@ -14,10 +15,12 @@
 
 ### 修正 / Fixed
 
+- 最大の LREAL（`1.7976931348623157e308`）のリテラルを文の中に書いていた箇所を、`JIEC_LREAL_MAX` に置き換えました。Sysmac Studio は、文の中の `1.79769313486231e308` を超える実数リテラルを「値が範囲外です」で拒むので、これらのライブラリはビルドできませんでした（jiecc と jier では通ります）。対象は、bytes（`src/bytes/ieee754.iec`）・convert（`src/convert/convert_private.iec`。json も使います）・linalg（`qr.iec`・`svd.iec`・`eigenvalue.iec`・`properties.iec`・`iterative.iec`・`least_squares.iec`）・random（`src/random/real_in_range_template.iec`）・vector（`dot.iec`・`norms.iec`）です。`JIEC_LREAL_MAX` は `(lreal#8.9884656743115785e307 * lreal#2.0)` で、値は正確に最大の LREAL です（1 つ目の因子は最大の LREAL の半分）。判定の結果は変わりません。convert・math・stats・vector のテストの同じリテラルも置き換えました。
 - signal の `SignalMovingAverage`（`src/signal/moving_average_template.iec`）と `SignalMedian`（`src/signal/median_template.iec`）で、内部の配列の宣言を `array[0..容量 - 1]` から `array[容量]` に変えました。範囲に式を書くと、XML の配列の上限が計算されずに `10-1` のように出力され、Sysmac Studio が「データ型名の配列の書式が不正です」でビルドを拒みます（jiecc と jier では通ります）。要素の数と添字の範囲（0 〜 容量 - 1）は変わりません。`samples/ringbuffer_recent_values` と `test/bytes/test_ieee754.iec` の同じ書き方も直しました。
 
 ### その他 / Other
 
+- lint に `omron-overrange-literal`（エラー）を足しました。文の中の `1.79769313486231e308` を超える実数リテラルを検出します（`[ ]` の中の、配列の初期値のリテラルは検出しません）。
 - lint に `omron-negative-array-bound`（エラー）を足しました。負の添字の範囲で宣言した配列（`array[-2..2] of lreal` など）を検出します。Sysmac Studio は、この宣言を「データ型名の配列の書式が不正です」で拒みます（jiecc と jier では通ります）。`test/stats/sequences/test_sort_select.iec` の、正規でない配列（下限が 0 でない）のテストは、`array[-2..2]` を `array[1..5]` に変えました。
 - `src/` と `test/` のコメントと doc プラグマに残っていた ASCII 以外の記号を、ASCII に書き換えました（17 ファイル。`≈` は `~=`、`→` は `->`、`λ` は `lambda`、`π` は `pi`、`∞` は `inf`、範囲の `–` は `-`。コメントにしてあるテストの絵文字は `<U+2B05>` のようにコードポイントで書きました）。コードは変えていません。コンパイルした XML の `Documentation` では、`src/bitset/bitset.iec` の範囲の表記（`0–31` が `0-31`）が変わります。テストのデータとして文字列に書いた日本語は、そのままです。
 - lint の `doc-language` を、警告からエラーにしました。基準値（`scripts/lint_baseline.json`）の 160 件が 0 件になったので、節を消しました。コメントと doc プラグマに ASCII 以外の文字を書くと、lint が失敗します。

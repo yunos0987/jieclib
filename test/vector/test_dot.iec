@@ -903,7 +903,7 @@ TEST_S(test_vector_cross_product_nan_inf)
 	m := Vector_cross_product_magnitude(a:=a, b:=b, eno=>ok);
 		// Assert
 	EXPECT_TRUE(ok);
-	EXPECT_TRUE(m > 1.7976931348623157e308);
+	EXPECT_TRUE(m > JIEC_LREAL_MAX);
 
 	// Fact: inf * 0 (an infinite vector parallel to the other) is an error (it was NaN with eno true).
 		// Arrange
@@ -972,7 +972,7 @@ TEST_S(test_vector_cross_product_mixed_scale)
 	mag := Vector_cross_product_magnitude(a:=a_near, b:=b_near, eno=>ok);
 		// Assert: larger than the largest LREAL
 	EXPECT_TRUE(ok);
-	EXPECT_TRUE(mag > 1.7976931348623157e308);
+	EXPECT_TRUE(mag > JIEC_LREAL_MAX);
 		// Act: the direction is still [0, 0, 1]
 	Vector_cross_product_unit(a:=a_near, b:=b_near, result:=r, eno=>ok);
 		// Assert

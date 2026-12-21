@@ -80,7 +80,7 @@ function Random_nextRealInRange: lreal
 		value := min_val;
 		for draw := 1 to 64 by 1 do
 			fraction := Random_nextDouble(self);
-			if width <= lreal#1.7976931348623157e308 then
+			if width <= JIEC_LREAL_MAX then
 				candidate := min_val + fraction * width;
 			else
 				// max_val - min_val overflows (the bounds have opposite signs):

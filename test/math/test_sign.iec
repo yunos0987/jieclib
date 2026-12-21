@@ -30,5 +30,5 @@ TEST_S(test_sign)
 	EXPECT_EQ_LREAL(0.0, Math_sign(value:=0.0));
 	EXPECT_EQ_LREAL(1.0, Math_sign(value:=2.5));
 	EXPECT_EQ_LREAL(1.0, Math_sign(value:=subnormal_min));
-	EXPECT_EQ_LREAL(-1.0, Math_sign(value:=-1.7976931348623157e+308));
+	EXPECT_EQ_LREAL(-1.0, Math_sign(value:=-JIEC_LREAL_MAX));
 END_TEST_S

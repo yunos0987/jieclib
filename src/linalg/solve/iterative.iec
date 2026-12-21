@@ -103,7 +103,7 @@ function Matrix_solve_iterative
 			// a NaN change would pass the convergence test below. The NaN is tested
 			// by itself because jier returns 0 for abs(NaN).
 			abs_new := abs(new_val);
-			if (new_val <> new_val) or (not (abs_new <= 1.7976931348623157e308)) then
+			if (new_val <> new_val) or (not (abs_new <= JIEC_LREAL_MAX)) then
 				eno := false;
 				return;
 			end_if;

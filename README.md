@@ -86,7 +86,7 @@ JiecLib は、<a href="https://www.graviness.com/iec_61131-3/">IEC 61131-3 ST �
 
 この表は、作者が確かめた範囲を書き足していきます（まだ記録がありません）。
 
-`sys`（`sys.iec`・`sys_conv.iec`・`sys_config.iec`）は、各ライブラリが include する共通の部品です（ターゲットごとの設定（`STRING_MAX_SIZE` など）、POU の前置きのマクロ、ターゲットによる型の違いを吸収するマクロ、`Console_*`）。単独で取り込むものではありません。`sys` は omron だけを宣言していますが、keyence を宣言したライブラリ（string_lib・random・container）が include して使うので、keyence のビルドにも入ります。その確認は、それらのライブラリの L4 で行います。`sys` を変更した Pull Request は、L4 の欄も求められます（`scripts/check_pr_body.py` が include をたどります）。
+`sys`（`sys.iec`・`sys_conv.iec`・`sys_config.iec`）は、各ライブラリが include する共通の部品です（ターゲットごとの設定（`STRING_MAX_SIZE` など）、POU の前置きのマクロ、ターゲットによる型の違いを吸収するマクロ、最大の LREAL の `JIEC_LREAL_MAX`、`Console_*`）。単独で取り込むものではありません。`sys` は omron だけを宣言していますが、keyence を宣言したライブラリ（string_lib・random・container）が include して使うので、keyence のビルドにも入ります。その確認は、それらのライブラリの L4 で行います。`sys` を変更した Pull Request は、L4 の欄も求められます（`scripts/check_pr_body.py` が include をたどります）。
 
 - 三菱電機（mitsubishi）には対応しません。`src/sys.iec` などに三菱電機向けの分岐がありますが、完全ではありません（関数の `var_in_out` の扱いなど）。
 - CODESYS（codesys）は、`src/sys_config.iec` に分岐がありますが、宣言したライブラリはありません。

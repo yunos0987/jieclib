@@ -77,7 +77,7 @@ function private_vector3_direction: bool
 			eno := false;
 			return;
 		end_if;
-		if not ((v[idx] <= 1.7976931348623157e308) and (v[idx] >= -1.7976931348623157e308)) then
+		if not ((v[idx] <= JIEC_LREAL_MAX) and (v[idx] >= -JIEC_LREAL_MAX)) then
 			infinite := true;
 		end_if;
 		abs_val := abs(v[idx]);
@@ -87,9 +87,9 @@ function private_vector3_direction: bool
 	end_for;
 	if infinite then
 		for idx := 0 to 2 by 1 do
-			if v[idx] > 1.7976931348623157e308 then
+			if v[idx] > JIEC_LREAL_MAX then
 				dir[idx] := 1.0;
-			elsif v[idx] < -1.7976931348623157e308 then
+			elsif v[idx] < -JIEC_LREAL_MAX then
 				dir[idx] := -1.0;
 			else
 				dir[idx] := 0.0;
@@ -277,18 +277,18 @@ function Vector_cross_product_magnitude: lreal
 		end_if;
 		// The infinity is taken from the input, so that no overflow is needed to make it.
 		for idx := 0 to 2 by 1 do
-			if (a[idx] > 1.7976931348623157e308) or (b[idx] > 1.7976931348623157e308) then
+			if (a[idx] > JIEC_LREAL_MAX) or (b[idx] > JIEC_LREAL_MAX) then
 				Vector_cross_product_magnitude := a[idx];
-				if b[idx] > 1.7976931348623157e308 then
+				if b[idx] > JIEC_LREAL_MAX then
 					Vector_cross_product_magnitude := b[idx];
 				end_if;
 				return;
 			end_if;
-			if a[idx] < -1.7976931348623157e308 then
+			if a[idx] < -JIEC_LREAL_MAX then
 				Vector_cross_product_magnitude := -a[idx];
 				return;
 			end_if;
-			if b[idx] < -1.7976931348623157e308 then
+			if b[idx] < -JIEC_LREAL_MAX then
 				Vector_cross_product_magnitude := -b[idx];
 				return;
 			end_if;

@@ -629,7 +629,7 @@ TEST_S(test_stats_gamma)
 		arg := 2.2250738585072014e-308 / 4.0 + 2.2250738585072014e-308 / 4503599627370496.0;
 		result := Stats_gamma(x:=arg, eno=>ok);
 		EXPECT_TRUE(ok);
-		EXPECT_NEAR(1.79769313486231431e308, result, 1.8e298);
+		EXPECT_NEAR((lreal#8.98846567431157155e307 * lreal#2.0), result, 1.8e298);
 
 	// Fact: Gamma(x) does not fit an LREAL for x <= 2^-1024: eno is false and the result is 0.
 		// Arrange

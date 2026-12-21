@@ -176,7 +176,7 @@ function Matrix_norm_frobenius: lreal
 			end_if;
 		end_for;
 	end_for;
-	if (scale = 0.0) or (not (scale <= 1.7976931348623157e308)) then
+	if (scale = 0.0) or (not (scale <= JIEC_LREAL_MAX)) then
 		// Every element is 0, or an element is infinite: the sum is not scaled (the result is 0 or inf).
 		scale := 1.0;
 	end_if;
@@ -239,7 +239,7 @@ function Matrix_norm_spectral: lreal
 		for j := 0 to a_cols - 1 by 1 do
 			// A NaN (the only value that differs from itself) or an infinity. Both tests are written out,
 			// because the environments do not agree on abs() and the comparisons of a NaN.
-			if (a[i, j] <> a[i, j]) or (not ((a[i, j] <= 1.7976931348623157e308) and (a[i, j] >= -1.7976931348623157e308))) then
+			if (a[i, j] <> a[i, j]) or (not ((a[i, j] <= JIEC_LREAL_MAX) and (a[i, j] >= -JIEC_LREAL_MAX))) then
 				eno := false;
 				return;
 			end_if;
@@ -288,7 +288,7 @@ function Matrix_norm_spectral: lreal
 	end_for;
 	lambda_max := sqrt(lambda_max) * scale;
 	// The norm can be up to sqrt(rows * columns) times the largest element, and overflows near the largest LREAL.
-	if not (lambda_max <= 1.7976931348623157e308) then
+	if not (lambda_max <= JIEC_LREAL_MAX) then
 		eno := false;
 		return;
 	end_if;
@@ -346,7 +346,7 @@ function Matrix_rank: dint
 		for j := 0 to n - 1 by 1 do
 			// A NaN (the only value that differs from itself) or an infinity. Both tests are written out,
 			// because the environments do not agree on abs() and the comparisons of a NaN.
-			if (a[i, j] <> a[i, j]) or (not ((a[i, j] <= 1.7976931348623157e308) and (a[i, j] >= -1.7976931348623157e308))) then
+			if (a[i, j] <> a[i, j]) or (not ((a[i, j] <= JIEC_LREAL_MAX) and (a[i, j] >= -JIEC_LREAL_MAX))) then
 				eno := false;
 				return;
 			end_if;

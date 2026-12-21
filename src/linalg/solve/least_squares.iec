@@ -117,7 +117,7 @@ function Matrix_solve_least_squares
 		for j := 0 to n - 1 by 1 do
 			// A NaN (the only value that differs from itself) or an infinity. Both tests are written out,
 			// because the environments do not agree on abs() and the comparisons of a NaN.
-			if (a[k, j] <> a[k, j]) or (not ((a[k, j] <= 1.7976931348623157e308) and (a[k, j] >= -1.7976931348623157e308))) then
+			if (a[k, j] <> a[k, j]) or (not ((a[k, j] <= JIEC_LREAL_MAX) and (a[k, j] >= -JIEC_LREAL_MAX))) then
 				eno := false;
 				return;
 			end_if;
@@ -126,7 +126,7 @@ function Matrix_solve_least_squares
 			abs_elem := abs(a[k, j]);
 			scale := max(scale, abs_elem);
 		end_for;
-		if (b[k] <> b[k]) or (not ((b[k] <= 1.7976931348623157e308) and (b[k] >= -1.7976931348623157e308))) then
+		if (b[k] <> b[k]) or (not ((b[k] <= JIEC_LREAL_MAX) and (b[k] >= -JIEC_LREAL_MAX))) then
 			eno := false;
 			return;
 		end_if;
@@ -251,7 +251,7 @@ function Matrix_solve_least_squares
 		end_if;
 	end_for;
 	for j := 0 to n - 1 by 1 do
-		if not ((x[j] <= 1.7976931348623157e308) and (x[j] >= -1.7976931348623157e308)) then
+		if not ((x[j] <= JIEC_LREAL_MAX) and (x[j] >= -JIEC_LREAL_MAX)) then
 			eno := false;
 			return;
 		end_if;

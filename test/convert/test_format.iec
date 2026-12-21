@@ -165,7 +165,7 @@ TEST_S(test_convert_lrealToGeneral)
 	text := Convert_lrealToGeneral(x := -1.0e20, eno => ok);
 	EXPECT_TRUE(ok);
 	EXPECT_EQ_STRING('-1e+20', text);
-	text := Convert_lrealToGeneral(x := 1.7976931348623157e308, eno => ok);
+	text := Convert_lrealToGeneral(x := JIEC_LREAL_MAX, eno => ok);
 	EXPECT_TRUE(ok);
 	EXPECT_EQ_STRING('1.79769313486232e+308', text);
 	text := Convert_lrealToGeneral(x := 2.2250738585072014e-308, eno => ok);

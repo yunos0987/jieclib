@@ -27,7 +27,7 @@
 {#define CONVERT_CODE_LOWER_X 120}
 
 // The largest finite LREAL.
-{#define CONVERT_LREAL_MAX 1.7976931348623157e308}
+{#define CONVERT_LREAL_MAX JIEC_LREAL_MAX}
 
 // Type and initial value of the table of the powers of ten 10^0 .. 10^22,
 // which are exact in LREAL. Declare it in var_temp as

@@ -34,7 +34,7 @@ TEST_S(test_is_close)
 
 	// Fact: Equal values are close even with zero tolerances, including the largest lreal.
 		// Arrange/Act/Assert
-	EXPECT_TRUE(Math_isClose(value_a:=1.7976931348623157e+308, value_b:=1.7976931348623157e+308, rel_tol:=0.0, abs_tol:=0.0));
+	EXPECT_TRUE(Math_isClose(value_a:=JIEC_LREAL_MAX, value_b:=JIEC_LREAL_MAX, rel_tol:=0.0, abs_tol:=0.0));
 	EXPECT_TRUE(Math_isClose(value_a:=0.0, value_b:=0.0, rel_tol:=0.0, abs_tol:=0.0));
 
 	// Fact: A negative tolerance is an error.

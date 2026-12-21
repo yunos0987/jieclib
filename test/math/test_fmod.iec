@@ -50,8 +50,8 @@ TEST_S(test_fmod)
 	// Fact: Large quotients (beyond lint) are exact, including the largest lreal.
 		// Arrange/Act/Assert
 	EXPECT_EQ_LREAL(0.0, Math_fmod(dividend:=1e+300, divisor:=3.0));
-	EXPECT_EQ_LREAL(2.0, Math_fmod(dividend:=1.7976931348623157e+308, divisor:=3.0));
-	EXPECT_EQ_LREAL(0.050000000000000044, Math_fmod(dividend:=1.7976931348623157e+308, divisor:=0.1));
+	EXPECT_EQ_LREAL(2.0, Math_fmod(dividend:=JIEC_LREAL_MAX, divisor:=3.0));
+	EXPECT_EQ_LREAL(0.050000000000000044, Math_fmod(dividend:=JIEC_LREAL_MAX, divisor:=0.1));
 
 	// Fact: Subnormal values are exact: fmod(3m, 2m) = m for the smallest subnormal m.
 		// Arrange/Act/Assert

@@ -46,8 +46,8 @@ TEST_S(test_round_to)
 	// Fact: A value whose scaled magnitude is 2^52 or more is returned as it is, without an overflow.
 		// Arrange/Act/Assert
 	EXPECT_EQ_LREAL(1e+300, Math_roundTo(value:=1e+300, digits:=15));
-	EXPECT_EQ_LREAL(-1.7976931348623157e+308, Math_roundTo(value:=-1.7976931348623157e+308, digits:=15));
-	EXPECT_EQ_LREAL(1.7976931348623157e+308, Math_roundTo(value:=1.7976931348623157e+308, digits:=-15));
+	EXPECT_EQ_LREAL(-JIEC_LREAL_MAX, Math_roundTo(value:=-JIEC_LREAL_MAX, digits:=15));
+	EXPECT_EQ_LREAL(JIEC_LREAL_MAX, Math_roundTo(value:=JIEC_LREAL_MAX, digits:=-15));
 	EXPECT_EQ_LREAL(4503599627370495.5, Math_roundTo(value:=4503599627370495.5, digits:=1));
 
 	// Fact: The limits -15 and 15 are accepted.

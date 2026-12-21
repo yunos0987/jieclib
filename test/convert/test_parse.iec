@@ -321,7 +321,7 @@ TEST_S(test_convert_stringToLreal)
 		// Act/Assert
 	value := Convert_stringToLreal(txt := '1.7976931348623157e308', eno => ok);
 	EXPECT_TRUE(ok);
-	EXPECT_NEAR_REL(1.7976931348623157e308, value, 1.0e-15);
+	EXPECT_NEAR_REL(JIEC_LREAL_MAX, value, 1.0e-15);
 	value := Convert_stringToLreal(txt := '2.2250738585072014e-308', eno => ok);
 	EXPECT_TRUE(ok);
 	EXPECT_NEAR_REL(2.2250738585072014e-308, value, 1.0e-15);
