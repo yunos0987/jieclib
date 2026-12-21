@@ -690,10 +690,12 @@ IEC 61131-10 XML生成コマンド: `jiecc ./src/hash/<ファイル>.iec -I./src
 | [crc32.iec](./src/hash/crc32.iec) | `CRC32_string`・`CRC32_bytes` | CRC32 |
 | [crc16.iec](./src/hash/crc16.iec) | `CRC16_modbus`・`CRC16_ccittFalse`・`CRC16_xmodem`・`CRC16_arc`・`CRC16_kermit` | CRC-16/MODBUS・CRC-16/CCITT-FALSE・CRC-16/XMODEM・CRC-16/ARC（CRC-16/IBM）・CRC-16/KERMIT（CRC-16/CCITT）。バイト配列の CRC を `word` で返す（`offset`・`length` を指定できる。作業用の配列は要らない）。引数 `crc_init` に前の配列の結果を渡すと、2 つの配列にまたがる電文の CRC を続けて計算できる |
 | | `CRC16_toHex` | CRC を 4 桁の 16 進の文字列（小文字）にする |
+| [crc8.iec](./src/hash/crc8.iec) | `CRC8_smbus`・`CRC8_maxim`・`CRC8_j1850`・`CRC8_nrsc5` | CRC-8/SMBUS（SMBus・PMBus の PEC）・CRC-8/MAXIM-DOW（1-Wire）・CRC-8/SAE-J1850（車載）・CRC-8/NRSC-5（Sensirion の I2C センサー）。バイト配列の CRC を `byte` で返す。引数は `CRC16_*` と同じ（`offset`・`length`・`crc_init`） |
 | [checksum.iec](./src/hash/checksum.iec) | `Checksum_sum8`・`Checksum_xor8`・`Checksum_lrc` | 8 ビットの和・全バイトの XOR・Modbus ASCII の LRC（16 進の文字を 2 進のバイトに戻した後のバイト列に使う） |
 | [md5.iec](./src/hash/md5.iec) | `MD5_string`・`MD5_bytes` | MD5 |
 | [sha1.iec](./src/hash/sha1.iec) | `SHA1_string`・`SHA1_bytes` | SHA-1 |
 | [sha256.iec](./src/hash/sha256.iec) | `SHA256_string`・`SHA256_bytes` | SHA-256 |
+| [hmac.iec](./src/hash/hmac.iec) | `HMAC_SHA256_string`・`HMAC_SHA256_bytes` | HMAC-SHA256（RFC 2104。鍵つきのメッセージ認証コード）。結果は 64 桁の 16 進の文字列（小文字）。作業用の配列は、メッセージの長さ（32 未満なら 32）+ 136 個以上（鍵が 64 バイトを超えるときは、鍵の長さ + 72 個以上も必要） |
 | [sha512.iec](./src/hash/sha512.iec) | `SHA512_string`・`SHA512_bytes` | SHA-512 |
 
 - Modbus RTU の電文には、CRC を下位バイト、上位バイトの順に付けます。例: 要求 `01 03 00 00 00 0A` の CRC は `16#CDC5` なので、電文は `01 03 00 00 00 0A C5 CD` です。
@@ -705,6 +707,14 @@ IEC 61131-10 XML生成コマンド: `jiecc ./src/hash/<ファイル>.iec -I./src
   ```
 
 - 使い方は、[samples/modbus_crc](./samples/modbus_crc) を参照してください。
+
+- HMAC-SHA256 は、鍵とメッセージを渡します。文字列の版は、鍵もメッセージも ASCII の文字列です。バイト配列の版は、鍵の長さを `key_length`、メッセージの範囲を `offset`・`length` で指定できます（メッセージと作業用の配列に、同じ配列は渡せません）。
+
+  ```
+  // work: array[0..199] of byte;
+  mac := HMAC_SHA256_string(key_text:='key', txt:='The quick brown fox jumps over the lazy dog', work:=work);
+  // f7bc83f430538424b13298e6aa6fb143ef4d59a14946175997479dbc2d1a3cd8
+  ```
 
 ### [interp](./src/interp)
 

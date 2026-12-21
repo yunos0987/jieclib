@@ -1,0 +1,272 @@
+(*
+ * $ cd <JiecLib Project Root>
+ * $ jiecc ./src/hash/hmac.iec -I./src -o ./src/hash/hmac.xml -t omron
+ *)
+{#ifndef __HASH_HMAC_IEC__}
+{#define __HASH_HMAC_IEC__}
+
+{#include <sys.iec>}
+{#include <sys_conv.iec>}
+{#include <hash/hash_private.iec>}
+{#include <hash/sha256.iec>}
+{#include <string_lib/string_lib.iec>}
+
+{#define STRING string[STRING_MAX_SIZE]}
+
+(*{doc Write the 8 words of a SHA-256 digest as 32 bytes, most significant byte first.
+@in_out digest The 8 words of the digest, in an array with the lower bound 0.
+@in_out dst The byte array to write to.
+@input first_index The index in dst of the first byte.}*)
+function private_HMAC_SHA256_put: bool
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc The 8 words of the digest.}*)
+		digest: array[*] of dword;
+		(*{doc The byte array to write to.}*)
+		dst: array[*] of byte;
+	end
+	var_input
+		(*{doc The index in dst of the first byte.}*)
+		first_index: dint;
+	end
+	var_temp
+		i: dint;
+		w: dword;
+	end
+	for i := 0 to 7 do
+		w := digest[i];
+		dst[first_index + i * 4] := dword_to_byte(shr(w, 24) and dword#16#000000FF);
+		dst[first_index + i * 4 + 1] := dword_to_byte(shr(w, 16) and dword#16#000000FF);
+		dst[first_index + i * 4 + 2] := dword_to_byte(shr(w, 8) and dword#16#000000FF);
+		dst[first_index + i * 4 + 3] := dword_to_byte(w and dword#16#000000FF);
+	end_for;
+	private_HMAC_SHA256_put := true;
+end
+
+(*{doc Compute HMAC-SHA256 from a key block and a message that is already in work.
+The message is in work from the 65th element (lower bound + 64). The first 64 elements of work are overwritten.
+@in_out key_block The key as a block of 64 bytes (a shorter key is followed by zeros), in an array with the lower bound 0.
+@input message_length The number of bytes of the message.
+@in_out work Work byte array that holds the message. The required number of elements is at least
+	the larger of message_length and 32, + 136.
+@in_out digest Receives the 8 words of the result, in an array with the lower bound 0.
+@return true on success; false if work is too small.}*)
+function private_HMAC_SHA256_run: bool
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc The key as a block of 64 bytes.}*)
+		key_block: array[*] of byte;
+	end
+	var_input
+		(*{doc The number of bytes of the message.}*)
+		message_length: dint;
+	end
+	var_in_out
+		(*{doc Work byte array that holds the message from its 65th element.}*)
+		work: array[*] of byte;
+		(*{doc Receives the 8 words of the result.}*)
+		digest: array[*] of dword;
+	end
+	var_temp
+		w0, i: dint;
+		inner: array[0..7] of dword;
+	end
+	private_HMAC_SHA256_run := false;
+	w0 := lower_bound(work, 1);
+	// The inner hash: SHA-256 of (key xor ipad) followed by the message.
+	for i := 0 to 63 do
+		work[w0 + i] := key_block[i] xor byte#16#36;
+	end_for;
+	if not private_SHA256_words(dat:=work, offset:=0, length:=64 + message_length, work:=work, digest:=inner) then
+		return;
+	end_if;
+	// The outer hash: SHA-256 of (key xor opad) followed by the 32 bytes of the inner hash.
+	for i := 0 to 63 do
+		work[w0 + i] := key_block[i] xor byte#16#5C;
+	end_for;
+	private_HMAC_SHA256_put(digest:=inner, dst:=work, first_index:=w0 + 64);
+	if not private_SHA256_words(dat:=work, offset:=0, length:=96, work:=work, digest:=digest) then
+		return;
+	end_if;
+	private_HMAC_SHA256_run := true;
+end
+
+(*{doc Obtain the HMAC-SHA256 (RFC 2104 with SHA-256; 64 lower-case hexadecimal characters) of a byte array.
+A key longer than 64 bytes is replaced with its SHA-256 digest, as RFC 2104 defines.
+For the key 4A 65 66 65 (the ASCII text Jefe) and the ASCII text "what do ya want for nothing?"
+the result is 5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843 (RFC 4231, test case 2).
+@in_out key The key.
+@input key_length The number of bytes of the key, from the lower bound of key; -1 means all of key. Default: -1.
+@in_out dat The message. It must not be the same array as work.
+@input offset The offset of the first byte of the message from the lower bound of dat. Default: 0.
+@input length The number of bytes of the message; -1 means up to the end of dat. Default: -1.
+@in_out work Work byte array. The required number of elements is at least the larger of the message length and 32, + 136
+	(and at least the key length + 72 when the key is longer than 64 bytes).
+@return The HMAC-SHA256 as a string. Do not use it on an error.
+@error If key_length is below -1 or above the number of elements of key, if offset/length points outside dat,
+	or if work is too small.}*)
+function HMAC_SHA256_bytes: string[64 + 1]
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc The key.}*)
+		key: array[*] of byte;
+	end
+	var_input
+		(*{doc The number of bytes of the key; -1 means all of key. Default: -1.}*)
+		key_length: dint := -1;
+	end
+	var_in_out
+		(*{doc The message. It must not be the same array as work.}*)
+		dat: array[*] of byte;
+	end
+	var_input
+		(*{doc The offset of the first byte of the message. Default: 0.}*)
+		offset: dint := 0;
+		(*{doc The number of bytes of the message; -1 means up to the end of dat. Default: -1.}*)
+		length: dint := -1;
+	end
+	var_in_out
+		(*{doc Work byte array. At least the larger of the message length and 32, + 136 elements.}*)
+		work: array[*] of byte;
+	end
+	var_temp
+		key_block: array[0..63] of byte;
+		digest: array[0..7] of dword;
+		key_first, key_count: dint;
+		first_index, count: dint;
+		w0, work_size, needed, i: dint;
+	end
+	HMAC_SHA256_bytes := '';
+	if not private_hash_range(dat:=key, offset:=0, length:=key_length, first_index=>key_first, count=>key_count) then
+		eno := false;
+		return;
+	end_if;
+	if not private_hash_range(dat:=dat, offset:=offset, length:=length, first_index=>first_index, count=>count) then
+		eno := false;
+		return;
+	end_if;
+	w0 := lower_bound(work, 1);
+	work_size := upper_bound(work, 1) - w0 + 1;
+	needed := count;
+	if needed < 32 then
+		needed := 32;
+	end_if;
+	needed := needed + 136;
+	if (key_count > 64) and (needed < key_count + 72) then
+		needed := key_count + 72;
+	end_if;
+	if work_size < needed then
+		eno := false;
+		return;
+	end_if;
+
+	for i := 0 to 63 do
+		key_block[i] := byte#16#00;
+	end_for;
+	if key_count > 64 then
+		if not private_SHA256_words(dat:=key, offset:=0, length:=key_count, work:=work, digest:=digest) then
+			eno := false;
+			return;
+		end_if;
+		private_HMAC_SHA256_put(digest:=digest, dst:=key_block, first_index:=0);
+	else
+		for i := 0 to key_count - 1 do
+			key_block[i] := key[key_first + i];
+		end_for;
+	end_if;
+
+	for i := 0 to count - 1 do
+		work[w0 + 64 + i] := dat[first_index + i];
+	end_for;
+	if not private_HMAC_SHA256_run(key_block:=key_block, message_length:=count, work:=work, digest:=digest) then
+		eno := false;
+		return;
+	end_if;
+	HMAC_SHA256_bytes := private_SHA256_hex(digest);
+end
+
+(*{doc Obtain the HMAC-SHA256 (RFC 2104 with SHA-256; 64 lower-case hexadecimal characters) of a string.
+A key longer than 64 characters is replaced with its SHA-256 digest, as RFC 2104 defines.
+For the key "key" and the text "The quick brown fox jumps over the lazy dog" the result is
+f7bc83f430538424b13298e6aa6fb143ef4d59a14946175997479dbc2d1a3cd8.
+@input key_text The key (assumed to be ASCII).
+@input txt The message (assumed to be ASCII).
+@in_out work Work byte array. The required number of elements is at least the larger of len(txt) and 32, + 136
+	(and at least len(key_text) + 72 when the key is longer than 64 characters).
+@return The HMAC-SHA256 as a string. Do not use it on an error.
+@error If obtaining an ASCII code fails, or if work is too small.}*)
+function HMAC_SHA256_string: string[64 + 1]
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The key (assumed to be ASCII).}*)
+		key_text: STRING;
+		(*{doc The message (assumed to be ASCII).}*)
+		txt: STRING;
+	end
+	var_in_out
+		(*{doc Work byte array. At least the larger of len(txt) and 32, + 136 elements.}*)
+		work: array[*] of byte;
+	end
+	var_temp
+		key_block: array[0..63] of byte;
+		digest: array[0..7] of dword;
+		key_count, count: dint;
+		w0, work_size, needed, i, code: dint;
+	end
+	HMAC_SHA256_string := '';
+	key_count := uint_to_dint(len(key_text));
+	count := uint_to_dint(len(txt));
+	w0 := lower_bound(work, 1);
+	work_size := upper_bound(work, 1) - w0 + 1;
+	needed := count;
+	if needed < 32 then
+		needed := 32;
+	end_if;
+	needed := needed + 136;
+	if (key_count > 64) and (needed < key_count + 72) then
+		needed := key_count + 72;
+	end_if;
+	if work_size < needed then
+		eno := false;
+		return;
+	end_if;
+
+	for i := 0 to 63 do
+		key_block[i] := byte#16#00;
+	end_for;
+	for i := 0 to key_count - 1 do
+		code := String_asciiCharCodeAt(key_text, i);
+		if (code < 0) or (code > 127) then
+			eno := false;
+			return;
+		end_if;
+		if key_count > 64 then
+			work[w0 + i] := dint_to_byte(code);
+		else
+			key_block[i] := dint_to_byte(code);
+		end_if;
+	end_for;
+	if key_count > 64 then
+		if not private_SHA256_words(dat:=work, offset:=0, length:=key_count, work:=work, digest:=digest) then
+			eno := false;
+			return;
+		end_if;
+		private_HMAC_SHA256_put(digest:=digest, dst:=key_block, first_index:=0);
+	end_if;
+
+	for i := 0 to count - 1 do
+		code := String_asciiCharCodeAt(txt, i);
+		if (code < 0) or (code > 127) then
+			eno := false;
+			return;
+		end_if;
+		work[w0 + 64 + i] := dint_to_byte(code);
+	end_for;
+	if not private_HMAC_SHA256_run(key_block:=key_block, message_length:=count, work:=work, digest:=digest) then
+		eno := false;
+		return;
+	end_if;
+	HMAC_SHA256_string := private_SHA256_hex(digest);
+end
+
+{#endif}

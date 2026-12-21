@@ -1,0 +1,264 @@
+(*
+ * Test for HMAC_SHA256_bytes and HMAC_SHA256_string
+ * $ cd <JiecLib Project Root>
+ * $ jiecc ./test/hash/test_hmac.iec -I. -I./src -I./vendor/jiecunit -D_TEST_ -o ./test/hash/test_hmac.xml -t omron
+ *
+ * The expected values of test_HMAC_SHA256_bytes are the test cases 1, 2, 3
+ * and 6 of RFC 4231. The other expected values were computed in Python
+ * (hmac.new(key, message, hashlib.sha256).hexdigest()).
+ *)
+{#include <jiecunit.iec>}
+{#include <hash/hmac.iec>}
+
+{#ifdef _TEST_}
+DEFINE_CONFIGURATION(
+	_JIEC_TESTNAMES_LIST_(
+		test_HMAC_SHA256_bytes,
+		test_HMAC_SHA256_bytes_ranges,
+		test_HMAC_SHA256_string,
+		test_HMAC_SHA256_errors
+	)
+)
+{#endif}
+
+TEST_S(test_HMAC_SHA256_bytes)
+	var
+		r: string[64 + 1];
+		work: array[0..299] of byte;
+		key_0b: array[0..19] of byte;
+		key_aa: array[0..130] of byte;
+		key_jefe: array[0..3] of byte := [16#4A, 16#65, 16#66, 16#65];
+		hi_there: array[0..7] of byte := [16#48, 16#69, 16#20, 16#54, 16#68, 16#65, 16#72, 16#65];
+		// The ASCII text "what do ya want for nothing?".
+		what: array[0..27] of byte := [
+			16#77, 16#68, 16#61, 16#74, 16#20, 16#64, 16#6F, 16#20, 16#79, 16#61, 16#20, 16#77, 16#61, 16#6E,
+			16#74, 16#20, 16#66, 16#6F, 16#72, 16#20, 16#6E, 16#6F, 16#74, 16#68, 16#69, 16#6E, 16#67, 16#3F];
+		// The ASCII text "Test Using Larger Than Block-Size Key - Hash Key First".
+		larger: array[0..53] of byte := [
+			16#54, 16#65, 16#73, 16#74, 16#20, 16#55, 16#73, 16#69, 16#6E, 16#67, 16#20, 16#4C, 16#61, 16#72,
+			16#67, 16#65, 16#72, 16#20, 16#54, 16#68, 16#61, 16#6E, 16#20, 16#42, 16#6C, 16#6F, 16#63, 16#6B,
+			16#2D, 16#53, 16#69, 16#7A, 16#65, 16#20, 16#4B, 16#65, 16#79, 16#20, 16#2D, 16#20, 16#48, 16#61,
+			16#73, 16#68, 16#20, 16#4B, 16#65, 16#79, 16#20, 16#46, 16#69, 16#72, 16#73, 16#74];
+		dd: array[0..49] of byte;
+		i: dint;
+	end
+	for i := 0 to 19 do
+		key_0b[i] := byte#16#0B;
+	end_for;
+	for i := 0 to 130 do
+		key_aa[i] := byte#16#AA;
+	end_for;
+	for i := 0 to 49 do
+		dd[i] := byte#16#DD;
+	end_for;
+
+	// Fact: RFC 4231 test case 1: the key is 20 bytes 0B, the message is "Hi There".
+		// Arrange/Act
+	r := HMAC_SHA256_bytes(key:=key_0b, dat:=hi_there, work:=work);
+		// Assert
+	EXPECT_EQ_STRING('b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff7', r);
+
+	// Fact: RFC 4231 test case 2: the key is "Jefe", the message is "what do ya want for nothing?".
+		// Arrange/Act
+	r := HMAC_SHA256_bytes(key:=key_jefe, dat:=what, work:=work);
+		// Assert
+	EXPECT_EQ_STRING('5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843', r);
+
+	// Fact: RFC 4231 test case 3: the key is 20 bytes AA (key_length selects them), the message is 50 bytes DD.
+		// Arrange/Act
+	r := HMAC_SHA256_bytes(key:=key_aa, key_length:=20, dat:=dd, work:=work);
+		// Assert
+	EXPECT_EQ_STRING('773ea91e36800e46854db8ebd09181a72959098b3ef8c122d9635514ced565fe', r);
+
+	// Fact: RFC 4231 test case 6: a key of 131 bytes AA (longer than the block of 64 bytes) is hashed first.
+		// Arrange/Act
+	r := HMAC_SHA256_bytes(key:=key_aa, dat:=larger, work:=work);
+		// Assert
+	EXPECT_EQ_STRING('60e431591ee0b67f0d8a26aacbf5b77f8e0bc6213728c5140546040f0ee37f54', r);
+END_TEST_S
+
+TEST_S(test_HMAC_SHA256_bytes_ranges)
+	var
+		r: string[64 + 1];
+		ok: bool;
+		work: array[0..299] of byte;
+		// A work array of exactly 32 + 136 elements, with a lower bound that is not 0.
+		work_exact: array[5..172] of byte;
+		key_bytes: array[0..2] of byte := [16#00, 16#01, 16#02];
+		// "abc" between two other bytes, in an array with a lower bound that is not 0.
+		abc: array[10..14] of byte := [16#FF, 16#61, 16#62, 16#63, 16#FF];
+		key_k: array[0..64] of byte;
+		i: dint;
+	end
+	for i := 0 to 64 do
+		key_k[i] := byte#16#6B;
+	end_for;
+
+	// Fact: offset and length select the message; a key may contain the byte 0.
+		// Arrange/Act
+	r := HMAC_SHA256_bytes(key:=key_bytes, dat:=abc, offset:=1, length:=3, work:=work_exact, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_STRING('ca7b86a2fbf0031accfc5fd58ed460c3ab2aebaf8e86cbbc18c838bc00ae87ff', r);
+
+	// Fact: A key of 63 bytes is used as it is (followed by one zero).
+		// Arrange/Act
+	r := HMAC_SHA256_bytes(key:=key_k, key_length:=63, dat:=abc, offset:=1, length:=3, work:=work);
+		// Assert
+	EXPECT_EQ_STRING('23670528b6b8c55d2f8ef2f36c1f000cec7c23ec76881c485f2e89b5fe705cca', r);
+
+	// Fact: A key of exactly 64 bytes (one block) is used as it is.
+		// Arrange/Act
+	r := HMAC_SHA256_bytes(key:=key_k, key_length:=64, dat:=abc, offset:=1, length:=3, work:=work);
+		// Assert
+	EXPECT_EQ_STRING('ae0c0e4a2340cf50185eb46aaa8723f4769153661612e212fb0d1fa3170c6202', r);
+
+	// Fact: A key of 65 bytes is replaced with its SHA-256 digest.
+		// Arrange/Act
+	r := HMAC_SHA256_bytes(key:=key_k, dat:=abc, offset:=1, length:=3, work:=work);
+		// Assert
+	EXPECT_EQ_STRING('ed378e5dfa30dc98814ba09b2e610d9b6af66054922ceef9480da094a3f11b2d', r);
+
+	// Fact: An empty key (key_length = 0) and an empty message (length = 0) are allowed.
+		// Arrange/Act
+	r := HMAC_SHA256_bytes(key:=key_bytes, key_length:=0, dat:=abc, offset:=0, length:=0, work:=work_exact, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_STRING('b613679a0814d9ec772f95d778c35fc5ff1697c493715653c6c712144292c5ad', r);
+END_TEST_S
+
+TEST_S(test_HMAC_SHA256_string)
+	var
+		r: string[64 + 1];
+		ok: bool;
+		work: array[0..299] of byte;
+		key_text: string[STRING_MAX_SIZE];
+		message: string[STRING_MAX_SIZE];
+		i: dint;
+	end
+	// Fact: HMAC_SHA256_string returns the HMAC-SHA256 of an ASCII text with an ASCII key.
+		// Arrange/Act
+	r := HMAC_SHA256_string(key_text:='key', txt:='The quick brown fox jumps over the lazy dog', work:=work);
+		// Assert
+	EXPECT_EQ_STRING('f7bc83f430538424b13298e6aa6fb143ef4d59a14946175997479dbc2d1a3cd8', r);
+
+	// Fact: The key "Jefe" and the text of RFC 4231 test case 2 give the value of the RFC.
+		// Arrange/Act
+	r := HMAC_SHA256_string(key_text:='Jefe', txt:='what do ya want for nothing?', work:=work);
+		// Assert
+	EXPECT_EQ_STRING('5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843', r);
+
+	// Fact: An empty text and an empty key are allowed.
+		// Arrange/Act
+	r := HMAC_SHA256_string(key_text:='key', txt:='', work:=work);
+		// Assert
+	EXPECT_EQ_STRING('5d5d139563c95b5967b9bd9a8c9b233a9dedb45072794cd232dc1b74832607d0', r);
+		// Act
+	r := HMAC_SHA256_string(key_text:='', txt:='', work:=work, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_STRING('b613679a0814d9ec772f95d778c35fc5ff1697c493715653c6c712144292c5ad', r);
+
+	// Fact: A key of 65 characters is replaced with its SHA-256 digest (64 characters are used as they are).
+		// Arrange
+	key_text := '';
+	for i := 1 to 64 do
+		key_text := concat(key_text, 'k');
+	end_for;
+		// Act
+	r := HMAC_SHA256_string(key_text:=key_text, txt:='abc', work:=work);
+		// Assert
+	EXPECT_EQ_STRING('ae0c0e4a2340cf50185eb46aaa8723f4769153661612e212fb0d1fa3170c6202', r);
+		// Arrange
+	key_text := concat(key_text, 'k');
+		// Act
+	r := HMAC_SHA256_string(key_text:=key_text, txt:='abc', work:=work);
+		// Assert
+	EXPECT_EQ_STRING('ed378e5dfa30dc98814ba09b2e610d9b6af66054922ceef9480da094a3f11b2d', r);
+
+	// Fact: Texts of 55, 56 and 64 characters (around the padding boundary of SHA-256) give the right values.
+		// Arrange
+	message := '';
+	for i := 1 to 55 do
+		message := concat(message, 'a');
+	end_for;
+		// Act
+	r := HMAC_SHA256_string(key_text:='secret', txt:=message, work:=work);
+		// Assert
+	EXPECT_EQ_STRING('128b6df4c3068d0e9df20c6c24fc4e03d3d610860b06e09c4b46fffc4ca7387d', r);
+		// Arrange
+	message := concat(message, 'a');
+		// Act
+	r := HMAC_SHA256_string(key_text:='secret', txt:=message, work:=work);
+		// Assert
+	EXPECT_EQ_STRING('06a87302f923e199d95fca282d54efbb9960d77ba79be1ebc59d1421ca58a71f', r);
+		// Arrange
+	for i := 57 to 64 do
+		message := concat(message, 'a');
+	end_for;
+		// Act
+	r := HMAC_SHA256_string(key_text:='secret', txt:=message, work:=work);
+		// Assert
+	EXPECT_EQ_STRING('1785e99f81ba5d48603d542c0fd9e7ab981063b695ca3aca8d8cf015d593ac2a', r);
+END_TEST_S
+
+TEST_S(test_HMAC_SHA256_errors)
+	var
+		ok: bool;
+		work: array[0..299] of byte;
+		// One element fewer than 32 + 136.
+		work_small: array[0..166] of byte;
+		// Enough for the message (3 + ... < 32 + 136 = 168) but not for a key of 131 bytes (131 + 72 = 203).
+		work_key_small: array[0..201] of byte;
+		work_key_exact: array[0..202] of byte;
+		key_bytes: array[0..2] of byte := [16#00, 16#01, 16#02];
+		key_aa: array[0..130] of byte;
+		abc: array[0..2] of byte := [16#61, 16#62, 16#63];
+		r: string[64 + 1];
+		i: dint;
+	end
+	for i := 0 to 130 do
+		key_aa[i] := byte#16#AA;
+	end_for;
+
+	// Fact: A work array smaller than max(message length, 32) + 136 elements is an error.
+		// Arrange/Act
+	HMAC_SHA256_bytes(key:=key_bytes, dat:=abc, work:=work_small, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Act
+	HMAC_SHA256_string(key_text:='key', txt:='abc', work:=work_small, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+
+	// Fact: For a key longer than 64 bytes, a work array smaller than the key length + 72 elements is an error.
+		// Arrange/Act
+	HMAC_SHA256_bytes(key:=key_aa, dat:=abc, work:=work_key_small, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Act
+	r := HMAC_SHA256_bytes(key:=key_aa, dat:=abc, work:=work_key_exact, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_STRING('c21770e7a294fd85f9e8ad80b2d1e9cccb25d496015f8708e641358120f46976', r);
+
+	// Fact: A key_length below -1 or above the number of elements of key is an error.
+		// Arrange/Act
+	HMAC_SHA256_bytes(key:=key_bytes, key_length:=-2, dat:=abc, work:=work, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Act
+	HMAC_SHA256_bytes(key:=key_bytes, key_length:=4, dat:=abc, work:=work, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+
+	// Fact: An offset or length that points outside the message array is an error.
+		// Arrange/Act
+	HMAC_SHA256_bytes(key:=key_bytes, dat:=abc, offset:=1, length:=3, work:=work, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Act
+	HMAC_SHA256_bytes(key:=key_bytes, dat:=abc, offset:=-1, length:=1, work:=work, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+END_TEST_S
