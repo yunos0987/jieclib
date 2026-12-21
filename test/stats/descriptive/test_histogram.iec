@@ -116,6 +116,14 @@ TEST_S(test_stats_histogram_errors)
 		// Assert
 	EXPECT_FALSE(ok);
 
+	// Fact: A range whose width is too large for an lreal is an error.
+		// Arrange/Act
+	ok := true;
+	Stats_histogram(data:=samples, low_limit:=-1.0e308, high_limit:=1.0e308, bin_counts:=kept_bins,
+		below_count=>below_count, above_count=>above_count, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+
 	// Fact: An n of 0, below -1 or above the number of elements, and a data array whose lower bound is not 0, are errors.
 		// Arrange/Act
 	Stats_histogram(data:=samples, low_limit:=0.0, high_limit:=1.0, bin_counts:=kept_bins, n:=0,

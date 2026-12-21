@@ -543,28 +543,34 @@ def _long_concat_calls(code):
     return result
 
 
-_RE_FUNCTION_WITH_RESULT = re.compile(r'(?im)^[ \t]*function[ \t]+([A-Za-z_]\w*)[ \t]*:')
+_RE_FUNCTION_WITH_RESULT = re.compile(r'(?im)^[ \t]*function[ \t]+([A-Za-z_][\w@]*)\s*:')
 _RE_POU_END = re.compile(r'(?im)^(?:end|end_function)\b(?!_)|^[ \t]*(?:function_block|function|program)[ \t]')
 _RE_RETURN = re.compile(r'(?i)\breturn\s*;')
 _RE_ENO_FALSE = re.compile(r'(?i)\beno\s*:=\s*false\b')
 _RE_IF_NOT_ENO = re.compile(r'(?i)\bif\s+not\s+\(?\s*\w*eno\s*\)?\s*then\s*$')
+# The words that start or end a branch: an eno := false before one of them is not
+# on the path of the return.
+_RE_BRANCH_EDGE = re.compile(r'(?i)\b(?:then|else|end_if|end_case|end_for|end_while|end_repeat|do)\b')
 
 
 def _unassigned_result_returns(code):
     # type: (str) -> list
     """Return [(offset, name)] of the first return of a function that no assignment
-    of the result precedes (textually). A return after eno := false, or directly in
-    "if not eno then", is skipped: the caller does not get the result then."""
+    of the result precedes (textually). The result is assigned by "name :=",
+    "name[...] :=" or as an output argument ("=> name"). A return after eno := false
+    in the same branch, or directly in "if not eno then", is skipped: the caller does
+    not get the result then."""
     result = []
     for m in _RE_FUNCTION_WITH_RESULT.finditer(code):
         name = m.group(1)
         end = _RE_POU_END.search(code, m.end())
         stop = end.start() if end else len(code)
-        assign = re.compile(r'(?i)(?<![\w.#@])%s\s*:=' % re.escape(name)).search(code, m.end(), stop)
+        assign = re.compile(r'(?i)(?<![\w.#@])%s\s*(?:\[[^\]]*\]\s*)?:=|=>\s*%s(?![\w@])'
+                            % (re.escape(name), re.escape(name))).search(code, m.end(), stop)
         limit = assign.start() if assign else stop
         for r in _RE_RETURN.finditer(code, m.end(), limit):
             before = code[max(m.end(), r.start() - 200):r.start()]
-            last = re.split(r'(?i)\bthen\b', before)[-1]
+            last = _RE_BRANCH_EDGE.split(before)[-1]
             if _RE_ENO_FALSE.search(last) or _RE_IF_NOT_ENO.search(before):
                 continue
             result.append((r.start(), name))
@@ -806,9 +812,11 @@ def jiecunit_names(root, sources=None):
     return vendor_pous - src_pous, vendor_types - src_types
 
 
-def load_baseline_text(text, origin):
-    # type: (str, str) -> dict
-    """Parse a baseline. Return {rule: set(keys)}. Raise ValueError when it is invalid."""
+def load_baseline_text(text, origin, skip_unknown=False):
+    # type: (str, str, bool) -> dict
+    """Parse a baseline. Return {rule: set(keys)}. Raise ValueError when it is invalid.
+    skip_unknown leaves out the rules that are not warning rules (the baseline of an
+    older commit can have a rule that is an error now, or that was removed)."""
     try:
         data = json.loads(text)
     except ValueError as e:
@@ -818,6 +826,8 @@ def load_baseline_text(text, origin):
     result = {}
     for rule, items in data.items():
         if rule not in WARNING_RULES:
+            if skip_unknown:
+                continue
             raise ValueError('{}: unknown warning rule {!r}'.format(origin, rule))
         if not isinstance(items, list) or not all(isinstance(x, str) for x in items):
             raise ValueError('{}: {!r} must be a list of strings'.format(origin, rule))
@@ -887,7 +897,8 @@ def _check_baseline_against(root, rev):
             _BASELINE_REL, rev, err.decode('utf-8', errors='replace').strip()))
         return 2
     try:
-        base = load_baseline_text(out.decode('utf-8'), '{}:{}'.format(rev, _BASELINE_REL))
+        base = load_baseline_text(out.decode('utf-8'), '{}:{}'.format(rev, _BASELINE_REL),
+                                  skip_unknown=True)
     except ValueError as e:
         print('error: {}'.format(e))
         return 1

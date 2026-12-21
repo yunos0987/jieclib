@@ -59,7 +59,8 @@ TEST_S(test_Signal_deadband)
 	// Fact: lower > upper is an error.
 		// Arrange
 		// Act
-	EXPECT_EQ_LREAL(0.0, Signal_deadband(input_value:=5.0, lower:=2.0, upper:=1.0, eno=>ok));
+	ok := true;
+	Signal_deadband(input_value:=5.0, lower:=2.0, upper:=1.0, eno=>ok);
 		// Assert
 	EXPECT_FALSE(ok);
 END_TEST_S
@@ -315,10 +316,11 @@ TEST_S(test_Signal_scale)
 	EXPECT_EQ_LREAL(100.0, Signal_scale(input_value:=0.0, in_low:=4.0, in_high:=20.0, out_low:=100.0, out_high:=0.0, clamp:=true));
 	EXPECT_EQ_LREAL(0.0, Signal_scale(input_value:=24.0, in_low:=4.0, in_high:=20.0, out_low:=100.0, out_high:=0.0, clamp:=true));
 
-	// Fact: in_low = in_high is an error with the result 0.
+	// Fact: in_low = in_high is an error.
 		// Arrange
 		// Act
-	EXPECT_EQ_LREAL(0.0, Signal_scale(input_value:=5.0, in_low:=4.0, in_high:=4.0, out_low:=1.0, out_high:=100.0, eno=>ok));
+	ok := true;
+	Signal_scale(input_value:=5.0, in_low:=4.0, in_high:=4.0, out_low:=1.0, out_high:=100.0, eno=>ok);
 		// Assert
 	EXPECT_FALSE(ok);
 END_TEST_S
@@ -328,6 +330,8 @@ TEST_S(test_Signal_debounce)
 		contact: Signal_debounce;
 		instant: Signal_debounce;
 		broken: Signal_debounce;
+		rounded: Signal_debounce;
+		call_index, change_call: dint;
 	end
 	// Fact: The output turns on in the call in which the input has been on for on_delay (2 calls of 0.25 s for 0.5 s).
 		// Arrange
@@ -373,6 +377,47 @@ TEST_S(test_Signal_debounce)
 	EXPECT_TRUE(instant.output_state);
 	instant(input_state:=false, on_delay:=0.0, off_delay:=0.0, sample_time:=0.25, reset:=false);
 	EXPECT_FALSE(instant.output_state);
+
+	// Fact: The calls are counted, so the rounding of sample_time does not delay the change: with 0.1 s per call
+	// the output turns on in the 8th call for 0.8 s (0.1 added 8 times is below 0.8) and in the 10th for 1.0 s.
+		// Arrange
+	rounded(input_state:=false, on_delay:=0.8, off_delay:=0.0, sample_time:=0.1, reset:=true);
+	change_call := 0;
+		// Act
+	for call_index := 1 to 12 do
+		rounded(input_state:=true, on_delay:=0.8, off_delay:=0.0, sample_time:=0.1, reset:=false);
+		if rounded.output_state and (change_call = 0) then
+			change_call := call_index;
+		end_if;
+	end_for;
+		// Assert
+	EXPECT_EQ_DINT(8, change_call);
+		// Arrange
+	rounded(input_state:=false, on_delay:=1.0, off_delay:=0.0, sample_time:=0.1, reset:=true);
+	change_call := 0;
+		// Act
+	for call_index := 1 to 12 do
+		rounded(input_state:=true, on_delay:=1.0, off_delay:=0.0, sample_time:=0.1, reset:=false);
+		if rounded.output_state and (change_call = 0) then
+			change_call := call_index;
+		end_if;
+	end_for;
+		// Assert
+	EXPECT_EQ_DINT(10, change_call);
+
+	// Fact: A delay that is not a multiple of sample_time is rounded up to the next call (0.25 s at 0.1 s: the 3rd).
+		// Arrange
+	rounded(input_state:=false, on_delay:=0.25, off_delay:=0.0, sample_time:=0.1, reset:=true);
+	change_call := 0;
+		// Act
+	for call_index := 1 to 5 do
+		rounded(input_state:=true, on_delay:=0.25, off_delay:=0.0, sample_time:=0.1, reset:=false);
+		if rounded.output_state and (change_call = 0) then
+			change_call := call_index;
+		end_if;
+	end_for;
+		// Assert
+	EXPECT_EQ_DINT(3, change_call);
 
 	// Fact: sample_time <= 0 or a negative delay is an error that leaves the output as it was, also with reset.
 		// Arrange

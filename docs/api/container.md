@@ -2817,9 +2817,9 @@ function RingBuffer_int_empty(inout self: RingBuffer_t): bool
 |---|---|---|---|---|
 | `self` | inout | `RingBuffer_t` |  | Target RingBuffer. |
 
-**Returns** (`bool`): true if the number of items kept is 0, otherwise false.
+**Returns** (`bool`): true if the number of items kept is 0, otherwise false. Do not use it on an error.
 
-**Error** (`eno` is false): If buf_size is 0 or less, or the indices of self are out of range (self is not initialized). The result is false.
+**Error** (`eno` is false): If buf_size is 0 or less, or the indices of self are out of range (self is not initialized).
 
 ### `RingBuffer_*_enqueue`
 
@@ -2859,9 +2859,9 @@ function RingBuffer_int_full(inout self: RingBuffer_t): bool
 |---|---|---|---|---|
 | `self` | inout | `RingBuffer_t` |  | Target RingBuffer. |
 
-**Returns** (`bool`): true if the number of items kept is buf_size, otherwise false.
+**Returns** (`bool`): true if the number of items kept is buf_size, otherwise false. Do not use it on an error.
 
-**Error** (`eno` is false): If buf_size is 0 or less, or the indices of self are out of range (self is not initialized). The result is false.
+**Error** (`eno` is false): If buf_size is 0 or less, or the indices of self are out of range (self is not initialized).
 
 ### `RingBuffer_*_get`
 
@@ -2921,9 +2921,9 @@ function RingBuffer_int_len(inout self: RingBuffer_t): dint
 |---|---|---|---|---|
 | `self` | inout | `RingBuffer_t` |  | Target RingBuffer. |
 
-**Returns** (`dint`): Number of items kept, 0 to buf_size.
+**Returns** (`dint`): Number of items kept, 0 to buf_size. Do not use it on an error.
 
-**Error** (`eno` is false): If buf_size is 0 or less, or the indices of self are out of range (self is not initialized). The result is 0.
+**Error** (`eno` is false): If buf_size is 0 or less, or the indices of self are out of range (self is not initialized).
 
 ### `RingBuffer_*_peek`
 

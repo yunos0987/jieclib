@@ -49,3 +49,28 @@ function Lint_assigned_no_result
 	end_if;
 	top := 0;
 end
+
+(*{doc The result is assigned as an output argument of a call.}*)
+function Lint_assigned_by_output: dint
+	var_input
+		key: dint;
+	end
+	Lint_assigned_out_helper(key := key, found => Lint_assigned_by_output);
+	if key < 0 then
+		return;
+	end_if;
+	Lint_assigned_by_output := Lint_assigned_by_output + 1;
+end
+
+(*{doc A function of a template that assigns the result before the return.}*)
+function Lint_@@name@@_assigned_pop: bool
+	var_in_out
+		top: dint;
+	end
+	if top <= 0 then
+		Lint_@@name@@_assigned_pop := false;
+		return;
+	end_if;
+	top := top - 1;
+	Lint_@@name@@_assigned_pop := true;
+end

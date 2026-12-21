@@ -229,9 +229,8 @@ end
 
 (*{doc Get the number of items kept.
 @inout self Target RingBuffer.
-@return Number of items kept, 0 to buf_size.
-@error If buf_size is 0 or less, or the indices of self are out of range (self is not initialized).
-	The result is 0. }*)
+@return Number of items kept, 0 to buf_size. Do not use it on an error.
+@error If buf_size is 0 or less, or the indices of self are out of range (self is not initialized).}*)
 function RingBuffer_len: dint
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out self: RingBuffer_t; end
@@ -244,9 +243,8 @@ end
 
 (*{doc Return true when no item is kept.
 @inout self Target RingBuffer.
-@return true if the number of items kept is 0, otherwise false.
-@error If buf_size is 0 or less, or the indices of self are out of range (self is not initialized).
-	The result is false. }*)
+@return true if the number of items kept is 0, otherwise false. Do not use it on an error.
+@error If buf_size is 0 or less, or the indices of self are out of range (self is not initialized).}*)
 function RingBuffer_empty: bool
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out self: RingBuffer_t; end
@@ -260,9 +258,8 @@ end
 (*{doc Return true when the number of items kept equals the capacity.
 The next enqueue then overwrites the oldest item (overwrite mode) or returns false.
 @inout self Target RingBuffer.
-@return true if the number of items kept is buf_size, otherwise false.
-@error If buf_size is 0 or less, or the indices of self are out of range (self is not initialized).
-	The result is false. }*)
+@return true if the number of items kept is buf_size, otherwise false. Do not use it on an error.
+@error If buf_size is 0 or less, or the indices of self are out of range (self is not initialized).}*)
 function RingBuffer_full: bool
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out self: RingBuffer_t; end

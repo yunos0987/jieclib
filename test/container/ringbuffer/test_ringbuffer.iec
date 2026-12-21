@@ -365,13 +365,16 @@ TEST_S(test_ringbuffer_len_empty_full)
 	EXPECT_EQ_INT32(3, RingBuffer_int_len(x_overwrite));
 	EXPECT_TRUE(RingBuffer_int_full(x_overwrite));
 
-	// Fact: len, empty and full on a buffer that is not initialized are errors with the results 0, false and false.
+	// Fact: len, empty and full on a buffer that is not initialized are errors.
 		// Act / Assert
-	EXPECT_EQ_INT32(0, RingBuffer_int_len(self:=x_bad, eno=>ok));
+	ok := true;
+	RingBuffer_int_len(self:=x_bad, eno=>ok);
 	EXPECT_FALSE(ok);
-	EXPECT_FALSE(RingBuffer_int_empty(self:=x_bad, eno=>ok));
+	ok := true;
+	RingBuffer_int_empty(self:=x_bad, eno=>ok);
 	EXPECT_FALSE(ok);
-	EXPECT_FALSE(RingBuffer_int_full(self:=x_bad, eno=>ok));
+	ok := true;
+	RingBuffer_int_full(self:=x_bad, eno=>ok);
 	EXPECT_FALSE(ok);
 END_TEST_S
 
@@ -495,15 +498,19 @@ TEST_S(test_ringbuffer_peek_get)
 
 	// Fact: peek and get on a buffer that is not initialized, or with a capacity above the storage array, are errors.
 		// Act / Assert
-	EXPECT_FALSE(RingBuffer_int_peek(self:=x_bad, buf:=buf, item=>value, eno=>ok));
+	ok := true;
+	RingBuffer_int_peek(self:=x_bad, buf:=buf, item=>value, eno=>ok);
 	EXPECT_FALSE(ok);
-	EXPECT_FALSE(RingBuffer_int_get(self:=x_bad, buf:=buf, index:=0, item=>value, eno=>ok));
+	ok := true;
+	RingBuffer_int_get(self:=x_bad, buf:=buf, index:=0, item=>value, eno=>ok);
 	EXPECT_FALSE(ok);
 		// Arrange
 	RingBuffer_int_init(x_large, 4, false);
 		// Act / Assert
-	EXPECT_FALSE(RingBuffer_int_peek(self:=x_large, buf:=buf, item=>value, eno=>ok));
+	ok := true;
+	RingBuffer_int_peek(self:=x_large, buf:=buf, item=>value, eno=>ok);
 	EXPECT_FALSE(ok);
-	EXPECT_FALSE(RingBuffer_int_get(self:=x_large, buf:=buf, index:=0, item=>value, eno=>ok));
+	ok := true;
+	RingBuffer_int_get(self:=x_large, buf:=buf, index:=0, item=>value, eno=>ok);
 	EXPECT_FALSE(ok);
 END_TEST_S

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Project xmlns="www.iec.ch/public/TC65SC65BWG7TF10" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:smcext="https://www.ia.omron.com/Smc" xsi:schemaLocation="https://www.ia.omron.com/Smc%20IEC61131_10_Ed1_0_SmcExt1_0_Spc1_0.xsd" schemaVersion="1">
 <FileHeader companyName="" productName="" productVersion="" />
-<ContentHeader name="" creationDateTime="2026-12-22T00:00:00+09:00">
+<ContentHeader name="" creationDateTime="2026-12-25T00:00:00+09:00">
 <AddDataInfo><Info name="https://www.ia.omron.com/Smc IEC61131_10_Ed1_0_SmcExt1_0_Spc1_0.xsd" vendor="https://www.ia.omron.com/Smc" /></AddDataInfo>
 </ContentHeader>
 <Types><GlobalNamespace>
@@ -27,6 +27,17 @@
 	<Member name="hash">
 		<Documentation xsi:type="SimpleText">Not a finding: the h rule applies only to variables.</Documentation>
 		<Type><TypeName>dint</TypeName></Type>
+	</Member>
+	<Member name="shifted_items">
+		<Documentation xsi:type="SimpleText">omron-array-bound (an expression in a member).</Documentation>
+		<Type><InstantlyDefinedType xsi:type="ArrayTypeSpec"><BaseType><TypeName>dint</TypeName></BaseType><DimensionSpec dimensionNumber="1"><IndexRange lower="0" upper="4-1" /></DimensionSpec></InstantlyDefinedType></Type>
+	</Member>
+	<Member name="quoted_label">
+		<Documentation xsi:type="SimpleText">omron-initial-quote (a member).</Documentation>
+		<Type><TypeName>string[8]</TypeName></Type>
+		<InitialValue>
+			<SimpleValue value="'a&quot;b'" />
+		</InitialValue>
 	</Member>
 </UserDefinedTypeSpec>
 </DataTypeDecl>

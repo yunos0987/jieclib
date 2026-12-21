@@ -131,8 +131,8 @@ function_block Control_timeProportional(
 | `cycle_time` | input | `lreal` |  | The length of a cycle in seconds (more than 0). |
 | `min_pulse` | input | `lreal` |  | The shortest on time and the shortest off time in seconds (0 or more; 0 for no limit). |
 | `sample_time` | input | `lreal` |  | The time between two calls in seconds (more than 0). |
-| `reset` | input | `bool` |  | True to start a new cycle in this call. |
-| `output_state` | output | `bool` |  | The output. |
-| `cycle_start` | output | `bool` |  | True in the first call of a cycle. The results for NaN and infinity are undefined. |
+| `reset` | input | `bool` |  | True to turn the output off. The first call after reset starts a new cycle. |
+| `output_state` | output | `bool` |  | The output. It is off while reset is true. |
+| `cycle_start` | output | `bool` |  | True in the first call of a cycle. It is false while reset is true. The results for NaN and infinity are undefined. |
 
 **Error** (`eno` is false): If cycle_time &lt;= 0, sample_time &lt;= 0, min_pulse &lt; 0, or a cycle has more than 1000000000 calls. The output and the state are then not changed (reset is ignored too).

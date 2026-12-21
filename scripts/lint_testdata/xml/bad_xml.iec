@@ -17,6 +17,10 @@ type
 		v: dint;
 		(*{doc Not a finding: the h rule applies only to variables.}*)
 		hash: dint;
+		(*{doc omron-array-bound (an expression in a member).}*)
+		shifted_items: array[0..4 - 1] of dint;
+		(*{doc omron-initial-quote (a member).}*)
+		quoted_label: string[8] := 'a"b';
 	end_struct;
 end_type
 

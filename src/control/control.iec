@@ -273,9 +273,9 @@ and an off time shorter than min_pulse becomes 0 (the output stays on for the wh
 @input cycle_time The length of a cycle in seconds (more than 0).
 @input min_pulse The shortest on time and the shortest off time in seconds (0 or more; 0 for no limit).
 @input sample_time The time between two calls in seconds (more than 0).
-@input reset True to start a new cycle in this call.
-@output output_state The output.
-@output cycle_start True in the first call of a cycle.
+@input reset True to turn the output off. The first call after reset starts a new cycle.
+@output output_state The output. It is off while reset is true.
+@output cycle_start True in the first call of a cycle. It is false while reset is true.
 The results for NaN and infinity are undefined.
 @error If cycle_time <= 0, sample_time <= 0, min_pulse < 0, or a cycle has more than 1000000000 calls.
 The output and the state are then not changed (reset is ignored too).}*)
@@ -290,7 +290,7 @@ function_block Control_timeProportional
 		min_pulse: lreal;
 		(*{doc The time between two calls in seconds (more than 0).}*)
 		sample_time: lreal;
-		(*{doc True to start a new cycle in this call.}*)
+		(*{doc True to turn the output off; the first call after it starts a new cycle.}*)
 		reset: bool;
 	end
 	var_output
@@ -318,7 +318,14 @@ function_block Control_timeProportional
 		eno := false;
 		return;
 	end_if;
-	if reset or not started then
+	if reset then
+		// Off for as long as reset is held (as Control_onOff), so that holding it cannot heat.
+		output_state := false;
+		cycle_start := false;
+		started := false;
+		return;
+	end_if;
+	if not started then
 		tick_index := 0;
 		started := true;
 	end_if;

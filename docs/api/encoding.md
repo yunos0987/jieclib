@@ -31,8 +31,8 @@ function base64decode(txt: string[1986], inout dat: array[*] of byte, offset: di
 
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
-| `txt` | input | `string[1986]` |  | Input Base64 string. @in_out dat Array to write the decoded result into. |
-| `dat` | inout | `array[*] of byte` |  |  |
+| `txt` | input | `string[1986]` |  | Input Base64 string. |
+| `dat` | inout | `array[*] of byte` |  | Array to write the decoded result into. |
 | `offset` | input | `dint` | `0` | Write start offset in dat, counted from the lower bound of dat. Default value: 0 |
 
 **Returns** (`dint`): Number of bytes written to dat.
@@ -41,7 +41,7 @@ function base64decode(txt: string[1986], inout dat: array[*] of byte, offset: di
 
 ### `base64encode`
 
-Encode a byte array into a Base64 string. @in_out dat Input byte array.
+Encode a byte array into a Base64 string.
 
 ```iecst
 function base64encode(
@@ -53,7 +53,7 @@ function base64encode(
 
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
-| `dat` | inout | `array[*] of byte` |  |  |
+| `dat` | inout | `array[*] of byte` |  | Input byte array. |
 | `offset` | input | `dint` | `0` | Start offset in dat. Default value: 0 |
 | `length` | input | `dint` | `-1` | Number of elements to encode. If -1 is specified, the elements from offset to the end are encoded. Default value: -1 |
 
@@ -71,8 +71,8 @@ function base64url_decode(txt: string[1986], inout dat: array[*] of byte, offset
 
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
-| `txt` | input | `string[1986]` |  | Input Base64URL string. @in_out dat Array to write the decoded result into. |
-| `dat` | inout | `array[*] of byte` |  |  |
+| `txt` | input | `string[1986]` |  | Input Base64URL string. |
+| `dat` | inout | `array[*] of byte` |  | Array to write the decoded result into. |
 | `offset` | input | `dint` | `0` | Write start offset in dat, counted from the lower bound of dat. Default value: 0 |
 
 **Returns** (`dint`): Number of bytes written to dat.
@@ -81,7 +81,7 @@ function base64url_decode(txt: string[1986], inout dat: array[*] of byte, offset
 
 ### `base64url_encode`
 
-Encode a byte array into a Base64URL string (RFC 4648 Section 5). No padding character '=' is appended. @in_out dat Input byte array.
+Encode a byte array into a Base64URL string (RFC 4648 Section 5). No padding character '=' is appended.
 
 ```iecst
 function base64url_encode(
@@ -93,7 +93,7 @@ function base64url_encode(
 
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
-| `dat` | inout | `array[*] of byte` |  |  |
+| `dat` | inout | `array[*] of byte` |  | Input byte array. |
 | `offset` | input | `dint` | `0` | Start offset in dat. Default value: 0 |
 | `length` | input | `dint` | `-1` | Number of elements to encode. If -1 is specified, encodes from offset to the end. Default value: -1 |
 
@@ -103,7 +103,7 @@ function base64url_encode(
 
 ### `bcd_decode`
 
-Decode a Packed BCD byte array into a DINT value. @in_out dat Input byte array.
+Decode a Packed BCD byte array into a DINT value.
 
 ```iecst
 function bcd_decode(inout dat: array[*] of byte, offset: dint := 0, length: dint): dint
@@ -111,7 +111,7 @@ function bcd_decode(inout dat: array[*] of byte, offset: dint := 0, length: dint
 
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
-| `dat` | inout | `array[*] of byte` |  |  |
+| `dat` | inout | `array[*] of byte` |  | Input byte array. |
 | `offset` | input | `dint` | `0` | Read start offset in dat, counted from the lower bound of dat. Default value: 0 |
 | `length` | input | `dint` |  | Number of bytes to read (must be >= 0; 0 gives 0). |
 
@@ -130,8 +130,8 @@ function bcd_encode(val: dint, digits: dint, inout dat: array[*] of byte, offset
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
 | `val` | input | `dint` |  | Value to encode (must be >= 0). |
-| `digits` | input | `dint` |  | Number of decimal digits to encode (must be >= 1). Required bytes = ceil(digits / 2). Upper limit: twice the number of bytes of dat from offset (the bytes must fit in dat). A DINT has at most 10 digits; more digits are filled with leading zeros. @in_out dat Destination byte array. |
-| `dat` | inout | `array[*] of byte` |  |  |
+| `digits` | input | `dint` |  | Number of decimal digits to encode (must be >= 1). Required bytes = ceil(digits / 2). Upper limit: twice the number of bytes of dat from offset (the bytes must fit in dat). A DINT has at most 10 digits; more digits are filled with leading zeros. |
+| `dat` | inout | `array[*] of byte` |  | Destination byte array. |
 | `offset` | input | `dint` | `0` | Write start offset in dat, counted from the lower bound of dat. Default value: 0 |
 
 **Returns** (`bool`): true on success.
@@ -148,8 +148,8 @@ function hexdecode(txt: string[1986], inout dat: array[*] of byte, offset: dint 
 
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
-| `txt` | input | `string[1986]` |  | Input hexadecimal string. @in_out dat Array that receives the decoded result. |
-| `dat` | inout | `array[*] of byte` |  |  |
+| `txt` | input | `string[1986]` |  | Input hexadecimal string. |
+| `dat` | inout | `array[*] of byte` |  | Array that receives the decoded result. |
 | `offset` | input | `dint` | `0` | Offset in dat at which writing starts. Default value: 0 |
 
 **Returns** (`dint`): Number of bytes stored in dat.
@@ -158,7 +158,7 @@ function hexdecode(txt: string[1986], inout dat: array[*] of byte, offset: dint 
 
 ### `hexencode`
 
-Encode a byte array into a hexadecimal string. @in_out dat Input byte array.
+Encode a byte array into a hexadecimal string.
 
 ```iecst
 function hexencode(inout dat: array[*] of byte, offset: dint := 0, length: dint := -1): string[1986]
@@ -166,7 +166,7 @@ function hexencode(inout dat: array[*] of byte, offset: dint := 0, length: dint 
 
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
-| `dat` | inout | `array[*] of byte` |  |  |
+| `dat` | inout | `array[*] of byte` |  | Input byte array. |
 | `offset` | input | `dint` | `0` | Start offset in dat. Default value: 0 |
 | `length` | input | `dint` | `-1` | Number of elements to encode. If -1 is specified, the elements from offset to the end are encoded. Default value: -1 |
 

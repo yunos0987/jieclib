@@ -51,13 +51,16 @@ Rules (rule id, severity):
                                no "_", and no variable name like r1, T2 or c10
                                (^[rRtTcC][0-9]+$).
 
-omron-array-bound and omron-initial-quote also check the variables of the
-Programs (the tests are built in Sysmac Studio too).
+reserved-name, omron-array-bound and omron-initial-quote also check the
+variables of the Programs (the tests are built in Sysmac Studio too).
+omron-array-bound and omron-initial-quote check the members of the structures
+as well.
 
 The names checked are the Variable elements of every Function and
 FunctionBlock (parameters, local and temporary variables) and the Member
-elements of the structures. Programs (the test programs) and the global
-variables of a Configuration (only the tests have one) are not checked.
+elements of the structures. For the other rules, Programs (the test programs)
+are not checked. The global variables of a Configuration (only the tests have
+one) are not checked by any rule.
 The POUs and types of JiecUnit (defined in vendor/jiecunit and not in src/,
 or named JiecTest_*) are not checked either.
 
@@ -236,18 +239,23 @@ class XmlChecker(object):
                 # The variables of the Programs too: _check_name sees only the other POUs.
                 self._add('reserved-name', ERROR, display, key,
                           '"{}" is reserved (CONTRIBUTING.md, 命名規則)'.format(var.get('name', '')))
-            for index_range in var.iter(_NS + 'IndexRange'):
-                for bound in (index_range.get('lower', ''), index_range.get('upper', '')):
-                    if bound != '*' and not bound.isdigit():
-                        self._add('omron-array-bound', ERROR, display, key,
-                                  'the array bound "{}" is not a decimal number of 0 or more '
-                                  '(OMRON)'.format(bound))
-            for initial in var.iter(_NS + 'InitialValue'):
-                for value in initial.iter(_NS + 'SimpleValue'):
-                    text = value.get('value', '')
-                    if text.startswith("'") and '"' in text:
-                        self._add('omron-initial-quote', ERROR, display, key,
-                                  'the initial value has a double quote; write $22 (OMRON)')
+            self._check_bounds_and_initial(var, display, key)
+
+    def _check_bounds_and_initial(self, elem, display, key):
+        # type: (ET.Element, str, str) -> None
+        """The array bounds and the string initial value of a Variable or a Member."""
+        for index_range in elem.iter(_NS + 'IndexRange'):
+            for bound in (index_range.get('lower', ''), index_range.get('upper', '')):
+                if bound != '*' and not bound.isdigit():
+                    self._add('omron-array-bound', ERROR, display, key,
+                              'the array bound "{}" is not a decimal number of 0 or more '
+                              '(OMRON)'.format(bound))
+        for initial in elem.iter(_NS + 'InitialValue'):
+            for value in initial.iter(_NS + 'SimpleValue'):
+                text = value.get('value', '')
+                if text.startswith("'") and '"' in text:
+                    self._add('omron-initial-quote', ERROR, display, key,
+                              'the initial value has a double quote; write $22 (OMRON)')
 
     def _check_name(self, owner, name, display, keyence, variable=True):
         # type: (str, str, str, bool, bool) -> None
@@ -279,6 +287,7 @@ class XmlChecker(object):
         for member in spec.findall(_NS + 'Member'):
             member_name = member.get('name', '')
             self._check_name(name, member_name, display, keyence, variable=False)
+            self._check_bounds_and_initial(member, display, '{}.{}'.format(name, member_name))
             if _is_varlen(member.find(_NS + 'Type')):
                 self._add('varlen-array-inout', ERROR, display, '{}.{}'.format(name, member_name),
                           'a variable-length array can only be a var_in_out parameter')

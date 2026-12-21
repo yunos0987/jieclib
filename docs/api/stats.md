@@ -1154,7 +1154,7 @@ function Stats_hedges_g(
 
 ### `Stats_histogram`
 
-Count the values of an array in bins of equal width (a histogram). The range low_limit to high_limit is divided into as many bins as counts has elements. A bin includes its lower edge and not its upper edge, except the last bin, which also includes high_limit (as numpy.histogram). Values below low_limit and above high_limit are not put in a bin; they are counted in below_count and above_count. counts is overwritten (it is not added to). A value on an edge between two bins goes to the upper bin also when the division is not exact: the bin found by division is corrected by comparing the value with the edges low_limit + (high_limit - low_limit) \* k / bins. The results for NaN and infinity are undefined.
+Count the values of an array in bins of equal width (a histogram). The range low_limit to high_limit is divided into as many bins as bin_counts has elements. A bin includes its lower edge and not its upper edge, except the last bin, which also includes high_limit (as numpy.histogram). Values below low_limit and above high_limit are not put in a bin; they are counted in below_count and above_count. bin_counts is overwritten (it is not added to). A value on an edge between two bins goes to the upper bin also when the division is not exact: the bin found by division is corrected by comparing the value with the edges low_limit + (high_limit - low_limit) \* k / bins. The results for NaN and infinity are undefined.
 
 ```iecst
 function Stats_histogram(
@@ -1172,7 +1172,7 @@ function Stats_histogram(
 |---|---|---|---|---|
 | `data` | inout | `array[*] of lreal` |  | Array containing the values. It must be a regular array (the lower bound is 0). |
 | `low_limit` | input | `lreal` |  | The lower edge of the first bin. |
-| `high_limit` | input | `lreal` |  | The upper edge of the last bin. It must be greater than low_limit. |
+| `high_limit` | input | `lreal` |  | The upper edge of the last bin. It must be greater than low_limit, and high_limit - low_limit must not be too large for an lreal. |
 | `bin_counts` | inout | `array[*] of dint` |  | Receives the number of values in each bin. Its number of elements is the number of bins (its lower bound need not be 0). |
 | `n` | input | `dint` | `-1` | Use the first n elements of data. Default value: -1 (all) |
 | `below_count` | output | `dint` |  | The number of values below low_limit. |

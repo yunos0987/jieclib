@@ -40,7 +40,7 @@ The API of the library `linalg` of JiecLib. [Index](README.md)
 
 ### `Matrix_add`
 
-Matrix addition. @in_out a The first matrix. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). @in_out b The second matrix. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). @in_out result Result matrix. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+Matrix addition.
 
 ```iecst
 function Matrix_add(
@@ -52,15 +52,15 @@ function Matrix_add(
 
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
-| `a` | inout | `array[*, *] of lreal` |  | The first matrix. |
-| `b` | inout | `array[*, *] of lreal` |  | The second matrix. |
-| `result` | inout | `array[*, *] of lreal` |  | Result matrix. |
+| `a` | inout | `array[*, *] of lreal` |  | The first matrix. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). |
+| `b` | inout | `array[*, *] of lreal` |  | The second matrix. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). |
+| `result` | inout | `array[*, *] of lreal` |  | Result matrix. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). |
 
 **Error** (`eno` is false): If an input matrix is not a regular 2-D array, or if the numbers of rows and columns of a/b/result do not match.
 
 ### `Matrix_cholesky_decompose`
 
-Cholesky decomposition of a symmetric positive definite matrix: a = l \* l^T. Only the lower triangle of a (with the diagonal) is read. The matrix is not positive definite when a diagonal element of the decomposition (before its square root) is at most n \* 2.22e-16 times the largest absolute element of a (n: the number of rows; this is the level of the rounding errors, so the test does not depend on the size of a). @in_out a Input symmetric positive definite matrix. It is not changed. It must be a regular array (every dimension starts at 0 and has 1 or more elements) and square. @in_out l Resulting lower triangular matrix L. It must be a regular array of the same size as a.
+Cholesky decomposition of a symmetric positive definite matrix: a = l \* l^T. Only the lower triangle of a (with the diagonal) is read. The matrix is not positive definite when a diagonal element of the decomposition (before its square root) is at most n \* 2.22e-16 times the largest absolute element of a (n: the number of rows; this is the level of the rounding errors, so the test does not depend on the size of a).
 
 ```iecst
 function Matrix_cholesky_decompose(inout a: array[*, *] of lreal, inout l: array[*, *] of lreal)
@@ -68,14 +68,14 @@ function Matrix_cholesky_decompose(inout a: array[*, *] of lreal, inout l: array
 
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
-| `a` | inout | `array[*, *] of lreal` |  | Input symmetric positive definite matrix. |
-| `l` | inout | `array[*, *] of lreal` |  | Resulting lower triangular matrix L. |
+| `a` | inout | `array[*, *] of lreal` |  | Input symmetric positive definite matrix. It is not changed. It must be a regular array (every dimension starts at 0 and has 1 or more elements) and square. |
+| `l` | inout | `array[*, *] of lreal` |  | Resulting lower triangular matrix L. It must be a regular array of the same size as a. |
 
 **Error** (`eno` is false): If an array is not regular, a is not square, the size of l does not match a, or a is not positive definite.
 
 ### `Matrix_determinant`
 
-Determinant of a square matrix: det(a). Gaussian elimination with partial pivoting is used. The result is 0.0 when a pivot is at most n \* 2.22e-16 times the largest absolute element of a (n: the number of rows; a is then singular to working precision, and the test does not depend on the size of a). @in_out a Input matrix. It is overwritten. It must be a regular array (every dimension starts at 0 and has 1 or more elements) and square.
+Determinant of a square matrix: det(a). Gaussian elimination with partial pivoting is used. The result is 0.0 when a pivot is at most n \* 2.22e-16 times the largest absolute element of a (n: the number of rows; a is then singular to working precision, and the test does not depend on the size of a).
 
 ```iecst
 function Matrix_determinant(inout a: array[*, *] of lreal): lreal
@@ -83,7 +83,7 @@ function Matrix_determinant(inout a: array[*, *] of lreal): lreal
 
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
-| `a` | inout | `array[*, *] of lreal` |  | Input matrix (square). It is overwritten. |
+| `a` | inout | `array[*, *] of lreal` |  | Input matrix. It is overwritten. It must be a regular array (every dimension starts at 0 and has 1 or more elements) and square. |
 
 **Returns** (`lreal`): The determinant.
 
@@ -91,7 +91,7 @@ function Matrix_determinant(inout a: array[*, *] of lreal): lreal
 
 ### `Matrix_eigenvalue_compute`
 
-Eigenvalues of a real symmetric matrix (cyclic Jacobi method). The matrix is divided by its largest absolute element, rotated in sweeps over all off-diagonal elements until every one of them is 0 or negligible against the diagonal elements of its row and column, and the result is multiplied back. The eigenvalues are returned in ascending order. @in_out a Input matrix. It is overwritten. It must be a regular array (every dimension starts at 0 and has 1 or more elements), square, and symmetric: every abs(a[i, j] - a[j, i]) must be at most 1e-10 times the larger of abs(a[i, j]) and abs(a[j, i]), plus 1e-15 times the largest abs(a[k, l]) of the matrix (rounding errors of a computed matrix are accepted). @in_out eigenvalues Resulting eigenvalues, in ascending order. It must be a regular array with as many elements as a has rows.
+Eigenvalues of a real symmetric matrix (cyclic Jacobi method). The matrix is divided by its largest absolute element, rotated in sweeps over all off-diagonal elements until every one of them is 0 or negligible against the diagonal elements of its row and column, and the result is multiplied back. The eigenvalues are returned in ascending order.
 
 ```iecst
 function Matrix_eigenvalue_compute(
@@ -102,14 +102,14 @@ function Matrix_eigenvalue_compute(
 
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
-| `a` | inout | `array[*, *] of lreal` |  | Input matrix (symmetric). It is overwritten. |
-| `eigenvalues` | inout | `array[*] of lreal` |  | Resulting eigenvalues, in ascending order. |
+| `a` | inout | `array[*, *] of lreal` |  | Input matrix. It is overwritten. It must be a regular array (every dimension starts at 0 and has 1 or more elements), square, and symmetric: every abs(a[i, j] - a[j, i]) must be at most 1e-10 times the larger of abs(a[i, j]) and abs(a[j, i]), plus 1e-15 times the largest abs(a[k, l]) of the matrix (rounding errors of a computed matrix are accepted). |
+| `eigenvalues` | inout | `array[*] of lreal` |  | Resulting eigenvalues, in ascending order. It must be a regular array with as many elements as a has rows. |
 
 **Error** (`eno` is false): If an array is not regular, a is not square, the sizes do not match, a is not symmetric, a contains a NaN or an infinity, an eigenvalue is larger than the largest LREAL, or the iteration does not converge in 50 sweeps.
 
 ### `Matrix_eigenvector_compute`
 
-Eigenvector of a square matrix for one of its eigenvalues: a \* eigenvector = eigenvalue \* eigenvector. A vector of the null space of a - eigenvalue \* I is found by Gaussian elimination with partial pivoting, and it is normalized to the length 1 (its sign is not specified). A pivot is taken as 0 when it is at most 1e-10 times the largest absolute element of a - eigenvalue \* I, so an eigenvalue computed with rounding errors (for example by Matrix_eigenvalue_compute) is accepted, whatever the size of a. Eigenvalues closer to each other than this are taken as one, and the result is then a vector of their common eigenspace. For an eigenvalue of multiplicity 2 or more, one vector of its eigenspace is returned. @in_out a Input matrix. It is overwritten. It must be a regular array (every dimension starts at 0 and has 1 or more elements), square, and have at most 32 rows.
+Eigenvector of a square matrix for one of its eigenvalues: a \* eigenvector = eigenvalue \* eigenvector. A vector of the null space of a - eigenvalue \* I is found by Gaussian elimination with partial pivoting, and it is normalized to the length 1 (its sign is not specified). A pivot is taken as 0 when it is at most 1e-10 times the largest absolute element of a - eigenvalue \* I, so an eigenvalue computed with rounding errors (for example by Matrix_eigenvalue_compute) is accepted, whatever the size of a. Eigenvalues closer to each other than this are taken as one, and the result is then a vector of their common eigenspace. For an eigenvalue of multiplicity 2 or more, one vector of its eigenspace is returned.
 
 ```iecst
 function Matrix_eigenvector_compute(
@@ -121,15 +121,15 @@ function Matrix_eigenvector_compute(
 
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
-| `a` | inout | `array[*, *] of lreal` |  | Input matrix (square). It is overwritten. |
-| `eigenvalue` | input | `lreal` |  | The eigenvalue. @in_out eigenvector Resulting eigenvector. It must be a regular array with as many elements as a has rows. |
-| `eigenvector` | inout | `array[*] of lreal` |  | Resulting eigenvector. |
+| `a` | inout | `array[*, *] of lreal` |  | Input matrix. It is overwritten. It must be a regular array (every dimension starts at 0 and has 1 or more elements), square, and have at most 32 rows. |
+| `eigenvalue` | input | `lreal` |  | The eigenvalue. |
+| `eigenvector` | inout | `array[*] of lreal` |  | Resulting eigenvector. It must be a regular array with as many elements as a has rows. |
 
 **Error** (`eno` is false): If an array is not regular, a is not square, the size of eigenvector does not match a, a has more than 32 rows, or eigenvalue is not an eigenvalue of a (a - eigenvalue \* I is not singular).
 
 ### `Matrix_inverse`
 
-Inverse of a square matrix: result = a^(-1). Gauss-Jordan elimination with partial pivoting is used. The matrix is singular when a pivot is at most n \* 2.22e-16 times the largest absolute element of a (n: the number of rows; this is the level of the rounding errors, so the test does not depend on the size of a). A matrix whose elements differ in size by more than about 1e15, such as diag(1e10, 1e-10), is also singular. @in_out a Input matrix. It is overwritten. It must be a regular array (every dimension starts at 0 and has 1 or more elements) and square. @in_out result Resulting inverse matrix. It must be a regular array of the same size as a.
+Inverse of a square matrix: result = a^(-1). Gauss-Jordan elimination with partial pivoting is used. The matrix is singular when a pivot is at most n \* 2.22e-16 times the largest absolute element of a (n: the number of rows; this is the level of the rounding errors, so the test does not depend on the size of a). A matrix whose elements differ in size by more than about 1e15, such as diag(1e10, 1e-10), is also singular.
 
 ```iecst
 function Matrix_inverse(inout a: array[*, *] of lreal, inout result: array[*, *] of lreal)
@@ -137,14 +137,14 @@ function Matrix_inverse(inout a: array[*, *] of lreal, inout result: array[*, *]
 
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
-| `a` | inout | `array[*, *] of lreal` |  | Input matrix (square). It is overwritten. |
-| `result` | inout | `array[*, *] of lreal` |  | Resulting inverse matrix. |
+| `a` | inout | `array[*, *] of lreal` |  | Input matrix. It is overwritten. It must be a regular array (every dimension starts at 0 and has 1 or more elements) and square. |
+| `result` | inout | `array[*, *] of lreal` |  | Resulting inverse matrix. It must be a regular array of the same size as a. |
 
 **Error** (`eno` is false): If an array is not regular, a is not square, the size of result does not match a, or a is singular.
 
 ### `Matrix_lu_decompose`
 
-LU decomposition of a square matrix: a = l \* u (Doolittle method, without pivoting). l is lower triangular with ones on its diagonal, and u is upper triangular. Rows are not exchanged, so a matrix that needs pivoting (a leading submatrix is singular, as in [[0, 1], [1, 0]]) cannot be decomposed. A diagonal element of u is too small when it is at most n \* 2.22e-16 times the largest absolute element of a (n: the number of rows; this is the level of the rounding errors, so the test does not depend on the size of a). @in_out a Input matrix. It is not changed. It must be a regular array (every dimension starts at 0 and has 1 or more elements) and square. @in_out l Resulting lower triangular matrix L. It must be a regular array of the same size as a. @in_out u Resulting upper triangular matrix U. It must be a regular array of the same size as a.
+LU decomposition of a square matrix: a = l \* u (Doolittle method, without pivoting). l is lower triangular with ones on its diagonal, and u is upper triangular. Rows are not exchanged, so a matrix that needs pivoting (a leading submatrix is singular, as in [[0, 1], [1, 0]]) cannot be decomposed. A diagonal element of u is too small when it is at most n \* 2.22e-16 times the largest absolute element of a (n: the number of rows; this is the level of the rounding errors, so the test does not depend on the size of a).
 
 ```iecst
 function Matrix_lu_decompose(
@@ -156,15 +156,15 @@ function Matrix_lu_decompose(
 
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
-| `a` | inout | `array[*, *] of lreal` |  | Input matrix (square). |
-| `l` | inout | `array[*, *] of lreal` |  | Resulting lower triangular matrix L. |
-| `u` | inout | `array[*, *] of lreal` |  | Resulting upper triangular matrix U. |
+| `a` | inout | `array[*, *] of lreal` |  | Input matrix. It is not changed. It must be a regular array (every dimension starts at 0 and has 1 or more elements) and square. |
+| `l` | inout | `array[*, *] of lreal` |  | Resulting lower triangular matrix L. It must be a regular array of the same size as a. |
+| `u` | inout | `array[*, *] of lreal` |  | Resulting upper triangular matrix U. It must be a regular array of the same size as a. |
 
 **Error** (`eno` is false): If an array is not regular, a is not square, the size of l or u does not match a, or a diagonal element of u is too small.
 
 ### `Matrix_multiply`
 
-Matrix multiplication (a x b). @in_out a The first matrix. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). @in_out b The second matrix. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). @in_out result Result matrix. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). It must not be the same array as a or b (the result is wrong if it is).
+Matrix multiplication (a x b).
 
 ```iecst
 function Matrix_multiply(
@@ -176,15 +176,15 @@ function Matrix_multiply(
 
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
-| `a` | inout | `array[*, *] of lreal` |  | The first matrix. |
-| `b` | inout | `array[*, *] of lreal` |  | The second matrix. |
-| `result` | inout | `array[*, *] of lreal` |  | Result matrix. |
+| `a` | inout | `array[*, *] of lreal` |  | The first matrix. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). |
+| `b` | inout | `array[*, *] of lreal` |  | The second matrix. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). |
+| `result` | inout | `array[*, *] of lreal` |  | Result matrix. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). It must not be the same array as a or b (the result is wrong if it is). |
 
 **Error** (`eno` is false): If an input value is invalid, or if the matrix sizes are not compatible.
 
 ### `Matrix_norm_frobenius`
 
-Compute the Frobenius norm of a matrix. \|\|a\|\|_F = sqrt(sum \|a_ij\|^2) The elements are divided by the largest absolute element first, so the squares do not overflow or underflow for finite elements: the norm of [[1e200, 1e200]] is 1.414e200. @in_out a Input matrix. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+Compute the Frobenius norm of a matrix. \|\|a\|\|_F = sqrt(sum \|a_ij\|^2) The elements are divided by the largest absolute element first, so the squares do not overflow or underflow for finite elements: the norm of [[1e200, 1e200]] is 1.414e200.
 
 ```iecst
 function Matrix_norm_frobenius(inout a: array[*, *] of lreal): lreal
@@ -192,7 +192,7 @@ function Matrix_norm_frobenius(inout a: array[*, *] of lreal): lreal
 
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
-| `a` | inout | `array[*, *] of lreal` |  | Input matrix. |
+| `a` | inout | `array[*, *] of lreal` |  | Input matrix. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). |
 
 **Returns** (`lreal`): Value of the Frobenius norm.
 
@@ -200,7 +200,7 @@ function Matrix_norm_frobenius(inout a: array[*, *] of lreal): lreal
 
 ### `Matrix_norm_l1`
 
-Compute the L1 norm of a matrix. \|\|a\|\|_1 = max_j(sum_i \|a_ij\|) @in_out a Input matrix. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+Compute the L1 norm of a matrix. \|\|a\|\|_1 = max_j(sum_i \|a_ij\|)
 
 ```iecst
 function Matrix_norm_l1(inout a: array[*, *] of lreal): lreal
@@ -208,7 +208,7 @@ function Matrix_norm_l1(inout a: array[*, *] of lreal): lreal
 
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
-| `a` | inout | `array[*, *] of lreal` |  | Input matrix. |
+| `a` | inout | `array[*, *] of lreal` |  | Input matrix. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). |
 
 **Returns** (`lreal`): Value of the L1 norm.
 
@@ -216,7 +216,7 @@ function Matrix_norm_l1(inout a: array[*, *] of lreal): lreal
 
 ### `Matrix_norm_linf`
 
-Compute the L-infinity norm of a matrix. \|\|a\|\|_inf = max_i(sum_j \|a_ij\|) @in_out a Input matrix. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+Compute the L-infinity norm of a matrix. \|\|a\|\|_inf = max_i(sum_j \|a_ij\|)
 
 ```iecst
 function Matrix_norm_linf(inout a: array[*, *] of lreal): lreal
@@ -224,7 +224,7 @@ function Matrix_norm_linf(inout a: array[*, *] of lreal): lreal
 
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
-| `a` | inout | `array[*, *] of lreal` |  | Input matrix. |
+| `a` | inout | `array[*, *] of lreal` |  | Input matrix. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). |
 
 **Returns** (`lreal`): Value of the L-infinity norm.
 
@@ -232,7 +232,7 @@ function Matrix_norm_linf(inout a: array[*, *] of lreal): lreal
 
 ### `Matrix_norm_spectral`
 
-Spectral norm (2-norm) of a matrix: the largest singular value. \|\|a\|\|_2 = sqrt(largest eigenvalue of a^T a) The matrix is divided by its largest absolute element, the eigenvalues of the smaller of a^T a and a a^T are computed with the cyclic Jacobi method, and the result is multiplied back. @in_out a Input matrix. It is not changed. It must be a regular array (every dimension starts at 0 and has 1 or more elements). It does not have to be square. The smaller of the number of rows and the number of columns must be 32 or less.
+Spectral norm (2-norm) of a matrix: the largest singular value. \|\|a\|\|_2 = sqrt(largest eigenvalue of a^T a) The matrix is divided by its largest absolute element, the eigenvalues of the smaller of a^T a and a a^T are computed with the cyclic Jacobi method, and the result is multiplied back.
 
 ```iecst
 function Matrix_norm_spectral(inout a: array[*, *] of lreal): lreal
@@ -240,7 +240,7 @@ function Matrix_norm_spectral(inout a: array[*, *] of lreal): lreal
 
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
-| `a` | inout | `array[*, *] of lreal` |  | Input matrix. |
+| `a` | inout | `array[*, *] of lreal` |  | Input matrix. It is not changed. It must be a regular array (every dimension starts at 0 and has 1 or more elements). It does not have to be square. The smaller of the number of rows and the number of columns must be 32 or less. |
 
 **Returns** (`lreal`): Spectral norm.
 
@@ -248,7 +248,7 @@ function Matrix_norm_spectral(inout a: array[*, *] of lreal): lreal
 
 ### `Matrix_qr_decompose`
 
-QR decomposition of a square matrix: a = q \* r (modified Gram-Schmidt). q is orthogonal (its columns are orthonormal) and r is upper triangular with a positive diagonal. A column of a is linearly dependent on the columns before it when what remains of it after the orthogonalization has a norm of at most n \* 2.22e-16 times its original norm (n: the number of rows; this is the level of the rounding errors, so the test does not depend on the size of a). Each column is divided by its largest absolute element before it is orthogonalized, so the norms do not overflow or underflow for finite elements ([[1e-170]] and diag(1e200, 1e200) are regular). @in_out a Input matrix. It is not changed. It must be a regular array (every dimension starts at 0 and has 1 or more elements) and square. @in_out q Resulting orthogonal matrix Q. It must be a regular array of the same size as a. @in_out r Resulting upper triangular matrix R. It must be a regular array of the same size as a.
+QR decomposition of a square matrix: a = q \* r (modified Gram-Schmidt). q is orthogonal (its columns are orthonormal) and r is upper triangular with a positive diagonal. A column of a is linearly dependent on the columns before it when what remains of it after the orthogonalization has a norm of at most n \* 2.22e-16 times its original norm (n: the number of rows; this is the level of the rounding errors, so the test does not depend on the size of a). Each column is divided by its largest absolute element before it is orthogonalized, so the norms do not overflow or underflow for finite elements ([[1e-170]] and diag(1e200, 1e200) are regular).
 
 ```iecst
 function Matrix_qr_decompose(
@@ -260,15 +260,15 @@ function Matrix_qr_decompose(
 
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
-| `a` | inout | `array[*, *] of lreal` |  | Input matrix (square). |
-| `q` | inout | `array[*, *] of lreal` |  | Resulting orthogonal matrix Q. |
-| `r` | inout | `array[*, *] of lreal` |  | Resulting upper triangular matrix R. |
+| `a` | inout | `array[*, *] of lreal` |  | Input matrix. It is not changed. It must be a regular array (every dimension starts at 0 and has 1 or more elements) and square. |
+| `q` | inout | `array[*, *] of lreal` |  | Resulting orthogonal matrix Q. It must be a regular array of the same size as a. |
+| `r` | inout | `array[*, *] of lreal` |  | Resulting upper triangular matrix R. It must be a regular array of the same size as a. |
 
 **Error** (`eno` is false): If an array is not regular, a is not square, the size of q or r does not match a, or a column of a is 0 or linearly dependent on the columns before it (a is singular).
 
 ### `Matrix_rank`
 
-Rank of a matrix: the number of linearly independent rows (or columns). Gaussian elimination with partial pivoting is used. A pivot is taken as 0 when it is at most tolerance times the largest absolute element of a, so the result does not depend on the size of a: diag(1e-12, 1e-12) has rank 2, and [[1e10, 1e10], [1e10, 1.0000000000000002e10]] (singular to working precision) has rank 1. @in_out a Input matrix. It is overwritten. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+Rank of a matrix: the number of linearly independent rows (or columns). Gaussian elimination with partial pivoting is used. A pivot is taken as 0 when it is at most tolerance times the largest absolute element of a, so the result does not depend on the size of a: diag(1e-12, 1e-12) has rank 2, and [[1e10, 1e10], [1e10, 1.0000000000000002e10]] (singular to working precision) has rank 1.
 
 ```iecst
 function Matrix_rank(inout a: array[*, *] of lreal, tolerance: lreal := -1.0): dint
@@ -276,7 +276,7 @@ function Matrix_rank(inout a: array[*, *] of lreal, tolerance: lreal := -1.0): d
 
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
-| `a` | inout | `array[*, *] of lreal` |  | Input matrix. It is overwritten. |
+| `a` | inout | `array[*, *] of lreal` |  | Input matrix. It is overwritten. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). |
 | `tolerance` | input | `lreal` | `-1.0` | Relative tolerance: a pivot at most tolerance times the largest absolute element of a is taken as 0. If it is negative, max(m, n) \* 2.22e-16 is used (m, n: the number of rows and columns; the level of the rounding errors, and for a square matrix the same test as in Matrix_inverse and Matrix_determinant). If it is 0, only a pivot that is exactly 0 is taken as 0. Default value: -1 |
 
 **Returns** (`dint`): Rank of the matrix (0 for the zero matrix).
@@ -293,8 +293,8 @@ function Matrix_rotation_2d(theta: lreal, inout rotation: array[*, *] of lreal)
 
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
-| `theta` | input | `lreal` |  | Rotation angle (radians). @in_out rotation 2x2 rotation matrix. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). |
-| `rotation` | inout | `array[*, *] of lreal` |  | 2x2 rotation matrix. |
+| `theta` | input | `lreal` |  | Rotation angle (radians). |
+| `rotation` | inout | `array[*, *] of lreal` |  | 2x2 rotation matrix. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). |
 
 **Error** (`eno` is false): If rotation is not a regular 2-D array, if rotation is not a square matrix, or if the matrix size is other than 2x2/3x3.
 
@@ -308,14 +308,14 @@ function Matrix_rotation_z(theta: lreal, inout rotation: array[*, *] of lreal)
 
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
-| `theta` | input | `lreal` |  | Rotation angle (radians). @in_out rotation 3x3 rotation matrix. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). |
-| `rotation` | inout | `array[*, *] of lreal` |  | 3x3 rotation matrix. |
+| `theta` | input | `lreal` |  | Rotation angle (radians). |
+| `rotation` | inout | `array[*, *] of lreal` |  | 3x3 rotation matrix. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). |
 
 **Error** (`eno` is false): If rotation is not a regular 2-D array, or if rotation is not 3x3.
 
 ### `Matrix_scale`
 
-Scalar multiplication of a matrix. @in_out a Input matrix. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+Scalar multiplication of a matrix.
 
 ```iecst
 function Matrix_scale(
@@ -327,9 +327,9 @@ function Matrix_scale(
 
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
-| `a` | inout | `array[*, *] of lreal` |  | Input matrix. |
-| `scalar` | input | `lreal` |  | Scalar. @in_out result Result matrix. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). |
-| `result` | inout | `array[*, *] of lreal` |  | Result matrix. |
+| `a` | inout | `array[*, *] of lreal` |  | Input matrix. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). |
+| `scalar` | input | `lreal` |  | Scalar. |
+| `result` | inout | `array[*, *] of lreal` |  | Result matrix. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). |
 
 **Error** (`eno` is false): If an input matrix is not a regular 2-D array, or if the numbers of rows and columns of a and result do not match.
 
@@ -344,8 +344,8 @@ function Matrix_scaling_2d(sx: lreal, sy: lreal, inout scaling: array[*, *] of l
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
 | `sx` | input | `lreal` |  | Scaling factor (x axis). |
-| `sy` | input | `lreal` |  | Scaling factor (y axis). @in_out scaling 3x3 homogeneous scaling matrix (for 2-D points in homogeneous coordinates). It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). |
-| `scaling` | inout | `array[*, *] of lreal` |  | 3x3 homogeneous scaling matrix. |
+| `sy` | input | `lreal` |  | Scaling factor (y axis). |
+| `scaling` | inout | `array[*, *] of lreal` |  | 3x3 homogeneous scaling matrix (for 2-D points in homogeneous coordinates). It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). |
 
 **Error** (`eno` is false): If scaling is not a regular 2-D array, or if scaling is not 3x3.
 
@@ -361,14 +361,14 @@ function Matrix_scaling_3d(sx: lreal, sy: lreal, sz: lreal, inout scaling: array
 |---|---|---|---|---|
 | `sx` | input | `lreal` |  | Scaling factor (x axis). |
 | `sy` | input | `lreal` |  | Scaling factor (y axis). |
-| `sz` | input | `lreal` |  | Scaling factor (z axis). @in_out scaling 4x4 homogeneous scaling matrix (for 3-D points in homogeneous coordinates). It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). |
-| `scaling` | inout | `array[*, *] of lreal` |  | 4x4 homogeneous scaling matrix. |
+| `sz` | input | `lreal` |  | Scaling factor (z axis). |
+| `scaling` | inout | `array[*, *] of lreal` |  | 4x4 homogeneous scaling matrix (for 3-D points in homogeneous coordinates). It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). |
 
 **Error** (`eno` is false): If scaling is not a regular 2-D array, or if scaling is not 4x4.
 
 ### `Matrix_solve_gaussian`
 
-Solve the linear system a \* x = b by Gaussian elimination with partial pivoting. The matrix is singular when a pivot is at most n \* 2.22e-16 times the largest absolute element of a (n: the number of rows; this is the level of the rounding errors, so the test does not depend on the size of a). A matrix whose elements differ in size by more than about 1e15, such as diag(1e10, 1e-10), is also singular. @in_out a Coefficient matrix. It is overwritten. It must be a regular array (every dimension starts at 0 and has 1 or more elements) and square. @in_out b Right-hand side. It is overwritten. It must be a regular array with as many elements as a has rows. @in_out x Resulting solution. It must be a regular array with as many elements as a has rows.
+Solve the linear system a \* x = b by Gaussian elimination with partial pivoting. The matrix is singular when a pivot is at most n \* 2.22e-16 times the largest absolute element of a (n: the number of rows; this is the level of the rounding errors, so the test does not depend on the size of a). A matrix whose elements differ in size by more than about 1e15, such as diag(1e10, 1e-10), is also singular.
 
 ```iecst
 function Matrix_solve_gaussian(
@@ -380,15 +380,15 @@ function Matrix_solve_gaussian(
 
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
-| `a` | inout | `array[*, *] of lreal` |  | Coefficient matrix (square). It is overwritten. |
-| `b` | inout | `array[*] of lreal` |  | Right-hand side. It is overwritten. |
-| `x` | inout | `array[*] of lreal` |  | Resulting solution. |
+| `a` | inout | `array[*, *] of lreal` |  | Coefficient matrix. It is overwritten. It must be a regular array (every dimension starts at 0 and has 1 or more elements) and square. |
+| `b` | inout | `array[*] of lreal` |  | Right-hand side. It is overwritten. It must be a regular array with as many elements as a has rows. |
+| `x` | inout | `array[*] of lreal` |  | Resulting solution. It must be a regular array with as many elements as a has rows. |
 
 **Error** (`eno` is false): If an array is not regular, a is not square, the size of b or x does not match a, or a is singular.
 
 ### `Matrix_solve_iterative`
 
-Solve the linear system a \* x = b by the Gauss-Seidel iteration. The iteration starts from the values in x and ends when no element of x changes by tolerance or more in one iteration. It converges when a is strictly diagonally dominant or symmetric positive definite. A diagonal element is too small when it is at most n \* 2.22e-16 times the largest absolute element of a (n: the number of rows; this is the level of the rounding errors, so the test does not depend on the size of a). @in_out a Coefficient matrix. It is not changed. It must be a regular array (every dimension starts at 0 and has 1 or more elements) and square. @in_out b Right-hand side. It is not changed. It must be a regular array with as many elements as a has rows. @in_out x The initial guess, overwritten with the resulting solution. It must be a regular array with as many elements as a has rows.
+Solve the linear system a \* x = b by the Gauss-Seidel iteration. The iteration starts from the values in x and ends when no element of x changes by tolerance or more in one iteration. It converges when a is strictly diagonally dominant or symmetric positive definite. A diagonal element is too small when it is at most n \* 2.22e-16 times the largest absolute element of a (n: the number of rows; this is the level of the rounding errors, so the test does not depend on the size of a).
 
 ```iecst
 function Matrix_solve_iterative(
@@ -402,9 +402,9 @@ function Matrix_solve_iterative(
 
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
-| `a` | inout | `array[*, *] of lreal` |  | Coefficient matrix (square). |
-| `b` | inout | `array[*] of lreal` |  | Right-hand side. |
-| `x` | inout | `array[*] of lreal` |  | The initial guess, overwritten with the resulting solution. |
+| `a` | inout | `array[*, *] of lreal` |  | Coefficient matrix. It is not changed. It must be a regular array (every dimension starts at 0 and has 1 or more elements) and square. |
+| `b` | inout | `array[*] of lreal` |  | Right-hand side. It is not changed. It must be a regular array with as many elements as a has rows. |
+| `x` | inout | `array[*] of lreal` |  | The initial guess, overwritten with the resulting solution. It must be a regular array with as many elements as a has rows. |
 | `max_iterations` | input | `dint` | `1000` | Maximum number of iterations. Default value: 1000 |
 | `tolerance` | input | `lreal` | `1e-6` | The iteration ends when the largest change of an element of x is below this value. Default value: 1e-6 |
 
@@ -412,7 +412,7 @@ function Matrix_solve_iterative(
 
 ### `Matrix_solve_least_squares`
 
-Least squares solution of a \* x = b: the x that minimizes the length of a \* x - b. When several x give the same minimum (the columns of a are linearly dependent, or a has fewer rows than columns), the one of the smallest length is returned (the minimum norm solution, x = pinv(a) \* b). a is divided by its largest absolute element and the exponents of the elements of b are kept apart from the products (so that a finite x, such as x = [1e308] for a = [[1], [1]] and b = [1e308, 1e308], does not overflow on the way, and a small element of b next to a large one is not lost), the normal matrix a^T a is diagonalized by the Jacobi method, and x is built from its eigenvectors. An eigenvalue of a^T a that is at most 10 \* (m + n) \* 2.22e-16 times the largest one (m, n: the number of rows and columns of a; this is the level of the rounding errors) is taken as 0. A singular value of a below about 1e-7 times the largest one (for a small matrix) is therefore taken as 0, whatever the size of a. @in_out a Coefficient matrix (m rows and n columns). It is not changed. It must be a regular array (every dimension starts at 0 and has 1 or more elements) with at most 10 columns. @in_out b Right-hand side. It is not changed. It must be a regular array with as many elements as a has rows. @in_out x Resulting least squares solution. It must be a regular array with as many elements as a has columns.
+Least squares solution of a \* x = b: the x that minimizes the length of a \* x - b. When several x give the same minimum (the columns of a are linearly dependent, or a has fewer rows than columns), the one of the smallest length is returned (the minimum norm solution, x = pinv(a) \* b). a is divided by its largest absolute element and the exponents of the elements of b are kept apart from the products (so that a finite x, such as x = [1e308] for a = [[1], [1]] and b = [1e308, 1e308], does not overflow on the way, and a small element of b next to a large one is not lost), the normal matrix a^T a is diagonalized by the Jacobi method, and x is built from its eigenvectors. An eigenvalue of a^T a that is at most 10 \* (m + n) \* 2.22e-16 times the largest one (m, n: the number of rows and columns of a; this is the level of the rounding errors) is taken as 0. A singular value of a below about 1e-7 times the largest one (for a small matrix) is therefore taken as 0, whatever the size of a.
 
 ```iecst
 function Matrix_solve_least_squares(
@@ -424,15 +424,15 @@ function Matrix_solve_least_squares(
 
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
-| `a` | inout | `array[*, *] of lreal` |  | Coefficient matrix. It is not changed. |
-| `b` | inout | `array[*] of lreal` |  | Right-hand side. It is not changed. |
-| `x` | inout | `array[*] of lreal` |  | Resulting least squares solution. |
+| `a` | inout | `array[*, *] of lreal` |  | Coefficient matrix (m rows and n columns). It is not changed. It must be a regular array (every dimension starts at 0 and has 1 or more elements) with at most 10 columns. |
+| `b` | inout | `array[*] of lreal` |  | Right-hand side. It is not changed. It must be a regular array with as many elements as a has rows. |
+| `x` | inout | `array[*] of lreal` |  | Resulting least squares solution. It must be a regular array with as many elements as a has columns. |
 
 **Error** (`eno` is false): If an array is not regular, the size of b or x does not match a, a has more than 10 columns, a or b contains a NaN or an infinity, the iteration does not converge in 50 sweeps, or an element of x is larger than the largest LREAL.
 
 ### `Matrix_sub`
 
-Matrix subtraction (a - b). @in_out a The first matrix. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). @in_out b The second matrix. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). @in_out result Result matrix. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+Matrix subtraction (a - b).
 
 ```iecst
 function Matrix_sub(
@@ -444,15 +444,15 @@ function Matrix_sub(
 
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
-| `a` | inout | `array[*, *] of lreal` |  | The first matrix. |
-| `b` | inout | `array[*, *] of lreal` |  | The second matrix. |
-| `result` | inout | `array[*, *] of lreal` |  | Result matrix. |
+| `a` | inout | `array[*, *] of lreal` |  | The first matrix. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). |
+| `b` | inout | `array[*, *] of lreal` |  | The second matrix. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). |
+| `result` | inout | `array[*, *] of lreal` |  | Result matrix. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). |
 
 **Error** (`eno` is false): If an input matrix is not a regular 2-D array, or if the numbers of rows and columns of a/b/result do not match.
 
 ### `Matrix_svd_decompose`
 
-Singular value decomposition (SVD) of a square matrix: a = u \* diag(s) \* v^T. The one-sided Jacobi method is used: the columns of a are rotated in sweeps until they are orthogonal to each other. u and v are orthogonal matrices (u^T u = v^T v = I) and the singular values are returned in descending order. The matrix is divided by its largest absolute element first and the singular values are multiplied back. A singular value that is at most n \* 1e-16 times the largest one (n: the number of rows; this is the level of the rounding errors) is returned as 0, and its column of u is chosen so that u stays orthogonal (the matrix a is then singular to working precision, and that column is not unique). @in_out a Input matrix. It is not changed. It must be a regular array (every dimension starts at 0 and has 1 or more elements) and square. @in_out u Resulting matrix U of the left singular vectors (columns). It must be a regular array of the same size as a. @in_out s Resulting singular values, in descending order. It must be a regular array with as many elements as a has rows. @in_out v Resulting matrix V of the right singular vectors (columns; not transposed). It must be a regular array of the same size as a.
+Singular value decomposition (SVD) of a square matrix: a = u \* diag(s) \* v^T. The one-sided Jacobi method is used: the columns of a are rotated in sweeps until they are orthogonal to each other. u and v are orthogonal matrices (u^T u = v^T v = I) and the singular values are returned in descending order. The matrix is divided by its largest absolute element first and the singular values are multiplied back. A singular value that is at most n \* 1e-16 times the largest one (n: the number of rows; this is the level of the rounding errors) is returned as 0, and its column of u is chosen so that u stays orthogonal (the matrix a is then singular to working precision, and that column is not unique).
 
 ```iecst
 function Matrix_svd_decompose(
@@ -465,16 +465,16 @@ function Matrix_svd_decompose(
 
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
-| `a` | inout | `array[*, *] of lreal` |  | Input matrix (square). |
-| `u` | inout | `array[*, *] of lreal` |  | Resulting matrix U of the left singular vectors. |
-| `s` | inout | `array[*] of lreal` |  | Resulting singular values, in descending order. |
-| `v` | inout | `array[*, *] of lreal` |  | Resulting matrix V of the right singular vectors. |
+| `a` | inout | `array[*, *] of lreal` |  | Input matrix. It is not changed. It must be a regular array (every dimension starts at 0 and has 1 or more elements) and square. |
+| `u` | inout | `array[*, *] of lreal` |  | Resulting matrix U of the left singular vectors (columns). It must be a regular array of the same size as a. |
+| `s` | inout | `array[*] of lreal` |  | Resulting singular values, in descending order. It must be a regular array with as many elements as a has rows. |
+| `v` | inout | `array[*, *] of lreal` |  | Resulting matrix V of the right singular vectors (columns; not transposed). It must be a regular array of the same size as a. |
 
 **Error** (`eno` is false): If an array is not regular, a is not square, the size of u, s or v does not match a, a contains a NaN or an infinity, a singular value is larger than the largest LREAL, or the iteration does not converge in 60 sweeps.
 
 ### `Matrix_trace`
 
-Compute the trace (sum of the diagonal elements) of a matrix. tr(a) = sum a_ii @in_out a Input matrix. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). It must be a square matrix.
+Compute the trace (sum of the diagonal elements) of a matrix. tr(a) = sum a_ii
 
 ```iecst
 function Matrix_trace(inout a: array[*, *] of lreal): lreal
@@ -482,7 +482,7 @@ function Matrix_trace(inout a: array[*, *] of lreal): lreal
 
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
-| `a` | inout | `array[*, *] of lreal` |  | Input matrix. |
+| `a` | inout | `array[*, *] of lreal` |  | Input matrix. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). It must be a square matrix. |
 
 **Returns** (`lreal`): Value of the trace.
 
@@ -499,8 +499,8 @@ function Matrix_translation_2d(tx: lreal, ty: lreal, inout translation: array[*,
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
 | `tx` | input | `lreal` |  | Translation (x direction). |
-| `ty` | input | `lreal` |  | Translation (y direction). @in_out translation 3x3 homogeneous translation matrix. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). |
-| `translation` | inout | `array[*, *] of lreal` |  | 3x3 homogeneous translation matrix. |
+| `ty` | input | `lreal` |  | Translation (y direction). |
+| `translation` | inout | `array[*, *] of lreal` |  | 3x3 homogeneous translation matrix. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). |
 
 **Error** (`eno` is false): If translation is not a regular 2-D array, or if translation is not 3x3.
 
@@ -521,14 +521,14 @@ function Matrix_translation_3d(
 |---|---|---|---|---|
 | `tx` | input | `lreal` |  | Translation (x direction). |
 | `ty` | input | `lreal` |  | Translation (y direction). |
-| `tz` | input | `lreal` |  | Translation (z direction). @in_out translation 4x4 homogeneous translation matrix. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). |
-| `translation` | inout | `array[*, *] of lreal` |  | 4x4 homogeneous translation matrix. |
+| `tz` | input | `lreal` |  | Translation (z direction). |
+| `translation` | inout | `array[*, *] of lreal` |  | 4x4 homogeneous translation matrix. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). |
 
 **Error** (`eno` is false): If translation is not a regular 2-D array, or if translation is not 4x4.
 
 ### `Matrix_transpose`
 
-Matrix transpose (aT). @in_out a Input matrix. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). @in_out result Transposed matrix. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). It must not be the same array as a (the result is wrong if it is).
+Matrix transpose (aT).
 
 ```iecst
 function Matrix_transpose(inout a: array[*, *] of lreal, inout result: array[*, *] of lreal)
@@ -536,14 +536,14 @@ function Matrix_transpose(inout a: array[*, *] of lreal, inout result: array[*, 
 
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
-| `a` | inout | `array[*, *] of lreal` |  | Input matrix. |
-| `result` | inout | `array[*, *] of lreal` |  | Transposed matrix. |
+| `a` | inout | `array[*, *] of lreal` |  | Input matrix. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). |
+| `result` | inout | `array[*, *] of lreal` |  | Transposed matrix. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). It must not be the same array as a (the result is wrong if it is). |
 
 **Error** (`eno` is false): If an input matrix is not a regular 2-D array, or if the matrix size of result does not match the size of the transpose of a.
 
 ### `Matrix_vector_multiply`
 
-Matrix-vector multiplication (a x v). @in_out a Input matrix. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). @in_out v Input vector. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). @in_out result Result vector. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). It must not be the same array as v (the result is wrong if it is: result[0] is written before the next rows read v[0]). Unlike Vector_cross_product, whose 3 components fit in temporaries, a vector of any size would need a work array.
+Matrix-vector multiplication (a x v).
 
 ```iecst
 function Matrix_vector_multiply(
@@ -555,8 +555,8 @@ function Matrix_vector_multiply(
 
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
-| `a` | inout | `array[*, *] of lreal` |  | Input matrix. |
-| `v` | inout | `array[*] of lreal` |  | Input vector. |
-| `result` | inout | `array[*] of lreal` |  | Result vector. |
+| `a` | inout | `array[*, *] of lreal` |  | Input matrix. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). |
+| `v` | inout | `array[*] of lreal` |  | Input vector. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). |
+| `result` | inout | `array[*] of lreal` |  | Result vector. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). It must not be the same array as v (the result is wrong if it is: result[0] is written before the next rows read v[0]). Unlike Vector_cross_product, whose 3 components fit in temporaries, a vector of any size would need a work array. |
 
 **Error** (`eno` is false): If an input value is invalid, or if the matrix size and the vector dimension are not compatible.

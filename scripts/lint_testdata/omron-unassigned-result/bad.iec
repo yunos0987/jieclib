@@ -29,3 +29,35 @@ function Lint_unassigned_find: dint
 	end_if;
 	Lint_unassigned_find := -1;
 end
+
+(*{doc An eno := false in a branch that is closed before the return does not cover the return.}*)
+function Lint_unassigned_closed_branch: dint
+	var_input
+		key: dint;
+	end
+	if key < 0 then eno := false; end_if; return;
+end
+
+(*{doc The result type is on the line after the name.}*)
+function Lint_unassigned_split_header
+	: dint
+	var_input
+		key: dint;
+	end
+	if key < 0 then
+		return;
+	end_if;
+	Lint_unassigned_split_header := key;
+end
+
+(*{doc A function of a template (the name has a placeholder).}*)
+function Lint_@@name@@_unassigned_pop: bool
+	var_in_out
+		top: dint;
+	end
+	if top <= 0 then
+		return;
+	end_if;
+	top := top - 1;
+	Lint_@@name@@_unassigned_pop := true;
+end

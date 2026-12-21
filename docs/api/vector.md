@@ -42,7 +42,7 @@ The API of the library `vector` of JiecLib. [Index](README.md)
 
 ### `Vector_add`
 
-Vector addition. @in_out a The first vector. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). @in_out b The second vector. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). @in_out result Result vector. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+Vector addition.
 
 ```iecst
 function Vector_add(
@@ -54,15 +54,15 @@ function Vector_add(
 
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
-| `a` | inout | `array[*] of lreal` |  | The first vector. |
-| `b` | inout | `array[*] of lreal` |  | The second vector. |
-| `result` | inout | `array[*] of lreal` |  | Result vector. |
+| `a` | inout | `array[*] of lreal` |  | The first vector. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). |
+| `b` | inout | `array[*] of lreal` |  | The second vector. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). |
+| `result` | inout | `array[*] of lreal` |  | Result vector. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). |
 
 **Error** (`eno` is false): If an input array is not a regular array, or if the numbers of elements of a/b/result do not match.
 
 ### `Vector_angle_from_cross_product`
 
-Angle between two 3-dimensional vectors, from 0 to pi. atan2(\|\|a x b\|\|, a . b) The cross product gives the sine and the dot product gives the cosine, so obtuse angles are told from acute ones. Each vector is divided by its largest absolute component first, so very large or very small components do not overflow or underflow. An infinite component gives the limit direction (see private_vector3_direction): [inf, 5, 0] points along [1, 0, 0]. @in_out a 3-dimensional vector A (array[0..2]). @in_out b 3-dimensional vector B (array[0..2]).
+Angle between two 3-dimensional vectors, from 0 to pi. atan2(\|\|a x b\|\|, a . b) The cross product gives the sine and the dot product gives the cosine, so obtuse angles are told from acute ones. Each vector is divided by its largest absolute component first, so very large or very small components do not overflow or underflow. An infinite component gives the limit direction (see private_vector3_direction): [inf, 5, 0] points along [1, 0, 0].
 
 ```iecst
 function Vector_angle_from_cross_product(
@@ -73,8 +73,8 @@ function Vector_angle_from_cross_product(
 
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
-| `a` | inout | `array[0..2] of lreal` |  | 3-dimensional vector A. |
-| `b` | inout | `array[0..2] of lreal` |  | 3-dimensional vector B. |
+| `a` | inout | `array[0..2] of lreal` |  | 3-dimensional vector A (array[0..2]). |
+| `b` | inout | `array[0..2] of lreal` |  | 3-dimensional vector B (array[0..2]). |
 
 **Returns** (`lreal`): Angle in radians, from 0 (same direction) to pi (opposite direction).
 
@@ -82,7 +82,7 @@ function Vector_angle_from_cross_product(
 
 ### `Vector_cross_product`
 
-Compute the cross product of 3-dimensional vectors. result = a x b @in_out a 3-dimensional vector A (array[0..2]). @in_out b 3-dimensional vector B (array[0..2]). @in_out result 3-dimensional vector array[0..2] that receives the cross product. It may be the same array as a or b.
+Compute the cross product of 3-dimensional vectors. result = a x b
 
 ```iecst
 function Vector_cross_product(
@@ -94,13 +94,13 @@ function Vector_cross_product(
 
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
-| `a` | inout | `array[0..2] of lreal` |  | 3-dimensional vector A. |
-| `b` | inout | `array[0..2] of lreal` |  | 3-dimensional vector B. |
-| `result` | inout | `array[0..2] of lreal` |  | 3-dimensional vector that receives the cross product. |
+| `a` | inout | `array[0..2] of lreal` |  | 3-dimensional vector A (array[0..2]). |
+| `b` | inout | `array[0..2] of lreal` |  | 3-dimensional vector B (array[0..2]). |
+| `result` | inout | `array[0..2] of lreal` |  | 3-dimensional vector array[0..2] that receives the cross product. It may be the same array as a or b. |
 
 ### `Vector_cross_product_magnitude`
 
-Compute the norm of the cross product. \|\|a x b\|\| The exponents of the components are kept apart from the products (private_vector3_cross_split), and the cross product is divided by its largest absolute component before it is squared, so the products and squares do not overflow or underflow for finite components, whatever their sizes are ([1e200, 1e-200, 0] and [1e200, 0, 0] give 1): the result is inf or 0 only when the norm itself is larger than the largest LREAL or smaller than the smallest one. When a component of a or b is an infinity, the result is inf if the directions of a and b (see private_vector3_direction) are not parallel; otherwise it is inf \* 0, which is an error. @in_out a 3-dimensional vector A (array[0..2]). @in_out b 3-dimensional vector B (array[0..2]).
+Compute the norm of the cross product. \|\|a x b\|\| The exponents of the components are kept apart from the products (private_vector3_cross_split), and the cross product is divided by its largest absolute component before it is squared, so the products and squares do not overflow or underflow for finite components, whatever their sizes are ([1e200, 1e-200, 0] and [1e200, 0, 0] give 1): the result is inf or 0 only when the norm itself is larger than the largest LREAL or smaller than the smallest one. When a component of a or b is an infinity, the result is inf if the directions of a and b (see private_vector3_direction) are not parallel; otherwise it is inf \* 0, which is an error.
 
 ```iecst
 function Vector_cross_product_magnitude(
@@ -111,8 +111,8 @@ function Vector_cross_product_magnitude(
 
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
-| `a` | inout | `array[0..2] of lreal` |  | 3-dimensional vector A. |
-| `b` | inout | `array[0..2] of lreal` |  | 3-dimensional vector B. |
+| `a` | inout | `array[0..2] of lreal` |  | 3-dimensional vector A (array[0..2]). |
+| `b` | inout | `array[0..2] of lreal` |  | 3-dimensional vector B (array[0..2]). |
 
 **Returns** (`lreal`): Norm (magnitude) of the cross product.
 
@@ -120,7 +120,7 @@ function Vector_cross_product_magnitude(
 
 ### `Vector_cross_product_unit`
 
-Return the direction of the cross product as a unit vector. (a x b) / \|\|a x b\|\| The exponents of the components are kept apart from the products (private_vector3_cross_split), and the cross product is divided by its largest absolute component before it is squared, so the products and squares do not overflow or underflow for finite components, whatever their sizes are: [1e-8, 0, 0] x [0, 1e-8, 0] and [1e160, 0, 0] x [0, 1e160, 0] both give [0, 0, 1], and [1e200, 1e-200, 0] x [1e200, 0, 0] gives [0, 0, -1]. An infinite component gives the limit direction (see private_vector3_direction): [inf, 5, 0] points along [1, 0, 0]. @in_out a 3-dimensional vector A (array[0..2]). @in_out b 3-dimensional vector B (array[0..2]). @in_out result 3-dimensional vector array[0..2] that receives the normalized cross product. It may be the same array as a or b. It is not changed on an error.
+Return the direction of the cross product as a unit vector. (a x b) / \|\|a x b\|\| The exponents of the components are kept apart from the products (private_vector3_cross_split), and the cross product is divided by its largest absolute component before it is squared, so the products and squares do not overflow or underflow for finite components, whatever their sizes are: [1e-8, 0, 0] x [0, 1e-8, 0] and [1e160, 0, 0] x [0, 1e160, 0] both give [0, 0, 1], and [1e200, 1e-200, 0] x [1e200, 0, 0] gives [0, 0, -1]. An infinite component gives the limit direction (see private_vector3_direction): [inf, 5, 0] points along [1, 0, 0].
 
 ```iecst
 function Vector_cross_product_unit(
@@ -132,15 +132,15 @@ function Vector_cross_product_unit(
 
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
-| `a` | inout | `array[0..2] of lreal` |  | 3-dimensional vector A. |
-| `b` | inout | `array[0..2] of lreal` |  | 3-dimensional vector B. |
-| `result` | inout | `array[0..2] of lreal` |  | 3-dimensional vector that receives the normalized cross product. |
+| `a` | inout | `array[0..2] of lreal` |  | 3-dimensional vector A (array[0..2]). |
+| `b` | inout | `array[0..2] of lreal` |  | 3-dimensional vector B (array[0..2]). |
+| `result` | inout | `array[0..2] of lreal` |  | 3-dimensional vector array[0..2] that receives the normalized cross product. It may be the same array as a or b. It is not changed on an error. |
 
 **Error** (`eno` is false): If a component of a or b is a NaN, or if every component of the cross product of the directions of a and b is exactly 0 (the vectors are exactly parallel in floating point, or a or b is a zero vector). Vectors that are parallel only up to rounding (for example [0.1, 0.2, 0.3] and [0.3, 0.6, 0.9]) give a tiny nonzero cross product and no error; the direction returned is then set by the rounding errors. Check the result of Vector_cross_product_magnitude against a tolerance of your own when the inputs may be nearly parallel.
 
 ### `Vector_distance_l1`
 
-Compute the L1 distance between two vectors. \|\|a - b\|\|_1 @in_out a Vector A. It must be a regular array. @in_out b Vector B. It must be a regular array.
+Compute the L1 distance between two vectors. \|\|a - b\|\|_1
 
 ```iecst
 function Vector_distance_l1(inout a: array[*] of lreal, inout b: array[*] of lreal): lreal
@@ -148,8 +148,8 @@ function Vector_distance_l1(inout a: array[*] of lreal, inout b: array[*] of lre
 
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
-| `a` | inout | `array[*] of lreal` |  | Vector A. |
-| `b` | inout | `array[*] of lreal` |  | Vector B. |
+| `a` | inout | `array[*] of lreal` |  | Vector A. It must be a regular array. |
+| `b` | inout | `array[*] of lreal` |  | Vector B. It must be a regular array. |
 
 **Returns** (`lreal`): Value of the L1 distance.
 
@@ -157,7 +157,7 @@ function Vector_distance_l1(inout a: array[*] of lreal, inout b: array[*] of lre
 
 ### `Vector_distance_l2`
 
-Compute the L2 distance between two vectors. \|\|a - b\|\|_2 The differences are divided by the largest absolute difference first, so the squares do not overflow or underflow for finite differences (as in Vector_norm_l2). @in_out a Vector A. It must be a regular array. @in_out b Vector B. It must be a regular array.
+Compute the L2 distance between two vectors. \|\|a - b\|\|_2 The differences are divided by the largest absolute difference first, so the squares do not overflow or underflow for finite differences (as in Vector_norm_l2).
 
 ```iecst
 function Vector_distance_l2(inout a: array[*] of lreal, inout b: array[*] of lreal): lreal
@@ -165,8 +165,8 @@ function Vector_distance_l2(inout a: array[*] of lreal, inout b: array[*] of lre
 
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
-| `a` | inout | `array[*] of lreal` |  | Vector A. |
-| `b` | inout | `array[*] of lreal` |  | Vector B. |
+| `a` | inout | `array[*] of lreal` |  | Vector A. It must be a regular array. |
+| `b` | inout | `array[*] of lreal` |  | Vector B. It must be a regular array. |
 
 **Returns** (`lreal`): Value of the L2 distance.
 
@@ -174,7 +174,7 @@ function Vector_distance_l2(inout a: array[*] of lreal, inout b: array[*] of lre
 
 ### `Vector_distance_linf`
 
-Compute the L-infinity distance between two vectors. \|\|a - b\|\|_inf @in_out a Vector A. It must be a regular array. @in_out b Vector B. It must be a regular array.
+Compute the L-infinity distance between two vectors. \|\|a - b\|\|_inf
 
 ```iecst
 function Vector_distance_linf(inout a: array[*] of lreal, inout b: array[*] of lreal): lreal
@@ -182,8 +182,8 @@ function Vector_distance_linf(inout a: array[*] of lreal, inout b: array[*] of l
 
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
-| `a` | inout | `array[*] of lreal` |  | Vector A. |
-| `b` | inout | `array[*] of lreal` |  | Vector B. |
+| `a` | inout | `array[*] of lreal` |  | Vector A. It must be a regular array. |
+| `b` | inout | `array[*] of lreal` |  | Vector B. It must be a regular array. |
 
 **Returns** (`lreal`): Value of the L-infinity distance.
 
@@ -191,7 +191,7 @@ function Vector_distance_linf(inout a: array[*] of lreal, inout b: array[*] of l
 
 ### `Vector_dot`
 
-Dot product of vectors. @in_out a The first vector. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). @in_out b The second vector. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+Dot product of vectors.
 
 ```iecst
 function Vector_dot(inout a: array[*] of lreal, inout b: array[*] of lreal): lreal
@@ -199,8 +199,8 @@ function Vector_dot(inout a: array[*] of lreal, inout b: array[*] of lreal): lre
 
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
-| `a` | inout | `array[*] of lreal` |  | The first vector. |
-| `b` | inout | `array[*] of lreal` |  | The second vector. |
+| `a` | inout | `array[*] of lreal` |  | The first vector. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). |
+| `b` | inout | `array[*] of lreal` |  | The second vector. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). |
 
 **Returns** (`lreal`): Dot product.
 
@@ -208,7 +208,7 @@ function Vector_dot(inout a: array[*] of lreal, inout b: array[*] of lreal): lre
 
 ### `Vector_elementwise_div`
 
-Element-wise division. @in_out a The first vector. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). @in_out b The second vector. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). @in_out result Result vector. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+Element-wise division.
 
 ```iecst
 function Vector_elementwise_div(
@@ -220,15 +220,15 @@ function Vector_elementwise_div(
 
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
-| `a` | inout | `array[*] of lreal` |  | The first vector. |
-| `b` | inout | `array[*] of lreal` |  | The second vector. |
-| `result` | inout | `array[*] of lreal` |  | Result vector. |
+| `a` | inout | `array[*] of lreal` |  | The first vector. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). |
+| `b` | inout | `array[*] of lreal` |  | The second vector. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). |
+| `result` | inout | `array[*] of lreal` |  | Result vector. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). |
 
 **Error** (`eno` is false): If an input value is invalid, or an element of b is 0 (division by zero). Every element of b is checked first, so result is not changed on an error.
 
 ### `Vector_elementwise_mul`
 
-Element-wise product (Hadamard). @in_out a The first vector. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). @in_out b The second vector. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). @in_out result Result vector. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+Element-wise product (Hadamard).
 
 ```iecst
 function Vector_elementwise_mul(
@@ -240,15 +240,15 @@ function Vector_elementwise_mul(
 
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
-| `a` | inout | `array[*] of lreal` |  | The first vector. |
-| `b` | inout | `array[*] of lreal` |  | The second vector. |
-| `result` | inout | `array[*] of lreal` |  | Result vector. |
+| `a` | inout | `array[*] of lreal` |  | The first vector. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). |
+| `b` | inout | `array[*] of lreal` |  | The second vector. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). |
+| `result` | inout | `array[*] of lreal` |  | Result vector. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). |
 
 **Error** (`eno` is false): If an input array is not a regular array, or if the numbers of elements of a/b/result do not match.
 
 ### `Vector_equal`
 
-Equality check of vectors. @in_out a The first vector. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). @in_out b The second vector. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+Equality check of vectors.
 
 ```iecst
 function Vector_equal(
@@ -260,8 +260,8 @@ function Vector_equal(
 
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
-| `a` | inout | `array[*] of lreal` |  | The first vector. |
-| `b` | inout | `array[*] of lreal` |  | The second vector. |
+| `a` | inout | `array[*] of lreal` |  | The first vector. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). |
+| `b` | inout | `array[*] of lreal` |  | The second vector. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). |
 | `tolerance` | input | `lreal` | `1e-10` | Tolerance. Default value: 1e-10 |
 
 **Returns** (`bool`): Whether the vectors match. An infinity matches only the same infinity.
@@ -270,7 +270,7 @@ function Vector_equal(
 
 ### `Vector_from_iterable`
 
-Create a vector by copying another vector. @in_out source Input vector. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). @in_out result Result vector. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+Create a vector by copying another vector.
 
 ```iecst
 function Vector_from_iterable(inout source: array[*] of lreal, inout result: array[*] of lreal)
@@ -278,14 +278,14 @@ function Vector_from_iterable(inout source: array[*] of lreal, inout result: arr
 
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
-| `source` | inout | `array[*] of lreal` |  |  |
-| `result` | inout | `array[*] of lreal` |  |  |
+| `source` | inout | `array[*] of lreal` |  | Input vector. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). |
+| `result` | inout | `array[*] of lreal` |  | Result vector. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). |
 
 **Error** (`eno` is false): If source/result is not a regular array, or if the numbers of elements do not match.
 
 ### `Vector_is_orthogonal`
 
-Check whether two vectors are orthogonal (perpendicular). abs(cos(angle)) = abs(a . b) / (\|\|a\|\| \* \|\|b\|\|) &lt; tolerance The test is on the cosine of the angle, so it does not depend on the lengths of the vectors: [1e-10, 0, 0] and [1e-10, 1e-10, 0] are not orthogonal, and [1e200, 1e200, 0] and [1e200, -1e200, 0] are. Each vector is divided by its largest absolute component first, so the products do not overflow or underflow. An infinite component gives the limit direction (see private_vector3_direction): [inf, 5, 0] points along [1, 0, 0]. A zero vector (every component exactly 0) has no direction and is taken as orthogonal to every vector (the cosine is taken as 0). @in_out a 3-dimensional vector A (array[0..2]). @in_out b 3-dimensional vector B (array[0..2]).
+Check whether two vectors are orthogonal (perpendicular). abs(cos(angle)) = abs(a . b) / (\|\|a\|\| \* \|\|b\|\|) &lt; tolerance The test is on the cosine of the angle, so it does not depend on the lengths of the vectors: [1e-10, 0, 0] and [1e-10, 1e-10, 0] are not orthogonal, and [1e200, 1e200, 0] and [1e200, -1e200, 0] are. Each vector is divided by its largest absolute component first, so the products do not overflow or underflow. An infinite component gives the limit direction (see private_vector3_direction): [inf, 5, 0] points along [1, 0, 0]. A zero vector (every component exactly 0) has no direction and is taken as orthogonal to every vector (the cosine is taken as 0).
 
 ```iecst
 function Vector_is_orthogonal(
@@ -297,8 +297,8 @@ function Vector_is_orthogonal(
 
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
-| `a` | inout | `array[0..2] of lreal` |  | 3-dimensional vector A. |
-| `b` | inout | `array[0..2] of lreal` |  | 3-dimensional vector B. |
+| `a` | inout | `array[0..2] of lreal` |  | 3-dimensional vector A (array[0..2]). |
+| `b` | inout | `array[0..2] of lreal` |  | 3-dimensional vector B (array[0..2]). |
 | `tolerance` | input | `lreal` |  | Upper limit (exclusive) of the absolute value of the cosine of the angle between a and b, for example 1e-9. It is not a length: a tolerance of 1e-9 accepts an angle that differs from pi / 2 by about 1e-9 rad. |
 
 **Returns** (`bool`): Whether the vectors are orthogonal.
@@ -307,7 +307,7 @@ function Vector_is_orthogonal(
 
 ### `Vector_is_parallel`
 
-Check whether two vectors are parallel (in the same or in the opposite direction). sin(angle) = \|\|a x b\|\| / (\|\|a\|\| \* \|\|b\|\|) &lt; tolerance The test is on the sine of the angle, so it does not depend on the lengths of the vectors: [1e-10, 0, 0] and [0, 1e-10, 0] are not parallel, and [1e200, 1e200, 0] and [2e200, 2e200, 0] are. Each vector is divided by its largest absolute component first, so the products do not overflow or underflow. An infinite component gives the limit direction (see private_vector3_direction): [inf, 5, 0] points along [1, 0, 0]. A zero vector (every component exactly 0) has no direction and is taken as parallel to every vector (the sine is taken as 0). @in_out a 3-dimensional vector A (array[0..2]). @in_out b 3-dimensional vector B (array[0..2]).
+Check whether two vectors are parallel (in the same or in the opposite direction). sin(angle) = \|\|a x b\|\| / (\|\|a\|\| \* \|\|b\|\|) &lt; tolerance The test is on the sine of the angle, so it does not depend on the lengths of the vectors: [1e-10, 0, 0] and [0, 1e-10, 0] are not parallel, and [1e200, 1e200, 0] and [2e200, 2e200, 0] are. Each vector is divided by its largest absolute component first, so the products do not overflow or underflow. An infinite component gives the limit direction (see private_vector3_direction): [inf, 5, 0] points along [1, 0, 0]. A zero vector (every component exactly 0) has no direction and is taken as parallel to every vector (the sine is taken as 0).
 
 ```iecst
 function Vector_is_parallel(
@@ -319,8 +319,8 @@ function Vector_is_parallel(
 
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
-| `a` | inout | `array[0..2] of lreal` |  | 3-dimensional vector A. |
-| `b` | inout | `array[0..2] of lreal` |  | 3-dimensional vector B. |
+| `a` | inout | `array[0..2] of lreal` |  | 3-dimensional vector A (array[0..2]). |
+| `b` | inout | `array[0..2] of lreal` |  | 3-dimensional vector B (array[0..2]). |
 | `tolerance` | input | `lreal` |  | Upper limit (exclusive) of the sine of the angle between a and b, for example 1e-9. It is not a length: a tolerance of 1e-9 accepts an angle of about 1e-9 rad. |
 
 **Returns** (`bool`): Whether the vectors are parallel.
@@ -329,7 +329,7 @@ function Vector_is_parallel(
 
 ### `Vector_is_unit`
 
-Check whether a vector is a unit vector. \|\|vector\|\|_2 ~= 1 The norm is computed as in Vector_norm_l2 (divided by the largest absolute element first). @in_out vector Vector to check. It must be a regular array.
+Check whether a vector is a unit vector. \|\|vector\|\|_2 ~= 1 The norm is computed as in Vector_norm_l2 (divided by the largest absolute element first).
 
 ```iecst
 function Vector_is_unit(inout vector: array[*] of lreal, tolerance: lreal): bool
@@ -337,7 +337,7 @@ function Vector_is_unit(inout vector: array[*] of lreal, tolerance: lreal): bool
 
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
-| `vector` | inout | `array[*] of lreal` |  | Vector to check. |
+| `vector` | inout | `array[*] of lreal` |  | Vector to check. It must be a regular array. |
 | `tolerance` | input | `lreal` |  | Tolerance. |
 
 **Returns** (`bool`): Whether the vector is a unit vector (false when an element is an infinity).
@@ -346,7 +346,7 @@ function Vector_is_unit(inout vector: array[*] of lreal, tolerance: lreal): bool
 
 ### `Vector_linear_combination`
 
-Linear combination of vectors sum(coeff[i] \* v[i]). @in_out vectors Array of vectors. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). @in_out coefficients Array of coefficients. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). @in_out result Result vector. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+Linear combination of vectors sum(coeff[i] \* v[i]).
 
 ```iecst
 function Vector_linear_combination(
@@ -358,15 +358,15 @@ function Vector_linear_combination(
 
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
-| `vectors` | inout | `array[*, *] of lreal` |  | Array of vectors. |
-| `coefficients` | inout | `array[*] of lreal` |  | Array of coefficients. |
-| `result` | inout | `array[*] of lreal` |  | Result vector. |
+| `vectors` | inout | `array[*, *] of lreal` |  | Array of vectors. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). |
+| `coefficients` | inout | `array[*] of lreal` |  | Array of coefficients. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). |
+| `result` | inout | `array[*] of lreal` |  | Result vector. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). |
 
 **Error** (`eno` is false): If vectors is not a regular 2-D array, if coefficients/result is not a regular array, if the number of rows of vectors does not match the number of elements of coefficients, or if the number of columns of vectors does not match the number of elements of result.
 
 ### `Vector_negate`
 
-Sign inversion of a vector. @in_out a Input vector. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). @in_out result Result vector. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+Sign inversion of a vector.
 
 ```iecst
 function Vector_negate(inout a: array[*] of lreal, inout result: array[*] of lreal)
@@ -374,14 +374,14 @@ function Vector_negate(inout a: array[*] of lreal, inout result: array[*] of lre
 
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
-| `a` | inout | `array[*] of lreal` |  | Input vector. |
-| `result` | inout | `array[*] of lreal` |  | Result vector. |
+| `a` | inout | `array[*] of lreal` |  | Input vector. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). |
+| `result` | inout | `array[*] of lreal` |  | Result vector. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). |
 
 **Error** (`eno` is false): If an input array is not a regular array, or if the numbers of elements of a and result do not match.
 
 ### `Vector_norm_l1`
 
-Compute the L1 norm (Manhattan distance) of a vector. \|\|v\|\|_1 = sum \|v_i\| @in_out vector Target vector. It must be a regular array.
+Compute the L1 norm (Manhattan distance) of a vector. \|\|v\|\|_1 = sum \|v_i\|
 
 ```iecst
 function Vector_norm_l1(inout vector: array[*] of lreal): lreal
@@ -389,7 +389,7 @@ function Vector_norm_l1(inout vector: array[*] of lreal): lreal
 
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
-| `vector` | inout | `array[*] of lreal` |  | Target vector. |
+| `vector` | inout | `array[*] of lreal` |  | Target vector. It must be a regular array. |
 
 **Returns** (`lreal`): Value of the L1 norm.
 
@@ -397,7 +397,7 @@ function Vector_norm_l1(inout vector: array[*] of lreal): lreal
 
 ### `Vector_norm_l2`
 
-Compute the L2 norm (Euclidean distance) of a vector. \|\|v\|\|_2 = sqrt(sum v_i^2) The elements are divided by the largest absolute element first, so the squares do not overflow or underflow for finite elements: the norm of [1e200, 1e200] is 1.414e200 and the norm of [1e-200] is 1e-200. @in_out vector Target vector. It must be a regular array.
+Compute the L2 norm (Euclidean distance) of a vector. \|\|v\|\|_2 = sqrt(sum v_i^2) The elements are divided by the largest absolute element first, so the squares do not overflow or underflow for finite elements: the norm of [1e200, 1e200] is 1.414e200 and the norm of [1e-200] is 1e-200.
 
 ```iecst
 function Vector_norm_l2(inout vector: array[*] of lreal): lreal
@@ -405,7 +405,7 @@ function Vector_norm_l2(inout vector: array[*] of lreal): lreal
 
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
-| `vector` | inout | `array[*] of lreal` |  | Target vector. |
+| `vector` | inout | `array[*] of lreal` |  | Target vector. It must be a regular array. |
 
 **Returns** (`lreal`): Value of the L2 norm.
 
@@ -413,7 +413,7 @@ function Vector_norm_l2(inout vector: array[*] of lreal): lreal
 
 ### `Vector_norm_linf`
 
-Compute the L-infinity norm (maximum norm) of a vector. \|\|v\|\|_inf = max \|v_i\| @in_out vector Target vector. It must be a regular array.
+Compute the L-infinity norm (maximum norm) of a vector. \|\|v\|\|_inf = max \|v_i\|
 
 ```iecst
 function Vector_norm_linf(inout vector: array[*] of lreal): lreal
@@ -421,7 +421,7 @@ function Vector_norm_linf(inout vector: array[*] of lreal): lreal
 
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
-| `vector` | inout | `array[*] of lreal` |  | Target vector. |
+| `vector` | inout | `array[*] of lreal` |  | Target vector. It must be a regular array. |
 
 **Returns** (`lreal`): Value of the L-infinity norm.
 
@@ -429,7 +429,7 @@ function Vector_norm_linf(inout vector: array[*] of lreal): lreal
 
 ### `Vector_norm_lp`
 
-Compute the Lp norm of a vector. \|\|v\|\|_p = (sum \|v_i\|^p)^(1/p) @in_out vector Target vector. It must be a regular array.
+Compute the Lp norm of a vector. \|\|v\|\|_p = (sum \|v_i\|^p)^(1/p)
 
 ```iecst
 function Vector_norm_lp(inout vector: array[*] of lreal, p: lreal): lreal
@@ -437,7 +437,7 @@ function Vector_norm_lp(inout vector: array[*] of lreal, p: lreal): lreal
 
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
-| `vector` | inout | `array[*] of lreal` |  | Target vector. |
+| `vector` | inout | `array[*] of lreal` |  | Target vector. It must be a regular array. |
 | `p` | input | `lreal` |  | Order of the norm (p > 0). |
 
 **Returns** (`lreal`): Value of the Lp norm.
@@ -446,7 +446,7 @@ function Vector_norm_lp(inout vector: array[*] of lreal, p: lreal): lreal
 
 ### `Vector_normalize_l2`
 
-Normalize a vector by its L2 norm. result = vector / \|\|vector\|\|_2 The norm is computed as in Vector_norm_l2 (divided by the largest absolute element first), so a finite vector such as [1e200, 1e200] gives [0.7071, 0.7071]. @in_out vector Vector to normalize. It must be a regular array. @in_out result Array that receives the normalized vector. It must be a regular array. A vector with a tiny norm is normalized as well: [1e-16, 0] gives [1, 0].
+Normalize a vector by its L2 norm. result = vector / \|\|vector\|\|_2 The norm is computed as in Vector_norm_l2 (divided by the largest absolute element first), so a finite vector such as [1e200, 1e200] gives [0.7071, 0.7071].
 
 ```iecst
 function Vector_normalize_l2(inout vector: array[*] of lreal, inout result: array[*] of lreal)
@@ -454,14 +454,14 @@ function Vector_normalize_l2(inout vector: array[*] of lreal, inout result: arra
 
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
-| `vector` | inout | `array[*] of lreal` |  | Vector to normalize. |
-| `result` | inout | `array[*] of lreal` |  | Array that receives the normalized vector. |
+| `vector` | inout | `array[*] of lreal` |  | Vector to normalize. It must be a regular array. |
+| `result` | inout | `array[*] of lreal` |  | Array that receives the normalized vector. It must be a regular array. A vector with a tiny norm is normalized as well: [1e-16, 0] gives [1, 0]. |
 
 **Error** (`eno` is false): If an input array is not a regular array, the sizes differ, or the vector is a zero vector (every element is exactly 0). result is not changed on an error.
 
 ### `Vector_ones`
 
-Initialize a vector with ones. @in_out result Result vector. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+Initialize a vector with ones.
 
 ```iecst
 function Vector_ones(inout result: array[*] of lreal)
@@ -469,13 +469,13 @@ function Vector_ones(inout result: array[*] of lreal)
 
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
-| `result` | inout | `array[*] of lreal` |  |  |
+| `result` | inout | `array[*] of lreal` |  | Result vector. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). |
 
 **Error** (`eno` is false): If result is not a regular array.
 
 ### `Vector_scalar_triple_product`
 
-Compute the scalar triple product. a . (b x c) @in_out a 3-dimensional vector A (array[0..2]). @in_out b 3-dimensional vector B (array[0..2]). @in_out c 3-dimensional vector C (array[0..2]).
+Compute the scalar triple product. a . (b x c)
 
 ```iecst
 function Vector_scalar_triple_product(
@@ -487,15 +487,15 @@ function Vector_scalar_triple_product(
 
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
-| `a` | inout | `array[0..2] of lreal` |  | 3-dimensional vector A. |
-| `b` | inout | `array[0..2] of lreal` |  | 3-dimensional vector B. |
-| `c` | inout | `array[0..2] of lreal` |  | 3-dimensional vector C. |
+| `a` | inout | `array[0..2] of lreal` |  | 3-dimensional vector A (array[0..2]). |
+| `b` | inout | `array[0..2] of lreal` |  | 3-dimensional vector B (array[0..2]). |
+| `c` | inout | `array[0..2] of lreal` |  | 3-dimensional vector C (array[0..2]). |
 
 **Returns** (`lreal`): Value of the scalar triple product.
 
 ### `Vector_scale`
 
-Scalar multiplication of a vector. @in_out a Input vector. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+Scalar multiplication of a vector.
 
 ```iecst
 function Vector_scale(inout a: array[*] of lreal, scalar: lreal, inout result: array[*] of lreal)
@@ -503,15 +503,15 @@ function Vector_scale(inout a: array[*] of lreal, scalar: lreal, inout result: a
 
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
-| `a` | inout | `array[*] of lreal` |  | Input vector. |
-| `scalar` | input | `lreal` |  | Scalar. @in_out result Result vector. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). |
-| `result` | inout | `array[*] of lreal` |  | Result vector. |
+| `a` | inout | `array[*] of lreal` |  | Input vector. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). |
+| `scalar` | input | `lreal` |  | Scalar. |
+| `result` | inout | `array[*] of lreal` |  | Result vector. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). |
 
 **Error** (`eno` is false): If an input array is not a regular array, or if the numbers of elements of a and result do not match.
 
 ### `Vector_sub`
 
-Vector subtraction (a - b). @in_out a The first vector. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). @in_out b The second vector. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). @in_out result Result vector. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+Vector subtraction (a - b).
 
 ```iecst
 function Vector_sub(
@@ -523,15 +523,15 @@ function Vector_sub(
 
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
-| `a` | inout | `array[*] of lreal` |  | The first vector. |
-| `b` | inout | `array[*] of lreal` |  | The second vector. |
-| `result` | inout | `array[*] of lreal` |  | Result vector. |
+| `a` | inout | `array[*] of lreal` |  | The first vector. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). |
+| `b` | inout | `array[*] of lreal` |  | The second vector. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). |
+| `result` | inout | `array[*] of lreal` |  | Result vector. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). |
 
 **Error** (`eno` is false): If an input array is not a regular array, or if the numbers of elements of a/b/result do not match.
 
 ### `Vector_utils_is_regular`
 
-Determine whether a vector is a regular array. @in_out vector Input vector. It is assumed to be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+Determine whether a vector is a regular array.
 
 ```iecst
 function Vector_utils_is_regular(inout vector: array[*] of lreal): bool
@@ -539,7 +539,7 @@ function Vector_utils_is_regular(inout vector: array[*] of lreal): bool
 
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
-| `vector` | inout | `array[*] of lreal` |  |  |
+| `vector` | inout | `array[*] of lreal` |  | Input vector. It is assumed to be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). |
 
 **Returns** (`bool`): true if it is a regular array, otherwise false.
 
@@ -547,7 +547,7 @@ function Vector_utils_is_regular(inout vector: array[*] of lreal): bool
 
 ### `Vector_utils_is_zero`
 
-Determine whether a vector is practically a zero vector. @in_out vector Input vector. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+Determine whether a vector is practically a zero vector.
 
 ```iecst
 function Vector_utils_is_zero(inout vector: array[*] of lreal, tolerance: lreal := 1e-12): bool
@@ -555,7 +555,7 @@ function Vector_utils_is_zero(inout vector: array[*] of lreal, tolerance: lreal 
 
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
-| `vector` | inout | `array[*] of lreal` |  |  |
+| `vector` | inout | `array[*] of lreal` |  | Input vector. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). |
 | `tolerance` | input | `lreal` | `1e-12` | Tolerance for the zero check. Default value: 1e-12 |
 
 **Returns** (`bool`): true if it is a zero vector, otherwise false.
@@ -564,7 +564,7 @@ function Vector_utils_is_zero(inout vector: array[*] of lreal, tolerance: lreal 
 
 ### `Vector_vector_triple_product`
 
-Compute the vector triple product. a x (b x c) @in_out a 3-dimensional vector A (array[0..2]). @in_out b 3-dimensional vector B (array[0..2]). @in_out c 3-dimensional vector C (array[0..2]). @in_out result 3-dimensional vector array[0..2] that receives the vector triple product. It may be the same array as a, b or c.
+Compute the vector triple product. a x (b x c)
 
 ```iecst
 function Vector_vector_triple_product(
@@ -577,14 +577,14 @@ function Vector_vector_triple_product(
 
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
-| `a` | inout | `array[0..2] of lreal` |  | 3-dimensional vector A. |
-| `b` | inout | `array[0..2] of lreal` |  | 3-dimensional vector B. |
-| `c` | inout | `array[0..2] of lreal` |  | 3-dimensional vector C. |
-| `result` | inout | `array[0..2] of lreal` |  | 3-dimensional vector that receives the vector triple product. |
+| `a` | inout | `array[0..2] of lreal` |  | 3-dimensional vector A (array[0..2]). |
+| `b` | inout | `array[0..2] of lreal` |  | 3-dimensional vector B (array[0..2]). |
+| `c` | inout | `array[0..2] of lreal` |  | 3-dimensional vector C (array[0..2]). |
+| `result` | inout | `array[0..2] of lreal` |  | 3-dimensional vector array[0..2] that receives the vector triple product. It may be the same array as a, b or c. |
 
 ### `Vector_zeros`
 
-Initialize a vector with zeros. @in_out result Result vector. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1).
+Initialize a vector with zeros.
 
 ```iecst
 function Vector_zeros(inout result: array[*] of lreal)
@@ -592,6 +592,6 @@ function Vector_zeros(inout result: array[*] of lreal)
 
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
-| `result` | inout | `array[*] of lreal` |  |  |
+| `result` | inout | `array[*] of lreal` |  | Result vector. It must be a regular array (the lower bound of each dimension is 0 and the number of elements is at least 1). |
 
 **Error** (`eno` is false): If result is not a regular array.

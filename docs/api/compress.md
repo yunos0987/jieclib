@@ -15,7 +15,7 @@ The API of the library `compress` of JiecLib. [Index](README.md)
 
 ### `huffman_decode`
 
-Decompress a Huffman-encoded byte array produced by huffman_encode. @in_out dat Source byte array containing compressed data.
+Decompress a Huffman-encoded byte array produced by huffman_encode.
 
 ```iecst
 function huffman_decode(
@@ -29,10 +29,10 @@ function huffman_decode(
 
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
-| `dat` | inout | `array[*] of byte` |  |  |
-| `dst` | inout | `array[*] of byte` |  |  |
+| `dat` | inout | `array[*] of byte` |  | Source byte array containing compressed data. |
+| `dst` | inout | `array[*] of byte` |  | Destination byte array for decompressed output. |
 | `offset` | input | `dint` | `0` | Start offset in dat. Default value: 0 |
-| `length` | input | `dint` |  | Number of compressed bytes to read (the header of 260 bytes included). @in_out dst Destination byte array for decompressed output. |
+| `length` | input | `dint` |  | Number of compressed bytes to read (the header of 260 bytes included). |
 | `dst_offset` | input | `dint` | `0` | Start offset in dst. Default value: 0 |
 
 **Returns** (`dint`): Number of bytes written to dst.
@@ -41,7 +41,7 @@ function huffman_decode(
 
 ### `huffman_encode`
 
-Compress a byte array using dynamic Huffman coding. Output format: Bytes 0-3 : original data length as DINT, big-endian Bytes 4-259 : Huffman code length per symbol (0 = symbol not used), one byte per symbol Bytes 260+ : bit-packed encoded data, MSB first, last byte zero-padded @in_out dat Source byte array.
+Compress a byte array using dynamic Huffman coding. Output format: Bytes 0-3 : original data length as DINT, big-endian Bytes 4-259 : Huffman code length per symbol (0 = symbol not used), one byte per symbol Bytes 260+ : bit-packed encoded data, MSB first, last byte zero-padded
 
 ```iecst
 function huffman_encode(
@@ -55,10 +55,10 @@ function huffman_encode(
 
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
-| `dat` | inout | `array[*] of byte` |  |  |
-| `dst` | inout | `array[*] of byte` |  |  |
+| `dat` | inout | `array[*] of byte` |  | Source byte array. |
+| `dst` | inout | `array[*] of byte` |  | Destination byte array for compressed output. |
 | `offset` | input | `dint` | `0` | Start offset in dat. Default value: 0 |
-| `length` | input | `dint` | `-1` | Number of bytes to encode. -1 means to the end of dat. Default value: -1 @in_out dst Destination byte array for compressed output. |
+| `length` | input | `dint` | `-1` | Number of bytes to encode. -1 means to the end of dat. Default value: -1 |
 | `dst_offset` | input | `dint` | `0` | Start offset in dst. Default value: 0 |
 
 **Returns** (`dint`): Number of bytes written to dst.
@@ -67,7 +67,7 @@ function huffman_encode(
 
 ### `rle_decode`
 
-Decompress a PackBits run-length encoded byte array. @in_out dat Source byte array containing compressed data.
+Decompress a PackBits run-length encoded byte array.
 
 ```iecst
 function rle_decode(
@@ -81,10 +81,10 @@ function rle_decode(
 
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
-| `dat` | inout | `array[*] of byte` |  |  |
-| `dst` | inout | `array[*] of byte` |  |  |
+| `dat` | inout | `array[*] of byte` |  | Source byte array containing compressed data. |
+| `dst` | inout | `array[*] of byte` |  | Destination byte array for decompressed output. |
 | `offset` | input | `dint` | `0` | Start offset in dat. Default value: 0 |
-| `length` | input | `dint` |  | Number of compressed bytes to read. @in_out dst Destination byte array for decompressed output. |
+| `length` | input | `dint` |  | Number of compressed bytes to read. |
 | `dst_offset` | input | `dint` | `0` | Start offset in dst. Default value: 0 |
 
 **Returns** (`dint`): Number of bytes written to dst.
@@ -93,7 +93,7 @@ function rle_decode(
 
 ### `rle_encode`
 
-Compress a byte array using PackBits run-length encoding. Output packet format: header = 128 : no-op (skipped by decoder) header in 129..255 : repeat the following byte (257 - header) times [2..128 repeats] header in 0..127 : copy the following (header + 1) bytes literally [1..128 literals] @in_out dat Source byte array.
+Compress a byte array using PackBits run-length encoding. Output packet format: header = 128 : no-op (skipped by decoder) header in 129..255 : repeat the following byte (257 - header) times [2..128 repeats] header in 0..127 : copy the following (header + 1) bytes literally [1..128 literals]
 
 ```iecst
 function rle_encode(
@@ -107,10 +107,10 @@ function rle_encode(
 
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
-| `dat` | inout | `array[*] of byte` |  |  |
-| `dst` | inout | `array[*] of byte` |  |  |
+| `dat` | inout | `array[*] of byte` |  | Source byte array. |
+| `dst` | inout | `array[*] of byte` |  | Destination byte array for compressed output. |
 | `offset` | input | `dint` | `0` | Start offset in dat. Default value: 0 |
-| `length` | input | `dint` | `-1` | Number of bytes to encode. -1 means to the end of dat. Default value: -1 @in_out dst Destination byte array for compressed output. |
+| `length` | input | `dint` | `-1` | Number of bytes to encode. -1 means to the end of dat. Default value: -1 |
 | `dst_offset` | input | `dint` | `0` | Start offset in dst. Default value: 0 |
 
 **Returns** (`dint`): Number of bytes written to dst. It is 0 for an empty input (length is 0, or length is -1 with offset at the end of dat); dst is then not checked.

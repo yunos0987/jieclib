@@ -47,7 +47,7 @@ _EXPECTED = {
     ('omron-subnormal-literal', 'bad.iec'): 4,
     ('omron-negative-array-bound', 'bad.iec'): 4,
     ('omron-concat-args', 'bad.iec'): 2,
-    ('omron-unassigned-result', 'bad.iec'): 2,
+    ('omron-unassigned-result', 'bad.iec'): 5,
     ('omron-overrange-literal', 'bad.iec'): 4,
     ('parse', 'bad_comment.iec'): 1,
     ('parse', 'bad_nested.iec'): 1,
@@ -190,6 +190,12 @@ class BaselineTest(unittest.TestCase):
             with self.subTest(text=text):
                 with self.assertRaises(ValueError):
                     lint.load_baseline_text(text, 'x')
+
+    def test_load_can_skip_the_rules_that_are_not_warnings(self):
+        text = '{"doc-language": ["x"], "test-fact": ["a"]}'
+        self.assertEqual({'test-fact': {'a'}}, lint.load_baseline_text(text, 'x', skip_unknown=True))
+        with self.assertRaises(ValueError):
+            lint.load_baseline_text('{"test-fact": "a"}', 'x', skip_unknown=True)
 
     def test_additions(self):
         base = {'test-fact': {'a'}}
@@ -351,6 +357,16 @@ class CheckBaselineAgainstTest(unittest.TestCase):
         self.write_baseline({'test-fact': ['a'], 'keyence-names': ['x']})
         self.assertEqual(0, self.check())
 
+    def test_a_rule_of_the_base_that_is_no_longer_a_warning_is_ignored(self):
+        # doc-language was a warning with a baseline section and is an error now.
+        self.write_baseline({'test-fact': ['a'], 'doc-language': ['x']})
+        self.git('add', '-A')
+        self.git('commit', '-q', '-m', 'baseline')
+        self.write_baseline({'test-fact': ['a']})
+        self.assertEqual(0, self.check())
+        self.write_baseline({'test-fact': ['a', 'b']})
+        self.assertEqual(1, self.check())
+
     def test_unknown_commit_is_an_error(self):
         self.write_baseline({'test-fact': []})
         self.assertEqual(2, _quiet_main(['--check-baseline-against', 'no-such-commit'],
@@ -365,6 +381,8 @@ _BOTH = ['omron', 'keyence']
 _XML_EXPECTED = {
     ('no-alias-type', 'Bad_count_t'),
     ('omron-p-prefix', 'Bad_record_t.p_value'),
+    ('omron-array-bound', 'Bad_record_t.shifted_items'),
+    ('omron-initial-quote', 'Bad_record_t.quoted_label'),
     ('reserved-name', 'Bad_record_t.left'),
     ('keyence-names', 'Bad_record_t.v'),
     ('no-struct-return', 'Bad_returns_struct'),

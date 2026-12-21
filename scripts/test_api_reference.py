@@ -104,6 +104,9 @@ class DocTest(unittest.TestCase):
         # "@in" is a tag of its own and is not the start of "@inout" or "@input".
         self.assertEqual([('in', 'a x'), ('inout', 'b y'), ('input', 'c z')],
                          api_reference.split_doc('@in a x @inout b y @input c z')[1])
+        # "@in_out" is written in many sources; it is the same as "@inout".
+        self.assertEqual(('Sum.', [('in_out', 'a x'), ('input', 'c z')]),
+                         api_reference.split_doc('Sum. @in_out a x @input c z'))
 
     def test_first_sentence(self):
         self.assertEqual('Scale a value.', api_reference.first_sentence('Scale a value. scale(2.0, 3.0) = 6.0.'))

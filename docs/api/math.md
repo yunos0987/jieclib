@@ -334,7 +334,7 @@ function Math_trunc(value: lreal): lreal
 
 ### `Math_wrap`
 
-Wrap a value into the range low_limit (included) to high_limit (not included), as a periodic value: the result differs from the value by a multiple of high_limit - low_limit. wrap(370.0, 0.0, 360.0) = 10.0, wrap(-10.0, 0.0, 360.0) = 350.0, wrap(360.0, 0.0, 360.0) = 0.0, wrap(190.0, -180.0, 180.0) = -170.0. Use it for an angle, a position of a rotary axis or a phase. A value inside the range is returned as it is. When the exact result would round to high_limit (a value just below low_limit), low_limit is returned. The results for NaN and infinity are undefined.
+Wrap a value into the range low_limit (included) to high_limit (not included), as a periodic value: the result differs from the value by a multiple of high_limit - low_limit. The remainders of value and of low_limit are exact also for large values (Math_fmod), so wrap(1.0e17, 0.0, 360.0) = 280.0 and wrap(1.0e17, -180.0, 180.0) = -80.0; only the last additions are rounded. wrap(370.0, 0.0, 360.0) = 10.0, wrap(-10.0, 0.0, 360.0) = 350.0, wrap(360.0, 0.0, 360.0) = 0.0, wrap(190.0, -180.0, 180.0) = -170.0. Use it for an angle, a position of a rotary axis or a phase. A value inside the range is returned as it is. When the exact result would round to high_limit (a value just below low_limit), low_limit is returned. The results for NaN and infinity are undefined.
 
 ```iecst
 function Math_wrap(value: lreal, low_limit: lreal, high_limit: lreal): lreal
@@ -348,4 +348,4 @@ function Math_wrap(value: lreal, low_limit: lreal, high_limit: lreal): lreal
 
 **Returns** (`lreal`): The wrapped value: low_limit &lt;= result &lt; high_limit. Do not use it on an error.
 
-**Error** (`eno` is false): If high_limit is not greater than low_limit.
+**Error** (`eno` is false): If high_limit is not greater than low_limit, or high_limit - low_limit is too large for an lreal.

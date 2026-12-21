@@ -37,7 +37,7 @@ function Signal_deadband(input_value: lreal, lower: lreal, upper: lreal): lreal
 
 ### `Signal_debounce`
 
-Debounce: the output follows input_state only after the input has differed from the output for on_delay seconds (to turn on) or off_delay seconds (to turn off) without a break. It removes the chatter of a contact and short pulses. Each call in which the input differs from the output counts as sample_time seconds; a call in which they are equal clears the count. The output changes in the call in which the count reaches the delay, so a delay of 0 (or one not greater than sample_time) changes the output in the first call.
+Debounce: the output follows input_state only after the input has differed from the output for on_delay seconds (to turn on) or off_delay seconds (to turn off) without a break. It removes the chatter of a contact and short pulses. Each call in which the input differs from the output counts as sample_time seconds; a call in which they are equal clears the count. The output changes in the call in which the count reaches the delay, so a delay of 0 (or one not greater than sample_time) changes the output in the first call. The calls are counted, not the seconds added, so the rounding of sample_time does not delay the change: with sample_time = 0.1 and a delay of 0.8 the output changes in the 8th call.
 
 ```iecst
 function_block Signal_debounce(

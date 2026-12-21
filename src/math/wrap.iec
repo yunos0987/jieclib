@@ -6,10 +6,12 @@
 {#define __MATH_WRAP_IEC__}
 
 {#include <sys.iec>}
-{#include <math/floor.iec>}
+{#include <math/fmod.iec>}
 
 (*{doc Wrap a value into the range low_limit (included) to high_limit (not included), as a periodic value:
 the result differs from the value by a multiple of high_limit - low_limit.
+The remainders of value and of low_limit are exact also for large values (Math_fmod), so
+wrap(1.0e17, 0.0, 360.0) = 280.0 and wrap(1.0e17, -180.0, 180.0) = -80.0; only the last additions are rounded.
 wrap(370.0, 0.0, 360.0) = 10.0, wrap(-10.0, 0.0, 360.0) = 350.0, wrap(360.0, 0.0, 360.0) = 0.0,
 wrap(190.0, -180.0, 180.0) = -170.0.
 Use it for an angle, a position of a rotary axis or a phase. A value inside the range is returned as it is.
@@ -19,7 +21,7 @@ The results for NaN and infinity are undefined.
 @input low_limit The lower limit of the range (included).
 @input high_limit The upper limit of the range (not included).
 @return The wrapped value: low_limit <= result < high_limit. Do not use it on an error.
-@error If high_limit is not greater than low_limit.}*)
+@error If high_limit is not greater than low_limit, or high_limit - low_limit is too large for an lreal.}*)
 function Math_wrap: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
@@ -32,6 +34,7 @@ function Math_wrap: lreal
 	end
 	var_temp
 		span_width: lreal;
+		value_part, low_part: lreal;
 		wrapped_value: lreal;
 	end
 	Math_wrap := value;
@@ -39,11 +42,30 @@ function Math_wrap: lreal
 		eno := false;
 		return;
 	end_if;
+	span_width := high_limit - low_limit;
+	// "not (... <= ...)" is also true for a NaN.
+	if not (span_width <= JIEC_LREAL_MAX) then
+		eno := false;
+		return;
+	end_if;
 	if (value >= low_limit) and (value < high_limit) then
 		return;
 	end_if;
-	span_width := high_limit - low_limit;
-	wrapped_value := value - span_width * Math_floor((value - low_limit) / span_width);
+	// value - low_limit would be rounded (or overflow) for a large value, so take the remainders of the
+	// two separately. A remainder has the sign of its dividend; move a negative one into 0 .. span_width.
+	value_part := Math_fmod(value, span_width);
+	if value_part < 0.0 then
+		value_part := value_part + span_width;
+	end_if;
+	low_part := Math_fmod(low_limit, span_width);
+	if low_part < 0.0 then
+		low_part := low_part + span_width;
+	end_if;
+	wrapped_value := value_part - low_part;
+	if wrapped_value < 0.0 then
+		wrapped_value := wrapped_value + span_width;
+	end_if;
+	wrapped_value := low_limit + wrapped_value;
 	// Rounding can leave the result at high_limit, or just outside the range.
 	if (wrapped_value >= high_limit) or (wrapped_value < low_limit) then
 		wrapped_value := low_limit;

@@ -155,7 +155,7 @@ GitHub の [Releases](https://github.com/yunos0987/jieclib/releases) から、�
 3. POU の表
 4. 補足と、利用例へのリンク
 
-誤りは `eno` で知らせます。**`eno` が偽のときは、戻り値と出力を使わないでください。** Sysmac Studio（オムロン）は、`eno` が偽の呼び出しの戻り値と出力を、呼び出し側の変数に書き込みません（変数は呼び出す前の値のままです）。各 POU の説明の「誤りのときは 0」は関数の中での値で、呼び出し側の変数が 0 になることは意味しません。先に `eno` を確かめてください。
+誤りは `eno` で知らせます。**`eno` が偽のときは、戻り値と出力を使わないでください。** Sysmac Studio（オムロン）は、`eno` が偽の呼び出しの戻り値と出力を、呼び出し側の変数に書き込みません（変数は呼び出す前の値のままです）。先に `eno` を確かめてください。
 
 ### [array](./src/array)
 
@@ -551,7 +551,7 @@ FIFO のリングバッファです。`overwrite=true` で初期化すると、�
 
 - `init` の容量（`buf_size`）は、1 以上、要素の配列の大きさ以下にします。容量が範囲外のとき、`init`・`enqueue`・`dequeue`・`peek`・`get` は `eno` を偽にします。
 - `dequeue`・`peek` は空のとき、`get` は位置が範囲外のとき、`false` を返します（`eno` は変えません）。
-- 初期化していない（`init` を呼んでいない）リングバッファに対して、`len`・`empty`・`full`・`clear` は `eno` を偽にします（結果は 0 または `false`）。
+- 初期化していない（`init` を呼んでいない）リングバッファに対して、`len`・`empty`・`full`・`clear` は `eno` を偽にします（そのときの戻り値は使いません）。
 
 ### [control](./src/control)
 
@@ -564,7 +564,7 @@ IEC 61131-10 XML生成コマンド: `jiecc ./src/control/control.iec -I./src -o 
 | `Control_pid` | ファンクションブロック | 並列形の PID（`kp * e + ki * ∫e + kd * 微分`）。出力の上下限、アンチワインドアップ（上下限に達したら、その向きの積分を止める）、手動・自動の切替（切り替えても出力が飛ばない）、微分先行（測定値の微分）、不完全微分（時定数 `derivative_filter`） |
 | `Control_ramp` | ファンクションブロック | 目標値へ、毎秒 `rate` 以内の変化で近づける |
 | `Control_onOff` | ファンクションブロック | 二位置（オンオフ）制御。目標値の上下に幅 `band_width` のヒステリシスを持つ。`cooling_mode` が偽なら加熱（測定値が下がるとオン）、真なら冷却（上がるとオン） |
-| `Control_timeProportional` | ファンクションブロック | 時間比例出力（周期の長い PWM）。`cycle_time` 秒の周期のうち `duty_percent` % の間だけ出力をオンにする。`Control_pid` の出力（0〜100 %）で、ヒーターの SSR やオンオフ弁を動かすのに使う。`min_pulse` より短いオン・オフは出さない。時間は呼び出しの回数で数える（デューティは周期の先頭で読む） |
+| `Control_timeProportional` | ファンクションブロック | 時間比例出力（周期の長い PWM）。`cycle_time` 秒の周期のうち `duty_percent` % の間だけ出力をオンにする。`Control_pid` の出力（0〜100 %）で、ヒーターの SSR やオンオフ弁を動かすのに使う。`min_pulse` より短いオン・オフは出さない。時間は呼び出しの回数で数える（デューティは周期の先頭で読む）。`reset` が真の間は出力をオフにし、偽に戻った最初の呼び出しから新しい周期を始める |
 
 - NJ/NX には、オートチューニング付きの 2 自由度 PID（`PIDAT`・`PIDAT_HeatCool`）と、多段のプログラムパターン（`AC_StepProgram`）があります。omron でしか使わない場合は、標準命令も検討してください。これらの POU は、簡素で、ベンダーをまたいで同じ書き方で使え、テストで振る舞いを確かめられます。
 - 使い方は、[samples/pid_loop](./samples/pid_loop) を参照してください。
@@ -922,7 +922,7 @@ IEC 61131-10 XML生成コマンド: `jiecc ./src/signal/signal.iec -I./src -o ./
 | `Signal_rateLimiter` | ファンクションブロック | 変化率の上限（上昇・下降を別に指定） |
 | `Signal_hysteresis` | ファンクションブロック | オン・オフの閾値を別に持つ比較 |
 | `Signal_scale` | 関数 | 線形のスケーリング（入力の範囲 `in_low`〜`in_high` を出力の範囲 `out_low`〜`out_high` に写す。例: 4〜20 mA を 0〜100 % に）。`clamp := true` で出力の範囲に制限する。範囲は降順でもよい |
-| `Signal_debounce` | ファンクションブロック | チャタリングの除去（入力が `on_delay` 秒オンを続けたらオン、`off_delay` 秒オフを続けたらオフにする） |
+| `Signal_debounce` | ファンクションブロック | チャタリングの除去（入力が `on_delay` 秒オンを続けたらオン、`off_delay` 秒オフを続けたらオフにする。時間は呼び出しの回数で数える） |
 | `Signal_movingAverage_<名前>` | テンプレート（[moving_average_template.iec](./src/signal/moving_average_template.iec)） | 単純移動平均。容量はマクロ `SignalMovingAverageCapacity` |
 | `Signal_median_<名前>` | テンプレート（[median_template.iec](./src/signal/median_template.iec)） | メディアンフィルタ。容量はマクロ `SignalMedianCapacity`（奇数） |
 

@@ -224,7 +224,7 @@ function CRC16_xmodem(
 
 ### `CRC32_bytes`
 
-Obtain the CRC32 (8 lower-case hexadecimal characters) of a byte array. @in_out dat Input byte array.
+Obtain the CRC32 (8 lower-case hexadecimal characters) of a byte array.
 
 ```iecst
 function CRC32_bytes(
@@ -239,8 +239,8 @@ function CRC32_bytes(
 |---|---|---|---|---|
 | `dat` | inout | `array[*] of byte` |  | Input byte array. |
 | `offset` | input | `dint` | `0` | Start offset in dat. Default value: 0 |
-| `length` | input | `dint` | `-1` | Number of elements to hash. If -1 is specified, the elements from offset to the end are hashed. Default value: -1 @in_out work Not used: the bytes are read from dat directly. It is kept so that existing calls compile. Any byte array can be passed (for example array[0..0] of byte, or dat itself). |
-| `work` | inout | `array[*] of byte` |  | Not used. Kept so that existing calls compile; any byte array can be passed. |
+| `length` | input | `dint` | `-1` | Number of elements to hash. If -1 is specified, the elements from offset to the end are hashed. Default value: -1 |
+| `work` | inout | `array[*] of byte` |  | Not used: the bytes are read from dat directly. It is kept so that existing calls compile. Any byte array can be passed (for example array[0..0] of byte, or dat itself). |
 
 **Returns** (`string[9]`): CRC32 hash string.
 
@@ -256,8 +256,8 @@ function CRC32_string(txt: string[1986], inout work: array[*] of byte): string[9
 
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
-| `txt` | input | `string[1986]` |  | Input string (assumed to be ASCII). @in_out work Work byte array into which the input string is expanded. The required number of elements is at least len(txt). |
-| `work` | inout | `array[*] of byte` |  | Work byte array. The required number of elements is at least len(txt). |
+| `txt` | input | `string[1986]` |  | Input string (assumed to be ASCII). |
+| `work` | inout | `array[*] of byte` |  | Work byte array into which the input string is expanded. The required number of elements is at least len(txt). |
 
 **Returns** (`string[9]`): CRC32 hash string.
 
@@ -361,7 +361,7 @@ function CRC8_smbus(
 
 ### `HMAC_SHA256_bytes`
 
-Obtain the HMAC-SHA256 (RFC 2104 with SHA-256; 64 lower-case hexadecimal characters) of a byte array. A key longer than 64 bytes is replaced with its SHA-256 digest, as RFC 2104 defines. For the key 4A 65 66 65 (the ASCII text Jefe) and the ASCII text "what do ya want for nothing?" the result is 5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843 (RFC 4231, test case 2). @in_out key The key.
+Obtain the HMAC-SHA256 (RFC 2104 with SHA-256; 64 lower-case hexadecimal characters) of a byte array. A key longer than 64 bytes is replaced with its SHA-256 digest, as RFC 2104 defines. For the key 4A 65 66 65 (the ASCII text Jefe) and the ASCII text "what do ya want for nothing?" the result is 5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843 (RFC 4231, test case 2).
 
 ```iecst
 function HMAC_SHA256_bytes(
@@ -377,11 +377,11 @@ function HMAC_SHA256_bytes(
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
 | `key` | inout | `array[*] of byte` |  | The key. |
-| `key_length` | input | `dint` | `-1` | The number of bytes of the key, from the lower bound of key; -1 means all of key. Default: -1. @in_out dat The message. It must not be the same array as work. |
+| `key_length` | input | `dint` | `-1` | The number of bytes of the key, from the lower bound of key; -1 means all of key. Default: -1. |
 | `dat` | inout | `array[*] of byte` |  | The message. It must not be the same array as work. |
 | `offset` | input | `dint` | `0` | The offset of the first byte of the message from the lower bound of dat. Default: 0. |
-| `length` | input | `dint` | `-1` | The number of bytes of the message; -1 means up to the end of dat. Default: -1. @in_out work Work byte array. The required number of elements is at least the larger of the message length and 32, + 136 (and at least the key length + 72 when the key is longer than 64 bytes). |
-| `work` | inout | `array[*] of byte` |  | Work byte array. At least the larger of the message length and 32, + 136 elements. |
+| `length` | input | `dint` | `-1` | The number of bytes of the message; -1 means up to the end of dat. Default: -1. |
+| `work` | inout | `array[*] of byte` |  | Work byte array. The required number of elements is at least the larger of the message length and 32, + 136 (and at least the key length + 72 when the key is longer than 64 bytes). |
 
 **Returns** (`string[65]`): The HMAC-SHA256 as a string. Do not use it on an error.
 
@@ -402,8 +402,8 @@ function HMAC_SHA256_string(
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
 | `key_text` | input | `string[1986]` |  | The key (assumed to be ASCII). |
-| `txt` | input | `string[1986]` |  | The message (assumed to be ASCII). @in_out work Work byte array. The required number of elements is at least the larger of len(txt) and 32, + 136 (and at least len(key_text) + 72 when the key is longer than 64 characters). |
-| `work` | inout | `array[*] of byte` |  | Work byte array. At least the larger of len(txt) and 32, + 136 elements. |
+| `txt` | input | `string[1986]` |  | The message (assumed to be ASCII). |
+| `work` | inout | `array[*] of byte` |  | Work byte array. The required number of elements is at least the larger of len(txt) and 32, + 136 (and at least len(key_text) + 72 when the key is longer than 64 characters). |
 
 **Returns** (`string[65]`): The HMAC-SHA256 as a string. Do not use it on an error.
 
@@ -411,7 +411,7 @@ function HMAC_SHA256_string(
 
 ### `MD5_bytes`
 
-Obtain the MD5 digest (32 lower-case hexadecimal characters) of a byte array. @in_out dat Input byte array.
+Obtain the MD5 digest (32 lower-case hexadecimal characters) of a byte array.
 
 ```iecst
 function MD5_bytes(
@@ -424,10 +424,10 @@ function MD5_bytes(
 
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
-| `dat` | inout | `array[*] of byte` |  |  |
+| `dat` | inout | `array[*] of byte` |  | Input byte array. |
 | `offset` | input | `dint` | `0` | Start offset in dat. Default value: 0 |
-| `length` | input | `dint` | `-1` | Number of elements to hash. If -1 is specified, the elements from offset to the end are hashed. Default value: -1 @in_out work Work byte array used for the MD5 computation. The required number of elements is at least the actual input length + 72. |
-| `work` | inout | `array[*] of byte` |  |  |
+| `length` | input | `dint` | `-1` | Number of elements to hash. If -1 is specified, the elements from offset to the end are hashed. Default value: -1 |
+| `work` | inout | `array[*] of byte` |  | Work byte array used for the MD5 computation. The required number of elements is at least the actual input length + 72. |
 
 **Returns** (`string[33]`): MD5 hash string.
 
@@ -443,8 +443,8 @@ function MD5_string(txt: string[1986], inout work: array[*] of byte): string[33]
 
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
-| `txt` | input | `string[1986]` |  | Input string (assumed to be ASCII). @in_out work Work byte array into which the input string is expanded. The required number of elements is at least len(txt) + 72. |
-| `work` | inout | `array[*] of byte` |  |  |
+| `txt` | input | `string[1986]` |  | Input string (assumed to be ASCII). |
+| `work` | inout | `array[*] of byte` |  | Work byte array into which the input string is expanded. The required number of elements is at least len(txt) + 72. |
 
 **Returns** (`string[33]`): MD5 hash string.
 
@@ -452,7 +452,7 @@ function MD5_string(txt: string[1986], inout work: array[*] of byte): string[33]
 
 ### `SHA1_bytes`
 
-Obtain the SHA-1 digest (40 lower-case hexadecimal characters) of a byte array. @in_out dat Input byte array.
+Obtain the SHA-1 digest (40 lower-case hexadecimal characters) of a byte array.
 
 ```iecst
 function SHA1_bytes(
@@ -467,8 +467,8 @@ function SHA1_bytes(
 |---|---|---|---|---|
 | `dat` | inout | `array[*] of byte` |  | Input byte array. |
 | `offset` | input | `dint` | `0` | Start offset in dat. Default value: 0 |
-| `length` | input | `dint` | `-1` | Number of elements to hash. If -1 is specified, the elements from offset to the end are hashed. Default value: -1 @in_out work Work byte array used for the SHA-1 computation. The required number of elements is at least the actual input length + 72. |
-| `work` | inout | `array[*] of byte` |  | Work byte array. The required number of elements is at least the actual input length + 72. |
+| `length` | input | `dint` | `-1` | Number of elements to hash. If -1 is specified, the elements from offset to the end are hashed. Default value: -1 |
+| `work` | inout | `array[*] of byte` |  | Work byte array used for the SHA-1 computation. The required number of elements is at least the actual input length + 72. |
 
 **Returns** (`string[41]`): SHA-1 hash string.
 
@@ -484,8 +484,8 @@ function SHA1_string(txt: string[1986], inout work: array[*] of byte): string[41
 
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
-| `txt` | input | `string[1986]` |  | Input string (assumed to be ASCII). @in_out work Work byte array into which the input string is expanded. The required number of elements is at least len(txt) + 72. |
-| `work` | inout | `array[*] of byte` |  | Work byte array. The required number of elements is at least len(txt) + 72. |
+| `txt` | input | `string[1986]` |  | Input string (assumed to be ASCII). |
+| `work` | inout | `array[*] of byte` |  | Work byte array into which the input string is expanded. The required number of elements is at least len(txt) + 72. |
 
 **Returns** (`string[41]`): SHA-1 hash string.
 
@@ -493,7 +493,7 @@ function SHA1_string(txt: string[1986], inout work: array[*] of byte): string[41
 
 ### `SHA256_bytes`
 
-Obtain the SHA-256 digest (64 lower-case hexadecimal characters) of a byte array. @in_out dat Input byte array.
+Obtain the SHA-256 digest (64 lower-case hexadecimal characters) of a byte array.
 
 ```iecst
 function SHA256_bytes(
@@ -508,8 +508,8 @@ function SHA256_bytes(
 |---|---|---|---|---|
 | `dat` | inout | `array[*] of byte` |  | Input byte array. |
 | `offset` | input | `dint` | `0` | Start offset in dat. Default value: 0 |
-| `length` | input | `dint` | `-1` | Number of elements to hash. If -1 is specified, the elements from offset to the end are hashed. Default value: -1 @in_out work Work byte array used for the SHA-256 computation. The required number of elements is at least the actual input length + 72. |
-| `work` | inout | `array[*] of byte` |  | Work byte array. The required number of elements is at least the actual input length + 72. |
+| `length` | input | `dint` | `-1` | Number of elements to hash. If -1 is specified, the elements from offset to the end are hashed. Default value: -1 |
+| `work` | inout | `array[*] of byte` |  | Work byte array used for the SHA-256 computation. The required number of elements is at least the actual input length + 72. |
 
 **Returns** (`string[65]`): SHA-256 hash string. Do not use it on an error.
 
@@ -525,8 +525,8 @@ function SHA256_string(txt: string[1986], inout work: array[*] of byte): string[
 
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
-| `txt` | input | `string[1986]` |  | Input string (assumed to be ASCII). @in_out work Work byte array into which the input string is expanded. The required number of elements is at least len(txt) + 72. |
-| `work` | inout | `array[*] of byte` |  | Work byte array. The required number of elements is at least len(txt) + 72. |
+| `txt` | input | `string[1986]` |  | Input string (assumed to be ASCII). |
+| `work` | inout | `array[*] of byte` |  | Work byte array into which the input string is expanded. The required number of elements is at least len(txt) + 72. |
 
 **Returns** (`string[65]`): SHA-256 hash string.
 
@@ -534,7 +534,7 @@ function SHA256_string(txt: string[1986], inout work: array[*] of byte): string[
 
 ### `SHA512_bytes`
 
-Obtain the SHA-512 digest (128 lower-case hexadecimal characters) of a byte array. @in_out dat Input byte array.
+Obtain the SHA-512 digest (128 lower-case hexadecimal characters) of a byte array.
 
 ```iecst
 function SHA512_bytes(
@@ -549,8 +549,8 @@ function SHA512_bytes(
 |---|---|---|---|---|
 | `dat` | inout | `array[*] of byte` |  | Input byte array. |
 | `offset` | input | `dint` | `0` | Start offset in dat. Default value: 0 |
-| `length` | input | `dint` | `-1` | Number of elements to hash. If -1 is specified, the elements from offset to the end are hashed. Default value: -1 @in_out work Work byte array used for the SHA-512 computation. The required number of elements is at least the actual input length + 144. |
-| `work` | inout | `array[*] of byte` |  | Work byte array. The required number of elements is at least the actual input length + 144. |
+| `length` | input | `dint` | `-1` | Number of elements to hash. If -1 is specified, the elements from offset to the end are hashed. Default value: -1 |
+| `work` | inout | `array[*] of byte` |  | Work byte array used for the SHA-512 computation. The required number of elements is at least the actual input length + 144. |
 
 **Returns** (`string[129]`): SHA-512 hash string.
 
@@ -566,8 +566,8 @@ function SHA512_string(txt: string[1986], inout work: array[*] of byte): string[
 
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
-| `txt` | input | `string[1986]` |  | Input string (assumed to be ASCII). @in_out work Work byte array into which the input string is expanded. The required number of elements is at least len(txt) + 144. |
-| `work` | inout | `array[*] of byte` |  | Work byte array. The required number of elements is at least len(txt) + 144. |
+| `txt` | input | `string[1986]` |  | Input string (assumed to be ASCII). |
+| `work` | inout | `array[*] of byte` |  | Work byte array into which the input string is expanded. The required number of elements is at least len(txt) + 144. |
 
 **Returns** (`string[129]`): SHA-512 hash string.
 

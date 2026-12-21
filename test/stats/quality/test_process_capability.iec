@@ -80,11 +80,13 @@ TEST_S(test_stats_process_capability_errors)
 		offset_values: array[1..3] of lreal := [1.0, 2.0, 3.0];
 		ok: bool;
 	end
-	// Fact: usl equal to or less than lsl is an error with the result 0.
+	// Fact: usl equal to or less than lsl is an error.
 		// Arrange/Act/Assert
-	EXPECT_EQ_LREAL(0.0, Stats_cp(data:=measured, lsl:=10.0, usl:=10.0, eno=>ok));
+	ok := true;
+	Stats_cp(data:=measured, lsl:=10.0, usl:=10.0, eno=>ok);
 	EXPECT_FALSE(ok);
-	EXPECT_EQ_LREAL(0.0, Stats_cpk(data:=measured, lsl:=10.6, usl:=9.4, eno=>ok));
+	ok := true;
+	Stats_cpk(data:=measured, lsl:=10.6, usl:=9.4, eno=>ok);
 	EXPECT_FALSE(ok);
 
 	// Fact: Values that are all equal are an error, also when their mean is rounded (0.1, 0.1, 0.1).

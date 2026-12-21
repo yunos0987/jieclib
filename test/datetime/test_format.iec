@@ -105,6 +105,13 @@ TEST_S(test_datetime_format_errors)
 		repeat_index: dint;
 		ok: bool;
 	end
+	// Fact: A value outside the range of the datetime library (the year 2400 or later) is an error.
+		// Arrange/Act
+	ok := true;
+	DateTime_format(value := dt#2400-01-01-00:00:00, format_text := '%Y', eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+
 	// Fact: A % that is not followed by a directive is an error, also at the end of the format.
 		// Act
 	DateTime_format(value := dt#2026-12-02-09:30:00, format_text := '%Y-%q', eno => ok);

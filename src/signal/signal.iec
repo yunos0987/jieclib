@@ -249,6 +249,8 @@ a contact and short pulses.
 Each call in which the input differs from the output counts as sample_time seconds; a call in which they are
 equal clears the count. The output changes in the call in which the count reaches the delay, so a delay of 0
 (or one not greater than sample_time) changes the output in the first call.
+The calls are counted, not the seconds added, so the rounding of sample_time does not delay the change:
+with sample_time = 0.1 and a delay of 0.8 the output changes in the 8th call.
 @input input_state The input.
 @input on_delay The time in seconds for which the input must stay on before the output turns on (0 or more).
 @input off_delay The time in seconds for which the input must stay off before the output turns off (0 or more).
@@ -277,8 +279,8 @@ function_block Signal_debounce
 		output_state: bool;
 	end
 	var
-		(*{doc The time in seconds for which the input has differed from the output.}*)
-		elapsed: lreal;
+		(*{doc The number of calls in a row in which the input has differed from the output.}*)
+		differ_calls: lreal;
 	end
 	var
 		delay: lreal;
@@ -290,19 +292,21 @@ function_block Signal_debounce
 	end_if;
 	if reset then
 		output_state := input_state;
-		elapsed := 0.0;
+		differ_calls := 0.0;
 	elsif input_state = output_state then
-		elapsed := 0.0;
+		differ_calls := 0.0;
 	else
-		elapsed := elapsed + sample_time;
+		// A count in an lreal is exact up to 2^53 calls.
+		differ_calls := differ_calls + 1.0;
 		if input_state then
 			delay := on_delay;
 		else
 			delay := off_delay;
 		end_if;
-		if elapsed >= delay then
+		// The margin covers the rounding of the division (0.8 / 0.1 is just below 8).
+		if differ_calls >= delay / sample_time * (1.0 - 1.0e-9) then
 			output_state := input_state;
-			elapsed := 0.0;
+			differ_calls := 0.0;
 		end_if;
 	end_if;
 end_function_block

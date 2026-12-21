@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Project xmlns="www.iec.ch/public/TC65SC65BWG7TF10" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="www.iec.ch/public/TC65SC65BWG7TF10%20IEC61131_10_Ed1_0.xsd" schemaVersion="1.0">
 <FileHeader companyName="" productName="" productVersion="" />
-<ContentHeader name="" creationDateTime="2026-12-22T00:00:00+09:00">
+<ContentHeader name="" creationDateTime="2026-12-25T00:00:00+09:00">
 </ContentHeader>
 <Types><GlobalNamespace>
 <DataTypeDecl name="Bad_count_t">
@@ -26,6 +26,17 @@
 	<Member name="hash">
 		<Documentation xsi:type="SimpleText">Not a finding: the h rule applies only to variables.</Documentation>
 		<Type><TypeName>dint</TypeName></Type>
+	</Member>
+	<Member name="shifted_items">
+		<Documentation xsi:type="SimpleText">omron-array-bound (an expression in a member).</Documentation>
+		<Type><InstantlyDefinedType xsi:type="ArrayTypeSpec"><BaseType><TypeName>dint</TypeName></BaseType><DimensionSpec dimensionNumber="1"><IndexRange lower="0" upper="4-1" /></DimensionSpec></InstantlyDefinedType></Type>
+	</Member>
+	<Member name="quoted_label">
+		<Documentation xsi:type="SimpleText">omron-initial-quote (a member).</Documentation>
+		<Type><TypeName>string[8]</TypeName></Type>
+		<InitialValue>
+			<SimpleValue value="string#'a&quot;b'" />
+		</InitialValue>
 	</Member>
 </UserDefinedTypeSpec>
 </DataTypeDecl>
