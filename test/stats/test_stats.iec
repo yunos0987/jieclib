@@ -166,7 +166,13 @@ DEFINE_CONFIGURATION(
 		test_Stats_p_value_chi_square_right,
 		test_stats_cp,
 		test_stats_cpk,
-		test_stats_process_capability_errors
+		test_stats_process_capability_errors,
+		test_stats_xbar_r_limits,
+		test_stats_imr_limits,
+		test_stats_ewma,
+		test_stats_control_chart_errors,
+		test_stats_histogram,
+		test_stats_histogram_errors
 	)
 )
 {#undef _TEST_}
@@ -215,3 +221,5 @@ DEFINE_CONFIGURATION(
 {#include "test_stats_basic.iec"}
 {#include "inference/tests/test_p_values.iec"}
 {#include "quality/test_process_capability.iec"}
+{#include "quality/test_control_chart.iec"}
+{#include "descriptive/test_histogram.iec"}

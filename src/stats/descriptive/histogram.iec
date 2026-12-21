@@ -1,0 +1,120 @@
+(*
+ * $ cd <JiecLib Project Root>
+ * $ jiecc ./src/stats/descriptive/histogram.iec -I./src -o ./src/stats/descriptive/histogram.xml -t omron
+ *)
+{#ifndef __STATS_DESCRIPTIVE_HISTOGRAM_IEC__}
+{#define __STATS_DESCRIPTIVE_HISTOGRAM_IEC__}
+
+{#include <sys.iec>}
+{#include <array/array.iec>}
+
+(*{doc Count the values of an array in bins of equal width (a histogram).
+The range low_limit to high_limit is divided into as many bins as counts has elements. A bin includes its
+lower edge and not its upper edge, except the last bin, which also includes high_limit (as numpy.histogram).
+Values below low_limit and above high_limit are not put in a bin; they are counted in below_count and
+above_count. counts is overwritten (it is not added to).
+A value on an edge between two bins goes to the upper bin also when the division is not exact: the bin
+found by division is corrected by comparing the value with the edges low_limit + (high_limit - low_limit) * k / bins.
+The results for NaN and infinity are undefined.
+@inout data Array containing the values.
+  It must be a regular array (the lower bound is 0).
+@input low_limit The lower edge of the first bin.
+@input high_limit The upper edge of the last bin. It must be greater than low_limit.
+@inout bin_counts Receives the number of values in each bin. Its number of elements is the number of bins
+  (its lower bound need not be 0).
+@input n Use the first n elements of data.
+  Default value: -1 (all)
+@output below_count The number of values below low_limit.
+@output above_count The number of values above high_limit.
+@return The number of values counted in the bins. Do not use it on an error.
+@error If an input value is invalid. bin_counts is not changed then.}*)
+function Stats_histogram: dint
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc Array containing the values.}*)
+		data: array[*] of lreal;
+	end
+	var_input
+		(*{doc The lower edge of the first bin.}*)
+		low_limit: lreal;
+		(*{doc The upper edge of the last bin.}*)
+		high_limit: lreal;
+	end
+	var_in_out
+		(*{doc Receives the number of values in each bin.}*)
+		bin_counts: array[*] of dint;
+	end
+	var_input
+		(*{doc Use the first n elements of data.}*)
+		n: dint := -1;
+	end
+	var_output
+		(*{doc The number of values below low_limit.}*)
+		below_count: dint;
+		(*{doc The number of values above high_limit.}*)
+		above_count: dint;
+	end
+	var_temp
+		actual_n, item_index, bin_lower, bin_total, bin_index, inside_count, below_total, above_total: dint;
+		item, range_width, bins_real: lreal;
+	end
+	Stats_histogram := 0;
+	actual_n := Array_isRegular_lreal(data);
+	if (actual_n = 0) or (n > actual_n) or (n = 0) or (n < -1) then
+		eno := false;
+		return;
+	end_if;
+	if n > 0 then
+		actual_n := n;
+	end_if;
+	// The comparison is false for a NaN limit too.
+	if not (low_limit < high_limit) then
+		eno := false;
+		return;
+	end_if;
+	bin_lower := lower_bound(bin_counts, 1);
+	bin_total := upper_bound(bin_counts, 1) - bin_lower + 1;
+	if bin_total < 1 then
+		eno := false;
+		return;
+	end_if;
+	for bin_index := 0 to bin_total - 1 do
+		bin_counts[bin_lower + bin_index] := 0;
+	end_for;
+	range_width := high_limit - low_limit;
+	bins_real := dint_to_lreal(bin_total);
+	inside_count := 0;
+	below_total := 0;
+	above_total := 0;
+	for item_index := 0 to actual_n - 1 do
+		item := data[item_index];
+		if item < low_limit then
+			below_total := below_total + 1;
+		elsif item > high_limit then
+			above_total := above_total + 1;
+		else
+			bin_index := lint_to_dint(trunc((item - low_limit) / range_width * bins_real));
+			if bin_index > bin_total - 1 then
+				bin_index := bin_total - 1;
+			end_if;
+			// Correct the rounding of the division with the edges of the bin.
+			if item < low_limit + range_width * dint_to_lreal(bin_index) / bins_real then
+				bin_index := bin_index - 1;
+			elsif bin_index < bin_total - 1 then
+				if item >= low_limit + range_width * dint_to_lreal(bin_index + 1) / bins_real then
+					bin_index := bin_index + 1;
+				end_if;
+			end_if;
+			if bin_index < 0 then
+				bin_index := 0;
+			end_if;
+			bin_counts[bin_lower + bin_index] := bin_counts[bin_lower + bin_index] + 1;
+			inside_count := inside_count + 1;
+		end_if;
+	end_for;
+	below_count := below_total;
+	above_count := above_total;
+	Stats_histogram := inside_count;
+end
+
+{#endif}

@@ -96,7 +96,7 @@ deviation within subgroups.
 @input n Use the first n elements (at least 2).
   Default value: -1 (all)
 @return Cp.
-@error If an input value is invalid, or all the values used are equal (the spread is 0). The result is then 0.}*)
+@error If an input value is invalid, or all the values used are equal (the spread is 0). Do not use the result then.}*)
 function Stats_cp: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -133,7 +133,7 @@ with this overall standard deviation Ppk.
 @input n Use the first n elements (at least 2).
   Default value: -1 (all)
 @return Cpk.
-@error If an input value is invalid, or all the values used are equal (the spread is 0). The result is then 0.}*)
+@error If an input value is invalid, or all the values used are equal (the spread is 0). Do not use the result then.}*)
 function Stats_cpk: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out

@@ -43,6 +43,8 @@
 {#include "moments/raw_moments.iec"}
 {#include "moments/standardized_moments.iec"}
 {#include "quality/process_capability.iec"}
+{#include "quality/control_chart.iec"}
+{#include "descriptive/histogram.iec"}
 {#include "regression/correlation_tests.iec"}
 {#include "regression/linear_regression.iec"}
 {#include "sequences/accumulate.iec"}
