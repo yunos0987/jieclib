@@ -17,8 +17,7 @@ Specify a 0-origin position and return the corresponding ASCII code (1..127).
 @input self Target string.
 @input p 0-origin character position.
 @return The corresponding ASCII code.
-	If the specified position is out of range, or the character is outside the ASCII range, -1 is returned.
-@error None.}*)
+	If the specified position is out of range, or the character is outside the ASCII range, -1 is returned.}*)
 function String_asciiCharCodeAt: dint
 	_PROLOGUE_OF_FUNCTION_()
 	var_input

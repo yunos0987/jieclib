@@ -53,8 +53,6 @@ function String_asciiCharCodeAt(self: string[1986], p: dint := 0): dint
 
 **Returns** (`dint`): The corresponding ASCII code. If the specified position is out of range, or the character is outside the ASCII range, -1 is returned.
 
-**Error** (`eno` is false): None.
-
 ### `String_at`
 
 Obtain the character at the specified position

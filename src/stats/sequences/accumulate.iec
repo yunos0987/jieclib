@@ -91,9 +91,9 @@ end
 (*{doc Compute the sum and the number of elements at the same time.
 @inout x Array containing the sample data.
   It must be a regular array (the lower bound is 0 and the number of elements is at least 1).
-@output count Output value.
-@return Result.
-@error The input value is invalid.}*)
+@output count The number of elements of x.
+@return The sum of all the elements. Do not use it on an error.
+@error If x is not a regular array.}*)
 function Stats_sum_and_count: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -124,8 +124,7 @@ end
 (*{doc Running sum (alias of simple addition).
 @input acc Input value.
 @input x Input value.
-@return Result.
-@error The input value is invalid.}*)
+@return Result.}*)
 function Stats_sum_acc: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
@@ -144,8 +143,7 @@ magnitude than the running sum can lose the compensation
 @input x Input value.
 @inout acc Accumulated value.
 @inout c Correction value (start with 0).
-@return Result.
-@error The input value is invalid.}*)
+@return Result.}*)
 function Stats_kahan_sum: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input

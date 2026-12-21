@@ -33,6 +33,7 @@
 - json の読み取り（`Json_exists`・`Json_isNull`・`Json_validate` など）が、Sysmac Studio で一部の文字列を誤って判定していたのを直しました（`null` だけの文字列を不正とする、`{"a": xx}`・`{"a": nul}` のような不正な値を誤りにしない）。`true`・`false`・`null` の判定（`src/json/json_private.iec` の `private_json_is_literal`）が、文字列の終わりを越えて `mid` を呼んでいました。Sysmac Studio の `mid` は範囲外でエラーになり、結果が定まりません（jiecc と jier では通ります）。`mid` の前に長さを確かめるようにしました。
 - datetime の `DateTime_fromIso8601` の説明を直しました。誤りのとき、出力 `offset_minutes`・`has_offset` は使えません（Sysmac Studio は、`eno` が偽の呼び出しの戻り値と出力を、呼び出し側の変数に書き込みません）。README の「JiecLib に含まれるライブラリ」に、すべてのライブラリに当てはまる注意として書きました。テスト（datetime・stats）から、`eno` が偽の後に戻り値・出力を検証していた行を外しました。random のテストの REAL の等値比較は、LREAL に変換して比べるようにしました。
 - 戻り値の説明の「エラーのときは 0」（`0 on an error`）を、「エラーのときは使わない」に直しました（array の `Array_copy_<型>`、stats のカイ二乗分布・t 分布・一様分布・二項分布・ポアソン分布・特殊関数・`Stats_p_value_chi_square_right` の 26 か所）。Sysmac Studio は、`eno` が偽の呼び出しの戻り値を呼び出し側の変数に書き込まないので、呼び出し側には 0 ではなく、呼び出す前の値が残ります。関数の動きは変わりません。
+- 起こらないエラーを書いていた説明（`@error`）を消しました: array の `Array_min_*`・`Array_max_*`・`Array_min_index_*`・`Array_max_index_*`（配列は必ず 1 つ以上の要素を持つ）、stats の `Stats_sum_acc`・`Stats_kahan_sum`・`Stats_p_value_normal_two_tailed`、string_lib の `String_asciiCharCodeAt`（`@error None.`）。`Stats_sum_and_count` の説明は、実際の条件（`x` が正規の配列でない）に直しました。動作は変えていません。
 - signal の `Signal_deadband`・`Signal_scale` の説明の「エラーのとき結果は 0.0」を、「エラーのときは使わない」に直しました。
 - README の interp の使用例の変数名 `limit` を `output_limit` に変えました（Sysmac Studio は、標準関数の名前の `limit` を変数名に使えません）。`Interp_linear1d`・`Interp_linear2d` の説明の「エラーのとき結果は 0.0」も、「エラーのときは使わない」に直しました。
 - 最大の LREAL（`1.7976931348623157e308`）のリテラルを文の中に書いていた箇所を、`JIEC_LREAL_MAX` に置き換えました。Sysmac Studio は、文の中の `1.79769313486231e308` を超える実数リテラルを「値が範囲外です」で拒むので、これらのライブラリはビルドできませんでした（jiecc と jier では通ります）。対象は、bytes（`src/bytes/ieee754.iec`）・convert（`src/convert/convert_private.iec`。json も使います）・linalg（`qr.iec`・`svd.iec`・`eigenvalue.iec`・`properties.iec`・`iterative.iec`・`least_squares.iec`）・random（`src/random/real_in_range_template.iec`）・vector（`dot.iec`・`norms.iec`）です。`JIEC_LREAL_MAX` は `(lreal#8.9884656743115785e307 * lreal#2.0)` で、値は正確に最大の LREAL です（1 つ目の因子は最大の LREAL の半分）。判定の結果は変わりません。convert・math・stats・vector のテストの同じリテラルも置き換えました。
@@ -45,7 +46,7 @@
 
 ### その他 / Other
 
-- エラーの条件が doc プラグマにあるのに、どのテストも `eno` が偽になることを確かめていなかった公開関数 77 個に、テストを足しました（vector 16、linalg 15、stats 40、json 3、random 2、string_lib 1）。`test/vector/test_errors.iec`・`test/linalg/test_errors.iec`・`test/stats/test_errors.iec` と、json・random・string_lib の既存のテストファイルです。下限が 0 でない配列、大きさの合わない配列、配列より大きい `n`、範囲外の分布のパラメータなどを渡します。ライブラリのコードは変えていません。
+- エラーの条件が doc プラグマにあるのに、どのテストも `eno` が偽になることを確かめていなかった公開関数 78 個に、テストを足しました（vector 16、linalg 15、stats 41、json 3、random 2、string_lib 1）。`test/vector/test_errors.iec`・`test/linalg/test_errors.iec`・`test/stats/test_errors.iec` と、json・random・string_lib の既存のテストファイルです。下限が 0 でない配列、大きさの合わない配列、配列より大きい `n`、範囲外の分布のパラメータなどを渡します。ライブラリのコードは変えていません。
 - API リファレンス `docs/api/`（ライブラリごとに 1 ページ）を足しました。`scripts/api_reference.py` が、コンパイルした XML の doc プラグマ・引数・型・既定値から作ります。CI の `compile` ジョブが、doc プラグマとの一致を確かめます（`--check`）。
 - lint に `omron-concat-args`（エラー。`concat` に 6 個以上の文字列を渡す）を足しました。`reserved-name` に `text`・`fraction` と標準関数の名前（`limit` など）を足し、プログラム（テスト）の変数も検査するようにしました。
 - lint（`--xml-dir` の検査）に、`omron-fb-en`（エラー。ファンクションブロックが `en` を宣言する）と `omron-fb-temp`（エラー。ファンクションブロックに `var_temp` がある）を足しました。

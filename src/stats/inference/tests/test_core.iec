@@ -28,8 +28,7 @@ p = 2 * Phi(-|z|), computed from the lower tail directly (not as
 (for example 1.5239706048321e-23 at z = 10, where 1 - Phi(10) rounds to 0).
 The result is at most 1.
 @input z Input value.
-@return Result.
-@error The input value is invalid.}*)
+@return Result.}*)
 function Stats_p_value_normal_two_tailed: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input

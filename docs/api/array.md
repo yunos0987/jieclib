@@ -519,8 +519,6 @@ function Array_max_dint(inout self: array[*] of dint): dint
 
 **Returns** (`dint`): Maximum element value.
 
-**Error** (`eno` is false): If the array is empty.
-
 ### `Array_max_index_dint`
 
 Return the array index of the first maximum element in a 1-D array.
@@ -534,8 +532,6 @@ function Array_max_index_dint(inout self: array[*] of dint): dint
 | `self` | inout | `array[*] of dint` |  | Source array. |
 
 **Returns** (`dint`): Array index of the maximum element.
-
-**Error** (`eno` is false): If the array is empty.
 
 ### `Array_max_index_lreal`
 
@@ -551,8 +547,6 @@ function Array_max_index_lreal(inout self: array[*] of lreal): dint
 
 **Returns** (`dint`): Array index of the maximum element.
 
-**Error** (`eno` is false): If the array is empty.
-
 ### `Array_max_lreal`
 
 Return the maximum value in a 1-D array.
@@ -566,8 +560,6 @@ function Array_max_lreal(inout self: array[*] of lreal): lreal
 | `self` | inout | `array[*] of lreal` |  | Source array. |
 
 **Returns** (`lreal`): Maximum element value.
-
-**Error** (`eno` is false): If the array is empty.
 
 ### `Array_mergesort_dint`
 
@@ -663,8 +655,6 @@ function Array_min_dint(inout self: array[*] of dint): dint
 
 **Returns** (`dint`): Minimum element value.
 
-**Error** (`eno` is false): If the array is empty.
-
 ### `Array_min_index_dint`
 
 Return the array index of the first minimum element in a 1-D array.
@@ -678,8 +668,6 @@ function Array_min_index_dint(inout self: array[*] of dint): dint
 | `self` | inout | `array[*] of dint` |  | Source array. |
 
 **Returns** (`dint`): Array index of the minimum element.
-
-**Error** (`eno` is false): If the array is empty.
 
 ### `Array_min_index_lreal`
 
@@ -695,8 +683,6 @@ function Array_min_index_lreal(inout self: array[*] of lreal): dint
 
 **Returns** (`dint`): Array index of the minimum element.
 
-**Error** (`eno` is false): If the array is empty.
-
 ### `Array_min_lreal`
 
 Return the minimum value in a 1-D array.
@@ -710,8 +696,6 @@ function Array_min_lreal(inout self: array[*] of lreal): lreal
 | `self` | inout | `array[*] of lreal` |  | Source array. |
 
 **Returns** (`lreal`): Minimum element value.
-
-**Error** (`eno` is false): If the array is empty.
 
 ### `Array_quicksort_dint`
 

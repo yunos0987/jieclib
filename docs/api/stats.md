@@ -1265,8 +1265,6 @@ function Stats_kahan_sum(x: lreal, inout acc: lreal, inout c: lreal): lreal
 
 **Returns** (`lreal`): Result.
 
-**Error** (`eno` is false): The input value is invalid.
-
 ### `Stats_kurtosis`
 
 Kurtosis. fisher_true=true: Fisher kurtosis (0 for a normal distribution), fisher_true=false: Pearson kurtosis (3 for a normal distribution). bias=true: sample kurtosis, bias=false: unbiased estimate (adjusted).
@@ -1693,8 +1691,6 @@ function Stats_p_value_normal_two_tailed(z: lreal): lreal
 | `z` | input | `lreal` |  | Input value. |
 
 **Returns** (`lreal`): Result.
-
-**Error** (`eno` is false): The input value is invalid.
 
 ### `Stats_p_value_t_two_tailed`
 
@@ -2385,8 +2381,6 @@ function Stats_sum_acc(acc: lreal, x: lreal): lreal
 
 **Returns** (`lreal`): Result.
 
-**Error** (`eno` is false): The input value is invalid.
-
 ### `Stats_sum_and_count`
 
 Compute the sum and the number of elements at the same time.
@@ -2398,11 +2392,11 @@ function Stats_sum_and_count(inout x: array[*] of lreal, out count: dint): lreal
 | Parameter | Direction | Type | Default | Description |
 |---|---|---|---|---|
 | `x` | inout | `array[*] of lreal` |  | Array containing the sample data. It must be a regular array (the lower bound is 0 and the number of elements is at least 1). |
-| `count` | output | `dint` |  | Output value. |
+| `count` | output | `dint` |  | The number of elements of x. |
 
-**Returns** (`lreal`): Result.
+**Returns** (`lreal`): The sum of all the elements. Do not use it on an error.
 
-**Error** (`eno` is false): The input value is invalid.
+**Error** (`eno` is false): If x is not a regular array.
 
 ### `Stats_sum_kahan`
 

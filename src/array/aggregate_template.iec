@@ -63,8 +63,7 @@
 
 (*{doc Return the minimum value in a 1-D array.
 @inout self Source array.
-@return Minimum element value.
-@error If the array is empty.}*)
+@return Minimum element value.}*)
 function Array_min: ArrayAggregateElementType
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -92,8 +91,7 @@ end
 
 (*{doc Return the maximum value in a 1-D array.
 @inout self Source array.
-@return Maximum element value.
-@error If the array is empty.}*)
+@return Maximum element value.}*)
 function Array_max: ArrayAggregateElementType
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -121,8 +119,7 @@ end
 
 (*{doc Return the array index of the first minimum element in a 1-D array.
 @inout self Source array.
-@return Array index of the minimum element.
-@error If the array is empty.}*)
+@return Array index of the minimum element.}*)
 function Array_min_index: dint
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -149,8 +146,7 @@ end
 
 (*{doc Return the array index of the first maximum element in a 1-D array.
 @inout self Source array.
-@return Array index of the maximum element.
-@error If the array is empty.}*)
+@return Array index of the maximum element.}*)
 function Array_max_index: dint
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
