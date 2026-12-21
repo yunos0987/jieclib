@@ -1,0 +1,24 @@
+(*
+ * $ cd <JiecLib Project Root>
+ * $ jiecc ./src/math/deg_to_rad.iec -I./src -o ./src/math/deg_to_rad.xml -t omron
+ *)
+{#ifndef __MATH_DEG_TO_RAD_IEC__}
+{#define __MATH_DEG_TO_RAD_IEC__}
+
+{#include <sys.iec>}
+
+(*{doc Convert an angle from degrees to radians: degrees * pi / 180.
+degToRad(180.0) = 3.141592653589793, degToRad(90.0) = 1.5707963267948966.
+The standard functions sin, cos and tan take radians.
+@input angle_deg The angle in degrees.
+@return The angle in radians.}*)
+function Math_degToRad: lreal
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The angle in degrees.}*)
+		angle_deg: lreal;
+	end
+	Math_degToRad := angle_deg * 3.141592653589793 / 180.0;
+end
+
+{#endif}

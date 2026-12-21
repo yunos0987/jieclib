@@ -726,6 +726,7 @@ IEC 61131-10 XML生成コマンド: `jiecc ./src/interp/interp.iec -I./src -o ./
 | POU | 説明 |
 |---|---|
 | `Interp_linear1d(x_table, y_table, x_value, count := -1, extrapolate := false)` | 折れ線の線形補間。`x_table` は使う点の範囲で狭義の昇順。`count` で先頭から使う点の数を決める（末尾を使わないテーブルのため。-1 は全要素）。範囲外は、`extrapolate` が偽なら端の値、真なら端の区間を延長する。1 回の走査（点の数に比例する時間）で、昇順の確認と区間の探索を行う |
+| `Interp_pchip1d(x_table, y_table, x_value, count := -1, extrapolate := false)` | 形を保つ滑らかな補間（PCHIP。区分的 3 次エルミート補間。MATLAB の `pchip`・SciPy の `PchipInterpolator` と同じ方法）。すべての点を通り、傾きが連続する。3 次スプラインと違い、行き過ぎない（点が増加する区間では増加し、極大・極小は表の点にだけできる）。センサーの校正曲線など、単調でなければならない特性に使う。引数は `Interp_linear1d` と同じ。範囲外は、`extrapolate` が偽なら端の値、真なら端の点の傾きの直線で延長する |
 | `Interp_linear2d(x_axis, y_axis, table, x_value, y_value, x_count := -1, y_count := -1)` | 2 次元テーブルの双線形補間。`table[i, j]` が `(x_axis[i], y_axis[j])` の値。範囲外は端の値 |
 
 使用例（ヒーターの温度から出力の上限を決める）:
@@ -734,9 +735,9 @@ IEC 61131-10 XML生成コマンド: `jiecc ./src/interp/interp.iec -I./src -o ./
 var
 	temps: array[0..3] of lreal := [0.0, 100.0, 200.0, 300.0];
 	limits: array[0..3] of lreal := [100.0, 80.0, 50.0, 20.0];
-	limit: lreal;
+	output_limit: lreal;
 end
-limit := Interp_linear1d(x_table:=temps, y_table:=limits, x_value:=current_temp);
+output_limit := Interp_linear1d(x_table:=temps, y_table:=limits, x_value:=current_temp);
 ```
 
 - NJ/NX の `ScaleTrans` は 2 点の直線変換です。この関数は多点の折れ線で、ほかのベンダーでも同じ書き方で使えます。
@@ -818,6 +819,11 @@ IEC 61131-10 XML生成コマンド: `jiecc ./src/math/<ファイル>.iec -I./src
 | [atan2.iec](./src/math/atan2.iec) | `Math_atan2` | 2 引数のアークタンジェント |
 | [clamp.iec](./src/math/clamp.iec) | `Math_clamp` | 値を下限と上限の範囲に収める |
 | [lerp.iec](./src/math/lerp.iec) | `Math_lerp` | 線形補間 |
+| [inverse_lerp.iec](./src/math/inverse_lerp.iec) | `Math_inverseLerp` | 線形補間の逆。値が 2 つの値の間のどこにあるかを比で返す（`(value - start_value) / (end_value - start_value)`。0〜1 に制限しない） |
+| [wrap.iec](./src/math/wrap.iec) | `Math_wrap` | 値を `low_limit` 以上 `high_limit` 未満の範囲に、周期的に折り返す（角度・回転軸の位置・位相。`Math_wrap(370.0, 0.0, 360.0)` は 10.0、`Math_wrap(190.0, -180.0, 180.0)` は -170.0） |
+| [deadband.iec](./src/math/deadband.iec) | `Math_deadband` | 不感帯。絶対値が `half_width` 以下なら 0、外側は `half_width` だけ 0 に寄せる（帯の端で段差ができない） |
+| [deg_to_rad.iec](./src/math/deg_to_rad.iec) | `Math_degToRad` | 度をラジアンにする |
+| [rad_to_deg.iec](./src/math/rad_to_deg.iec) | `Math_radToDeg` | ラジアンを度にする |
 | [sign.iec](./src/math/sign.iec) | `Math_sign` | 符号（-1.0・0.0・1.0） |
 | [hypot.iec](./src/math/hypot.iec) | `Math_hypot` | `sqrt(x^2 + y^2)`（桁あふれしない） |
 | [fmod.iec](./src/math/fmod.iec) | `Math_fmod` | 浮動小数点の剰余（C の `fmod` と同じ値） |

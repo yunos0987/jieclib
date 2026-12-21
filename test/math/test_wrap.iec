@@ -1,0 +1,74 @@
+(*
+ * Test for Math_wrap
+ * $ cd <JiecLib Project Root>
+ * $ jiecc ./test/math/test_wrap.iec -I./src -I./vendor/jiecunit -D_TEST_ -o ./test/math/test_wrap.xml -t omron
+ *
+ * The expected values are value - (high_limit - low_limit) * floor((value - low_limit) / (high_limit - low_limit)), computed by hand:
+ * all the values and ranges used are small integers or halves, so the results are exact.
+ *)
+{#include <jiecunit.iec>}
+{#include <math/wrap.iec>}
+
+{#ifdef _TEST_}
+DEFINE_CONFIGURATION(
+	_JIEC_TESTNAMES_LIST_(
+		test_wrap
+	)
+)
+{#endif}
+
+TEST_S(test_wrap)
+	var
+		wrapped: lreal;
+		ok: bool;
+	end
+	// Fact: A value inside the range is returned as it is, also at the lower limit.
+		// Arrange/Act/Assert
+	EXPECT_EQ_LREAL(10.0, Math_wrap(value:=10.0, low_limit:=0.0, high_limit:=360.0));
+	EXPECT_EQ_LREAL(0.0, Math_wrap(value:=0.0, low_limit:=0.0, high_limit:=360.0));
+	EXPECT_EQ_LREAL(359.5, Math_wrap(value:=359.5, low_limit:=0.0, high_limit:=360.0));
+
+	// Fact: The upper limit is not in the range: it wraps to the lower limit.
+		// Arrange/Act/Assert
+	EXPECT_EQ_LREAL(0.0, Math_wrap(value:=360.0, low_limit:=0.0, high_limit:=360.0));
+	EXPECT_EQ_LREAL(-180.0, Math_wrap(value:=180.0, low_limit:=-180.0, high_limit:=180.0));
+
+	// Fact: A value above the range is reduced by a multiple of high_limit - low_limit.
+		// Arrange/Act/Assert
+	EXPECT_EQ_LREAL(10.0, Math_wrap(value:=370.0, low_limit:=0.0, high_limit:=360.0));
+	EXPECT_EQ_LREAL(10.0, Math_wrap(value:=3610.0, low_limit:=0.0, high_limit:=360.0));
+	EXPECT_EQ_LREAL(-170.0, Math_wrap(value:=190.0, low_limit:=-180.0, high_limit:=180.0));
+
+	// Fact: A value below the range is raised by a multiple of high_limit - low_limit.
+		// Arrange/Act/Assert
+	EXPECT_EQ_LREAL(350.0, Math_wrap(value:=-10.0, low_limit:=0.0, high_limit:=360.0));
+	EXPECT_EQ_LREAL(350.0, Math_wrap(value:=-730.0, low_limit:=0.0, high_limit:=360.0));
+	EXPECT_EQ_LREAL(170.0, Math_wrap(value:=-190.0, low_limit:=-180.0, high_limit:=180.0));
+	EXPECT_EQ_LREAL(0.0, Math_wrap(value:=-360.0, low_limit:=0.0, high_limit:=360.0));
+
+	// Fact: The range need not start at 0 or be symmetric.
+		// Arrange/Act/Assert
+	EXPECT_EQ_LREAL(12.5, Math_wrap(value:=2.5, low_limit:=10.0, high_limit:=20.0));
+	EXPECT_EQ_LREAL(10.0, Math_wrap(value:=20.0, low_limit:=10.0, high_limit:=20.0));
+	EXPECT_EQ_LREAL(19.5, Math_wrap(value:=39.5, low_limit:=10.0, high_limit:=20.0));
+
+	// Fact: A value just below low_limit, whose exact result would round to high_limit, gives low_limit (the result is never high_limit).
+		// Arrange/Act
+	wrapped := Math_wrap(value:=-1.0e-20, low_limit:=0.0, high_limit:=360.0);
+		// Assert
+	EXPECT_EQ_LREAL(0.0, wrapped);
+
+	// Fact: high_limit <= low_limit is an error.
+		// Arrange/Act
+	Math_wrap(value:=1.0, low_limit:=0.0, high_limit:=0.0, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Act
+	Math_wrap(value:=1.0, low_limit:=10.0, high_limit:=5.0, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Act
+	Math_wrap(value:=1.0, low_limit:=0.0, high_limit:=360.0, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+END_TEST_S

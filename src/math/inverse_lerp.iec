@@ -1,0 +1,39 @@
+(*
+ * $ cd <JiecLib Project Root>
+ * $ jiecc ./src/math/inverse_lerp.iec -I./src -o ./src/math/inverse_lerp.xml -t omron
+ *)
+{#ifndef __MATH_INVERSE_LERP_IEC__}
+{#define __MATH_INVERSE_LERP_IEC__}
+
+{#include <sys.iec>}
+
+(*{doc The inverse of Math_lerp: the position of a value between two values,
+(value - start_value) / (end_value - start_value).
+inverseLerp(10.0, 20.0, 12.5) = 0.25. The result is not limited to 0 to 1 (a value outside the two values
+gives a ratio below 0 or above 1), and end_value may be smaller than start_value.
+For value = end_value it returns 1.0, and for value = start_value 0.0.
+end_value - start_value must be a finite lreal. The results for NaN and infinity are undefined.
+@input start_value The value that gives 0.
+@input end_value The value that gives 1.
+@input value The value to locate.
+@return The ratio. Do not use it on an error.
+@error If start_value = end_value.}*)
+function Math_inverseLerp: lreal
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The value that gives 0.}*)
+		start_value: lreal;
+		(*{doc The value that gives 1.}*)
+		end_value: lreal;
+		(*{doc The value to locate.}*)
+		value: lreal;
+	end
+	Math_inverseLerp := 0.0;
+	if start_value = end_value then
+		eno := false;
+		return;
+	end_if;
+	Math_inverseLerp := (value - start_value) / (end_value - start_value);
+end
+
+{#endif}

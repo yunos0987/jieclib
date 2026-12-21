@@ -70,7 +70,7 @@ The results for NaN and infinity are undefined.
 @input extrapolate True to extend the end segments outside the table, false to keep the end values. Default: false.
 @return The interpolated y.
 @error If fewer than 2 points are used, count is larger than an array, x_table does not increase strictly,
-or the lower bounds of the arrays differ. The result is then 0.0.}*)
+or the lower bounds of the arrays differ. Do not use the result on an error.}*)
 function Interp_linear1d: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -141,7 +141,7 @@ The results for NaN and infinity are undefined.
 @input y_count The number of y points used; -1 means all the elements of y_axis. Default: -1.
 @return The interpolated value.
 @error If fewer than 2 points are used on an axis, a count is larger than an array, an axis does not increase strictly,
-or the lower bounds of the axes and table differ. The result is then 0.0.}*)
+or the lower bounds of the axes and table differ. Do not use the result on an error.}*)
 function Interp_linear2d: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
@@ -223,6 +223,205 @@ function Interp_linear2d: lreal
 	v11 := table[i0 + 1, j0 + 1];
 	Interp_linear2d := (v00 * (1.0 - y_ratio) + v01 * y_ratio) * (1.0 - x_ratio)
 		+ (v10 * (1.0 - y_ratio) + v11 * y_ratio) * x_ratio;
+end
+
+(*{doc The sign of a value as a number. Internal to the library.
+@input value The value.
+@return -1 for a negative value, 0 for 0, 1 for a positive value.}*)
+function private_Interp_sign: dint
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The value.}*)
+		value: lreal;
+	end
+	if value > 0.0 then
+		private_Interp_sign := 1;
+	elsif value < 0.0 then
+		private_Interp_sign := -1;
+	else
+		private_Interp_sign := 0;
+	end_if;
+end
+
+(*{doc The slope of the PCHIP interpolant at one point of a table (the method of Fritsch and Butland).
+Internal to the library. The table must be valid (see private_Interp_segment) and have 2 or more points.
+At an inner point it is the weighted harmonic mean of the slopes of the two segments, or 0 when they do not
+have the same sign. At an end point it is the slope of the parabola through the 3 nearest points,
+limited so that the curve keeps the shape of the data.
+@inout x_table The x values of the points.
+@inout y_table The y values of the points.
+@input lower_index The lower bound of the tables.
+@input point_count The number of points used.
+@input point_index The point (0 to point_count - 1).
+@return The slope.}*)
+function private_Interp_pchip_slope: lreal
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc The x values of the points.}*)
+		x_table: array[*] of lreal;
+		(*{doc The y values of the points.}*)
+		y_table: array[*] of lreal;
+	end
+	var_input
+		(*{doc The lower bound of the tables.}*)
+		lower_index: dint;
+		(*{doc The number of points used.}*)
+		point_count: dint;
+		(*{doc The point (0 to point_count - 1).}*)
+		point_index: dint;
+	end
+	var_temp
+		base_index: dint;
+		width_a, width_b, slope_a, slope_b, weight_a, weight_b, slope: lreal;
+		sign_a, sign_b: dint;
+	end
+	if point_count = 2 then
+		// Two points: a straight line.
+		private_Interp_pchip_slope := (y_table[lower_index + 1] - y_table[lower_index]) / (x_table[lower_index + 1] - x_table[lower_index]);
+		return;
+	end_if;
+	if (point_index = 0) or (point_index = point_count - 1) then
+		// An end point: a is the segment at the end, b is the next segment.
+		if point_index = 0 then
+			base_index := lower_index;
+			width_a := x_table[base_index + 1] - x_table[base_index];
+			slope_a := (y_table[base_index + 1] - y_table[base_index]) / width_a;
+			width_b := x_table[base_index + 2] - x_table[base_index + 1];
+			slope_b := (y_table[base_index + 2] - y_table[base_index + 1]) / width_b;
+		else
+			base_index := lower_index + point_count - 1;
+			width_a := x_table[base_index] - x_table[base_index - 1];
+			slope_a := (y_table[base_index] - y_table[base_index - 1]) / width_a;
+			width_b := x_table[base_index - 1] - x_table[base_index - 2];
+			slope_b := (y_table[base_index - 1] - y_table[base_index - 2]) / width_b;
+		end_if;
+		slope := ((2.0 * width_a + width_b) * slope_a - width_a * slope_b) / (width_a + width_b);
+		sign_a := private_Interp_sign(slope_a);
+		sign_b := private_Interp_sign(slope_b);
+		if private_Interp_sign(slope) <> sign_a then
+			slope := 0.0;
+		elsif (sign_a <> sign_b) and (abs(slope) > 3.0 * abs(slope_a)) then
+			slope := 3.0 * slope_a;
+		end_if;
+		private_Interp_pchip_slope := slope;
+		return;
+	end_if;
+	// An inner point: a is the segment before it, b is the segment after it.
+	base_index := lower_index + point_index;
+	width_a := x_table[base_index] - x_table[base_index - 1];
+	slope_a := (y_table[base_index] - y_table[base_index - 1]) / width_a;
+	width_b := x_table[base_index + 1] - x_table[base_index];
+	slope_b := (y_table[base_index + 1] - y_table[base_index]) / width_b;
+	sign_a := private_Interp_sign(slope_a);
+	sign_b := private_Interp_sign(slope_b);
+	if (sign_a = 0) or (sign_b = 0) or (sign_a <> sign_b) then
+		private_Interp_pchip_slope := 0.0;
+		return;
+	end_if;
+	weight_a := 2.0 * width_b + width_a;
+	weight_b := width_b + 2.0 * width_a;
+	private_Interp_pchip_slope := (weight_a + weight_b) / (weight_a / slope_a + weight_b / slope_b);
+end
+
+(*{doc Smooth interpolation in a table of points that keeps the shape of the data (PCHIP: piecewise cubic
+Hermite interpolation with the slopes of Fritsch and Butland, as pchip of MATLAB and PchipInterpolator of SciPy).
+The curve goes through every point and its slope is continuous. Unlike a cubic spline it does not overshoot:
+where the points rise (or fall), the curve rises (or falls), and it has a maximum or minimum only at a point
+of the table. Use it for a calibration curve of a sensor or a characteristic curve that must stay monotonic.
+With 2 points it is the straight line through them.
+x_table must increase strictly over the points used.
+Outside the table, extrapolate selects whether the curve is continued as a straight line with the slope at the
+end point (true) or the end values are kept (false).
+count selects how many points are used from the lower bounds, so that a table with unused entries at the end can be passed.
+The arrays are var_in_out: put a constant table in a variable first. The time is proportional to count (one pass).
+The results for NaN and infinity are undefined.
+@inout x_table The x values of the points (strictly increasing).
+@inout y_table The y values of the points (the same lower bound and at least as many elements as the points used).
+@input x_value The x to interpolate at.
+@input count The number of points used; -1 means all the elements of x_table. Default: -1.
+@input extrapolate True to continue the curve as a straight line outside the table, false to keep the end values. Default: false.
+@return The interpolated y. Do not use it on an error.
+@error If fewer than 2 points are used, count is larger than an array, x_table does not increase strictly,
+or the lower bounds of the arrays differ.}*)
+function Interp_pchip1d: lreal
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc The x values of the points.}*)
+		x_table: array[*] of lreal;
+		(*{doc The y values of the points.}*)
+		y_table: array[*] of lreal;
+	end
+	var_input
+		(*{doc The x to interpolate at.}*)
+		x_value: lreal;
+		(*{doc The number of points used; -1 means all. Default: -1.}*)
+		count: dint := -1;
+		(*{doc True to continue the curve as a straight line outside the table. Default: false.}*)
+		extrapolate: bool := false;
+	end
+	var_temp
+		lower_index: dint;
+		point_count: dint;
+		segment: dint;
+		ok: bool;
+		x0, x1, y0, y1: lreal;
+		slope0, slope1: lreal;
+		width, ratio, ratio2, ratio3: lreal;
+	end
+	Interp_pchip1d := 0.0;
+	lower_index := lower_bound(x_table, 1);
+	if lower_bound(y_table, 1) <> lower_index then
+		eno := false;
+		return;
+	end_if;
+	point_count := count;
+	if point_count = -1 then
+		point_count := upper_bound(x_table, 1) - lower_index + 1;
+	end_if;
+	if point_count > upper_bound(y_table, 1) - lower_index + 1 then
+		eno := false;
+		return;
+	end_if;
+	ok := private_Interp_segment(axis:=x_table, point_count:=point_count, value:=x_value, segment=>segment);
+	if not ok then
+		eno := false;
+		return;
+	end_if;
+	x0 := x_table[lower_index + segment];
+	x1 := x_table[lower_index + segment + 1];
+	y0 := y_table[lower_index + segment];
+	y1 := y_table[lower_index + segment + 1];
+	if x_value <= x0 then
+		// At the first point or below the table (segment is 0 there), or exactly at a point.
+		if extrapolate and (x_value < x0) then
+			slope0 := private_Interp_pchip_slope(x_table:=x_table, y_table:=y_table, lower_index:=lower_index, point_count:=point_count, point_index:=segment);
+			Interp_pchip1d := y0 + slope0 * (x_value - x0);
+		else
+			Interp_pchip1d := y0;
+		end_if;
+		return;
+	end_if;
+	if x_value >= x1 then
+		// At the last point or above the table (segment is the last one there), or exactly at a point.
+		if extrapolate and (x_value > x1) then
+			slope1 := private_Interp_pchip_slope(x_table:=x_table, y_table:=y_table, lower_index:=lower_index, point_count:=point_count, point_index:=segment + 1);
+			Interp_pchip1d := y1 + slope1 * (x_value - x1);
+		else
+			Interp_pchip1d := y1;
+		end_if;
+		return;
+	end_if;
+	slope0 := private_Interp_pchip_slope(x_table:=x_table, y_table:=y_table, lower_index:=lower_index, point_count:=point_count, point_index:=segment);
+	slope1 := private_Interp_pchip_slope(x_table:=x_table, y_table:=y_table, lower_index:=lower_index, point_count:=point_count, point_index:=segment + 1);
+	width := x1 - x0;
+	ratio := (x_value - x0) / width;
+	ratio2 := ratio * ratio;
+	ratio3 := ratio2 * ratio;
+	// The cubic Hermite basis.
+	Interp_pchip1d := (2.0 * ratio3 - 3.0 * ratio2 + 1.0) * y0
+		+ (ratio3 - 2.0 * ratio2 + ratio) * width * slope0
+		+ (3.0 * ratio2 - 2.0 * ratio3) * y1
+		+ (ratio3 - ratio2) * width * slope1;
 end
 
 {#endif}

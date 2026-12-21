@@ -1,0 +1,54 @@
+(*
+ * Test for Math_inverseLerp
+ * $ cd <JiecLib Project Root>
+ * $ jiecc ./test/math/test_inverse_lerp.iec -I./src -I./vendor/jiecunit -D_TEST_ -o ./test/math/test_inverse_lerp.xml -t omron
+ *
+ * The expected values come from (value - start_value) / (end_value - start_value); the values used give
+ * exact results.
+ *)
+{#include <jiecunit.iec>}
+{#include <math/inverse_lerp.iec>}
+{#include <math/lerp.iec>}
+
+{#ifdef _TEST_}
+DEFINE_CONFIGURATION(
+	_JIEC_TESTNAMES_LIST_(
+		test_inverse_lerp
+	)
+)
+{#endif}
+
+TEST_S(test_inverse_lerp)
+	var
+		ok: bool;
+	end
+	// Fact: inverseLerp gives the position of the value between the two values.
+		// Arrange/Act/Assert
+	EXPECT_EQ_LREAL(0.0, Math_inverseLerp(start_value:=10.0, end_value:=20.0, value:=10.0));
+	EXPECT_EQ_LREAL(0.25, Math_inverseLerp(start_value:=10.0, end_value:=20.0, value:=12.5));
+	EXPECT_EQ_LREAL(0.5, Math_inverseLerp(start_value:=10.0, end_value:=20.0, value:=15.0));
+	EXPECT_EQ_LREAL(1.0, Math_inverseLerp(start_value:=10.0, end_value:=20.0, value:=20.0));
+
+	// Fact: A value outside the two values gives a ratio below 0 or above 1.
+		// Arrange/Act/Assert
+	EXPECT_EQ_LREAL(2.0, Math_inverseLerp(start_value:=10.0, end_value:=20.0, value:=30.0));
+	EXPECT_EQ_LREAL(-1.0, Math_inverseLerp(start_value:=10.0, end_value:=20.0, value:=0.0));
+
+	// Fact: end_value may be smaller than start_value.
+		// Arrange/Act/Assert
+	EXPECT_EQ_LREAL(0.25, Math_inverseLerp(start_value:=20.0, end_value:=10.0, value:=17.5));
+
+	// Fact: It is the inverse of Math_lerp.
+		// Arrange/Act/Assert
+	EXPECT_EQ_LREAL(0.75, Math_inverseLerp(start_value:=-4.0, end_value:=4.0, value:=Math_lerp(start_value:=-4.0, end_value:=4.0, ratio:=0.75)));
+
+	// Fact: start_value = end_value is an error.
+		// Arrange/Act
+	Math_inverseLerp(start_value:=5.0, end_value:=5.0, value:=5.0, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Act
+	Math_inverseLerp(start_value:=5.0, end_value:=6.0, value:=5.0, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+END_TEST_S

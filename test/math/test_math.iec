@@ -21,7 +21,12 @@ DEFINE_CONFIGURATION(
 		test_fmod,
 		test_gcd,
 		test_lcm,
-		test_is_close
+		test_is_close,
+		test_wrap,
+		test_deg_to_rad,
+		test_rad_to_deg,
+		test_deadband,
+		test_inverse_lerp
 	)
 )
 {#undef _TEST_}
@@ -43,3 +48,7 @@ DEFINE_CONFIGURATION(
 {#include "test_gcd.iec"}
 {#include "test_lcm.iec"}
 {#include "test_is_close.iec"}
+{#include "test_wrap.iec"}
+{#include "test_deg_rad.iec"}
+{#include "test_deadband.iec"}
+{#include "test_inverse_lerp.iec"}

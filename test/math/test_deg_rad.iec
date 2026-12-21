@@ -1,0 +1,55 @@
+(*
+ * Test for Math_degToRad and Math_radToDeg
+ * $ cd <JiecLib Project Root>
+ * $ jiecc ./test/math/test_deg_rad.iec -I./src -I./vendor/jiecunit -D_TEST_ -o ./test/math/test_deg_rad.xml -t omron
+ *
+ * The expected values were computed in Python (math.radians and math.degrees):
+ * radians(180) = 3.141592653589793, radians(90) = 1.5707963267948966,
+ * radians(1) = 0.017453292519943295, radians(-45) = -0.7853981633974483,
+ * degrees(1) = 57.29577951308232.
+ *)
+{#include <jiecunit.iec>}
+{#include <math/deg_to_rad.iec>}
+{#include <math/rad_to_deg.iec>}
+
+{#ifdef _TEST_}
+DEFINE_CONFIGURATION(
+	_JIEC_TESTNAMES_LIST_(
+		test_deg_to_rad,
+		test_rad_to_deg
+	)
+)
+{#endif}
+
+{#define DEG_RAD_EPS 1.0e-15}
+
+TEST_S(test_deg_to_rad)
+	// Fact: 180 degrees are pi radians, and the conversion is proportional.
+		// Arrange/Act/Assert
+	EXPECT_NEAR(3.141592653589793, Math_degToRad(angle_deg:=180.0), DEG_RAD_EPS);
+	EXPECT_NEAR(1.5707963267948966, Math_degToRad(angle_deg:=90.0), DEG_RAD_EPS);
+	EXPECT_NEAR(0.017453292519943295, Math_degToRad(angle_deg:=1.0), DEG_RAD_EPS);
+	EXPECT_NEAR(6.283185307179586, Math_degToRad(angle_deg:=360.0), DEG_RAD_EPS);
+
+	// Fact: 0 gives 0, and a negative angle gives a negative angle.
+		// Arrange/Act/Assert
+	EXPECT_EQ_LREAL(0.0, Math_degToRad(angle_deg:=0.0));
+	EXPECT_NEAR(-0.7853981633974483, Math_degToRad(angle_deg:=-45.0), DEG_RAD_EPS);
+END_TEST_S
+
+TEST_S(test_rad_to_deg)
+	// Fact: pi radians are 180 degrees, and the conversion is proportional.
+		// Arrange/Act/Assert
+	EXPECT_NEAR(180.0, Math_radToDeg(angle_rad:=3.141592653589793), 1.0e-13);
+	EXPECT_NEAR(90.0, Math_radToDeg(angle_rad:=1.5707963267948966), 1.0e-13);
+	EXPECT_NEAR(57.29577951308232, Math_radToDeg(angle_rad:=1.0), 1.0e-13);
+
+	// Fact: 0 gives 0, and a negative angle gives a negative angle.
+		// Arrange/Act/Assert
+	EXPECT_EQ_LREAL(0.0, Math_radToDeg(angle_rad:=0.0));
+	EXPECT_NEAR(-45.0, Math_radToDeg(angle_rad:=-0.7853981633974483), 1.0e-13);
+
+	// Fact: Converting degrees to radians and back gives the degrees again (within rounding).
+		// Arrange/Act/Assert
+	EXPECT_NEAR(123.456, Math_radToDeg(angle_rad:=Math_degToRad(angle_deg:=123.456)), 1.0e-12);
+END_TEST_S
