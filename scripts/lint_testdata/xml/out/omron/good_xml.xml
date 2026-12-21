@@ -18,6 +18,40 @@
 	</Member>
 </UserDefinedTypeSpec>
 </DataTypeDecl>
+<FunctionBlock name="Good_counter">
+	<Documentation xsi:type="SimpleText">A function block with eno as an output and its work variable in var.</Documentation>
+	<Parameters>
+	<InputVars>
+		<Variable name="step_value" orderWithinParamSet="1">
+			<Documentation xsi:type="SimpleText">The amount to add.</Documentation>
+			<Type><TypeName>dint</TypeName></Type>
+		</Variable>
+	</InputVars>
+	<OutputVars>
+		<Variable name="eno" orderWithinParamSet="2">
+			<Documentation xsi:type="SimpleText">False on an error.</Documentation>
+			<Type><TypeName>bool</TypeName></Type>
+		</Variable>
+	</OutputVars>
+	<OutputVars>
+		<Variable name="total_value" orderWithinParamSet="3">
+			<Documentation xsi:type="SimpleText">The sum.</Documentation>
+			<Type><TypeName>dint</TypeName></Type>
+		</Variable>
+	</OutputVars>
+	</Parameters>
+	<Vars accessSpecifier="private">
+		<Variable name="work_value">
+			<Type><TypeName>dint</TypeName></Type>
+		</Variable>
+	</Vars>
+	<MainBody>
+		<BodyContent xsi:type="ST"><ST>	eno := true;
+	work_value := total_value + step_value;
+	total_value := work_value;
+</ST></BodyContent>
+	</MainBody>
+</FunctionBlock>
 <Function name="Good_fill_record">
 	<Documentation xsi:type="SimpleText">Fills a structure through var_in_out instead of returning it.</Documentation>
 	<ResultType><TypeName>bool</TypeName></ResultType>

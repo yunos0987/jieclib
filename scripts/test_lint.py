@@ -378,6 +378,8 @@ _XML_EXPECTED = {
     ('omron-initial-quote', 'Bad_returns_struct.quoted'),
     ('pou-name-length', 'Bad_function_block_whose_name_is_longer_than_sixty_four_bytes_xxx'),
     ('varlen-array-inout', 'Bad_function_block_whose_name_is_longer_than_sixty_four_bytes_xxx.arr'),
+    ('omron-fb-en', 'Bad_function_block_whose_name_is_longer_than_sixty_four_bytes_xxx.en'),
+    ('omron-fb-temp', 'Bad_function_block_whose_name_is_longer_than_sixty_four_bytes_xxx.work_value'),
 }
 
 
@@ -427,7 +429,9 @@ class XmlRuleTest(unittest.TestCase):
             {('pou-name-length',
               'Bad_function_block_whose_name_is_longer_than_sixty_four_bytes_xxx'),
              ('varlen-array-inout',
-              'Bad_function_block_whose_name_is_longer_than_sixty_four_bytes_xxx.arr')}, keys)
+              'Bad_function_block_whose_name_is_longer_than_sixty_four_bytes_xxx.arr'),
+             ('omron-fb-en', 'Bad_function_block_whose_name_is_longer_than_sixty_four_bytes_xxx.en'),
+             ('omron-fb-temp', 'Bad_function_block_whose_name_is_longer_than_sixty_four_bytes_xxx.work_value')}, keys)
 
     def test_missing_and_broken_xml_are_errors(self):
         keys = [f.rule for f in self.check('bad_xml.iec', ['mitsubishi'])]

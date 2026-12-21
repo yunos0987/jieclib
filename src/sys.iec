@@ -72,6 +72,18 @@
     _DEFINE_SYS_IN_POU_();
 }
 
+// The prologue of a function block. Sysmac Studio does not let a function block
+// declare en (Cannot use EN as variable name for Function Blocks), and a function
+// block has no eno unless it declares one. So eno is an output variable, and the
+// body sets it: eno := true as its first statement, eno := false on an error.
+// A function block has no var_temp either (Sysmac Studio does not find the
+// variables declared there): declare the work variables in var and assign them
+// before they are read.
+{#define _PROLOGUE_OF_FUNCTION_BLOCK_()
+	var_output eno: bool; end
+    _DEFINE_SYS_IN_POU_();
+}
+
 {#define inc(v) v := (v) + 1}
 {#define dec(v) v := (v) - 1}
 

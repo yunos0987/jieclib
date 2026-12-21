@@ -53,7 +53,7 @@ that `python scripts/run_tests.py --compile-only --output-dir DIR` wrote
 (names and types after preprocessing, including the names made by the
 templates): xml-missing, pou-name-length, reserved-name, omron-p-prefix,
 varlen-array-inout, no-struct-return, no-alias-type, omron-array-bound,
-omron-initial-quote (errors) and
+omron-initial-quote, omron-fb-en, omron-fb-temp (errors) and
 keyence-names (a warning).
 
 Warnings are managed with a baseline (scripts/lint_baseline.json): the list of

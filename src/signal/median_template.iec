@@ -52,7 +52,7 @@ Each call sorts a copy of the kept inputs (insertion sort, about N^2 / 4 compari
 @output output_value The median of the kept inputs.
 @output filled_count The number of kept inputs (1 to N).}*)
 function_block Signal_median
-	_PROLOGUE_OF_FUNCTION_()
+	_PROLOGUE_OF_FUNCTION_BLOCK_()
 	var_input
 		(*{doc The new input.}*)
 		input_value: lreal;
@@ -69,13 +69,14 @@ function_block Signal_median
 		kept: array[SignalMedianCapacity] of lreal;
 		next_index: dint;
 	end
-	var_temp
+	var
 		sorted: array[SignalMedianCapacity] of lreal;
 		idx: dint;
 		pos: dint;
 		value: lreal;
 		half: dint;
 	end
+	eno := true;
 	if reset then
 		filled_count := 0;
 		next_index := 0;

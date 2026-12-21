@@ -33,6 +33,14 @@ Rules (rule id, severity):
                                double quote. Sysmac Studio rejects it ("the
                                initial value is invalid for the data type");
                                write $22.
+  omron-fb-en         error    A function block does not declare a variable
+                               named en. Sysmac Studio rejects it ("cannot use
+                               EN as variable name for function blocks"). Use
+                               _PROLOGUE_OF_FUNCTION_BLOCK_() (sys.iec), which
+                               declares eno only.
+  omron-fb-temp       error    A function block has no var_temp. Sysmac Studio
+                               does not find the variables declared there
+                               ("undefined identifier"). Declare them in var.
   keyence-names       warning  In the files that declare the keyence or the
                                mitsubishi target: no one-letter name, no
                                variable name that starts with h or H and has
@@ -74,6 +82,8 @@ RULES = (
     ('no-alias-type', ERROR),
     ('omron-array-bound', ERROR),
     ('omron-initial-quote', ERROR),
+    ('omron-fb-en', ERROR),
+    ('omron-fb-temp', ERROR),
     ('keyence-names', WARNING),
 )
 
@@ -279,6 +289,14 @@ class XmlChecker(object):
         for section, var in _variables(pou):
             var_name = var.get('name', '')
             self._check_name(name, var_name, display, keyence)
+            if tag == 'FunctionBlock' and var_name.lower() == 'en':
+                self._add('omron-fb-en', ERROR, display, '{}.{}'.format(name, var_name),
+                          'a function block must not declare en; use '
+                          '_PROLOGUE_OF_FUNCTION_BLOCK_() (OMRON)')
+            if tag == 'FunctionBlock' and section == 'TempVars':
+                self._add('omron-fb-temp', ERROR, display, '{}.{}'.format(name, var_name),
+                          'a function block must not have var_temp; declare the variable '
+                          'in var (OMRON)')
             if section != 'InoutVars' and _is_varlen(var.find(_NS + 'Type')):
                 self._add('varlen-array-inout', ERROR, display, '{}.{}'.format(name, var_name),
                           'a variable-length array can only be a var_in_out parameter '

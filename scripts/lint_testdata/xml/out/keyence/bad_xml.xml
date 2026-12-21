@@ -148,12 +148,25 @@
 	</MainBody>
 </Function>
 <FunctionBlock name="Bad_function_block_whose_name_is_longer_than_sixty_four_bytes_xxx">
-	<Documentation xsi:type="SimpleText">pou-name-length (65 bytes) and varlen-array-inout (a local variable).</Documentation>
+	<Documentation xsi:type="SimpleText">pou-name-length (65 bytes), varlen-array-inout (a local variable), omron-fb-en and omron-fb-temp.</Documentation>
+	<Parameters>
+	<InputVars>
+		<Variable name="en" orderWithinParamSet="2">
+			<Documentation xsi:type="SimpleText">omron-fb-en.</Documentation>
+			<Type><TypeName>bool</TypeName></Type>
+		</Variable>
+	</InputVars>
+	</Parameters>
 	<Vars accessSpecifier="private">
 		<Variable name="arr">
 			<Type><InstantlyDefinedType xsi:type="ArrayTypeSpec"><BaseType><TypeName>dint</TypeName></BaseType><DimensionSpec dimensionNumber="1"><VariableLength>true</VariableLength></DimensionSpec></InstantlyDefinedType></Type>
 		</Variable>
 	</Vars>
+	<TempVars>
+		<Variable name="work_value">
+			<Type><TypeName>dint</TypeName></Type>
+		</Variable>
+	</TempVars>
 	<MainBody>
 		<BodyContent xsi:type="ST"><ST>;</ST></BodyContent>
 		<BodyContent xsi:type="LD">

@@ -49,8 +49,15 @@ function Bad_returns_struct: Bad_record_t
 	Bad_returns_struct.v := x;
 end_function
 
-(*{doc pou-name-length (65 bytes) and varlen-array-inout (a local variable).}*)
+(*{doc pou-name-length (65 bytes), varlen-array-inout (a local variable), omron-fb-en and omron-fb-temp.}*)
 function_block Bad_function_block_whose_name_is_longer_than_sixty_four_bytes_xxx
+	var_input
+		(*{doc omron-fb-en.}*)
+		en: bool;
+	end_var
+	var_temp
+		work_value: dint;
+	end_var
 	var
 		arr: array[*] of dint;
 	end_var

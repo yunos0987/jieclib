@@ -38,7 +38,7 @@ The results for NaN and infinity are undefined.
 @error If sample_time <= 0, a gain or derivative_filter < 0, or output_min > output_max.
 The output and the state are then not changed (reset and manual are ignored too).}*)
 function_block Control_pid
-	_PROLOGUE_OF_FUNCTION_()
+	_PROLOGUE_OF_FUNCTION_BLOCK_()
 	var_input
 		(*{doc The target value.}*)
 		setpoint: lreal;
@@ -77,7 +77,7 @@ function_block Control_pid
 		derivative_term: lreal;
 		last_process_value: lreal;
 	end
-	var_temp
+	var
 		error_value: lreal;
 		proportional_term: lreal;
 		raw_derivative: lreal;
@@ -85,6 +85,7 @@ function_block Control_pid
 		unlimited: lreal;
 		headroom_integral: lreal;
 	end
+	eno := true;
 	if (sample_time <= 0.0) or (kp < 0.0) or (ki < 0.0) or (kd < 0.0) or (derivative_filter < 0.0)
 			or (output_min > output_max) then
 		eno := false;
@@ -153,7 +154,7 @@ The first call after reset (and the very first call) sets the output to initial_
 @output reached True when the output equals target_value.
 @error If sample_time <= 0 or rate < 0. The output and the state are then not changed (reset is ignored too).}*)
 function_block Control_ramp
-	_PROLOGUE_OF_FUNCTION_()
+	_PROLOGUE_OF_FUNCTION_BLOCK_()
 	var_input
 		(*{doc The value to reach.}*)
 		target_value: lreal;
@@ -175,9 +176,10 @@ function_block Control_ramp
 	var
 		started: bool;
 	end
-	var_temp
+	var
 		max_step: lreal;
 	end
+	eno := true;
 	if (sample_time <= 0.0) or (rate < 0.0) then
 		eno := false;
 		return;

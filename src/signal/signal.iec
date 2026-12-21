@@ -112,7 +112,7 @@ Call it once per sample, with the time between the samples in sample_time.
 The results for NaN and infinity are undefined.
 @error If sample_time <= 0 or time_constant < 0. The output and the state are then not changed (reset is ignored too).}*)
 function_block Signal_lowPass
-	_PROLOGUE_OF_FUNCTION_()
+	_PROLOGUE_OF_FUNCTION_BLOCK_()
 	var_input
 		(*{doc The input.}*)
 		input_value: lreal;
@@ -130,6 +130,7 @@ function_block Signal_lowPass
 	var
 		started: bool;
 	end
+	eno := true;
 	if (sample_time <= 0.0) or (time_constant < 0.0) then
 		eno := false;
 		return;
@@ -158,7 +159,7 @@ and fall_rate per second downward. The first call after reset (and the very firs
 The results for NaN and infinity are undefined.
 @error If sample_time <= 0, rise_rate < 0 or fall_rate < 0. The output and the state are then not changed (reset is ignored too).}*)
 function_block Signal_rateLimiter
-	_PROLOGUE_OF_FUNCTION_()
+	_PROLOGUE_OF_FUNCTION_BLOCK_()
 	var_input
 		(*{doc The input.}*)
 		input_value: lreal;
@@ -178,10 +179,11 @@ function_block Signal_rateLimiter
 	var
 		started: bool;
 	end
-	var_temp
+	var
 		max_rise: lreal;
 		max_fall: lreal;
 	end
+	eno := true;
 	if (sample_time <= 0.0) or (rise_rate < 0.0) or (fall_rate < 0.0) then
 		eno := false;
 		return;
@@ -212,7 +214,7 @@ and turns off when input_value falls to off_threshold. Between the two, it keeps
 The results for NaN and infinity are undefined.
 @error If off_threshold > on_threshold. The output is then not changed (reset is ignored too).}*)
 function_block Signal_hysteresis
-	_PROLOGUE_OF_FUNCTION_()
+	_PROLOGUE_OF_FUNCTION_BLOCK_()
 	var_input
 		(*{doc The input.}*)
 		input_value: lreal;
@@ -227,6 +229,7 @@ function_block Signal_hysteresis
 		(*{doc The state.}*)
 		output_state: bool;
 	end
+	eno := true;
 	if off_threshold > on_threshold then
 		eno := false;
 		return;
@@ -256,7 +259,7 @@ The results for NaN and infinity are undefined.
 @error If sample_time <= 0, on_delay < 0 or off_delay < 0. The output and the state are then not changed
 (reset is ignored too).}*)
 function_block Signal_debounce
-	_PROLOGUE_OF_FUNCTION_()
+	_PROLOGUE_OF_FUNCTION_BLOCK_()
 	var_input
 		(*{doc The input.}*)
 		input_state: bool;
@@ -277,9 +280,10 @@ function_block Signal_debounce
 		(*{doc The time in seconds for which the input has differed from the output.}*)
 		elapsed: lreal;
 	end
-	var_temp
+	var
 		delay: lreal;
 	end
+	eno := true;
 	if (sample_time <= 0.0) or (on_delay < 0.0) or (off_delay < 0.0) then
 		eno := false;
 		return;

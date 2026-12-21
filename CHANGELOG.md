@@ -6,6 +6,7 @@
 
 ### 追加 / Added
 
+- `src/sys.iec` に、ファンクションブロックの前置きのマクロ `_PROLOGUE_OF_FUNCTION_BLOCK_()` を足しました（`eno` を出力変数として宣言します）。
 - `src/sys.iec` に、マクロ `JIEC_LREAL_MAX`（最大の LREAL。`(lreal#8.9884656743115785e307 * lreal#2.0)`）を足しました。Sysmac Studio が文の中の最大の LREAL のリテラルを拒むので、その代わりに使います。
 - ringbuffer（`src/container/ringbuffer/ringbuffer_template.iec`）に、`len`（要素の数）・`empty`・`full`・`clear`（すべて消す）・`peek`（最も古い要素を取り出さずに読む）・`get`（古い方から数えた位置の要素を取り出さずに読む）を足しました。これまでは、要素の数を `w_idx - r_idx` で自分で計算し、中の要素は取り出さないと読めませんでした。`peek` は空のとき、`get` は位置が範囲外のとき `false` を返します（`eno` は変えません）。初期化していないリングバッファでは `eno` を偽にします。
 - array（`src/array/search_template.iec`）に、`Array_is_sorted_<型>`（昇順に並んでいるか）と `Array_binary_search_<型>`（昇順に並んだ配列の二分探索）を足しました（`lreal` と `dint`）。`Array_binary_search_<型>` は、値以上の最初の要素のインデックスを返し、見つかったかを出力 `found` で返します。見つからないときの結果は、順序を保って挿入できる位置です。これまでは、並べ替えた配列でも `Array_index_of_<型>` で先頭から順に探すしかありませんでした。
@@ -16,12 +17,14 @@
 ### 修正 / Fixed
 
 - 最大の LREAL（`1.7976931348623157e308`）のリテラルを文の中に書いていた箇所を、`JIEC_LREAL_MAX` に置き換えました。Sysmac Studio は、文の中の `1.79769313486231e308` を超える実数リテラルを「値が範囲外です」で拒むので、これらのライブラリはビルドできませんでした（jiecc と jier では通ります）。対象は、bytes（`src/bytes/ieee754.iec`）・convert（`src/convert/convert_private.iec`。json も使います）・linalg（`qr.iec`・`svd.iec`・`eigenvalue.iec`・`properties.iec`・`iterative.iec`・`least_squares.iec`）・random（`src/random/real_in_range_template.iec`）・vector（`dot.iec`・`norms.iec`）です。`JIEC_LREAL_MAX` は `(lreal#8.9884656743115785e307 * lreal#2.0)` で、値は正確に最大の LREAL です（1 つ目の因子は最大の LREAL の半分）。判定の結果は変わりません。convert・math・stats・vector のテストの同じリテラルも置き換えました。
+- control（`Control_pid`・`Control_ramp`）と signal（`Signal_lowPass`・`Signal_rateLimiter`・`Signal_hysteresis`・`Signal_debounce`・`Signal_movingAverage`・`Signal_median`）のファンクションブロックを、Sysmac Studio でビルドできるようにしました。これまでは、`en` を宣言していること（「EN はファンクションブロックの変数名に使えません」）と、`var_temp` を使っていること（宣言した変数が未定義になる）で、ビルドできませんでした。前置きを `_PROLOGUE_OF_FUNCTION_BLOCK_()`（`eno` だけを出力変数として宣言する）に変え、本体の最初の文で `eno := true;` を実行し、作業用の変数を `var` に移しました。入力・出力と計算の結果は変わりません（`en` の入力は無くなります）。
 - string_lib の `String_asciiCharCodeAt`（`src/string_lib/equivalence.iec`）と convert（`src/convert/convert_private.iec`）で、ASCII の表の初期値の二重引用符を `$22` に変えました。Sysmac Studio は、文字列の変数の初期値に二重引用符があると「初期値がデータ型に対して不正です」で拒むので、string_lib と、それを使うライブラリ（container・convert・json など）はビルドできませんでした。表の内容は変わりません。
 - string_lib の `String_fromAsciiCharCode1`（`src/string_lib/string_lib.iec`）で、表の配列の範囲を `array[16#00..16#7f]` から `array[0..127]` に変えました。Sysmac Studio は、16 進で書いた範囲を「データ型名の配列の書式が不正です」で拒みます。
 - signal の `SignalMovingAverage`（`src/signal/moving_average_template.iec`）と `SignalMedian`（`src/signal/median_template.iec`）で、内部の配列の宣言を `array[0..容量 - 1]` から `array[容量]` に変えました。範囲に式を書くと、XML の配列の上限が計算されずに `10-1` のように出力され、Sysmac Studio が「データ型名の配列の書式が不正です」でビルドを拒みます（jiecc と jier では通ります）。要素の数と添字の範囲（0 〜 容量 - 1）は変わりません。`samples/ringbuffer_recent_values` と `test/bytes/test_ieee754.iec` の同じ書き方も直しました。
 
 ### その他 / Other
 
+- lint（`--xml-dir` の検査）に、`omron-fb-en`（エラー。ファンクションブロックが `en` を宣言する）と `omron-fb-temp`（エラー。ファンクションブロックに `var_temp` がある）を足しました。
 - lint（`--xml-dir` の検査）に、`omron-array-bound`（エラー。配列の範囲が XML で 0 以上の 10 進数でない）と `omron-initial-quote`（エラー。文字列の変数の初期値に二重引用符がある）を足しました。プログラム（テスト）の変数も検査します。
 - lint に `omron-overrange-literal`（エラー）を足しました。文の中の `1.79769313486231e308` を超える実数リテラルを検出します（`[ ]` の中の、配列の初期値のリテラルは検出しません）。
 - lint に `omron-negative-array-bound`（エラー）を足しました。負の添字の範囲で宣言した配列（`array[-2..2] of lreal` など）を検出します。Sysmac Studio は、この宣言を「データ型名の配列の書式が不正です」で拒みます（jiecc と jier では通ります）。`test/stats/sequences/test_sort_select.iec` の、正規でない配列（下限が 0 でない）のテストは、`array[-2..2]` を `array[1..5]` に変えました。
