@@ -45,6 +45,7 @@
 
 ### その他 / Other
 
+- API リファレンス `docs/api/`（ライブラリごとに 1 ページ）を足しました。`scripts/api_reference.py` が、コンパイルした XML の doc プラグマ・引数・型・既定値から作ります。CI の `compile` ジョブが、doc プラグマとの一致を確かめます（`--check`）。
 - lint に `omron-concat-args`（エラー。`concat` に 6 個以上の文字列を渡す）を足しました。`reserved-name` に `text`・`fraction` と標準関数の名前（`limit` など）を足し、プログラム（テスト）の変数も検査するようにしました。
 - lint（`--xml-dir` の検査）に、`omron-fb-en`（エラー。ファンクションブロックが `en` を宣言する）と `omron-fb-temp`（エラー。ファンクションブロックに `var_temp` がある）を足しました。
 - lint（`--xml-dir` の検査）に、`omron-array-bound`（エラー。配列の範囲が XML で 0 以上の 10 進数でない）と `omron-initial-quote`（エラー。文字列の変数の初期値に二重引用符がある）を足しました。プログラム（テスト）の変数も検査します。

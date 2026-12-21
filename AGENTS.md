@@ -27,6 +27,7 @@ JiecLib は、IEC 61131-3 ST 言語のライブラリです。コーディング
 - 名前と型の規則（予約語・`p_` の接頭辞・可変長配列・構造体の戻り値・エイリアス型・POU 名の長さ・キーエンスの名前の制約）は、コンパイルした XML で検査する。`python scripts/run_tests.py --compile-only --output-dir out` の後に `python scripts/lint.py --xml-dir out` を実行する（CI の `compile` ジョブも行う）。
 - ヘッダーのターゲットの宣言（`-t keyence` など）は、その開発環境で確かめたものだけにし、`src/<名前>/` と `test/<名前>/` で揃える（lint の `target-consistency`）。宣言を変えたら `python scripts/target_table.py --update` で README.md の表を作り直す。新しいファイルは omron だけを宣言する。
 - 公開の POU を追加したら、テストを書く。`python scripts/pou_inventory.py --xml-dir out --check`（`run_tests.py --compile-only --output-dir out` の後）が、テストのない公開の POU を検出する。テストを書いたら、`scripts/pou_inventory_allow.txt` からその行を消す。
+- 公開の POU・構造体の追加や削除、引数や doc プラグマの変更をしたら、`python scripts/api_reference.py --xml-dir out --update`（`run_tests.py --compile-only --output-dir out` の後）で `docs/api/` を作り直し、同じコミットに入れる。`docs/api/` は手で直さない。CI の `compile` ジョブが `--check` で確かめる。`scripts/api_reference.py` を変更したら、`python scripts/test_api_reference.py` を実行する。
 - コメントと doc プラグマは英語（ASCII の文字だけ。`≈` は `~=`、`→` は `->` と書く）にする。lint の `doc-language`（エラー）が検出する。テストには `// Fact:` を書く。`// Fact:` のない既存のテストは `scripts/lint_baseline.json` に記録した分だけ許される。警告を通すために、この一覧に項目を足さない（CI が失敗にする）。直した警告は `python scripts/lint.py --update-baseline` で一覧から消す。
 
 ## 既知の落とし穴

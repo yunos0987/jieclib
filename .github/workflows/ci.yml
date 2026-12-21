@@ -79,6 +79,7 @@ jobs:
           python scripts/test_lint.py
           python scripts/test_check_pr_body.py
           python scripts/test_pou_inventory.py
+          python scripts/test_api_reference.py
           python scripts/test_package_release.py
           python scripts/test_target_table.py
           python scripts/test_xml_manifest.py
@@ -135,6 +136,12 @@ jobs:
       - name: Check that the public POUs have tests
         if: ${{ !cancelled() }}
         run: python scripts/pou_inventory.py --xml-dir out --check
+
+      # docs/api/ is made from the doc pragmas in the compiled XML
+      # (scripts/api_reference.py). A changed doc pragma needs --update.
+      - name: Check that the API reference matches the doc pragmas
+        if: ${{ !cancelled() }}
+        run: python scripts/api_reference.py --xml-dir out --check
 
       # The list of the XML with a hash of each file (scripts/xml_manifest.py),
       # for the compare-xml job. It is written even when a compile failed:

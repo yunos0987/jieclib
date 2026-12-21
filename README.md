@@ -146,6 +146,8 @@ GitHub の [Releases](https://github.com/yunos0987/jieclib/releases) から、�
 
 ## JiecLib に含まれるライブラリ
 
+各 POU の引数・型・既定値・エラーの条件は、[API リファレンス（docs/api）](./docs/api/README.md)（英語。ソースの doc プラグマから生成）にあります。この節は、使い方と例を説明します。
+
 各節は、次の順に書いています。
 
 1. ライブラリの説明（取り込む `.iec` へのリンク、誤りの知らせ方など）

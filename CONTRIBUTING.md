@@ -148,7 +148,21 @@ $ python scripts/pou_inventory.py --xml-dir out --check
 
 ### CI
 
-GitHub Actions の CI（`.github/workflows/ci.yml`）は、Windows と Linux の両方で、版を決めた Jiecc（`.github/actions/setup-jiecc/action.yml` の `JIECC_VERSION`。SHA-256 が違えば失敗します）を取得し、毎週の実行だけは最新の Jiecc（Windows は [jiecc.zip](https://www.graviness.com/iec_61131-3/jiecc.zip)、Linux は [jiecc.tgz](https://www.graviness.com/iec_61131-3/jiecc.tgz)）を取得して、`--compile-only` と `--run-only` を別々のジョブで実行します。`run` ジョブは、全テストを jier で実行し（1 ファイルあたり `--timeout 300`）、1 つでも失敗すると CI を失敗にします。このジョブは、`scripts/run_tests.py` と `scripts/lint.py` の単体テストも、jiecc を使って実行します。`compile` ジョブは、コンパイルの後に、生成した XML を `python scripts/lint.py --xml-dir out` で検査します（[コンパイルした XML の検査](#コンパイルした-xml-の検査)）。`compare-xml` ジョブは、Windows と Linux の `compile` ジョブが生成した XML が、コンパイルの日付（`creationDateTime`）を除いて 1 バイトも違わないことを確かめます（`scripts/xml_manifest.py`。Release の zip は Linux だけで作るためです）。`lint` ジョブは、jiecc の要らない単体テスト（`scripts/test_lint.py`・`test_check_pr_body.py`・`test_pou_inventory.py`・`test_package_release.py`・`test_target_table.py`・`test_xml_manifest.py`）と `scripts/lint.py` を実行し、README.md の対応ターゲットの表がヘッダーと一致することを確かめます（`scripts/target_table.py --check`）。Pull Request に新しい commit を push すると、その Pull Request の前の commit の実行は取り消されます（`ci.yml`・`pr-checks.yml` の `concurrency`）。
+### API リファレンス（docs/api）
+
+`docs/api/` は、ライブラリごとの API リファレンスです。`scripts/api_reference.py` が、コンパイルした XML（omron）の doc プラグマ・引数・型から作ります。手で直しません。
+
+```
+$ python scripts/run_tests.py --compile-only --output-dir out
+$ python scripts/api_reference.py --xml-dir out --update
+```
+
+- 公開の POU・構造体の追加や削除、引数や doc プラグマの変更をしたら、作り直して同じコミットに入れます。CI の `compile` ジョブが、`--check` で一致を確かめます。
+- 載るのは、`src/` の XML にある公開の POU と構造体、テンプレートが作る操作（`Stack_*_push` など。テストのインスタンス 1 つの引数で示します）です。名前に `private`・`_static_` を含むものと、引数の `en`・`eno` は載りません。
+- ライブラリは、名前を定義しているソース（`src/<ライブラリ>/`。`src/` 直下は `sys`）で決めます。マクロで作る名前は、そのマクロ（`{#define NAME(T) Stack_@@T@@_push}` の形）を定義しているソースで決めます。どちらでも決まらない名前があると、エラーになります。
+- XML は doc プラグマの改行を保たないので、説明は 1 段落になります。一覧の「Summary」は、説明の最初の文です（doc プラグマの 1 行目を 1 文で書きます）。
+
+GitHub Actions の CI（`.github/workflows/ci.yml`）は、Windows と Linux の両方で、版を決めた Jiecc（`.github/actions/setup-jiecc/action.yml` の `JIECC_VERSION`。SHA-256 が違えば失敗します）を取得し、毎週の実行だけは最新の Jiecc（Windows は [jiecc.zip](https://www.graviness.com/iec_61131-3/jiecc.zip)、Linux は [jiecc.tgz](https://www.graviness.com/iec_61131-3/jiecc.tgz)）を取得して、`--compile-only` と `--run-only` を別々のジョブで実行します。`run` ジョブは、全テストを jier で実行し（1 ファイルあたり `--timeout 300`）、1 つでも失敗すると CI を失敗にします。このジョブは、`scripts/run_tests.py` と `scripts/lint.py` の単体テストも、jiecc を使って実行します。`compile` ジョブは、コンパイルの後に、生成した XML を `python scripts/lint.py --xml-dir out` で検査します（[コンパイルした XML の検査](#コンパイルした-xml-の検査)）。続けて、`docs/api/` が doc プラグマと一致することを確かめます（`scripts/api_reference.py --check`）。`compare-xml` ジョブは、Windows と Linux の `compile` ジョブが生成した XML が、コンパイルの日付（`creationDateTime`）を除いて 1 バイトも違わないことを確かめます（`scripts/xml_manifest.py`。Release の zip は Linux だけで作るためです）。`lint` ジョブは、jiecc の要らない単体テスト（`scripts/test_lint.py`・`test_check_pr_body.py`・`test_pou_inventory.py`・`test_api_reference.py`・`test_package_release.py`・`test_target_table.py`・`test_xml_manifest.py`）と `scripts/lint.py` を実行し、README.md の対応ターゲットの表がヘッダーと一致することを確かめます（`scripts/target_table.py --check`）。Pull Request に新しい commit を push すると、その Pull Request の前の commit の実行は取り消されます（`ci.yml`・`pr-checks.yml` の `concurrency`）。
 
 Pull Request では、`.github/workflows/pr-checks.yml` も実行します。本文やラベルを変えたときにも再実行されます。
 
