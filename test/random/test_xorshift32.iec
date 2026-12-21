@@ -21,7 +21,8 @@ DEFINE_CONFIGURATION(
 		test_xorshift32_nextBernoulli,
 		test_xorshift32_nextGaussian,
 		test_xorshift32_nextExponential,
-		test_xorshift32_nextPoisson
+		test_xorshift32_nextPoisson,
+		test_xorshift32_nextBernoulli_invalid_prob
 	)
 )
 {#endif}
@@ -320,4 +321,31 @@ TEST_S(test_xorshift32_nextPoisson)
 	EXPECT_GE_DINT(v, 0);
 	// Python reference value (seed=0x92d68ca2, lambda=1.0)
 	EXPECT_EQ_DINT(dint#0, v);
+END_TEST_S
+
+TEST_S(test_xorshift32_nextBernoulli_invalid_prob)
+	var
+		prng: Xorshift32_t;
+		fresh: Xorshift32_t;
+		ok: bool;
+		flip: bool;
+	end
+	// Fact: prob outside 0.0 to 1.0 is an error and does not change the state of the generator.
+		// Arrange
+	Xorshift32_init(prng, dword#16#12345678);
+	Xorshift32_init(fresh, dword#16#12345678);
+		// Act/Assert
+	ok := true;
+	flip := Xorshift32_nextBernoulli(self:=prng, prob:=lreal#2.0, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := true;
+	flip := Xorshift32_nextBernoulli(self:=prng, prob:=lreal#-0.5, eno=>ok);
+	EXPECT_FALSE(ok);
+	EXPECT_TRUE(Xorshift32_nextUint32(fresh) = Xorshift32_nextUint32(prng));
+
+	// Fact: prob = 0.5 is valid.
+		// Act/Assert
+	ok := false;
+	flip := Xorshift32_nextBernoulli(self:=prng, prob:=lreal#0.5, eno=>ok);
+	EXPECT_TRUE(ok);
 END_TEST_S

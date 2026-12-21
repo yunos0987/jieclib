@@ -1,0 +1,415 @@
+(*
+ * Tests of the error paths of src/stats/ that the other tests do not reach:
+ * a count that is larger than the array, and parameters of a distribution
+ * that are out of range.
+ * $ cd <JiecLib Project Root>
+ * $ jiecc ./test/stats/test_errors.iec -I./src -I./vendor/jiecunit -D_TEST_ -o ./test/stats/test_errors.xml -t omron
+ *
+ * Each case first calls the function with valid arguments (eno must be true)
+ * and then with the invalid ones (eno must be false). After a call that ends
+ * with eno = false, only eno is checked (Sysmac Studio does not write the
+ * result and the outputs of such a call).
+ *)
+{#include <jiecunit.iec>}
+{#include <stats/stats.iec>}
+
+{#ifdef _TEST_}
+DEFINE_CONFIGURATION(
+	_JIEC_TESTNAMES_LIST_(
+		test_stats_errors_count_too_large,
+		test_stats_errors_two_arrays,
+		test_stats_errors_degrees_of_freedom,
+		test_stats_errors_welford_update,
+		test_stats_errors_normal_exponential,
+		test_stats_errors_other_distributions,
+		test_stats_errors_confidence_intervals
+	)
+)
+{#endif}
+
+TEST_S(test_stats_errors_count_too_large)
+	var
+		samples: array[0..4] of lreal := [2.0, 4.0, 4.0, 5.0, 7.0];
+		value: lreal;
+		ok: bool;
+	end
+	// Fact: The functions of an array succeed with n = 5 for an array of 5 elements, and fail with n = 6.
+		// Act/Assert
+	ok := false;
+	value := Stats_arithmetic_mean(data:=samples, n:=5, eno=>ok);
+	EXPECT_TRUE(ok);
+	ok := true;
+	value := Stats_arithmetic_mean(data:=samples, n:=6, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := false;
+	value := Stats_population_stddev(data:=samples, n:=5, eno=>ok);
+	EXPECT_TRUE(ok);
+	ok := true;
+	value := Stats_population_stddev(data:=samples, n:=6, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := false;
+	value := Stats_stddev(data:=samples, n:=5, eno=>ok);
+	EXPECT_TRUE(ok);
+	ok := true;
+	value := Stats_stddev(data:=samples, n:=6, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := false;
+	value := Stats_variance(data:=samples, n:=5, eno=>ok);
+	EXPECT_TRUE(ok);
+	ok := true;
+	value := Stats_variance(data:=samples, n:=6, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := false;
+	value := Stats_variance_welford(data:=samples, n:=5, eno=>ok);
+	EXPECT_TRUE(ok);
+	ok := true;
+	value := Stats_variance_welford(data:=samples, n:=6, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := false;
+	value := Stats_sums_fsum(data:=samples, n:=5, eno=>ok);
+	EXPECT_TRUE(ok);
+	ok := true;
+	value := Stats_sums_fsum(data:=samples, n:=6, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := false;
+	value := Stats_sums_sum(data:=samples, n:=5, eno=>ok);
+	EXPECT_TRUE(ok);
+	ok := true;
+	value := Stats_sums_sum(data:=samples, n:=6, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := false;
+	value := Stats_sums_sum_of_squares(data:=samples, n:=5, eno=>ok);
+	EXPECT_TRUE(ok);
+	ok := true;
+	value := Stats_sums_sum_of_squares(data:=samples, n:=6, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := false;
+	value := Stats_kurtosis(data:=samples, n:=5, fisher_true:=true, bias:=true, eno=>ok);
+	EXPECT_TRUE(ok);
+	ok := true;
+	value := Stats_kurtosis(data:=samples, n:=6, fisher_true:=true, bias:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := false;
+	value := Stats_sum(x:=samples, n:=5, eno=>ok);
+	EXPECT_TRUE(ok);
+	ok := true;
+	value := Stats_sum(x:=samples, n:=6, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := false;
+	value := Stats_sum_kahan(x:=samples, n:=5, eno=>ok);
+	EXPECT_TRUE(ok);
+	ok := true;
+	value := Stats_sum_kahan(x:=samples, n:=6, eno=>ok);
+	EXPECT_FALSE(ok);
+END_TEST_S
+
+TEST_S(test_stats_errors_two_arrays)
+	var
+		samples: array[0..4] of lreal := [2.0, 4.0, 4.0, 5.0, 7.0];
+		weights: array[0..4] of lreal := [1.0, 1.0, 2.0, 1.0, 1.0];
+		short_weights: array[0..2] of lreal := [1.0, 1.0, 2.0];
+		value: lreal;
+		ok: bool;
+	end
+	// Fact: The functions of two arrays fail when n is larger than an array, or when the sizes differ.
+		// Act/Assert
+	ok := false;
+	value := Stats_sums_sum_of_products(x:=samples, y:=weights, n:=5, eno=>ok);
+	EXPECT_TRUE(ok);
+	ok := true;
+	value := Stats_sums_sum_of_products(x:=samples, y:=weights, n:=6, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := true;
+	value := Stats_sums_sum_of_products(x:=samples, y:=short_weights, n:=-1, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := false;
+	value := Stats_weighted_arithmetic_mean(data:=samples, weights:=weights, n:=5, eno=>ok);
+	EXPECT_TRUE(ok);
+	ok := true;
+	value := Stats_weighted_arithmetic_mean(data:=samples, weights:=weights, n:=6, eno=>ok);
+	EXPECT_FALSE(ok);
+END_TEST_S
+
+TEST_S(test_stats_errors_degrees_of_freedom)
+	var
+		samples: array[0..4] of lreal := [2.0, 4.0, 4.0, 5.0, 7.0];
+		value: lreal;
+		ok: bool;
+	end
+	// Fact: A divisor n - ddof that is not positive is an error, and so are the unbiased kurtosis of fewer than 4
+	// values and moments with m2 <= 0.
+		// Act/Assert
+	ok := false;
+	value := Stats_variance_welford(data:=samples, n:=3, ddof:=1, eno=>ok);
+	EXPECT_TRUE(ok);
+	ok := true;
+	value := Stats_variance_welford(data:=samples, n:=3, ddof:=3, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := false;
+	value := Stats_welford_finalize(m2:=10.0, count:=5, ddof:=1, eno=>ok);
+	EXPECT_TRUE(ok);
+	ok := true;
+	value := Stats_welford_finalize(m2:=10.0, count:=5, ddof:=5, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := false;
+	value := Stats_mean_acc(s:=10.0, n:=4, eno=>ok);
+	EXPECT_TRUE(ok);
+	ok := true;
+	value := Stats_mean_acc(s:=10.0, n:=0, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := true;
+	value := Stats_mean_acc(s:=10.0, n:=-1, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := false;
+	value := Stats_kurtosis(data:=samples, n:=4, fisher_true:=true, bias:=false, eno=>ok);
+	EXPECT_TRUE(ok);
+	ok := true;
+	value := Stats_kurtosis(data:=samples, n:=3, fisher_true:=true, bias:=false, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := false;
+	value := Stats_kurtosis_from_moments(m2:=2.0, m4:=12.0, fisher:=true, eno=>ok);
+	EXPECT_TRUE(ok);
+	ok := true;
+	value := Stats_kurtosis_from_moments(m2:=0.0, m4:=12.0, fisher:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := true;
+	value := Stats_kurtosis_from_moments(m2:=-1.0, m4:=12.0, fisher:=true, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := false;
+	value := Stats_skewness_from_moments(m2:=2.0, m3:=1.0, eno=>ok);
+	EXPECT_TRUE(ok);
+	ok := true;
+	value := Stats_skewness_from_moments(m2:=0.0, m3:=1.0, eno=>ok);
+	EXPECT_FALSE(ok);
+END_TEST_S
+
+TEST_S(test_stats_errors_welford_update)
+	var
+		running_mean: lreal := 0.0;
+		running_m2: lreal := 0.0;
+		ok: bool;
+	end
+	// Fact: Stats_welford_update needs the count after adding the value (1 or more).
+		// Act/Assert
+	ok := false;
+	Stats_welford_update(x:=3.0, count:=1, m:=running_mean, m2:=running_m2, eno=>ok);
+	EXPECT_TRUE(ok);
+	ok := true;
+	Stats_welford_update(x:=3.0, count:=0, m:=running_mean, m2:=running_m2, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := true;
+	Stats_welford_update(x:=3.0, count:=-2, m:=running_mean, m2:=running_m2, eno=>ok);
+	EXPECT_FALSE(ok);
+END_TEST_S
+
+TEST_S(test_stats_errors_normal_exponential)
+	var
+		value: lreal;
+		ok: bool;
+	end
+	// Fact: The normal distribution needs sigma > 0 and the exponential distribution needs lambda > 0.
+		// Act/Assert
+	ok := false;
+	value := Stats_normal_pdf(x:=0.0, mu:=0.0, sigma:=1.0, eno=>ok);
+	EXPECT_TRUE(ok);
+	ok := true;
+	value := Stats_normal_pdf(x:=0.0, mu:=0.0, sigma:=0.0, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := false;
+	value := Stats_normal_cdf(x:=0.0, mu:=0.0, sigma:=1.0, eno=>ok);
+	EXPECT_TRUE(ok);
+	ok := true;
+	value := Stats_normal_cdf(x:=0.0, mu:=0.0, sigma:=-1.0, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := false;
+	value := Stats_normal_mean(mu:=2.0, sigma:=1.0, eno=>ok);
+	EXPECT_TRUE(ok);
+	ok := true;
+	value := Stats_normal_mean(mu:=2.0, sigma:=0.0, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := false;
+	value := Stats_normal_variance(mu:=2.0, sigma:=1.0, eno=>ok);
+	EXPECT_TRUE(ok);
+	ok := true;
+	value := Stats_normal_variance(mu:=2.0, sigma:=-0.5, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := false;
+	value := Stats_exponential_pdf(x:=1.0, lambda:=2.0, eno=>ok);
+	EXPECT_TRUE(ok);
+	ok := true;
+	value := Stats_exponential_pdf(x:=1.0, lambda:=0.0, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := false;
+	value := Stats_exponential_cdf(x:=1.0, lambda:=2.0, eno=>ok);
+	EXPECT_TRUE(ok);
+	ok := true;
+	value := Stats_exponential_cdf(x:=1.0, lambda:=-2.0, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := false;
+	value := Stats_exponential_mean(lambda:=2.0, eno=>ok);
+	EXPECT_TRUE(ok);
+	ok := true;
+	value := Stats_exponential_mean(lambda:=0.0, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := false;
+	value := Stats_exponential_variance(lambda:=2.0, eno=>ok);
+	EXPECT_TRUE(ok);
+	ok := true;
+	value := Stats_exponential_variance(lambda:=-1.0, eno=>ok);
+	EXPECT_FALSE(ok);
+END_TEST_S
+
+TEST_S(test_stats_errors_other_distributions)
+	var
+		value: lreal;
+		ok: bool;
+	end
+	// Fact: The uniform distribution needs a < b (and 0 <= p <= 1 for the quantile), the chi-square distribution
+	// df > 0, the mean of Student t df > 1 and its variance df > 2, and the binomial distribution n >= 0, k >= 0
+	// and 0 <= p <= 1.
+		// Act/Assert
+	ok := false;
+	value := Stats_uniform_pdf(x:=0.5, a:=0.0, b:=1.0, eno=>ok);
+	EXPECT_TRUE(ok);
+	ok := true;
+	value := Stats_uniform_pdf(x:=0.5, a:=1.0, b:=1.0, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := false;
+	value := Stats_uniform_cdf(x:=0.5, a:=0.0, b:=1.0, eno=>ok);
+	EXPECT_TRUE(ok);
+	ok := true;
+	value := Stats_uniform_cdf(x:=0.5, a:=2.0, b:=1.0, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := false;
+	value := Stats_uniform_ppf(p:=0.5, a:=0.0, b:=1.0, eno=>ok);
+	EXPECT_TRUE(ok);
+	ok := true;
+	value := Stats_uniform_ppf(p:=0.5, a:=1.0, b:=1.0, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := true;
+	value := Stats_uniform_ppf(p:=-0.1, a:=0.0, b:=1.0, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := true;
+	value := Stats_uniform_ppf(p:=1.1, a:=0.0, b:=1.0, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := false;
+	value := Stats_chi_square_mean(df:=3.0, eno=>ok);
+	EXPECT_TRUE(ok);
+	ok := true;
+	value := Stats_chi_square_mean(df:=0.0, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := false;
+	value := Stats_chi_square_variance(df:=3.0, eno=>ok);
+	EXPECT_TRUE(ok);
+	ok := true;
+	value := Stats_chi_square_variance(df:=-1.0, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := false;
+	value := Stats_student_t_mean(df:=2.0, eno=>ok);
+	EXPECT_TRUE(ok);
+	ok := true;
+	value := Stats_student_t_mean(df:=1.0, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := false;
+	value := Stats_student_t_variance(df:=3.0, eno=>ok);
+	EXPECT_TRUE(ok);
+	ok := true;
+	value := Stats_student_t_variance(df:=2.0, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := false;
+	value := Stats_binomial_cdf(k:=2, n:=5, p:=0.5, eno=>ok);
+	EXPECT_TRUE(ok);
+	ok := true;
+	value := Stats_binomial_cdf(k:=-1, n:=5, p:=0.5, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := true;
+	value := Stats_binomial_cdf(k:=2, n:=-1, p:=0.5, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := true;
+	value := Stats_binomial_cdf(k:=2, n:=5, p:=-0.1, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := true;
+	value := Stats_binomial_cdf(k:=2, n:=5, p:=1.1, eno=>ok);
+	EXPECT_FALSE(ok);
+END_TEST_S
+
+TEST_S(test_stats_errors_confidence_intervals)
+	var
+		samples: array[0..4] of lreal := [2.0, 4.0, 4.0, 5.0, 7.0];
+		lower_limit, upper_limit: lreal;
+		ok: bool;
+	end
+	// Fact: The confidence intervals need 0 < confidence < 1 and a count that the array has; the interval with a
+	// known sigma needs sigma > 0, the one of Student t at least 2 values, and the one of a proportion 0 <=
+	// successes <= trials with trials > 0.
+		// Act/Assert
+	ok := false;
+	Stats_ci_mean_known_var(data:=samples, n:=5, sigma:=1.5, confidence:=0.95, ci_lower=>lower_limit, ci_upper=>upper_limit, eno=>ok);
+	EXPECT_TRUE(ok);
+	ok := true;
+	Stats_ci_mean_known_var(data:=samples, n:=6, sigma:=1.5, confidence:=0.95, ci_lower=>lower_limit, ci_upper=>upper_limit, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := true;
+	Stats_ci_mean_known_var(data:=samples, n:=5, sigma:=0.0, confidence:=0.95, ci_lower=>lower_limit, ci_upper=>upper_limit, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := true;
+	Stats_ci_mean_known_var(data:=samples, n:=5, sigma:=1.5, confidence:=1.0, ci_lower=>lower_limit, ci_upper=>upper_limit, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := true;
+	Stats_ci_mean_known_var(data:=samples, n:=5, sigma:=1.5, confidence:=0.0, ci_lower=>lower_limit, ci_upper=>upper_limit, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := false;
+	Stats_ci_mean_t(data:=samples, n:=5, confidence:=0.95, ci_lower=>lower_limit, ci_upper=>upper_limit, eno=>ok);
+	EXPECT_TRUE(ok);
+	ok := true;
+	Stats_ci_mean_t(data:=samples, n:=6, confidence:=0.95, ci_lower=>lower_limit, ci_upper=>upper_limit, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := true;
+	Stats_ci_mean_t(data:=samples, n:=1, confidence:=0.95, ci_lower=>lower_limit, ci_upper=>upper_limit, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := true;
+	Stats_ci_mean_t(data:=samples, n:=5, confidence:=1.0, ci_lower=>lower_limit, ci_upper=>upper_limit, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := false;
+	Stats_ci_mean_unknown_var(data:=samples, n:=5, confidence:=0.95, ci_lower=>lower_limit, ci_upper=>upper_limit, eno=>ok);
+	EXPECT_TRUE(ok);
+	ok := true;
+	Stats_ci_mean_unknown_var(data:=samples, n:=6, confidence:=0.95, ci_lower=>lower_limit, ci_upper=>upper_limit, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := true;
+	Stats_ci_mean_unknown_var(data:=samples, n:=5, confidence:=0.0, ci_lower=>lower_limit, ci_upper=>upper_limit, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := false;
+	Stats_ci_variance(data:=samples, n:=5, confidence:=0.95, ci_lower=>lower_limit, ci_upper=>upper_limit, eno=>ok);
+	EXPECT_TRUE(ok);
+	ok := true;
+	Stats_ci_variance(data:=samples, n:=6, confidence:=0.95, ci_lower=>lower_limit, ci_upper=>upper_limit, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := true;
+	Stats_ci_variance(data:=samples, n:=5, confidence:=1.0, ci_lower=>lower_limit, ci_upper=>upper_limit, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := false;
+	Stats_ci_variance_chi_square(data:=samples, n:=5, confidence:=0.95, ci_lower=>lower_limit, ci_upper=>upper_limit, eno=>ok);
+	EXPECT_TRUE(ok);
+	ok := true;
+	Stats_ci_variance_chi_square(data:=samples, n:=6, confidence:=0.95, ci_lower=>lower_limit, ci_upper=>upper_limit, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := true;
+	Stats_ci_variance_chi_square(data:=samples, n:=5, confidence:=0.0, ci_lower=>lower_limit, ci_upper=>upper_limit, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := false;
+	Stats_ci_proportion(successes:=30, trials:=100, confidence:=0.95, ci_lower=>lower_limit, ci_upper=>upper_limit, eno=>ok);
+	EXPECT_TRUE(ok);
+	ok := true;
+	Stats_ci_proportion(successes:=30, trials:=0, confidence:=0.95, ci_lower=>lower_limit, ci_upper=>upper_limit, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := true;
+	Stats_ci_proportion(successes:=-1, trials:=100, confidence:=0.95, ci_lower=>lower_limit, ci_upper=>upper_limit, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := true;
+	Stats_ci_proportion(successes:=101, trials:=100, confidence:=0.95, ci_lower=>lower_limit, ci_upper=>upper_limit, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := true;
+	Stats_ci_proportion(successes:=30, trials:=100, confidence:=1.0, ci_lower=>lower_limit, ci_upper=>upper_limit, eno=>ok);
+	EXPECT_FALSE(ok);
+END_TEST_S

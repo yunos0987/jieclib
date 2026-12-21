@@ -21,7 +21,8 @@ DEFINE_CONFIGURATION(
 		test_MersenneTwister_nextBernoulli,
 		test_MersenneTwister_nextGaussian,
 		test_MersenneTwister_nextExponential,
-		test_MersenneTwister_nextPoisson
+		test_MersenneTwister_nextPoisson,
+		test_MersenneTwister_nextBernoulli_invalid_prob
 	)
 )
 {#endif}
@@ -352,4 +353,31 @@ TEST_S(test_MersenneTwister_nextPoisson)
 	EXPECT_GE_DINT(result, 0);
 	// Python reference value (seed=0xCAFEBABE, lambda=1.0)
 	EXPECT_EQ_DINT(dint#2, result);
+END_TEST_S
+
+TEST_S(test_MersenneTwister_nextBernoulli_invalid_prob)
+	var
+		mt: MersenneTwister_t;
+		fresh: MersenneTwister_t;
+		ok: bool;
+		flip: bool;
+	end
+	// Fact: prob outside 0.0 to 1.0 is an error and does not change the state of the generator.
+		// Arrange
+	MersenneTwister_init(mt, dword#16#12345678);
+	MersenneTwister_init(fresh, dword#16#12345678);
+		// Act/Assert
+	ok := true;
+	flip := MersenneTwister_nextBernoulli(self:=mt, prob:=lreal#2.0, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := true;
+	flip := MersenneTwister_nextBernoulli(self:=mt, prob:=lreal#-0.5, eno=>ok);
+	EXPECT_FALSE(ok);
+	EXPECT_TRUE(MersenneTwister_nextUint32(fresh) = MersenneTwister_nextUint32(mt));
+
+	// Fact: prob = 0.5 is valid.
+		// Act/Assert
+	ok := false;
+	flip := MersenneTwister_nextBernoulli(self:=mt, prob:=lreal#0.5, eno=>ok);
+	EXPECT_TRUE(ok);
 END_TEST_S

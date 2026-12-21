@@ -48,7 +48,11 @@ DEFINE_CONFIGURATION(
 		test_matrix_scaling_2d,
 		test_matrix_scaling_3d,
 		test_matrix_translation_2d,
-		test_matrix_translation_3d
+		test_matrix_translation_3d,
+		test_matrix_errors_elementwise,
+		test_matrix_errors_products,
+		test_matrix_errors_properties,
+		test_matrix_errors_transforms
 	)
 )
 {#undef _TEST_}
@@ -69,3 +73,4 @@ DEFINE_CONFIGURATION(
 {#include "transform/test_rotation.iec"}
 {#include "transform/test_scaling.iec"}
 {#include "transform/test_translation.iec"}
+{#include "test_errors.iec"}

@@ -42,7 +42,8 @@ DEFINE_CONFIGURATION(
 		test_String_substitute_remove_at_ends,
 		test_String_repeat_too_long,
 		test_String_padStart_too_long,
-		test_String_padEnd_too_long
+		test_String_padEnd_too_long,
+		test_String_fromAsciiCharCode1_range
 	)
 )
 
@@ -1483,4 +1484,29 @@ TEST_S(test_String_padEnd_too_long)
 		// Assert
 	EXPECT_EQ_INT32(STRING_MAX_SIZE - 1, String_length(r));
 	EXPECT_EQ_STRING('abab', String_substring(r, 0, 4));
+END_TEST_S
+
+TEST_S(test_String_fromAsciiCharCode1_range)
+	var
+		one_char: STRING;
+		ok: bool;
+	end
+	// Fact: The codes 0 to 127 are valid: 65 gives A and 127 succeeds.
+		// Act/Assert
+	ok := false;
+	one_char := String_fromAsciiCharCode1(charcode := 65, eno => ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_STRING('A', one_char);
+	ok := false;
+	one_char := String_fromAsciiCharCode1(charcode := 127, eno => ok);
+	EXPECT_TRUE(ok);
+
+	// Fact: A code below 0 or above 127 is an error.
+		// Act/Assert
+	ok := true;
+	one_char := String_fromAsciiCharCode1(charcode := 128, eno => ok);
+	EXPECT_FALSE(ok);
+	ok := true;
+	one_char := String_fromAsciiCharCode1(charcode := -1, eno => ok);
+	EXPECT_FALSE(ok);
 END_TEST_S

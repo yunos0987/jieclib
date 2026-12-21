@@ -10,6 +10,7 @@ DEFINE_CONFIGURATION(
 		test_json_writer_scalars,
 		test_json_writer_errors,
 		test_json_writer_limits,
+		test_json_writer_value_errors,
 		test_json_exists,
 		test_json_getString,
 		test_json_getNumbers,

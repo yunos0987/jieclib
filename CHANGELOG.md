@@ -45,6 +45,7 @@
 
 ### その他 / Other
 
+- エラーの条件が doc プラグマにあるのに、どのテストも `eno` が偽になることを確かめていなかった公開関数 77 個に、テストを足しました（vector 16、linalg 15、stats 40、json 3、random 2、string_lib 1）。`test/vector/test_errors.iec`・`test/linalg/test_errors.iec`・`test/stats/test_errors.iec` と、json・random・string_lib の既存のテストファイルです。下限が 0 でない配列、大きさの合わない配列、配列より大きい `n`、範囲外の分布のパラメータなどを渡します。ライブラリのコードは変えていません。
 - API リファレンス `docs/api/`（ライブラリごとに 1 ページ）を足しました。`scripts/api_reference.py` が、コンパイルした XML の doc プラグマ・引数・型・既定値から作ります。CI の `compile` ジョブが、doc プラグマとの一致を確かめます（`--check`）。
 - lint に `omron-concat-args`（エラー。`concat` に 6 個以上の文字列を渡す）を足しました。`reserved-name` に `text`・`fraction` と標準関数の名前（`limit` など）を足し、プログラム（テスト）の変数も検査するようにしました。
 - lint（`--xml-dir` の検査）に、`omron-fb-en`（エラー。ファンクションブロックが `en` を宣言する）と `omron-fb-temp`（エラー。ファンクションブロックに `var_temp` がある）を足しました。

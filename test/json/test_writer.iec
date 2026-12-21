@@ -11,7 +11,8 @@ DEFINE_CONFIGURATION(
 		test_json_writer_document,
 		test_json_writer_scalars,
 		test_json_writer_errors,
-		test_json_writer_limits
+		test_json_writer_limits,
+		test_json_writer_value_errors
 	)
 )
 {#endif}
@@ -372,4 +373,71 @@ TEST_S(test_json_writer_limits)
 		// Assert
 	EXPECT_FALSE(ok);
 	EXPECT_EQ_INT32(STRING_MAX_SIZE - 3, uint_to_dint(len(w.json_text)));
+END_TEST_S
+
+TEST_S(test_json_writer_value_errors)
+	var
+		w: JsonWriter_t;
+		result_text: STRING;
+		ok: bool;
+	end
+	// Fact: Json_addBool, Json_addLint and Json_addNull write true/false, the number and null.
+		// Arrange
+	Json_writerInit(w := w);
+	Json_beginObject(w := w);
+		// Act
+	ok := false;
+	Json_addBool(w := w, key := 'flag', value := true, eno => ok);
+	EXPECT_TRUE(ok);
+	ok := false;
+	Json_addLint(w := w, key := 'big', value := lint#-9000000000, eno => ok);
+	EXPECT_TRUE(ok);
+	ok := false;
+	Json_addNull(w := w, key := 'none', eno => ok);
+	EXPECT_TRUE(ok);
+	Json_endObject(w := w);
+	result_text := Json_writerText(w := w, eno => ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_STRING('{"flag":true,"big":-9000000000,"none":null}', result_text);
+
+	// Fact: In an object, Json_addBool without a key is an error and marks the writer as failed.
+		// Arrange
+	Json_writerInit(w := w);
+	Json_beginObject(w := w);
+		// Act
+	ok := true;
+	Json_addBool(w := w, value := true, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+	EXPECT_TRUE(w.failed);
+
+	// Fact: In an array, Json_addLint with a key is an error.
+		// Arrange
+	Json_writerInit(w := w);
+	Json_beginArray(w := w);
+		// Act
+	ok := true;
+	Json_addLint(w := w, key := 'k', value := lint#1, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+	EXPECT_TRUE(w.failed);
+
+	// Fact: Json_addNull on a writer that has failed is an error, also with valid arguments.
+		// Act
+	ok := true;
+	Json_addNull(w := w, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+
+	// Fact: In an object, Json_addNull without a key is an error.
+		// Arrange
+	Json_writerInit(w := w);
+	Json_beginObject(w := w);
+		// Act
+	ok := true;
+	Json_addNull(w := w, eno => ok);
+		// Assert
+	EXPECT_FALSE(ok);
+	EXPECT_TRUE(w.failed);
 END_TEST_S
