@@ -15,8 +15,8 @@ runs:
       if: runner.os == 'Windows'
       shell: pwsh
       env:
-        JIECC_VERSION: "9.14.0"
-        JIECC_SHA256: 3903813decf52611e74068f3c93b4144cb51ffdcdb8fc6e2dbe66ca9e71d4d2e
+        JIECC_VERSION: "9.16.0"
+        JIECC_SHA256: 3a3d3cfcc3c39203c5a468a034a4de4d0bd683359e5f9c03fc6a45bfab08030a
       run: |
         $ErrorActionPreference = 'Stop'
         $latest = $env:GITHUB_EVENT_NAME -eq 'schedule'
@@ -38,8 +38,8 @@ runs:
       if: runner.os == 'Linux'
       shell: bash
       env:
-        JIECC_VERSION: "9.14.0"
-        JIECC_SHA256: 1edac9dfb1745f38704a7b6ecb1382969f78ed4213a418f7a93be832be0944bf
+        JIECC_VERSION: "9.16.0"
+        JIECC_SHA256: 8b9f19a653cc8e605506c1764dd7ad7b8280ab1303b938ebe18941f28f63a9c8
       run: |
         set -euo pipefail
         name="histories/jiecc.$JIECC_VERSION.tgz"
