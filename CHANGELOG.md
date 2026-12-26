@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [10.0.0] - 2026-12-26
+
 ### 互換性に影響する変更 / Breaking changes
 
 - json の `JsonWriter_t`（`src/json/writer.iec`）のメンバー `text` を `json_text` に変えました。Sysmac Studio は、`text` を定義済みのキーワードとして、構造体のメンバー名に使うことを拒みます（json はビルドできませんでした）。メンバーを直接読んでいるプログラムは、`Json_writerText` を使うか、名前を変えてください。
