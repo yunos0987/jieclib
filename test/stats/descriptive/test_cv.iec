@@ -39,7 +39,7 @@ TEST_S(test_stats_coefficient_of_variation)
 		x_zero_n: array[0..2] of lreal := [1.0, 2.0, 3.0];
 		x_tiny: array[0..2] of lreal := [1.0e-16, 2.0e-16, 3.0e-16];
 	end
-		// CV = stddev/mean = sqrt(2.5)/3 ≈ 0.5270
+		// CV = stddev/mean = sqrt(2.5)/3 ~= 0.5270
 		result_sample := Stats_coefficient_of_variation(data:=x_simple, ddof:=1);
 		EXPECT_NEAR(0.5270462767, result_sample, 1.0e-7);
 
@@ -47,7 +47,7 @@ TEST_S(test_stats_coefficient_of_variation)
 		result_sample := Stats_coefficient_of_variation(data:=x_zero_mean, ddof:=1, eno=>result_eno);
 		EXPECT_FALSE(result_eno);
 
-		// CV for negative values: |CV| - mean=-3, stddev≈1.581
+		// CV for negative values: |CV| - mean=-3, stddev~=1.581
 		result_sample := Stats_coefficient_of_variation(data:=x_negative, ddof:=1);
 		EXPECT_GT_LREAL(result_sample, 0.0);
 		EXPECT_NEAR(0.5270462767, result_sample, 0.001);
@@ -64,31 +64,31 @@ TEST_S(test_stats_coefficient_of_variation)
 		result_sample := Stats_coefficient_of_variation(data:=x_uniform, ddof:=1);
 		EXPECT_NEAR(0.0, result_sample, EPS);
 
-		// High variability - mean=33.2, stddev≈41.29, CV≈1.243
+		// High variability - mean=33.2, stddev~=41.29, CV~=1.243
 		result_sample := Stats_coefficient_of_variation(data:=x_high_var, ddof:=1);
 		EXPECT_NEAR(1.2703203894, result_sample, 0.001);
 
-		// Two values - mean=15, stddev≈7.071, CV≈0.4714
+		// Two values - mean=15, stddev~=7.071, CV~=0.4714
 		result_sample := Stats_coefficient_of_variation(data:=x_two_vals, ddof:=1);
 		EXPECT_NEAR(0.4714045208, result_sample, 0.001);
 
-		// Narrow range large values - mean=1001.5, stddev≈1.291, CV≈0.00129
+		// Narrow range large values - mean=1001.5, stddev~=1.291, CV~=0.00129
 		result_sample := Stats_coefficient_of_variation(data:=x_narrow, ddof:=1);
 		EXPECT_NEAR(0.0012890609, result_sample, 1.0e-6);
 
-		// mean = 6, stddev = sqrt(10) ≈ 3.162, CV ≈ 0.527
+		// mean = 6, stddev = sqrt(10) ~= 3.162, CV ~= 0.527
 		result_sample := Stats_coefficient_of_variation(data:=x_basic, ddof:=1);
 		EXPECT_NEAR(0.5270462767, result_sample, 0.001);
 
-		// scipy.stats.variation([100,105,110,115,120,125]) ≈ 0.0831
+		// scipy.stats.variation([100,105,110,115,120,125]) ~= 0.0831
 		result_sample := Stats_coefficient_of_variation(data:=x_add1, ddof:=1);
 		EXPECT_NEAR(0.0831479419, result_sample, 0.0001);
 
-		// scipy.stats.variation([5,10,15,20]) ≈ 0.516
+		// scipy.stats.variation([5,10,15,20]) ~= 0.516
 		result_sample := Stats_coefficient_of_variation(data:=x_add2, ddof:=1);
 		EXPECT_NEAR(0.5163977795, result_sample, 0.001);
 
-		// Symmetric distribution - mean=5, stddev≈1.581, CV≈0.316
+		// Symmetric distribution - mean=5, stddev~=1.581, CV~=0.316
 		result_sample := Stats_coefficient_of_variation(data:=x_symmetric, ddof:=1);
 		EXPECT_NEAR(0.3162277660, result_sample, 0.001);
 
@@ -142,11 +142,11 @@ TEST_S(test_stats_relative_stddev)
 		x_zero_mean: array[0..2] of lreal := [-1.0, 0.0, 1.0];
 		result_eno: bool;
 	end
-		// RSD for base sequence - mean=30, stddev≈15.811, RSD≈52.7%
+		// RSD for base sequence - mean=30, stddev~=15.811, RSD~=52.7%
 		result := Stats_relative_stddev(data:=x_base, ddof:=1);
 		EXPECT_NEAR(52.704628, result, 0.01);
 
-		// Two-value edge case - mean=10, stddev≈7.071, RSD≈70.71%
+		// Two-value edge case - mean=10, stddev~=7.071, RSD~=70.71%
 		result := Stats_relative_stddev(data:=x_edge, ddof:=1);
 		EXPECT_NEAR(70.71, result, 0.05);
 
@@ -162,19 +162,19 @@ TEST_S(test_stats_relative_stddev)
 		result := Stats_relative_stddev(data:=x_identical, ddof:=1);
 		EXPECT_NEAR(0.0, result, EPS);
 
-		// Two-value: mean=150, stddev≈70.71, RSD≈47.14%
+		// Two-value: mean=150, stddev~=70.71, RSD~=47.14%
 		result := Stats_relative_stddev(data:=x_two, ddof:=1);
 		EXPECT_NEAR(47.140452, result, 0.01);
 
-		// Small integers: mean=2, stddev≈1, RSD≈50%
+		// Small integers: mean=2, stddev~=1, RSD~=50%
 		result := Stats_relative_stddev(data:=x_pct, ddof:=1);
 		EXPECT_NEAR(50.0, result, 0.01);
 
-		// Narrow range around 101: stddev≈1.581, mean=100.6, RSD≈1.57%
+		// Narrow range around 101: stddev~=1.581, mean=100.6, RSD~=1.57%
 		result := Stats_relative_stddev(data:=x_precision, ddof:=1);
 		EXPECT_NEAR(1.565484, result, 0.001);
 
-		// mean=62.5, stddev≈32.22, RSD≈51.55%
+		// mean=62.5, stddev~=32.22, RSD~=51.55%
 		result := Stats_relative_stddev(data:=x_additional, ddof:=1);
 		EXPECT_NEAR(51.639778, result, 0.01);
 

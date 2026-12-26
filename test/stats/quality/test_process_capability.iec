@@ -1,0 +1,127 @@
+(*
+ * $ cd <JiecLib Project Root>
+ * $ jiecc ./test/stats/quality/test_process_capability.iec -I./src -I./vendor/jiecunit -D_TEST_ -o ./test/stats/quality/test_process_capability.xml -t omron
+ *
+ * The expected values were computed in Python with statistics.fmean and
+ * statistics.stdev: (usl - lsl) / (6 * s), and the smaller of
+ * (usl - mean) / (3 * s) and (mean - lsl) / (3 * s).
+ *)
+{#include <jiecunit.iec>}
+{#include <stats/quality/process_capability.iec>}
+
+{#ifdef _TEST_}
+DEFINE_CONFIGURATION(
+	_JIEC_TESTNAMES_LIST_(
+		test_stats_cp,
+		test_stats_cpk,
+		test_stats_process_capability_errors
+	)
+)
+{#endif}
+
+// Mean 10.0, sample standard deviation 0.2.
+{#define CAPABILITY_TEST_DATA measured: array[0..7] of lreal := [9.8, 10.1, 10.0, 9.9, 10.2, 10.0, 9.7, 10.3];}
+
+TEST_S(test_stats_cp)
+	var
+		CAPABILITY_TEST_DATA
+		two_values: array[0..1] of lreal := [1.0, 3.0];
+	end
+	// Fact: Cp is the width of the specification over 6 standard deviations (1.2 / (6 * 0.2) = 1).
+		// Arrange/Act/Assert
+	EXPECT_NEAR(1.0, Stats_cp(data:=measured, lsl:=9.4, usl:=10.6), 1.0e-12);
+
+	// Fact: Cp does not depend on where the limits are, only on their distance.
+		// Arrange/Act/Assert
+	EXPECT_NEAR(0.8333333333333333, Stats_cp(data:=measured, lsl:=9.4, usl:=10.4), 1.0e-12);
+	EXPECT_NEAR(0.8333333333333333, Stats_cp(data:=measured, lsl:=20.0, usl:=21.0), 1.0e-12);
+
+	// Fact: n selects the first n values (the first 5 have the mean 10.0 and the standard deviation 0.158...).
+		// Arrange/Act/Assert
+	EXPECT_NEAR(1.2649110640673555, Stats_cp(data:=measured, lsl:=9.4, usl:=10.6, n:=5), 1.0e-12);
+
+	// Fact: Two values are enough (the standard deviation of 1 and 3 is sqrt(2)).
+		// Arrange/Act/Assert
+	EXPECT_NEAR(0.7071067811865475, Stats_cp(data:=two_values, lsl:=0.0, usl:=6.0), 1.0e-12);
+END_TEST_S
+
+TEST_S(test_stats_cpk)
+	var
+		CAPABILITY_TEST_DATA
+		two_values: array[0..1] of lreal := [1.0, 3.0];
+	end
+	// Fact: Cpk equals Cp when the mean is in the middle of the limits.
+		// Arrange/Act/Assert
+	EXPECT_NEAR(1.0, Stats_cpk(data:=measured, lsl:=9.4, usl:=10.6), 1.0e-12);
+
+	// Fact: Cpk is taken from the nearer limit, the upper one (0.4 / 0.6) or the lower one (0.2 / 0.6).
+		// Arrange/Act/Assert
+	EXPECT_NEAR(0.6666666666666672, Stats_cpk(data:=measured, lsl:=9.4, usl:=10.4), 1.0e-12);
+	EXPECT_NEAR(0.3333333333333321, Stats_cpk(data:=measured, lsl:=9.8, usl:=11.0), 1.0e-12);
+
+	// Fact: Cpk is negative when the mean is outside the limits.
+		// Arrange/Act/Assert
+	EXPECT_NEAR(-0.16666666666666605, Stats_cpk(data:=measured, lsl:=10.1, usl:=11.0), 1.0e-12);
+
+	// Fact: n selects the first n values.
+		// Arrange/Act/Assert
+	EXPECT_NEAR(1.2649110640673555, Stats_cpk(data:=measured, lsl:=9.4, usl:=10.6, n:=5), 1.0e-12);
+
+	// Fact: Two values are enough (mean 2, standard deviation sqrt(2), nearer limit 0).
+		// Arrange/Act/Assert
+	EXPECT_NEAR(0.4714045207910316, Stats_cpk(data:=two_values, lsl:=0.0, usl:=6.0), 1.0e-12);
+END_TEST_S
+
+TEST_S(test_stats_process_capability_errors)
+	var
+		CAPABILITY_TEST_DATA
+		constant_values: array[0..2] of lreal := [0.1, 0.1, 0.1];
+		single_value: array[0..0] of lreal := [1.0];
+		offset_values: array[1..3] of lreal := [1.0, 2.0, 3.0];
+		ok: bool;
+	end
+	// Fact: usl equal to or less than lsl is an error.
+		// Arrange/Act/Assert
+	ok := true;
+	Stats_cp(data:=measured, lsl:=10.0, usl:=10.0, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := true;
+	Stats_cpk(data:=measured, lsl:=10.6, usl:=9.4, eno=>ok);
+	EXPECT_FALSE(ok);
+
+	// Fact: Values that are all equal are an error, also when their mean is rounded (0.1, 0.1, 0.1).
+		// Arrange/Act/Assert
+	Stats_cp(data:=constant_values, lsl:=0.0, usl:=1.0, eno=>ok);
+	EXPECT_FALSE(ok);
+	Stats_cpk(data:=constant_values, lsl:=0.0, usl:=1.0, eno=>ok);
+	EXPECT_FALSE(ok);
+
+	// Fact: Fewer than 2 values, n = 0, n = 1 and n above the number of elements are errors.
+		// Arrange/Act/Assert
+	Stats_cp(data:=single_value, lsl:=0.0, usl:=2.0, eno=>ok);
+	EXPECT_FALSE(ok);
+	Stats_cpk(data:=single_value, lsl:=0.0, usl:=2.0, eno=>ok);
+	EXPECT_FALSE(ok);
+	Stats_cp(data:=measured, lsl:=9.4, usl:=10.6, n:=0, eno=>ok);
+	EXPECT_FALSE(ok);
+	Stats_cp(data:=measured, lsl:=9.4, usl:=10.6, n:=1, eno=>ok);
+	EXPECT_FALSE(ok);
+	Stats_cpk(data:=measured, lsl:=9.4, usl:=10.6, n:=9, eno=>ok);
+	EXPECT_FALSE(ok);
+
+	// Fact: An array whose lower bound is not 0 is an error.
+		// Arrange/Act/Assert
+	Stats_cp(data:=offset_values, lsl:=0.0, usl:=4.0, eno=>ok);
+	EXPECT_FALSE(ok);
+	Stats_cpk(data:=offset_values, lsl:=0.0, usl:=4.0, eno=>ok);
+	EXPECT_FALSE(ok);
+
+	// Fact: A valid call sets eno to true.
+		// Arrange/Act/Assert
+	Stats_cp(data:=measured, lsl:=9.4, usl:=10.6, eno=>ok);
+	EXPECT_TRUE(ok);
+	Stats_cpk(data:=measured, lsl:=9.4, usl:=10.6, eno=>ok);
+	EXPECT_TRUE(ok);
+END_TEST_S
+
+{#undef CAPABILITY_TEST_DATA}

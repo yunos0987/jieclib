@@ -39,6 +39,7 @@ TEST_S(test_vector_norm_l1)
 		v10: array[0..3] of lreal := [2.0, -4.0, 6.0, -8.0];
 		result: lreal;
 	end
+	// Fact: Vector_norm_l1 returns the sum of the absolute values of the elements.
 	result := Vector_norm_l1(vector:=v1);
 	EXPECT_NEAR(6.0, result, EPS);
 	result := Vector_norm_l1(vector:=v2);
@@ -75,6 +76,7 @@ TEST_S(test_vector_norm_l2)
 		v10: array[0..3] of lreal := [2.0, -4.0, 6.0, -8.0];
 		result: lreal;
 	end
+	// Fact: Vector_norm_l2 returns the square root of the sum of the squares of the elements.
 	result := Vector_norm_l2(vector:=v1);
 	EXPECT_NEAR(3.7416573867739413, result, 1.0e-12);
 	result := Vector_norm_l2(vector:=v2);
@@ -111,6 +113,7 @@ TEST_S(test_vector_norm_linf)
 		v10: array[0..3] of lreal := [2.0, -4.0, 6.0, -8.0];
 		result: lreal;
 	end
+	// Fact: Vector_norm_linf returns the largest absolute value of the elements.
 	result := Vector_norm_linf(vector:=v1);
 	EXPECT_NEAR(3.0, result, EPS);
 	result := Vector_norm_linf(vector:=v2);
@@ -147,6 +150,7 @@ TEST_S(test_vector_norm_lp)
 		v10: array[0..3] of lreal := [7.0, 8.0, 9.0, 10.0];
 		result: lreal;
 	end
+	// Fact: Vector_norm_lp returns the p-th root of the sum of the p-th powers of the absolute values of the elements.
 	result := Vector_norm_lp(vector:=v1, p:=3.0);
 	EXPECT_NEAR(3.3019272488946263, result, 1.0e-12);
 	result := Vector_norm_lp(vector:=v2, p:=1.0);
@@ -272,6 +276,7 @@ TEST_S(test_vector_distance_l1)
 		b10: array[0..3] of lreal := [-2.0, 4.0, -6.0, 8.0];
 		result: lreal;
 	end
+	// Fact: Vector_distance_l1 returns the sum of the absolute differences between the elements of a and b.
 	result := Vector_distance_l1(a:=a1, b:=b1);
 	EXPECT_NEAR(9.0, result, EPS);
 	result := Vector_distance_l1(a:=a2, b:=b2);
@@ -318,6 +323,7 @@ TEST_S(test_vector_distance_l2)
 		b10: array[0..3] of lreal := [-2.0, 4.0, -6.0, 8.0];
 		result: lreal;
 	end
+	// Fact: Vector_distance_l2 returns the Euclidean distance between a and b.
 	result := Vector_distance_l2(a:=a1, b:=b1);
 	EXPECT_NEAR(5.196152422706632, result, 1.0e-12);
 	result := Vector_distance_l2(a:=a2, b:=b2);
@@ -364,6 +370,7 @@ TEST_S(test_vector_distance_linf)
 		b10: array[0..3] of lreal := [-2.0, 4.0, -6.0, 8.0];
 		result: lreal;
 	end
+	// Fact: Vector_distance_linf returns the largest absolute difference between the elements of a and b.
 	result := Vector_distance_linf(a:=a1, b:=b1);
 	EXPECT_NEAR(3.0, result, EPS);
 	result := Vector_distance_linf(a:=a2, b:=b2);
@@ -400,6 +407,7 @@ TEST_S(test_vector_is_unit)
 		v10: array[0..2] of lreal := [-1.0, 0.0, 0.0];
 		result: bool;
 	end
+	// Fact: Vector_is_unit is true for a vector whose L2 norm is 1 within the tolerance, and false otherwise.
 	result := Vector_is_unit(vector:=v1, tolerance:=1.0e-9);
 	EXPECT_TRUE(result);
 	result := Vector_is_unit(vector:=v2, tolerance:=1.0e-9);

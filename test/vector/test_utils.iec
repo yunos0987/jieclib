@@ -31,6 +31,7 @@ TEST_S(test_vector_utils_is_regular)
 		v10: array[0..9] of lreal := [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0];
 		result: bool;
 	end
+	// Fact: Vector_utils_is_regular is true for an array with lower bound 0, whatever its size and values are.
 	result := Vector_utils_is_regular(vector:=v1);
 	EXPECT_TRUE(result);
 	result := Vector_utils_is_regular(vector:=v2);
@@ -67,6 +68,7 @@ TEST_S(test_vector_utils_is_zero)
 		v10: array[0..2] of lreal := [0.0, 0.0, -1.0e-5];
 		result: bool;
 	end
+	// Fact: Vector_utils_is_zero is true when no element is larger than the tolerance in absolute value, and false otherwise.
 	result := Vector_utils_is_zero(vector:=v1, tolerance:=1.0e-12);
 	EXPECT_TRUE(result);
 	result := Vector_utils_is_zero(vector:=v2, tolerance:=1.0e-12);

@@ -44,6 +44,7 @@ TEST_S(test_matrix_eigenvector_compute)
 		a12: array[0..3, 0..3] of lreal := [2.0, 1.0, 0.0, 0.0, 1.0, 3.0, 1.0, 0.0, 0.0, 1.0, 3.0, 1.0, 0.0, 0.0, 1.0, 2.0];
 		ev12: array[0..3] of lreal;
 	end
+	// Fact: For symmetric matrices, the checked components of the eigenvector for the given eigenvalue match the known unit eigenvector in absolute value.
 	Matrix_eigenvector_compute(a:=a1, eigenvalue:=1.0, eigenvector:=ev1);
 	EXPECT_NEAR(1.0, abs(ev1[0]), EPS);
 	EXPECT_NEAR(0.0, abs(ev1[1]), EPS);

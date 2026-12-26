@@ -31,15 +31,15 @@ function private_datetime_digits: string[16]
 	var_temp
 		DIGITS: PRIVATE_CONVERT_DIGITS;
 		rest, digit_index: dint;
-		text: string[16];
+		result_text: string[16];
 	end
-	text := '';
+	result_text := '';
 	rest := value;
 	for digit_index := 1 to width by 1 do
-		text := concat(DIGITS[rest mod 10], text);
+		result_text := concat(DIGITS[rest mod 10], result_text);
 		rest := rest / 10;
 	end_for;
-	private_datetime_digits := text;
+	private_datetime_digits := result_text;
 end
 
 (*{doc Internal helper of the datetime library: read a fixed number of decimal digits.
@@ -102,7 +102,7 @@ function DateTime_toIso8601: string[40]
 	var_temp
 		year, month, day, hour_of_day, minute, second, nanosecond: dint;
 		divisor, magnitude: dint;
-		text: string[40];
+		result_text: string[40];
 		sign: string[2];
 		ok: bool;
 	end
@@ -128,13 +128,15 @@ function DateTime_toIso8601: string[40]
 		eno := false;
 		return;
 	end_if;
-	text := concat(private_datetime_digits(value := year, width := 4), '-', private_datetime_digits(value := month, width := 2), '-', private_datetime_digits(value := day, width := 2));
-	text := concat(text, 'T', private_datetime_digits(value := hour_of_day, width := 2), ':', private_datetime_digits(value := minute, width := 2), ':', private_datetime_digits(value := second, width := 2));
+	result_text := concat(private_datetime_digits(value := year, width := 4), '-', private_datetime_digits(value := month, width := 2), '-', private_datetime_digits(value := day, width := 2));
+	// Two statements: concat takes at most 5 strings in Sysmac Studio.
+	result_text := concat(result_text, 'T', private_datetime_digits(value := hour_of_day, width := 2), ':', private_datetime_digits(value := minute, width := 2));
+	result_text := concat(result_text, ':', private_datetime_digits(value := second, width := 2));
 	if divisor > 0 then
-		text := concat(text, '.', private_datetime_digits(value := nanosecond / divisor, width := fraction_digits));
+		result_text := concat(result_text, '.', private_datetime_digits(value := nanosecond / divisor, width := fraction_digits));
 	end_if;
 	if (offset_minutes = 0) and use_z then
-		text := concat(text, 'Z');
+		result_text := concat(result_text, 'Z');
 	else
 		if offset_minutes < 0 then
 			sign := '-';
@@ -143,9 +145,9 @@ function DateTime_toIso8601: string[40]
 			sign := '+';
 			magnitude := offset_minutes;
 		end_if;
-		text := concat(text, sign, private_datetime_digits(value := magnitude / 60, width := 2), ':', private_datetime_digits(value := magnitude mod 60, width := 2));
+		result_text := concat(result_text, sign, private_datetime_digits(value := magnitude / 60, width := 2), ':', private_datetime_digits(value := magnitude mod 60, width := 2));
 	end_if;
-	DateTime_toIso8601 := text;
+	DateTime_toIso8601 := result_text;
 end
 
 (*{doc Read a date and time in the extended format of ISO 8601.
@@ -155,9 +157,10 @@ digits of the fraction). A space may be used instead of T. A time may be followe
 (use DateTime_toUtc to convert it). A missing time is 00:00:00. Spaces before or after the text are not
 accepted.
 @input txt The text.
-@output offset_minutes The offset from UTC in minutes (-1439..1439; 540 for +09:00); 0 without an offset or on
-	an error.
-@output has_offset true if the text has an offset (Z, +hh:mm, ...); false on an error.
+@output offset_minutes The offset from UTC in minutes (-1439..1439; 540 for +09:00); 0 without an offset. Do
+	not use it on an error: Sysmac Studio leaves the variable of the caller unchanged when eno is false.
+@output has_offset true if the text has an offset (Z, +hh:mm, ...). Do not use it on an error, for the same
+	reason.
 @return The date and time as written.
 @error If the text is not in one of the forms, has extra characters, a part is outside its range (month 13,
 	2026-02-30, hour 24, second 60, offset +24:00), or the date and time is outside the range of the datetime

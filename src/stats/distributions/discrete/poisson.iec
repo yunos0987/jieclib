@@ -18,7 +18,7 @@ k or lambda does not overflow. The result is 0 when the probability is below
 the smallest LREAL, and it never exceeds 1.
 @input k Number of events (k >= 0).
 @input lambda Rate (lambda >= 0).
-@return P(X = k). 0 on an error.
+@return P(X = k). Do not use it on an error.
 @error k < 0 or lambda < 0.}*)
 function Stats_poisson_pmf: lreal
 	_PROLOGUE_OF_FUNCTION_()
@@ -77,7 +77,7 @@ lambda does not underflow (exp(-lambda) is 0 for lambda > 745) and the run
 time grows with sqrt(k) instead of k.
 @input k Number of events (k >= 0).
 @input lambda Rate (lambda >= 0).
-@return P(X <= k). 0 on an error.
+@return P(X <= k). Do not use it on an error.
 @error k < 0, lambda < 0, or the incomplete gamma function does not converge
 (see Stats_gammainc and Stats_gammaincc).}*)
 function Stats_poisson_cdf: lreal
@@ -124,7 +124,7 @@ end
 
 (*{doc Mean of the Poisson distribution = lambda
 @input lambda Rate (lambda >= 0).
-@return Result. 0 on an error.
+@return Result. Do not use it on an error.
 @error The input value is invalid: lambda < 0, as in the other functions of
   the Poisson distribution.}*)
 function Stats_poisson_mean: lreal
@@ -143,7 +143,7 @@ end
 
 (*{doc Variance of the Poisson distribution = lambda
 @input lambda Rate (lambda >= 0).
-@return Result. 0 on an error.
+@return Result. Do not use it on an error.
 @error The input value is invalid: lambda < 0, as in the other functions of
   the Poisson distribution.}*)
 function Stats_poisson_variance: lreal

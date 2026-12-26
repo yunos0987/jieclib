@@ -42,7 +42,7 @@ function private_vector_norm_l2_scaled: lreal
 			scale := abs_val;
 		end_if;
 	end_for;
-	if (scale = 0.0) or (not (scale <= 1.7976931348623157e308)) then
+	if (scale = 0.0) or (not (scale <= JIEC_LREAL_MAX)) then
 		// Every element is 0, or an element is infinite: the sum is not scaled (the result is 0 or inf).
 		scale := 1.0;
 	end_if;
@@ -115,7 +115,7 @@ function Vector_norm_l2: lreal
 	Vector_norm_l2 := scale * root_val;
 end
 
-// L∞ Norm
+// Linf Norm
 (*{doc Compute the L-infinity norm (maximum norm) of a vector.
 ||v||_inf = max |v_i|
 @in_out vector Target vector. It must be a regular array.
@@ -324,7 +324,7 @@ function Vector_distance_l2: lreal
 			scale := abs_val;
 		end_if;
 	end_for;
-	if (scale = 0.0) or (not (scale <= 1.7976931348623157e308)) then
+	if (scale = 0.0) or (not (scale <= JIEC_LREAL_MAX)) then
 		// Every difference is 0, or a difference is infinite: the sum is not scaled (the result is 0 or inf).
 		scale := 1.0;
 	end_if;

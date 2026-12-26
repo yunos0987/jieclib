@@ -32,7 +32,7 @@ TEST_S(test_stats_kurtosis)
 		x_uniform: array[0..9] of lreal := [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0];
 		x_peaked: array[0..4] of lreal := [5.0, 5.0, 5.0, 5.0, 5.1];
 	end
-		// Test with fisher_true=true, bias=true
+		// Fact: With fisher_true = true and bias = true the result is the biased excess kurtosis.
 		EXPECT_NEAR(-1.300000000000, Stats_kurtosis(data:=x_seq5, fisher_true:=true, bias:=true), EPS);
 		EXPECT_NEAR(0.581854423868423868, Stats_kurtosis(data:=x_mixed1, fisher_true:=true, bias:=true), EPS);
 		EXPECT_NEAR(0.727149537677, Stats_kurtosis(data:=x_mixed2, fisher_true:=true, bias:=true), EPS);
@@ -43,12 +43,13 @@ TEST_S(test_stats_kurtosis)
 		EXPECT_NEAR(-2.000000000000, Stats_kurtosis(data:=x_two, fisher_true:=true, bias:=true), EPS);
 		EXPECT_NEAR(-1.833333333333, Stats_kurtosis(data:=x_repeated1, fisher_true:=true, bias:=true), EPS);
 		EXPECT_NEAR(-1.785559762034, Stats_kurtosis(data:=x_repeated2, fisher_true:=true, bias:=true), EPS);
+		// Fact: Bimodal and uniform data have a negative excess kurtosis, and data with one outlying value a positive one.
 		EXPECT_LT_LREAL(Stats_kurtosis(data:=x_bimodal1, fisher_true:=true, bias:=true), 0.0);
 		EXPECT_LT_LREAL(Stats_kurtosis(data:=x_bimodal2, fisher_true:=true, bias:=true), 0.0);
 		EXPECT_LT_LREAL(Stats_kurtosis(data:=x_uniform, fisher_true:=true, bias:=true), 0.0);
 		EXPECT_GT_LREAL(Stats_kurtosis(data:=x_peaked, fisher_true:=true, bias:=true), 0.0);
 
-		// Test with fisher_true=false, bias=true (Pearson's definition)
+		// Fact: With fisher_true = false the result is Pearson's kurtosis, without subtracting 3.
 		EXPECT_NEAR(1.700000000000, Stats_kurtosis(data:=x_seq5, fisher_true:=false, bias:=true), EPS);
 		EXPECT_NEAR(1.775757575758, Stats_kurtosis(data:=x_seq10, fisher_true:=false, bias:=true), EPS);
 		EXPECT_NEAR(1.763674197384, Stats_kurtosis(data:=x_neg, fisher_true:=false, bias:=true), EPS);
@@ -57,7 +58,7 @@ TEST_S(test_stats_kurtosis)
 		EXPECT_NEAR(3.581854423868, Stats_kurtosis(data:=x_mixed1, fisher_true:=false, bias:=true), EPS);
 		EXPECT_NEAR(3.250000000000, Stats_kurtosis(data:=x_peaked, fisher_true:=false, bias:=true), EPS);
 
-		// Test with fisher_true=true, bias=false (unbiased estimator)
+		// Fact: With bias = false the excess kurtosis is corrected for sample bias.
 		EXPECT_NEAR(-1.200000000000, Stats_kurtosis(data:=x_seq5, fisher_true:=true, bias:=false), EPS);
 		EXPECT_NEAR(-1.200000000000, Stats_kurtosis(data:=x_seq10, fisher_true:=true, bias:=false), EPS);
 		EXPECT_NEAR(-0.945303210464, Stats_kurtosis(data:=x_neg, fisher_true:=true, bias:=false), EPS);
@@ -66,7 +67,7 @@ TEST_S(test_stats_kurtosis)
 		EXPECT_NEAR(3.196450617284, Stats_kurtosis(data:=x_mixed1, fisher_true:=true, bias:=false), EPS);
 		EXPECT_NEAR(5.000000000000, Stats_kurtosis(data:=x_peaked, fisher_true:=true, bias:=false), EPS);
 
-		// Test with fisher_true=false, bias=false (Pearson + unbiased)
+		// Fact: With bias = false Pearson's kurtosis is the bias-corrected excess kurtosis plus 3.
 		EXPECT_NEAR(1.800000000000, Stats_kurtosis(data:=x_seq5, fisher_true:=false, bias:=false), EPS);
 		EXPECT_NEAR(1.800000000000, Stats_kurtosis(data:=x_seq10, fisher_true:=false, bias:=false), EPS);
 		EXPECT_NEAR(2.054696789536, Stats_kurtosis(data:=x_neg, fisher_true:=false, bias:=false), EPS);

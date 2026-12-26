@@ -21,7 +21,8 @@ DEFINE_CONFIGURATION(
 		test_xorshift32_nextBernoulli,
 		test_xorshift32_nextGaussian,
 		test_xorshift32_nextExponential,
-		test_xorshift32_nextPoisson
+		test_xorshift32_nextPoisson,
+		test_xorshift32_nextBernoulli_invalid_prob
 	)
 )
 {#endif}
@@ -50,12 +51,14 @@ END_TEST_S
 
 TEST_S(test_xorshift32_nextUint32)
 	var prng: Xorshift32_t; end
+	// Fact: The first output of the seed 16#92D68CA2 is 723471715.
 	Xorshift32_init(prng, dword#16#92d68ca2);
 	EXPECT_EQ_UDINT(udint#723471715, Xorshift32_nextUint32(prng));
 END_TEST_S
 
 TEST_S(test_xorshift32_nextBool)
 	var prng: Xorshift32_t; end
+	// Fact: The first boolean of the seed 16#92D68CA2 is false.
 	Xorshift32_init(prng, dword#16#92d68ca2);
 	EXPECT_EQ_BOOL(false, Xorshift32_nextBool(prng));
 END_TEST_S
@@ -63,6 +66,7 @@ END_TEST_S
 {#if not (_KEYENCE)}
 TEST_S(test_xorshift32_nextUint64)
 	var prng: Xorshift32_t; end
+	// Fact: The first 64-bit output of the seed 16#92D68CA2 is 3107287358003399546.
 	Xorshift32_init(prng, dword#16#92d68ca2);
 	EXPECT_EQ_ULINT(ulint#3107287358003399546, Xorshift32_nextUint64(prng));
 END_TEST_S
@@ -83,7 +87,7 @@ TEST_S(test_xorshift32_nextFloat)
 	f := Xorshift32_nextFloat(prng);
 		// Assert
 	EXPECT_TRUE(f < real#1.0);
-	EXPECT_TRUE(f = real#0.99999994);
+	EXPECT_TRUE(real_to_lreal(f) = 0.9999999403953552); // 1 - 2^-24, compared as LREAL (see AGENTS.md)
 		// Arrange: the next output of this state is 16#FFFFFFFF.
 	Xorshift32_init(prng, dword#16#5E6CFCE7);
 		// Act
@@ -97,11 +101,12 @@ TEST_S(test_xorshift32_nextFloat)
 		// Act
 	f := Xorshift32_nextFloat(prng);
 		// Assert
-	EXPECT_TRUE(f = real#0.99999994);
+	EXPECT_TRUE(real_to_lreal(f) = 0.9999999403953552); // 1 - 2^-24, compared as LREAL (see AGENTS.md)
 END_TEST_S
 
 TEST_S(test_xorshift32_nextDouble)
 	var prng: Xorshift32_t; end
+	// Fact: The first nextDouble of the seed 16#92D68CA2 matches the reference value.
 	Xorshift32_init(prng, dword#16#92d68ca2);
 	EXPECT_NEAR(lreal#1.68446388702568e-01, Xorshift32_nextDouble(prng), 1.0e-15);
 END_TEST_S
@@ -113,11 +118,11 @@ TEST_S(test_xorshift32_nextIntInRange)
 		ok: bool;
 		i, low_hits: dint;
 	end
-	// min > max → error
+	// min > max -> error
 	Xorshift32_init(prng, dword#16#92d68ca2);
 	Xorshift32_nextIntInRange(self:=prng, min_val:=10, max_val:=5, eno=>ok);
 	EXPECT_FALSE(ok);
-	// min == max → always returns min
+	// min == max -> always returns min
 	Xorshift32_init(prng, dword#16#92d68ca2);
 	EXPECT_EQ_DINT(dint#3, Xorshift32_nextIntInRange(prng, 3, 3));
 	// result must be in [min_val, max_val]
@@ -158,7 +163,7 @@ TEST_S(test_xorshift32_nextRealInRange)
 		ok: bool;
 		i, max_hits: dint;
 	end
-	// min >= max → error
+	// min >= max -> error
 	Xorshift32_init(prng, dword#16#92d68ca2);
 	Xorshift32_nextRealInRange(self:=prng, min_val:=lreal#5.0, max_val:=lreal#5.0, eno=>ok);
 	EXPECT_FALSE(ok);
@@ -205,13 +210,13 @@ TEST_S(test_xorshift32_nextBernoulli)
 	var
 		prng: Xorshift32_t;
 	end
-	// prob=1.0: always true
+	// Fact: prob = 1.0 gives true.
 	Xorshift32_init(prng, dword#16#92d68ca2);
 	EXPECT_EQ_BOOL(true, Xorshift32_nextBernoulli(prng, lreal#1.0));
-	// prob=0.0: always false
+	// Fact: prob = 0.0 gives false.
 	Xorshift32_init(prng, dword#16#92d68ca2);
 	EXPECT_EQ_BOOL(false, Xorshift32_nextBernoulli(prng, lreal#0.0));
-	// Python reference value: seed=0x92d68ca2, nextDouble=0.168... < 0.2 → true
+	// Fact: A draw below prob gives true (the first nextDouble of this seed is 0.168, prob is 0.2).
 	Xorshift32_init(prng, dword#16#92d68ca2);
 	EXPECT_EQ_BOOL(true, Xorshift32_nextBernoulli(prng, lreal#0.2));
 END_TEST_S
@@ -237,11 +242,11 @@ TEST_S(test_xorshift32_nextGaussian)
 		// Assert
 	EXPECT_FALSE(ok);
 
-	// sigma < 0 → error
+	// sigma < 0 -> error
 	Xorshift32_init(prng, dword#16#92d68ca2);
 	Xorshift32_nextGaussian(self:=prng, mean:=lreal#0.0, sigma:=lreal#-1.0, eno=>ok);
 	EXPECT_FALSE(ok);
-	// sigma=0 → returns mean exactly
+	// sigma=0 -> returns mean exactly
 	Xorshift32_init(prng, dword#16#92d68ca2);
 	EXPECT_NEAR(lreal#5.0, Xorshift32_nextGaussian(prng, lreal#5.0, lreal#0.0), lreal#1.0e-10);
 	// Python reference value (seed=0x92d68ca2, mean=0, sigma=1)
@@ -267,7 +272,7 @@ TEST_S(test_xorshift32_nextExponential)
 		// Assert
 	EXPECT_FALSE(ok);
 
-	// lambda <= 0 → error
+	// lambda <= 0 -> error
 	Xorshift32_init(prng, dword#16#92d68ca2);
 	Xorshift32_nextExponential(self:=prng, lambda:=lreal#0.0, eno=>ok);
 	EXPECT_FALSE(ok);
@@ -306,7 +311,7 @@ TEST_S(test_xorshift32_nextPoisson)
 		// Assert
 	EXPECT_FALSE(ok);
 
-	// lambda <= 0 → error
+	// lambda <= 0 -> error
 	Xorshift32_init(prng, dword#16#92d68ca2);
 	Xorshift32_nextPoisson(self:=prng, lambda:=lreal#0.0, eno=>ok);
 	EXPECT_FALSE(ok);
@@ -316,4 +321,31 @@ TEST_S(test_xorshift32_nextPoisson)
 	EXPECT_GE_DINT(v, 0);
 	// Python reference value (seed=0x92d68ca2, lambda=1.0)
 	EXPECT_EQ_DINT(dint#0, v);
+END_TEST_S
+
+TEST_S(test_xorshift32_nextBernoulli_invalid_prob)
+	var
+		prng: Xorshift32_t;
+		fresh: Xorshift32_t;
+		ok: bool;
+		flip: bool;
+	end
+	// Fact: prob outside 0.0 to 1.0 is an error and does not change the state of the generator.
+		// Arrange
+	Xorshift32_init(prng, dword#16#12345678);
+	Xorshift32_init(fresh, dword#16#12345678);
+		// Act/Assert
+	ok := true;
+	flip := Xorshift32_nextBernoulli(self:=prng, prob:=lreal#2.0, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := true;
+	flip := Xorshift32_nextBernoulli(self:=prng, prob:=lreal#-0.5, eno=>ok);
+	EXPECT_FALSE(ok);
+	EXPECT_TRUE(Xorshift32_nextUint32(fresh) = Xorshift32_nextUint32(prng));
+
+	// Fact: prob = 0.5 is valid.
+		// Act/Assert
+	ok := false;
+	flip := Xorshift32_nextBernoulli(self:=prng, prob:=lreal#0.5, eno=>ok);
+	EXPECT_TRUE(ok);
 END_TEST_S

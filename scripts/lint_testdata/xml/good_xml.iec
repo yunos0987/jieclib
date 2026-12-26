@@ -13,6 +13,26 @@ type
 	end_struct;
 end_type
 
+(*{doc A function block with eno as an output and its work variable in var.}*)
+function_block Good_counter
+	var_input
+		(*{doc The amount to add.}*)
+		step_value: dint;
+	end_var
+	var_output
+		(*{doc False on an error.}*)
+		eno: bool;
+		(*{doc The sum.}*)
+		total_value: dint;
+	end_var
+	var
+		work_value: dint;
+	end_var
+	eno := true;
+	work_value := total_value + step_value;
+	total_value := work_value;
+end_function_block
+
 (*{doc Fills a structure through var_in_out instead of returning it.}*)
 function Good_fill_record: bool
 	var_in_out
@@ -24,6 +44,15 @@ function Good_fill_record: bool
 	var_input
 		(*{doc A name with an underscore.}*)
 		high_value: dint;
+	end_var
+	var
+		(*{doc An array declared by its size, and one with decimal bounds.}*)
+		sized: array[4] of dint;
+		offset_values: array[1..5] of dint;
+		(*{doc The double quote is written as $22; the apostrophe may be written.}*)
+		quoted: string[8] := 'a$22b$'c';
+		(*{doc Values in an array initial value.}*)
+		labels: array[0..1] of string[8] := ['a$22', 'b'];
 	end_var
 	record.total_value := values[lower_bound(values, 1)] + high_value;
 	Good_fill_record := true;

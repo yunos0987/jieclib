@@ -46,7 +46,12 @@ DEFINE_CONFIGURATION(
 		test_vector_norm_scale,
 		test_vector_utils_is_regular,
 		test_vector_utils_is_zero,
-		test_vector_utils_is_zero_nan
+		test_vector_utils_is_zero_nan,
+		test_vector_errors_constructors,
+		test_vector_errors_arithmetic,
+		test_vector_errors_linear_combination,
+		test_vector_errors_norms,
+		test_vector_errors_utils
 	)
 )
 {#undef _TEST_}
@@ -57,3 +62,4 @@ DEFINE_CONFIGURATION(
 {#include "test_dot.iec"}
 {#include "test_norms.iec"}
 {#include "test_utils.iec"}
+{#include "test_errors.iec"}

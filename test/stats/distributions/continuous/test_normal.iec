@@ -33,7 +33,7 @@ TEST_S(test_stats_normal_pdf)
 	var result: lreal; end
 	var result1: lreal; end
 	var result2: lreal; end
-		// Standard normal PDF tests
+		// Fact: With mu = 0 and sigma = 1, the PDF matches the standard normal density.
 		result := Stats_normal_pdf(x:=0.0, mu:=0.0, sigma:=1.0);
 		EXPECT_NEAR(0.398942280401432678, result, 1.0e-10);
 
@@ -49,29 +49,29 @@ TEST_S(test_stats_normal_pdf)
 		result := Stats_normal_pdf(x:=-2.0, mu:=0.0, sigma:=1.0);
 		EXPECT_NEAR(0.053990966513188052, result, 1.0e-11);
 
-		// Different mean tests
+		// Fact: mu shifts the center of the density.
 		result := Stats_normal_pdf(x:=0.0, mu:=2.0, sigma:=1.0);
 		EXPECT_NEAR(0.053990966513188052, result, 1.0e-11);
 
 		result := Stats_normal_pdf(x:=2.0, mu:=2.0, sigma:=1.0);
 		EXPECT_NEAR(0.398942280401432678, result, 1.0e-10);
 
-		// Different sigma tests
+		// Fact: sigma widens and lowers the density.
 		result := Stats_normal_pdf(x:=0.0, mu:=0.0, sigma:=2.0);
 		EXPECT_NEAR(0.199471140200716339, result, 1.0e-10);
 
 		result := Stats_normal_pdf(x:=2.0, mu:=0.0, sigma:=2.0);
 		EXPECT_NEAR(0.120985362259571675, result, 1.0e-10);
 
-		// Complex parameters
+		// Fact: The PDF matches the reference value when both mu and sigma differ from the standard ones.
 		result := Stats_normal_pdf(x:=5.0, mu:=3.0, sigma:=1.5);
 		EXPECT_NEAR(0.109340049783995747, result, 1.0e-10);
 
-		// Tail behavior - very small values
+		// Fact: The PDF is not negative far in the tail.
 		result := Stats_normal_pdf(x:=10.0, mu:=0.0, sigma:=1.0);
 		EXPECT_TRUE(result >= 0.0);
 
-		// Symmetry check
+		// Fact: The PDF is symmetric about mu.
 		result1 := Stats_normal_pdf(x:=1.0, mu:=0.0, sigma:=1.0);
 		result2 := Stats_normal_pdf(x:=-1.0, mu:=0.0, sigma:=1.0);
 		EXPECT_NEAR(result1, result2, 1.0e-10);
@@ -313,7 +313,7 @@ END_TEST_S
 
 TEST_S(test_stats_normal_mean)
 	var mean_val: lreal; end
-		// Various parameter tests
+		// Fact: The mean equals mu, whatever sigma is.
 		mean_val := Stats_normal_mean(mu:=0.0, sigma:=1.0);
 		EXPECT_NEAR(0.000000000000000, mean_val, 1.0e-10);
 
@@ -353,7 +353,7 @@ END_TEST_S
 
 TEST_S(test_stats_normal_variance)
 	var variance_val: lreal; end
-		// Various parameter tests
+		// Fact: The variance equals sigma^2, whatever mu is.
 		variance_val := Stats_normal_variance(mu:=0.0, sigma:=1.0);
 		EXPECT_NEAR(1.000000000000000, variance_val, 1.0e-10);
 

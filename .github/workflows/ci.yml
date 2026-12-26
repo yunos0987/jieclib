@@ -79,8 +79,10 @@ jobs:
           python scripts/test_lint.py
           python scripts/test_check_pr_body.py
           python scripts/test_pou_inventory.py
+          python scripts/test_api_reference.py
           python scripts/test_package_release.py
           python scripts/test_target_table.py
+          python scripts/test_xml_manifest.py
 
       - name: Lint
         run: python scripts/lint.py
@@ -99,6 +101,11 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
+      # .gitattributes keeps LF in this repository; this keeps LF in the
+      # submodule (vendor/jiecunit) on Windows too.
+      - name: Keep LF line endings
+        run: git config --global core.autocrlf false
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: recursive
@@ -135,6 +142,53 @@ jobs:
         if: ${{ !cancelled() }}
         run: python scripts/pou_inventory.py --xml-dir out --check
 
+      # docs/api/ is made from the doc pragmas in the compiled XML
+      # (scripts/api_reference.py). A changed doc pragma needs --update.
+      - name: Check that the API reference matches the doc pragmas
+        if: ${{ !cancelled() }}
+        run: python scripts/api_reference.py --xml-dir out --check
+
+      # The list of the XML with a hash of each file (scripts/xml_manifest.py),
+      # for the compare-xml job. It is written even when a compile failed:
+      # the missing XML is then reported as a difference.
+      - name: List the compiled XML
+        if: ${{ !cancelled() }}
+        run: python scripts/xml_manifest.py make --xml-dir out --output xml-manifest.txt
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: xml-manifest-${{ matrix.os }}
+          path: xml-manifest.txt
+          if-no-files-found: error
+          retention-days: 7
+
+  # The XML must be the same on Windows and on Linux (apart from the date of
+  # the compile): the zips of a Release are made on Linux only
+  # (release.yml), and a user may compile on Windows.
+  compare-xml:
+    needs: compile
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.x"
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: xml-manifest-*
+          path: manifests
+
+      - name: Compare the XML of Windows and Linux
+        run: |
+          python scripts/xml_manifest.py compare \
+            manifests/xml-manifest-windows-latest/xml-manifest.txt \
+            manifests/xml-manifest-ubuntu-latest/xml-manifest.txt
+
   # Runs all the tests with the jier interpreter (jiecc --run). A failure
   # fails CI. JiecUnit halts jier when the tests have finished, so each test
   # file ends without waiting for --max-cycles; --timeout 300 (the default of
@@ -149,6 +203,11 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
+      # .gitattributes keeps LF in this repository; this keeps LF in the
+      # submodule (vendor/jiecunit) on Windows too.
+      - name: Keep LF line endings
+        run: git config --global core.autocrlf false
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: recursive

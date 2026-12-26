@@ -1,0 +1,268 @@
+(*
+ * $ cd <JiecLib Project Root>
+ * $ jiecc ./test/stats/quality/test_control_chart.iec -I./src -I./vendor/jiecunit -D_TEST_ -o ./test/stats/quality/test_control_chart.xml -t omron
+ *
+ * The expected values were computed in Python from the definitions, and the
+ * first case of each chart is checked by hand:
+ * - X-bar and R: the subgroups (1, 3), (2, 6), (5, 9), (4, 8) have the means
+ *   2, 4, 7, 6 (grand mean 4.75) and the ranges 2, 4, 4, 4 (R-bar 3.5), so
+ *   the limits are 4.75 -/+ 1.880 * 3.5 = -1.83 and 11.33, and 3.267 * 3.5 =
+ *   11.4345.
+ * - I-MR: 10, 12, 11, 13, 9, 11 has the mean 11 and the moving ranges
+ *   2, 1, 2, 4, 2 (MR-bar 2.2), so the limits are 11 -/+ 2.66 * 2.2 = 5.148
+ *   and 16.852, and 3.267 * 2.2 = 7.1874.
+ * - EWMA: 0, 8, 4, 2 with the factor 0.5 gives 0, 4, 4, 3.
+ *)
+{#include <jiecunit.iec>}
+{#include <stats/quality/control_chart.iec>}
+
+{#ifdef _TEST_}
+DEFINE_CONFIGURATION(
+	_JIEC_TESTNAMES_LIST_(
+		test_stats_xbar_r_limits,
+		test_stats_imr_limits,
+		test_stats_ewma,
+		test_stats_control_chart_errors
+	)
+)
+{#endif}
+
+{#define CHART_EPS 1.0e-12}
+
+// 5 subgroups of 4 values (or 4 subgroups of 5, or 2 subgroups of 10).
+{#define CHART_TEST_DATA measured: array[0..19] of lreal := [10.1, 9.9, 10.0, 10.2, 9.8, 10.0, 10.1, 9.9, 10.3, 10.1, 10.0, 10.2, 9.9, 9.7, 10.0, 9.8, 10.0, 10.2, 10.1, 9.9];}
+
+TEST_S(test_stats_xbar_r_limits)
+	var
+		CHART_TEST_DATA
+		pairs: array[0..7] of lreal := [1.0, 3.0, 2.0, 6.0, 5.0, 9.0, 4.0, 8.0];
+		xbar_center, xbar_lcl, xbar_ucl, range_center, range_lcl, range_ucl: lreal;
+		ok: bool;
+	end
+	// Fact: For the subgroups (1, 3), (2, 6), (5, 9), (4, 8) the grand mean is 4.75 and R-bar is 3.5,
+	// and the limits use A2 = 1.880, D3 = 0 and D4 = 3.267 (checked by hand).
+		// Arrange/Act
+	Stats_xbar_r_limits(data:=pairs, subgroup_size:=2, xbar_center=>xbar_center, xbar_lcl=>xbar_lcl, xbar_ucl=>xbar_ucl,
+		range_center=>range_center, range_lcl=>range_lcl, range_ucl=>range_ucl, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(4.75, xbar_center, CHART_EPS);
+	EXPECT_NEAR(-1.83, xbar_lcl, CHART_EPS);
+	EXPECT_NEAR(11.33, xbar_ucl, CHART_EPS);
+	EXPECT_NEAR(3.5, range_center, CHART_EPS);
+	EXPECT_NEAR(0.0, range_lcl, CHART_EPS);
+	EXPECT_NEAR(11.4345, range_ucl, CHART_EPS);
+
+	// Fact: The same values as 2 subgroups of 4 give the constants of 4: A2 = 0.729, D4 = 2.282 (R-bar is 5).
+		// Arrange/Act
+	Stats_xbar_r_limits(data:=pairs, subgroup_size:=4, xbar_center=>xbar_center, xbar_lcl=>xbar_lcl, xbar_ucl=>xbar_ucl,
+		range_center=>range_center, range_lcl=>range_lcl, range_ucl=>range_ucl);
+		// Assert
+	EXPECT_NEAR(4.75, xbar_center, CHART_EPS);
+	EXPECT_NEAR(1.105, xbar_lcl, CHART_EPS);
+	EXPECT_NEAR(8.395, xbar_ucl, CHART_EPS);
+	EXPECT_NEAR(5.0, range_center, CHART_EPS);
+	EXPECT_NEAR(0.0, range_lcl, CHART_EPS);
+	EXPECT_NEAR(11.41, range_ucl, CHART_EPS);
+
+	// Fact: 5 subgroups of 4 measured values: grand mean 10.01, R-bar 0.3.
+		// Arrange/Act
+	Stats_xbar_r_limits(data:=measured, subgroup_size:=4, xbar_center=>xbar_center, xbar_lcl=>xbar_lcl, xbar_ucl=>xbar_ucl,
+		range_center=>range_center, range_lcl=>range_lcl, range_ucl=>range_ucl);
+		// Assert
+	EXPECT_NEAR(10.01, xbar_center, CHART_EPS);
+	EXPECT_NEAR(9.7913, xbar_lcl, CHART_EPS);
+	EXPECT_NEAR(10.2287, xbar_ucl, CHART_EPS);
+	EXPECT_NEAR(0.3, range_center, CHART_EPS);
+	EXPECT_NEAR(0.0, range_lcl, CHART_EPS);
+	EXPECT_NEAR(0.6846, range_ucl, CHART_EPS);
+
+	// Fact: Subgroups of 5 use A2 = 0.577 and D4 = 2.114 (R-bar 0.425).
+		// Arrange/Act
+	Stats_xbar_r_limits(data:=measured, subgroup_size:=5, xbar_center=>xbar_center, xbar_lcl=>xbar_lcl, xbar_ucl=>xbar_ucl,
+		range_center=>range_center, range_lcl=>range_lcl, range_ucl=>range_ucl);
+		// Assert
+	EXPECT_NEAR(10.01, xbar_center, CHART_EPS);
+	EXPECT_NEAR(9.764775, xbar_lcl, CHART_EPS);
+	EXPECT_NEAR(10.255225, xbar_ucl, CHART_EPS);
+	EXPECT_NEAR(0.425, range_center, CHART_EPS);
+	EXPECT_NEAR(0.89845, range_ucl, CHART_EPS);
+
+	// Fact: Subgroups of 10 have a lower limit of the R chart above 0: D3 = 0.223 (R-bar 0.5).
+		// Arrange/Act
+	Stats_xbar_r_limits(data:=measured, subgroup_size:=10, xbar_center=>xbar_center, xbar_lcl=>xbar_lcl, xbar_ucl=>xbar_ucl,
+		range_center=>range_center, range_lcl=>range_lcl, range_ucl=>range_ucl);
+		// Assert
+	EXPECT_NEAR(10.01, xbar_center, CHART_EPS);
+	EXPECT_NEAR(9.856, xbar_lcl, CHART_EPS);
+	EXPECT_NEAR(10.164, xbar_ucl, CHART_EPS);
+	EXPECT_NEAR(0.5, range_center, CHART_EPS);
+	EXPECT_NEAR(0.1115, range_lcl, CHART_EPS);
+	EXPECT_NEAR(0.8885, range_ucl, CHART_EPS);
+
+	// Fact: n selects the first n values (the first 8 as 4 subgroups of 2: grand mean 10.0, R-bar 0.2).
+		// Arrange/Act
+	Stats_xbar_r_limits(data:=measured, subgroup_size:=2, n:=8, xbar_center=>xbar_center, xbar_lcl=>xbar_lcl, xbar_ucl=>xbar_ucl,
+		range_center=>range_center, range_lcl=>range_lcl, range_ucl=>range_ucl);
+		// Assert
+	EXPECT_NEAR(10.0, xbar_center, CHART_EPS);
+	EXPECT_NEAR(9.624, xbar_lcl, CHART_EPS);
+	EXPECT_NEAR(10.376, xbar_ucl, CHART_EPS);
+	EXPECT_NEAR(0.2, range_center, CHART_EPS);
+	EXPECT_NEAR(0.6534, range_ucl, CHART_EPS);
+END_TEST_S
+
+TEST_S(test_stats_imr_limits)
+	var
+		CHART_TEST_DATA
+		singles: array[0..5] of lreal := [10.0, 12.0, 11.0, 13.0, 9.0, 11.0];
+		x_center, x_lcl, x_ucl, mr_center, mr_ucl: lreal;
+		ok: bool;
+	end
+	// Fact: 10, 12, 11, 13, 9, 11 has the mean 11 and MR-bar 2.2; the limits are 11 -/+ 2.66 * 2.2
+	// and 3.267 * 2.2 (checked by hand).
+		// Arrange/Act
+	Stats_imr_limits(data:=singles, x_center=>x_center, x_lcl=>x_lcl, x_ucl=>x_ucl, mr_center=>mr_center, mr_ucl=>mr_ucl, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(11.0, x_center, CHART_EPS);
+	EXPECT_NEAR(5.148, x_lcl, CHART_EPS);
+	EXPECT_NEAR(16.852, x_ucl, CHART_EPS);
+	EXPECT_NEAR(2.2, mr_center, CHART_EPS);
+	EXPECT_NEAR(7.1874, mr_ucl, CHART_EPS);
+
+	// Fact: n selects the first n values (10, 12, 11: mean 11, MR-bar 1.5).
+		// Arrange/Act
+	Stats_imr_limits(data:=singles, n:=3, x_center=>x_center, x_lcl=>x_lcl, x_ucl=>x_ucl, mr_center=>mr_center, mr_ucl=>mr_ucl);
+		// Assert
+	EXPECT_NEAR(11.0, x_center, CHART_EPS);
+	EXPECT_NEAR(7.01, x_lcl, CHART_EPS);
+	EXPECT_NEAR(14.99, x_ucl, CHART_EPS);
+	EXPECT_NEAR(1.5, mr_center, CHART_EPS);
+	EXPECT_NEAR(4.9005, mr_ucl, CHART_EPS);
+
+	// Fact: 20 measured values: mean 10.01, MR-bar 4 / 19.
+		// Arrange/Act
+	Stats_imr_limits(data:=measured, x_center=>x_center, x_lcl=>x_lcl, x_ucl=>x_ucl, mr_center=>mr_center, mr_ucl=>mr_ucl);
+		// Assert
+	EXPECT_NEAR(10.01, x_center, CHART_EPS);
+	EXPECT_NEAR(9.45, x_lcl, CHART_EPS);
+	EXPECT_NEAR(10.57, x_ucl, CHART_EPS);
+	EXPECT_NEAR(0.21052631578947367, mr_center, CHART_EPS);
+	EXPECT_NEAR(0.6877894736842105, mr_ucl, CHART_EPS);
+END_TEST_S
+
+TEST_S(test_stats_ewma)
+	var
+		steps: array[0..3] of lreal := [0.0, 8.0, 4.0, 2.0];
+		singles: array[0..5] of lreal := [10.0, 12.0, 11.0, 13.0, 9.0, 11.0];
+		one_value: array[0..0] of lreal := [7.5];
+	end
+	// Fact: 0, 8, 4, 2 with the factor 0.5 gives 0, 4, 4, 3 (checked by hand).
+		// Arrange/Act/Assert
+	EXPECT_EQ_LREAL(3.0, Stats_ewma(data:=steps, smoothing_factor:=0.5));
+
+	// Fact: n selects the first n values (0, 8, 4 with the factor 0.25 gives 0, 2, 2.5).
+		// Arrange/Act/Assert
+	EXPECT_EQ_LREAL(2.5, Stats_ewma(data:=steps, smoothing_factor:=0.25, n:=3));
+
+	// Fact: The factor 1 returns the last value, and a single value is returned as it is.
+		// Arrange/Act/Assert
+	EXPECT_EQ_LREAL(2.0, Stats_ewma(data:=steps, smoothing_factor:=1.0));
+	EXPECT_EQ_LREAL(7.5, Stats_ewma(data:=one_value, smoothing_factor:=0.2));
+	EXPECT_EQ_LREAL(0.0, Stats_ewma(data:=steps, smoothing_factor:=0.2, n:=1));
+
+	// Fact: A small factor gives a smooth average (10, 12, 11, 13, 9, 11 with 0.2 gives 10.69024).
+		// Arrange/Act/Assert
+	EXPECT_NEAR(10.69024, Stats_ewma(data:=singles, smoothing_factor:=0.2), CHART_EPS);
+END_TEST_S
+
+TEST_S(test_stats_control_chart_errors)
+	var
+		CHART_TEST_DATA
+		offset_data: array[1..8] of lreal := [1.0, 3.0, 2.0, 6.0, 5.0, 9.0, 4.0, 8.0];
+		one_value: array[0..0] of lreal := [7.5];
+		xbar_center, xbar_lcl, xbar_ucl, range_center, range_lcl, range_ucl: lreal;
+		x_center, x_lcl, x_ucl, mr_center, mr_ucl: lreal;
+		ok: bool;
+	end
+	// Fact: A subgroup size outside 2 to 10 is an error.
+		// Arrange/Act
+	Stats_xbar_r_limits(data:=measured, subgroup_size:=1, xbar_center=>xbar_center, xbar_lcl=>xbar_lcl, xbar_ucl=>xbar_ucl,
+		range_center=>range_center, range_lcl=>range_lcl, range_ucl=>range_ucl, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Act
+	Stats_xbar_r_limits(data:=measured, subgroup_size:=11, n:=11, xbar_center=>xbar_center, xbar_lcl=>xbar_lcl, xbar_ucl=>xbar_ucl,
+		range_center=>range_center, range_lcl=>range_lcl, range_ucl=>range_ucl, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+
+	// Fact: A number of values that is not a multiple of the subgroup size, or fewer than 2 subgroups, is an error.
+		// Arrange/Act
+	Stats_xbar_r_limits(data:=measured, subgroup_size:=3, xbar_center=>xbar_center, xbar_lcl=>xbar_lcl, xbar_ucl=>xbar_ucl,
+		range_center=>range_center, range_lcl=>range_lcl, range_ucl=>range_ucl, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Act
+	Stats_xbar_r_limits(data:=measured, subgroup_size:=4, n:=4, xbar_center=>xbar_center, xbar_lcl=>xbar_lcl, xbar_ucl=>xbar_ucl,
+		range_center=>range_center, range_lcl=>range_lcl, range_ucl=>range_ucl, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+
+	// Fact: An n of 0, below -1 or above the number of elements, and an array whose lower bound is not 0, are errors.
+		// Arrange/Act
+	Stats_xbar_r_limits(data:=measured, subgroup_size:=4, n:=24, xbar_center=>xbar_center, xbar_lcl=>xbar_lcl, xbar_ucl=>xbar_ucl,
+		range_center=>range_center, range_lcl=>range_lcl, range_ucl=>range_ucl, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Act
+	Stats_xbar_r_limits(data:=offset_data, subgroup_size:=2, xbar_center=>xbar_center, xbar_lcl=>xbar_lcl, xbar_ucl=>xbar_ucl,
+		range_center=>range_center, range_lcl=>range_lcl, range_ucl=>range_ucl, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Act
+	Stats_imr_limits(data:=measured, n:=0, x_center=>x_center, x_lcl=>x_lcl, x_ucl=>x_ucl, mr_center=>mr_center, mr_ucl=>mr_ucl, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Act
+	Stats_imr_limits(data:=measured, n:=-2, x_center=>x_center, x_lcl=>x_lcl, x_ucl=>x_ucl, mr_center=>mr_center, mr_ucl=>mr_ucl, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Act
+	Stats_imr_limits(data:=offset_data, x_center=>x_center, x_lcl=>x_lcl, x_ucl=>x_ucl, mr_center=>mr_center, mr_ucl=>mr_ucl, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+
+	// Fact: The individuals chart needs at least 2 values.
+		// Arrange/Act
+	Stats_imr_limits(data:=one_value, x_center=>x_center, x_lcl=>x_lcl, x_ucl=>x_ucl, mr_center=>mr_center, mr_ucl=>mr_ucl, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Act
+	Stats_imr_limits(data:=measured, n:=1, x_center=>x_center, x_lcl=>x_lcl, x_ucl=>x_ucl, mr_center=>mr_center, mr_ucl=>mr_ucl, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+
+	// Fact: A smoothing factor of 0 or less, or above 1, is an error for the EWMA.
+		// Arrange/Act
+	Stats_ewma(data:=measured, smoothing_factor:=0.0, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Act
+	Stats_ewma(data:=measured, smoothing_factor:=-0.1, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Act
+	Stats_ewma(data:=measured, smoothing_factor:=1.5, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Act
+	Stats_ewma(data:=offset_data, smoothing_factor:=0.5, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Act
+	Stats_ewma(data:=measured, smoothing_factor:=0.5, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+END_TEST_S

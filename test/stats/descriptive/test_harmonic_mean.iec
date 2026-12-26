@@ -46,11 +46,11 @@ TEST_S(test_stats_harmonic_mean)
 		result := Stats_harmonic_mean(data:=x_rates);
 		EXPECT_NEAR(49.0909090909, result, 0.001);
 
-		// Python: scipy.stats.hmean([4,8,16,32]) ≈ 8.533
+		// Python: scipy.stats.hmean([4,8,16,32]) ~= 8.533
 		result := Stats_harmonic_mean(data:=x_add1);
 		EXPECT_NEAR(8.533, result, 0.01);
 
-		// Python: scipy.stats.hmean([10,20,30]) ≈ 16.364
+		// Python: scipy.stats.hmean([10,20,30]) ~= 16.364
 		result := Stats_harmonic_mean(data:=x_add2);
 		EXPECT_NEAR(16.364, result, 0.01);
 

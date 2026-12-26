@@ -21,7 +21,7 @@ TEST_S(test_atan2)
 	var
 		result: lreal;
 	end
-	// First quadrant (x > 0, y > 0)
+	// Fact: In the first quadrant (x > 0, y > 0) the angle is between 0 and pi/2.
 	result := Math_atan2(y:=1.0000000000, x:=1.0000000000);
 	EXPECT_NEAR(0.7853981634, result, EPS);
 	result := Math_atan2(y:=0.5000000000, x:=1.0000000000);
@@ -43,7 +43,7 @@ TEST_S(test_atan2)
 	result := Math_atan2(y:=2.0000000000, x:=7.0000000000);
 	EXPECT_NEAR(0.2782996590, result, EPS);
 
-	// Second quadrant (x < 0, y > 0)
+	// Fact: In the second quadrant (x < 0, y > 0) the angle is between pi/2 and pi.
 	result := Math_atan2(y:=1.0000000000, x:=-1.0000000000);
 	EXPECT_NEAR(2.3561944902, result, EPS);
 	result := Math_atan2(y:=0.5000000000, x:=-1.0000000000);
@@ -65,7 +65,7 @@ TEST_S(test_atan2)
 	result := Math_atan2(y:=2.0000000000, x:=-7.0000000000);
 	EXPECT_NEAR(2.8632929946, result, EPS);
 
-	// Third quadrant (x < 0, y < 0)
+	// Fact: In the third quadrant (x < 0, y < 0) the angle is between -pi and -pi/2.
 	result := Math_atan2(y:=-1.0000000000, x:=-1.0000000000);
 	EXPECT_NEAR(-2.3561944902, result, EPS);
 	result := Math_atan2(y:=-0.5000000000, x:=-1.0000000000);
@@ -87,7 +87,7 @@ TEST_S(test_atan2)
 	result := Math_atan2(y:=-2.0000000000, x:=-7.0000000000);
 	EXPECT_NEAR(-2.8632929946, result, EPS);
 
-	// Fourth quadrant (x > 0, y < 0)
+	// Fact: In the fourth quadrant (x > 0, y < 0) the angle is between -pi/2 and 0.
 	result := Math_atan2(y:=-1.0000000000, x:=1.0000000000);
 	EXPECT_NEAR(-0.7853981634, result, EPS);
 	result := Math_atan2(y:=-0.5000000000, x:=1.0000000000);
@@ -109,7 +109,7 @@ TEST_S(test_atan2)
 	result := Math_atan2(y:=-2.0000000000, x:=7.0000000000);
 	EXPECT_NEAR(-0.2782996590, result, EPS);
 
-	// Cases on the axes
+	// Fact: On the axes the angle is 0, pi/2, pi or -pi/2, and atan2(0, 0) is 0.
 	result := Math_atan2(y:=0.0000000000, x:=1.0000000000);
 	EXPECT_NEAR(0.0000000000, result, EPS);
 	result := Math_atan2(y:=1.0000000000, x:=0.0000000000);
@@ -131,7 +131,7 @@ TEST_S(test_atan2)
 	result := Math_atan2(y:=0.0000000000, x:=100.0000000000);
 	EXPECT_NEAR(0.0000000000, result, EPS);
 
-	// Special angles
+	// Fact: Ratios of special angles give multiples of pi/6 and pi/4.
 	result := Math_atan2(y:=1.0000000000, x:=1.7320508076);
 	EXPECT_NEAR(0.5235987756, result, EPS);
 	result := Math_atan2(y:=1.7320508076, x:=1.0000000000);
@@ -153,7 +153,7 @@ TEST_S(test_atan2)
 	result := Math_atan2(y:=1.4142135624, x:=-1.4142135624);
 	EXPECT_NEAR(2.3561944902, result, EPS);
 
-	// Extreme values (small and large values)
+	// Fact: The angle stays accurate for small and large ratios of y to x.
 	result := Math_atan2(y:=0.1000000000, x:=1.0000000000);
 	EXPECT_NEAR(0.0996686525, result, EPS);
 	result := Math_atan2(y:=0.0100000000, x:=1.0000000000);

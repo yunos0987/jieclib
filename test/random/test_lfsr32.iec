@@ -63,17 +63,17 @@ TEST_S(test_LFSR32_nextBool)
 		lfsr: LFSR32_t;
 		b1: bool;
 	end
-	// seed=1: LSB=1 → first bit is true
+	// Fact: nextBool returns the least significant bit of the state before each step (true, then false, for the seed 1).
 	LFSR32_init(self:=lfsr, seed:=dword#1);
 	EXPECT_EQ_BOOL(true, LFSR32_nextBool(lfsr));
-	// second bit: state=0xB4BCD35C, LSB=0 → false
+	// second bit: state=0xB4BCD35C, LSB=0 -> false
 	EXPECT_EQ_BOOL(false, LFSR32_nextBool(lfsr));
 
-	// seed=0xB4BCD35C (default poly): LSB=0 → first bit is false
+	// Fact: A state with a least significant bit of 0 gives false first.
 	LFSR32_init(self:=lfsr, seed:=dword#16#B4BCD35C);
 	EXPECT_EQ_BOOL(false, LFSR32_nextBool(lfsr));
 
-	// reproducibility: same seed yields same sequence
+	// Fact: The same seed gives the same first bit again.
 	LFSR32_init(self:=lfsr, seed:=dword#16#DEADBEEF);
 	b1 := LFSR32_nextBool(lfsr);
 	LFSR32_init(self:=lfsr, seed:=dword#16#DEADBEEF);
@@ -86,12 +86,12 @@ TEST_S(test_LFSR32_nextByte)
 		bit_idx: dint;
 		expected: dword;
 	end
-	// seed=1, default poly=0xB4BCD35C:
-	// bits 0-7 = 1,0,0,1,1,1,1,1 → 0xF9 = 249
+	// Fact: nextByte assembles its bits from the least significant bit; the seed 1 gives 16#F9.
+	// bits 0-7 = 1,0,0,1,1,1,1,1 -> 0xF9 = 249
 	LFSR32_init(self:=lfsr, seed:=dword#1);
 	EXPECT_EQ_BYTE(byte#16#F9, LFSR32_nextByte(lfsr));
 
-	// nextByte must equal 8 consecutive nextBit calls assembled LSB-first
+	// Fact: nextByte equals 8 consecutive nextBool results assembled LSB-first.
 	LFSR32_init(self:=lfsr, seed:=dword#16#CAFEBABE);
 	expected := dword#0;
 	for bit_idx := 0 to 7 by 1 do
@@ -109,7 +109,7 @@ TEST_S(test_LFSR32_nextUint32)
 		bit_idx: dint;
 		expected: dword;
 	end
-	// nextUint32 must equal 32 consecutive nextBool calls assembled LSB-first
+	// Fact: nextUint32 equals 32 consecutive nextBool results assembled LSB-first.
 	LFSR32_init(self:=lfsr, seed:=dword#16#CAFEBABE);
 	expected := dword#0;
 	for bit_idx := 0 to 31 by 1 do
@@ -127,16 +127,16 @@ TEST_S(test_LFSR32_nextIntInRange)
 		result: dint;
 		ok: bool;
 	end
-	// min > max → error
+	// Fact: min_val > max_val is an error.
 	LFSR32_init(self:=lfsr, seed:=dword#1);
 	LFSR32_nextIntInRange(self:=lfsr, min_val:=10, max_val:=5, eno=>ok);
 	EXPECT_FALSE(ok);
 
-	// min == max → always returns min
+	// Fact: min_val = max_val returns that value.
 	LFSR32_init(self:=lfsr, seed:=dword#1);
 	EXPECT_EQ_DINT(dint#7, LFSR32_nextIntInRange(lfsr, 7, 7));
 
-	// result must be in [min_val, max_val]
+	// Fact: The result is in [min_val, max_val].
 	LFSR32_init(self:=lfsr, seed:=dword#16#DEADBEEF);
 	result := LFSR32_nextIntInRange(lfsr, -10, 10);
 	EXPECT_GE_DINT(result, -10);

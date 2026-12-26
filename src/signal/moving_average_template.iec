@@ -51,7 +51,7 @@ The sum is recomputed from the kept inputs at every call, so rounding errors do 
 @output output_value The average of the kept inputs.
 @output filled_count The number of kept inputs (1 to N).}*)
 function_block Signal_movingAverage
-	_PROLOGUE_OF_FUNCTION_()
+	_PROLOGUE_OF_FUNCTION_BLOCK_()
 	var_input
 		(*{doc The new input.}*)
 		input_value: lreal;
@@ -65,13 +65,14 @@ function_block Signal_movingAverage
 		filled_count: dint;
 	end
 	var
-		kept: array[0..SignalMovingAverageCapacity - 1] of lreal;
+		kept: array[SignalMovingAverageCapacity] of lreal;
 		next_index: dint;
 	end
-	var_temp
+	var
 		idx: dint;
 		total: lreal;
 	end
+	eno := true;
 	if reset then
 		filled_count := 0;
 		next_index := 0;

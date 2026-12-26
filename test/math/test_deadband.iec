@@ -1,0 +1,54 @@
+(*
+ * Test for Math_deadband
+ * $ cd <JiecLib Project Root>
+ * $ jiecc ./test/math/test_deadband.iec -I./src -I./vendor/jiecunit -D_TEST_ -o ./test/math/test_deadband.xml -t omron
+ *
+ * The expected values are 0 inside the band and value -/+ half_width outside it. The values used are
+ * halves and quarters, so the results are exact.
+ *)
+{#include <jiecunit.iec>}
+{#include <math/deadband.iec>}
+
+{#ifdef _TEST_}
+DEFINE_CONFIGURATION(
+	_JIEC_TESTNAMES_LIST_(
+		test_deadband
+	)
+)
+{#endif}
+
+TEST_S(test_deadband)
+	var
+		ok: bool;
+	end
+	// Fact: A value inside the band gives 0, also at the edges of the band.
+		// Arrange/Act/Assert
+	EXPECT_EQ_LREAL(0.0, Math_deadband(value:=0.25, half_width:=0.5));
+	EXPECT_EQ_LREAL(0.0, Math_deadband(value:=-0.25, half_width:=0.5));
+	EXPECT_EQ_LREAL(0.0, Math_deadband(value:=0.0, half_width:=0.5));
+	EXPECT_EQ_LREAL(0.0, Math_deadband(value:=0.5, half_width:=0.5));
+	EXPECT_EQ_LREAL(0.0, Math_deadband(value:=-0.5, half_width:=0.5));
+
+	// Fact: A value outside the band is moved toward 0 by half_width, so there is no step at the edges.
+		// Arrange/Act/Assert
+	EXPECT_EQ_LREAL(1.5, Math_deadband(value:=2.0, half_width:=0.5));
+	EXPECT_EQ_LREAL(-1.5, Math_deadband(value:=-2.0, half_width:=0.5));
+	EXPECT_EQ_LREAL(0.25, Math_deadband(value:=0.75, half_width:=0.5));
+	EXPECT_EQ_LREAL(-0.25, Math_deadband(value:=-0.75, half_width:=0.5));
+
+	// Fact: half_width = 0 returns the value as it is.
+		// Arrange/Act/Assert
+	EXPECT_EQ_LREAL(2.0, Math_deadband(value:=2.0, half_width:=0.0));
+	EXPECT_EQ_LREAL(-2.0, Math_deadband(value:=-2.0, half_width:=0.0));
+	EXPECT_EQ_LREAL(0.0, Math_deadband(value:=0.0, half_width:=0.0));
+
+	// Fact: A negative half_width is an error.
+		// Arrange/Act
+	Math_deadband(value:=2.0, half_width:=-0.5, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Act
+	Math_deadband(value:=2.0, half_width:=0.5, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+END_TEST_S

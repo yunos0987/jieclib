@@ -12,7 +12,11 @@ Rules (rule id, severity):
                                be read. The rules do not pass silently when a
                                compile failed.
   pou-name-length     error    A POU name is at most 64 bytes (KEYENCE).
-  reserved-name       error    left, right, len, cmp and dec are not used as
+  reserved-name       error    left, right, len, cmp, dec, text, fraction and
+                               the names of the standard functions (limit, max,
+                               min, mid, find and so on. Sysmac Studio: a
+                               predefined keyword, the name of a basic
+                               instruction) are not used as
                                variable or member names (IEC 61131-3, OMRON).
   omron-p-prefix      error    No variable or member name starts with p_ or P_
                                (OMRON).
@@ -22,16 +26,41 @@ Rules (rule id, severity):
   no-alias-type       error    No directly derived (alias) type
                                ("type name : dint; end_type") is declared
                                (OMRON).
+  omron-array-bound   error    The bounds of an array are decimal numbers of 0
+                               or more in the XML. Sysmac Studio rejects a
+                               bound written as an expression (array[0..N - 1]
+                               is emitted as upper="10-1"; write array[N]), as
+                               a based literal (16#7f) or as a negative number:
+                               "the data type name has an invalid array
+                               format".
+  omron-initial-quote error    The initial value of a string variable has no
+                               double quote. Sysmac Studio rejects it ("the
+                               initial value is invalid for the data type");
+                               write $22.
+  omron-fb-en         error    A function block does not declare a variable
+                               named en. Sysmac Studio rejects it ("cannot use
+                               EN as variable name for function blocks"). Use
+                               _PROLOGUE_OF_FUNCTION_BLOCK_() (sys.iec), which
+                               declares eno only.
+  omron-fb-temp       error    A function block has no var_temp. Sysmac Studio
+                               does not find the variables declared there
+                               ("undefined identifier"). Declare them in var.
   keyence-names       warning  In the files that declare the keyence or the
                                mitsubishi target: no one-letter name, no
                                variable name that starts with h or H and has
                                no "_", and no variable name like r1, T2 or c10
                                (^[rRtTcC][0-9]+$).
 
+reserved-name, omron-array-bound and omron-initial-quote also check the
+variables of the Programs (the tests are built in Sysmac Studio too).
+omron-array-bound and omron-initial-quote check the members of the structures
+as well.
+
 The names checked are the Variable elements of every Function and
 FunctionBlock (parameters, local and temporary variables) and the Member
-elements of the structures. Programs (the test programs) and the global
-variables of a Configuration (only the tests have one) are not checked.
+elements of the structures. For the other rules, Programs (the test programs)
+are not checked. The global variables of a Configuration (only the tests have
+one) are not checked by any rule.
 The POUs and types of JiecUnit (defined in vendor/jiecunit and not in src/,
 or named JiecTest_*) are not checked either.
 
@@ -58,11 +87,20 @@ RULES = (
     ('varlen-array-inout', ERROR),
     ('no-struct-return', ERROR),
     ('no-alias-type', ERROR),
+    ('omron-array-bound', ERROR),
+    ('omron-initial-quote', ERROR),
+    ('omron-fb-en', ERROR),
+    ('omron-fb-temp', ERROR),
     ('keyence-names', WARNING),
 )
 
 _MAX_POU_NAME_BYTES = 64
-_RESERVED = frozenset(['left', 'right', 'len', 'cmp', 'dec'])
+_RESERVED = frozenset([
+    'left', 'right', 'len', 'cmp', 'dec', 'text', 'fraction',
+    # The standard functions (Sysmac Studio: the name is already used for a basic instruction).
+    'abs', 'sqrt', 'ln', 'log', 'exp', 'expt', 'sin', 'cos', 'tan', 'asin', 'acos', 'atan',
+    'atan2', 'trunc', 'move', 'shl', 'shr', 'rol', 'ror', 'sel', 'max', 'min', 'limit', 'mux',
+    'mid', 'concat', 'insert', 'delete', 'replace', 'find'])
 _KEYENCE_TARGETS = frozenset(['keyence', 'mitsubishi'])
 _RE_KEYENCE_REGISTER = re.compile(r'^[rRtTcC][0-9]+$')
 _RE_POU = re.compile(r'(?im)^[ \t]*(?:function_block|function)[ \t]+([A-Za-z_]\w*)')
@@ -185,6 +223,39 @@ class XmlChecker(object):
         for tag in ('Function', 'FunctionBlock'):
             for pou in tree.iter(_NS + tag):
                 self._check_pou(pou, tag, types, display, keyence)
+        for tag in ('Function', 'FunctionBlock', 'Program'):
+            for pou in tree.iter(_NS + tag):
+                self._check_omron_values(pou, display)
+
+    def _check_omron_values(self, pou, display):
+        # type: (ET.Element, str) -> None
+        """The array bounds and the string initial values that Sysmac Studio rejects."""
+        name = pou.get('name', '')
+        if self._excluded(name, self.excluded_pous):
+            return
+        for var in pou.iter(_NS + 'Variable'):
+            key = '{}.{}'.format(name, var.get('name', ''))
+            if var.get('name', '').lower() in _RESERVED:
+                # The variables of the Programs too: _check_name sees only the other POUs.
+                self._add('reserved-name', ERROR, display, key,
+                          '"{}" is reserved (CONTRIBUTING.md, 命名規則)'.format(var.get('name', '')))
+            self._check_bounds_and_initial(var, display, key)
+
+    def _check_bounds_and_initial(self, elem, display, key):
+        # type: (ET.Element, str, str) -> None
+        """The array bounds and the string initial value of a Variable or a Member."""
+        for index_range in elem.iter(_NS + 'IndexRange'):
+            for bound in (index_range.get('lower', ''), index_range.get('upper', '')):
+                if bound != '*' and not bound.isdigit():
+                    self._add('omron-array-bound', ERROR, display, key,
+                              'the array bound "{}" is not a decimal number of 0 or more '
+                              '(OMRON)'.format(bound))
+        for initial in elem.iter(_NS + 'InitialValue'):
+            for value in initial.iter(_NS + 'SimpleValue'):
+                text = value.get('value', '')
+                if text.startswith("'") and '"' in text:
+                    self._add('omron-initial-quote', ERROR, display, key,
+                              'the initial value has a double quote; write $22 (OMRON)')
 
     def _check_name(self, owner, name, display, keyence, variable=True):
         # type: (str, str, str, bool, bool) -> None
@@ -216,6 +287,7 @@ class XmlChecker(object):
         for member in spec.findall(_NS + 'Member'):
             member_name = member.get('name', '')
             self._check_name(name, member_name, display, keyence, variable=False)
+            self._check_bounds_and_initial(member, display, '{}.{}'.format(name, member_name))
             if _is_varlen(member.find(_NS + 'Type')):
                 self._add('varlen-array-inout', ERROR, display, '{}.{}'.format(name, member_name),
                           'a variable-length array can only be a var_in_out parameter')
@@ -239,6 +311,14 @@ class XmlChecker(object):
         for section, var in _variables(pou):
             var_name = var.get('name', '')
             self._check_name(name, var_name, display, keyence)
+            if tag == 'FunctionBlock' and var_name.lower() == 'en':
+                self._add('omron-fb-en', ERROR, display, '{}.{}'.format(name, var_name),
+                          'a function block must not declare en; use '
+                          '_PROLOGUE_OF_FUNCTION_BLOCK_() (OMRON)')
+            if tag == 'FunctionBlock' and section == 'TempVars':
+                self._add('omron-fb-temp', ERROR, display, '{}.{}'.format(name, var_name),
+                          'a function block must not have var_temp; declare the variable '
+                          'in var (OMRON)')
             if section != 'InoutVars' and _is_varlen(var.find(_NS + 'Type')):
                 self._add('varlen-array-inout', ERROR, display, '{}.{}'.format(name, var_name),
                           'a variable-length array can only be a var_in_out parameter '

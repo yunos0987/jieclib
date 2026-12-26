@@ -55,6 +55,7 @@ TEST_S(test_matrix_solve_gaussian)
 		b12: array[0..3] of lreal := [5.0, 17.0, 13.0, 11.0];
 		x12: array[0..3] of lreal;
 	end
+	// Fact: Matrix_solve_gaussian stores the solution of a * x = b for a regular square matrix a in x.
 	Matrix_solve_gaussian(a:=a1, b:=b1, x:=x1);
 	EXPECT_NEAR(1.0, x1[0], EPS);
 	EXPECT_NEAR(2.0, x1[1], EPS);

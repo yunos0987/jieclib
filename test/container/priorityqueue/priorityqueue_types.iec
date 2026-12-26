@@ -1,0 +1,51 @@
+{#ifndef __TEST_CONTAINER_PRIORITYQUEUE_TYPES_IEC__}
+{#define __TEST_CONTAINER_PRIORITYQUEUE_TYPES_IEC__}
+
+{#include <sys.iec>}
+
+// The smallest dint first (the default order).
+{#define PriorityQueueName dint}
+{#define PriorityQueueCapacity 8}
+{#define PriorityQueueElementType dint}
+{#include <container/priorityqueue/priorityqueue_template.iec>}
+{#undef PriorityQueueName}
+{#undef PriorityQueueCapacity}
+{#undef PriorityQueueElementType}
+
+type
+	(* A job with a priority, for the test of a structure element. *)
+	PqTestJob_t: struct
+		(* The larger value comes out first. *)
+		job_priority: dint;
+		(* The order of arrival; the smaller value comes out first among equal priorities. *)
+		arrival_no: dint;
+		(* The name of the job. *)
+		job_name: string[16];
+	end
+end
+
+function PqTestJob_before: bool
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		left_job: PqTestJob_t;
+		right_job: PqTestJob_t;
+	end
+	if left_job.job_priority <> right_job.job_priority then
+		PqTestJob_before := left_job.job_priority > right_job.job_priority;
+	else
+		PqTestJob_before := left_job.arrival_no < right_job.arrival_no;
+	end_if;
+end
+
+// The job with the highest priority first; among equal priorities, the one that arrived first.
+{#define PriorityQueueName job}
+{#define PriorityQueueCapacity 6}
+{#define PriorityQueueElementType PqTestJob_t}
+{#define PriorityQueueLessFunction PqTestJob_before}
+{#include <container/priorityqueue/priorityqueue_template.iec>}
+{#undef PriorityQueueName}
+{#undef PriorityQueueCapacity}
+{#undef PriorityQueueElementType}
+{#undef PriorityQueueLessFunction}
+
+{#endif}

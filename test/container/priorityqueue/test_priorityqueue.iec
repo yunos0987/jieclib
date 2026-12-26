@@ -1,0 +1,336 @@
+(*
+ * $ cd <JiecLib Project Root>
+ * $ jiecc ./test/container/priorityqueue/test_priorityqueue.iec -I./src -I./vendor/jiecunit -D_TEST_ -o ./test/container/priorityqueue/test_priorityqueue.xml -t omron
+ *)
+{#include <jiecunit.iec>}
+{#include "priorityqueue_types.iec"}
+
+{#ifdef _TEST_}
+DEFINE_CONFIGURATION(
+	_JIEC_TESTNAMES_LIST_(
+		test_priorityqueue_dint_init,
+		test_priorityqueue_dint_push_pop,
+		test_priorityqueue_dint_peek,
+		test_priorityqueue_dint_full_empty,
+		test_priorityqueue_dint_clear_copy,
+		test_priorityqueue_dint_interleaved,
+		test_priorityqueue_job_usecase
+	)
+)
+{#endif}
+
+TEST_S(test_priorityqueue_dint_init)
+	var
+		pq: PriorityQueue_dint_t;
+	end
+	// Fact: init gives an empty queue.
+		// Arrange/Act
+	PriorityQueue_dint_init(pq);
+		// Assert
+	EXPECT_EQ_DINT(0, PriorityQueue_dint_len(pq));
+	EXPECT_TRUE(PriorityQueue_dint_empty(pq));
+	EXPECT_FALSE(PriorityQueue_dint_full(pq));
+
+	// Fact: init empties a queue that has elements.
+		// Arrange
+	PriorityQueue_dint_push(pq, 5);
+		// Act
+	PriorityQueue_dint_init(pq);
+		// Assert
+	EXPECT_EQ_DINT(0, PriorityQueue_dint_len(pq));
+END_TEST_S
+
+TEST_S(test_priorityqueue_dint_push_pop)
+	var
+		pq: PriorityQueue_dint_t;
+		pushed: array[0..7] of dint := [5, 3, 8, 1, 9, 2, 7, 3];
+		expected: array[0..7] of dint := [1, 2, 3, 3, 5, 7, 8, 9];
+		popped: array[0..7] of dint;
+		idx: dint;
+		ok: bool;
+	end
+	// Fact: pop returns the elements in ascending order, whatever the order of the pushes (equal values both come out).
+		// Arrange
+	PriorityQueue_dint_init(pq);
+	for idx := 0 to 7 do
+		EXPECT_TRUE(PriorityQueue_dint_push(pq, pushed[idx]));
+	end_for;
+	EXPECT_EQ_DINT(8, PriorityQueue_dint_len(pq));
+		// Act
+	for idx := 0 to 7 do
+		ok := PriorityQueue_dint_pop(pq, popped[idx]);
+		EXPECT_TRUE(ok);
+	end_for;
+		// Assert
+	EXPECT_EQ_ARRAY_DINT(expected, popped, 8);
+	EXPECT_TRUE(PriorityQueue_dint_empty(pq));
+
+	// Fact: Elements pushed in ascending order, and in descending order, come out in ascending order.
+		// Arrange
+	for idx := 1 to 8 do
+		PriorityQueue_dint_push(pq, idx);
+	end_for;
+		// Act/Assert
+	for idx := 1 to 8 do
+		PriorityQueue_dint_pop(pq, popped[0]);
+		EXPECT_EQ_DINT(idx, popped[0]);
+	end_for;
+		// Arrange
+	for idx := 8 to 1 by -1 do
+		PriorityQueue_dint_push(pq, idx);
+	end_for;
+		// Act/Assert
+	for idx := 1 to 8 do
+		PriorityQueue_dint_pop(pq, popped[0]);
+		EXPECT_EQ_DINT(idx, popped[0]);
+	end_for;
+
+	// Fact: Negative values are ordered as numbers.
+		// Arrange
+	PriorityQueue_dint_push(pq, 0);
+	PriorityQueue_dint_push(pq, -5);
+	PriorityQueue_dint_push(pq, 5);
+	PriorityQueue_dint_push(pq, -10);
+		// Act/Assert
+	PriorityQueue_dint_pop(pq, popped[0]);
+	EXPECT_EQ_DINT(-10, popped[0]);
+	PriorityQueue_dint_pop(pq, popped[0]);
+	EXPECT_EQ_DINT(-5, popped[0]);
+	PriorityQueue_dint_pop(pq, popped[0]);
+	EXPECT_EQ_DINT(0, popped[0]);
+	PriorityQueue_dint_pop(pq, popped[0]);
+	EXPECT_EQ_DINT(5, popped[0]);
+END_TEST_S
+
+TEST_S(test_priorityqueue_dint_peek)
+	var
+		pq: PriorityQueue_dint_t;
+		first: dint;
+		ok: bool;
+	end
+	// Fact: peek reads the smallest element and does not remove it.
+		// Arrange
+	PriorityQueue_dint_init(pq);
+	PriorityQueue_dint_push(pq, 4);
+	PriorityQueue_dint_push(pq, 2);
+	PriorityQueue_dint_push(pq, 6);
+		// Act
+	ok := PriorityQueue_dint_peek(pq, first);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_DINT(2, first);
+	EXPECT_EQ_DINT(3, PriorityQueue_dint_len(pq));
+
+	// Fact: A smaller element pushed later becomes the first element.
+		// Arrange
+	PriorityQueue_dint_push(pq, 1);
+		// Act
+	PriorityQueue_dint_peek(pq, first);
+		// Assert
+	EXPECT_EQ_DINT(1, first);
+END_TEST_S
+
+TEST_S(test_priorityqueue_dint_full_empty)
+	var
+		pq: PriorityQueue_dint_t;
+		first: dint;
+		idx: dint;
+		ok, eno_ok: bool;
+	end
+	// Fact: pop and peek on an empty queue return false, leave value unchanged, and are not errors (eno stays true).
+		// Arrange
+	PriorityQueue_dint_init(pq);
+	first := 77;
+		// Act
+	ok := PriorityQueue_dint_pop(self := pq, value := first, eno => eno_ok);
+		// Assert
+	EXPECT_FALSE(ok);
+	EXPECT_TRUE(eno_ok);
+	EXPECT_EQ_DINT(77, first);
+		// Act
+	ok := PriorityQueue_dint_peek(self := pq, value := first, eno => eno_ok);
+		// Assert
+	EXPECT_FALSE(ok);
+	EXPECT_TRUE(eno_ok);
+	EXPECT_EQ_DINT(77, first);
+
+	// Fact: After a successful call, a failing call still returns false (the result is not left over).
+		// Arrange
+	PriorityQueue_dint_push(pq, 3);
+	ok := PriorityQueue_dint_pop(pq, first);
+	EXPECT_TRUE(ok);
+		// Act
+	ok := PriorityQueue_dint_pop(pq, first);
+		// Assert
+	EXPECT_FALSE(ok);
+	EXPECT_EQ_DINT(3, first);
+
+	// Fact: push on a full queue (8 elements) returns false, does not change the queue, and is not an error.
+		// Arrange
+	for idx := 1 to 8 do
+		EXPECT_TRUE(PriorityQueue_dint_push(pq, 10 * idx));
+	end_for;
+	EXPECT_TRUE(PriorityQueue_dint_full(pq));
+		// Act
+	ok := PriorityQueue_dint_push(self := pq, element := 5, eno => eno_ok);
+		// Assert
+	EXPECT_FALSE(ok);
+	EXPECT_TRUE(eno_ok);
+	EXPECT_EQ_DINT(8, PriorityQueue_dint_len(pq));
+	PriorityQueue_dint_peek(pq, first);
+	EXPECT_EQ_DINT(10, first);
+
+	// Fact: After one pop the queue is not full, and push succeeds again.
+		// Act
+	PriorityQueue_dint_pop(pq, first);
+		// Assert
+	EXPECT_FALSE(PriorityQueue_dint_full(pq));
+	EXPECT_TRUE(PriorityQueue_dint_push(pq, 5));
+	PriorityQueue_dint_peek(pq, first);
+	EXPECT_EQ_DINT(5, first);
+END_TEST_S
+
+TEST_S(test_priorityqueue_dint_clear_copy)
+	var
+		pq: PriorityQueue_dint_t;
+		other: PriorityQueue_dint_t;
+		first: dint;
+	end
+	// Fact: copy gives a queue with the same elements, and the two queues are then independent.
+		// Arrange
+	PriorityQueue_dint_init(pq);
+	PriorityQueue_dint_init(other);
+	PriorityQueue_dint_push(pq, 30);
+	PriorityQueue_dint_push(pq, 10);
+	PriorityQueue_dint_push(pq, 20);
+		// Act
+	EXPECT_TRUE(PriorityQueue_dint_copy(pq, other));
+	PriorityQueue_dint_pop(pq, first);
+		// Assert
+	EXPECT_EQ_DINT(2, PriorityQueue_dint_len(pq));
+	EXPECT_EQ_DINT(3, PriorityQueue_dint_len(other));
+	PriorityQueue_dint_pop(other, first);
+	EXPECT_EQ_DINT(10, first);
+	PriorityQueue_dint_pop(other, first);
+	EXPECT_EQ_DINT(20, first);
+	PriorityQueue_dint_pop(other, first);
+	EXPECT_EQ_DINT(30, first);
+
+	// Fact: clear removes all elements.
+		// Act
+	EXPECT_TRUE(PriorityQueue_dint_clear(pq));
+		// Assert
+	EXPECT_EQ_DINT(0, PriorityQueue_dint_len(pq));
+	EXPECT_TRUE(PriorityQueue_dint_empty(pq));
+END_TEST_S
+
+TEST_S(test_priorityqueue_dint_interleaved)
+	var
+		pq: PriorityQueue_dint_t;
+		first: dint;
+		round_index, seed, pushes, pops, previous: dint;
+		ordered: bool;
+	end
+	// Fact: With pushes and pops mixed, every pop returns the smallest element that is in the queue at that time.
+		// Arrange
+	PriorityQueue_dint_init(pq);
+	PriorityQueue_dint_push(pq, 50);
+	PriorityQueue_dint_push(pq, 20);
+	PriorityQueue_dint_push(pq, 40);
+		// Act/Assert
+	PriorityQueue_dint_pop(pq, first);
+	EXPECT_EQ_DINT(20, first);
+	PriorityQueue_dint_push(pq, 10);
+	PriorityQueue_dint_push(pq, 45);
+	PriorityQueue_dint_pop(pq, first);
+	EXPECT_EQ_DINT(10, first);
+	PriorityQueue_dint_pop(pq, first);
+	EXPECT_EQ_DINT(40, first);
+	PriorityQueue_dint_push(pq, 60);
+	PriorityQueue_dint_pop(pq, first);
+	EXPECT_EQ_DINT(45, first);
+	PriorityQueue_dint_pop(pq, first);
+	EXPECT_EQ_DINT(50, first);
+	PriorityQueue_dint_pop(pq, first);
+	EXPECT_EQ_DINT(60, first);
+	EXPECT_TRUE(PriorityQueue_dint_empty(pq));
+
+	// Fact: Filling the queue with 8 pseudo-random values and emptying it, 20 times, always gives a
+	// non-decreasing sequence of 8 values.
+		// Arrange
+	seed := 12345;
+	ordered := true;
+	pushes := 0;
+	pops := 0;
+		// Act
+	for round_index := 1 to 20 do
+		while not PriorityQueue_dint_full(pq) do
+			// A small linear congruential generator; the values are 0 to 999.
+			seed := (seed * 1103 + 12345) mod 65536;
+			PriorityQueue_dint_push(pq, seed mod 1000);
+			pushes := pushes + 1;
+		end_while;
+		previous := -1;
+		while PriorityQueue_dint_pop(pq, first) do
+			if first < previous then
+				ordered := false;
+			end_if;
+			previous := first;
+			pops := pops + 1;
+		end_while;
+	end_for;
+		// Assert
+	EXPECT_TRUE(ordered);
+	EXPECT_EQ_DINT(160, pushes);
+	EXPECT_EQ_DINT(160, pops);
+END_TEST_S
+
+TEST_S(test_priorityqueue_job_usecase)
+	var
+		jobs: PriorityQueue_job_t;
+		job: PqTestJob_t;
+		ok: bool;
+	end
+	// Fact: With a comparison function, a structure comes out by its priority (the highest first), and
+	// jobs of equal priority come out in the order of arrival (the comparison function uses the arrival number).
+		// Arrange
+	PriorityQueue_job_init(jobs);
+	job.job_priority := 1;
+	job.arrival_no := 1;
+	job.job_name := 'log';
+	PriorityQueue_job_push(jobs, job);
+	job.job_priority := 5;
+	job.arrival_no := 2;
+	job.job_name := 'alarm';
+	PriorityQueue_job_push(jobs, job);
+	job.job_priority := 3;
+	job.arrival_no := 3;
+	job.job_name := 'report A';
+	PriorityQueue_job_push(jobs, job);
+	job.job_priority := 3;
+	job.arrival_no := 4;
+	job.job_name := 'report B';
+	PriorityQueue_job_push(jobs, job);
+	job.job_priority := 5;
+	job.arrival_no := 5;
+	job.job_name := 'alarm 2';
+	PriorityQueue_job_push(jobs, job);
+	EXPECT_EQ_DINT(5, PriorityQueue_job_len(jobs));
+		// Act/Assert
+	ok := PriorityQueue_job_peek(jobs, job);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_STRING('alarm', job.job_name);
+	PriorityQueue_job_pop(jobs, job);
+	EXPECT_EQ_STRING('alarm', job.job_name);
+	PriorityQueue_job_pop(jobs, job);
+	EXPECT_EQ_STRING('alarm 2', job.job_name);
+	PriorityQueue_job_pop(jobs, job);
+	EXPECT_EQ_STRING('report A', job.job_name);
+	PriorityQueue_job_pop(jobs, job);
+	EXPECT_EQ_STRING('report B', job.job_name);
+	PriorityQueue_job_pop(jobs, job);
+	EXPECT_EQ_STRING('log', job.job_name);
+	EXPECT_EQ_DINT(1, job.job_priority);
+	ok := PriorityQueue_job_pop(jobs, job);
+	EXPECT_FALSE(ok);
+END_TEST_S

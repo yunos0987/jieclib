@@ -30,7 +30,7 @@ program RingBufferSample
 	end
 	var
 		state: RingBuffer_t;
-		items: array[0..RECENT_COUNT - 1] of lreal;
+		items: array[RECENT_COUNT] of lreal;
 		initialized: bool;
 		total: lreal;
 		idx: dint;

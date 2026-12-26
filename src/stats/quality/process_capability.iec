@@ -1,0 +1,167 @@
+(*
+ * $ cd <JiecLib Project Root>
+ * $ jiecc ./src/stats/quality/process_capability.iec -I./src -o ./src/stats/quality/process_capability.xml -t omron
+ *)
+{#ifndef __STATS_QUALITY_PROCESS_CAPABILITY_IEC__}
+{#define __STATS_QUALITY_PROCESS_CAPABILITY_IEC__}
+
+{#include <sys.iec>}
+
+{#include "../descriptive/mean.iec"}
+{#include "../descriptive/stddev.iec"}
+
+(*{doc Internal helper of the process capability indices: check the arguments, and compute the mean and the
+sample standard deviation (ddof = 1) of the data.
+@inout data Array containing the measured values.
+@input lsl The lower specification limit.
+@input usl The upper specification limit.
+@input n Use the first n elements; -1 means all.
+@output mean_val The mean.
+@output std_val The sample standard deviation (more than 0).
+@return true on success; false if an argument is invalid or all the values are equal.}*)
+function Stats_private_capability_moments: bool
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc Array containing the measured values.}*)
+		data: array[*] of lreal;
+	end
+	var_input
+		(*{doc The lower specification limit.}*)
+		lsl: lreal;
+		(*{doc The upper specification limit.}*)
+		usl: lreal;
+		(*{doc Use the first n elements; -1 means all.}*)
+		n: dint;
+	end
+	var_output
+		(*{doc The mean.}*)
+		mean_val: lreal;
+		(*{doc The sample standard deviation.}*)
+		std_val: lreal;
+	end
+	var_temp
+		actual_n, idx: dint;
+		all_equal, ok: bool;
+	end
+	Stats_private_capability_moments := false;
+	actual_n := Array_isRegular_lreal(data);
+	if (actual_n = 0) or (n > actual_n) or (n = 0) then
+		return;
+	end_if;
+	if n >= 0 then
+		actual_n := n;
+	end_if;
+	if actual_n < 2 then
+		return;
+	end_if;
+	// The comparison is false for a NaN limit too.
+	if not (lsl < usl) then
+		return;
+	end_if;
+	// Equal values have no spread. The standard deviation of such data is not
+	// always exactly 0 (the mean of [0.1, 0.1, 0.1] is rounded), so compare the values.
+	all_equal := true;
+	for idx := 1 to actual_n - 1 do
+		if data[idx] <> data[0] then
+			all_equal := false;
+			exit;
+		end_if;
+	end_for;
+	if all_equal then
+		return;
+	end_if;
+	mean_val := Stats_mean(data:=data, n:=actual_n, eno=>ok);
+	if not ok then
+		return;
+	end_if;
+	std_val := Stats_sample_stddev(data:=data, n:=actual_n, eno=>ok);
+	if not ok then
+		return;
+	end_if;
+	if not (std_val > 0.0) then
+		return;
+	end_if;
+	Stats_private_capability_moments := true;
+end
+
+(*{doc Process capability index Cp = (usl - lsl) / (6 * s): the width of the specification over the spread of
+the process. It does not depend on where the process is centered; see Stats_cpk for that.
+s is the sample standard deviation (ddof = 1) of all the values used. Some texts call the index computed
+with this overall standard deviation Pp, and keep the name Cp for the one computed with the standard
+deviation within subgroups.
+@inout data Array containing the measured values.
+  It must be a regular array (the lower bound is 0) with at least 2 elements.
+@input lsl The lower specification limit.
+@input usl The upper specification limit. It must be greater than lsl.
+@input n Use the first n elements (at least 2).
+  Default value: -1 (all)
+@return Cp.
+@error If an input value is invalid, or all the values used are equal (the spread is 0). Do not use the result then.}*)
+function Stats_cp: lreal
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc Array containing the measured values.}*)
+		data: array[*] of lreal;
+	end
+	var_input
+		(*{doc The lower specification limit.}*)
+		lsl: lreal;
+		(*{doc The upper specification limit.}*)
+		usl: lreal;
+		(*{doc Use the first n elements.}*)
+		n: dint := -1;
+	end
+	var_temp
+		mean_val, std_val: lreal;
+	end
+	if not Stats_private_capability_moments(data:=data, lsl:=lsl, usl:=usl, n:=n, mean_val=>mean_val, std_val=>std_val) then
+		eno := false;
+		return;
+	end_if;
+	Stats_cp := (usl - lsl) / (6.0 * std_val);
+end
+
+(*{doc Process capability index Cpk = min((usl - mean) / (3 * s), (mean - lsl) / (3 * s)): the distance from the
+mean to the nearer specification limit over half the spread of the process. It equals Cp when the process is
+centered between the limits, and is negative when the mean is outside them.
+s is the sample standard deviation (ddof = 1) of all the values used. Some texts call the index computed
+with this overall standard deviation Ppk.
+@inout data Array containing the measured values.
+  It must be a regular array (the lower bound is 0) with at least 2 elements.
+@input lsl The lower specification limit.
+@input usl The upper specification limit. It must be greater than lsl.
+@input n Use the first n elements (at least 2).
+  Default value: -1 (all)
+@return Cpk.
+@error If an input value is invalid, or all the values used are equal (the spread is 0). Do not use the result then.}*)
+function Stats_cpk: lreal
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc Array containing the measured values.}*)
+		data: array[*] of lreal;
+	end
+	var_input
+		(*{doc The lower specification limit.}*)
+		lsl: lreal;
+		(*{doc The upper specification limit.}*)
+		usl: lreal;
+		(*{doc Use the first n elements.}*)
+		n: dint := -1;
+	end
+	var_temp
+		mean_val, std_val, upper_index, lower_index: lreal;
+	end
+	if not Stats_private_capability_moments(data:=data, lsl:=lsl, usl:=usl, n:=n, mean_val=>mean_val, std_val=>std_val) then
+		eno := false;
+		return;
+	end_if;
+	upper_index := (usl - mean_val) / (3.0 * std_val);
+	lower_index := (mean_val - lsl) / (3.0 * std_val);
+	if upper_index < lower_index then
+		Stats_cpk := upper_index;
+	else
+		Stats_cpk := lower_index;
+	end_if;
+end
+
+{#endif}

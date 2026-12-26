@@ -1,0 +1,23 @@
+(*{doc Literals up to 1.79769313486231e308, and the largest LREAL in an array initial value.}*)
+function Lint_overrange_literal_good: lreal
+	var_input
+		value: lreal;
+	end
+	var
+		result: lreal;
+		limits: array[0..2] of lreal := [1.7976931348623157e308, -1.7976931348623157e308,
+			1.0e308];
+		message: string;
+	end
+	// 1.7976931348623157e308 is the largest LREAL.
+	(* 1.8e308 is not an LREAL. *)
+	message := '1.7976931348623157e308';
+	result := 1.79769313486231e308;
+	result := 1.75e308;
+	result := lreal#8.9884656743115785e307 * lreal#2.0;
+	result := dword_to_lreal(16#1E999);
+	if value > limits[0] then
+		result := limits[2];
+	end_if;
+	Lint_overrange_literal_good := result;
+end

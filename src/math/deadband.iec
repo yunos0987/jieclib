@@ -1,0 +1,39 @@
+(*
+ * $ cd <JiecLib Project Root>
+ * $ jiecc ./src/math/deadband.iec -I./src -o ./src/math/deadband.xml -t omron
+ *)
+{#ifndef __MATH_DEADBAND_IEC__}
+{#define __MATH_DEADBAND_IEC__}
+
+{#include <sys.iec>}
+
+(*{doc Apply a dead band around 0: a value whose absolute value is at most half_width gives 0, and a value
+outside the band is moved toward 0 by half_width, so that the result has no step at the edges of the band.
+deadband(0.3, 0.5) = 0.0, deadband(2.0, 0.5) = 1.5, deadband(-2.0, 0.5) = -1.5.
+Use it for the deviation of a control loop or for a joystick, to ignore small values.
+The results for NaN and infinity are undefined.
+@input value The value.
+@input half_width The half width of the band (0 or more; 0 returns the value as it is).
+@return The value after the dead band. Do not use it on an error.
+@error If half_width is negative.}*)
+function Math_deadband: lreal
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The value.}*)
+		value: lreal;
+		(*{doc The half width of the band (0 or more).}*)
+		half_width: lreal;
+	end
+	Math_deadband := 0.0;
+	if half_width < 0.0 then
+		eno := false;
+		return;
+	end_if;
+	if value > half_width then
+		Math_deadband := value - half_width;
+	elsif value < -half_width then
+		Math_deadband := value + half_width;
+	end_if;
+end
+
+{#endif}

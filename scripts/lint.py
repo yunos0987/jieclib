@@ -14,7 +14,7 @@ Rules (rule id, severity):
   doc-missing    error    Every POU under src/ is directly preceded by a doc
                           pragma.
   doc-style      error    Doc pragmas are written as (*{doc ...}*).
-  doc-language   warning  Doc pragmas and comments use ASCII only (English).
+  doc-language   error    Doc pragmas and comments use ASCII only (English).
   no-continue    error    continue is not used.
   no-c-comment   error    /* */ comments are not used.
   test-fact      warning  Every TEST_S / TEST_M has a "// Fact:" comment.
@@ -28,6 +28,27 @@ Rules (rule id, severity):
                           (nonzero and below 2^-1022 = 2.2250738585072014e-308;
                           Sysmac Studio rejects it: "the value is out of
                           range"). Compute the value at run time instead.
+  omron-overrange-literal error  No real literal in a statement is above
+                          1.79769313486231e308 (the largest LREAL is
+                          1.7976931348623157e308; Sysmac Studio rejects it:
+                          "the value is out of range"). Use JIEC_LREAL_MAX
+                          (sys.iec). A literal inside [ ] (an array initial
+                          value) is accepted and not reported.
+  omron-concat-args error  concat is called with at most 5 strings (Sysmac
+                          Studio rejects more: "too many variables are
+                          specified"). Use two statements, or jiec_concat
+                          (sys.iec).
+  omron-unassigned-result error  A function assigns its result before every
+                          return (Sysmac Studio does not initialize the result
+                          at each call: without an assignment the value of an
+                          earlier call is returned). A return after
+                          eno := false, or in "if not eno then", is not
+                          reported: the caller does not get the result then.
+  omron-negative-array-bound error  No array is declared with a negative
+                          bound (array[-2..2] of ...; Sysmac Studio rejects
+                          it: "the data type name has an invalid array
+                          format"). Use bounds of 0 or more. A bound hidden
+                          in a macro is not seen.
   parse          error    The file can be split into code, comments, strings
                           and pragmas (e.g. no unterminated comment).
   target-consistency error  The entry files under src/<module>/ and the test
@@ -41,7 +62,8 @@ With --xml-dir DIR, the rules of scripts/lint_xml.py also check the XML
 that `python scripts/run_tests.py --compile-only --output-dir DIR` wrote
 (names and types after preprocessing, including the names made by the
 templates): xml-missing, pou-name-length, reserved-name, omron-p-prefix,
-varlen-array-inout, no-struct-return, no-alias-type (errors) and
+varlen-array-inout, no-struct-return, no-alias-type, omron-array-bound,
+omron-initial-quote, omron-fb-en, omron-fb-temp (errors) and
 keyence-names (a warning).
 
 Warnings are managed with a baseline (scripts/lint_baseline.json): the list of
@@ -90,12 +112,16 @@ RULES = collections.OrderedDict([
     ('doc-apostrophe', ERROR),
     ('doc-missing', ERROR),
     ('doc-style', ERROR),
-    ('doc-language', WARNING),
+    ('doc-language', ERROR),
     ('no-continue', ERROR),
     ('no-c-comment', ERROR),
     ('test-fact', WARNING),
     ('omron-nested-minmax', ERROR),
     ('omron-subnormal-literal', ERROR),
+    ('omron-overrange-literal', ERROR),
+    ('omron-concat-args', ERROR),
+    ('omron-unassigned-result', ERROR),
+    ('omron-negative-array-bound', ERROR),
     ('parse', ERROR),
 ])
 SOURCE_RULES = tuple(RULES)
@@ -466,6 +492,107 @@ def _subnormal_literals(code):
     return result
 
 
+# Sysmac Studio accepts a real literal in a statement up to this value (15 digits).
+_OMRON_LREAL_LITERAL_MAX = decimal.Decimal('1.79769313486231e308')
+
+
+def _overrange_literals(code):
+    # type: (str) -> list
+    """Return [(offset, literal)] of the real literals above the Sysmac Studio limit.
+
+    A literal inside square brackets (an array initial value) is not returned.
+    """
+    result = []
+    depth = 0
+    position = 0
+    for m in _RE_REAL_LITERAL.finditer(code):
+        start = m.start()
+        depth += code.count('[', position, start) - code.count(']', position, start)
+        position = start
+        if depth > 0:
+            continue
+        if start >= 2 and code[start - 1] == '#' and code[start - 2].isdigit():
+            continue  # the digits of a based literal such as 16#1E
+        if decimal.Decimal(m.group(1).replace('_', '')) > _OMRON_LREAL_LITERAL_MAX:
+            result.append((start, m.group(1)))
+    return result
+
+
+_RE_CONCAT = re.compile(r'(?<![\w.#@])concat\s*\(', re.IGNORECASE)
+
+
+def _long_concat_calls(code):
+    # type: (str) -> list
+    """Return [(offset, count)] of the concat calls with more than 5 arguments."""
+    result = []
+    for m in _RE_CONCAT.finditer(code):
+        depth = 1
+        count = 1
+        i = m.end()
+        while i < len(code) and depth > 0:
+            c = code[i]
+            if c in '([':
+                depth += 1
+            elif c in ')]':
+                depth -= 1
+            elif c == ',' and depth == 1:
+                count += 1
+            i += 1
+        if depth == 0 and count > 5:
+            result.append((m.start(), count))
+    return result
+
+
+_RE_FUNCTION_WITH_RESULT = re.compile(r'(?im)^[ \t]*function[ \t]+([A-Za-z_][\w@]*)\s*:')
+_RE_POU_END = re.compile(r'(?im)^(?:end|end_function)\b(?!_)|^[ \t]*(?:function_block|function|program)[ \t]')
+_RE_RETURN = re.compile(r'(?i)\breturn\s*;')
+_RE_ENO_FALSE = re.compile(r'(?i)\beno\s*:=\s*false\b')
+_RE_IF_NOT_ENO = re.compile(r'(?i)\bif\s+not\s+\(?\s*\w*eno\s*\)?\s*then\s*$')
+# The words that start or end a branch: an eno := false before one of them is not
+# on the path of the return.
+_RE_BRANCH_EDGE = re.compile(r'(?i)\b(?:then|else|end_if|end_case|end_for|end_while|end_repeat|do)\b')
+
+
+def _unassigned_result_returns(code):
+    # type: (str) -> list
+    """Return [(offset, name)] of the first return of a function that no assignment
+    of the result precedes (textually). The result is assigned by "name :=",
+    "name[...] :=" or as an output argument ("=> name"). A return after eno := false
+    in the same branch, or directly in "if not eno then", is skipped: the caller does
+    not get the result then."""
+    result = []
+    for m in _RE_FUNCTION_WITH_RESULT.finditer(code):
+        name = m.group(1)
+        end = _RE_POU_END.search(code, m.end())
+        stop = end.start() if end else len(code)
+        assign = re.compile(r'(?i)(?<![\w.#@])%s\s*(?:\[[^\]]*\]\s*)?:=|=>\s*%s(?![\w@])'
+                            % (re.escape(name), re.escape(name))).search(code, m.end(), stop)
+        limit = assign.start() if assign else stop
+        for r in _RE_RETURN.finditer(code, m.end(), limit):
+            before = code[max(m.end(), r.start() - 200):r.start()]
+            last = _RE_BRANCH_EDGE.split(before)[-1]
+            if _RE_ENO_FALSE.search(last) or _RE_IF_NOT_ENO.search(before):
+                continue
+            result.append((r.start(), name))
+            break
+    return result
+
+
+_RE_ARRAY_BOUNDS = re.compile(r'\barray\s*\[([^\]]*)\]', re.IGNORECASE)
+
+
+def _negative_array_bounds(code):
+    # type: (str) -> list
+    """Return [(offset, bounds)] of the array declarations with a negative bound."""
+    result = []
+    for m in _RE_ARRAY_BOUNDS.finditer(code):
+        for dimension in m.group(1).split(','):
+            if any(bound.strip().startswith('-') for bound in dimension.split('..')):
+                result.append((m.start(), ' '.join(m.group(1).split())))
+                break
+    return result
+
+
 class Sources(object):
     """The files scanned in one run. Each file is read and scanned once."""
 
@@ -536,6 +663,26 @@ def lint_text(text, path, macros=frozenset(), scan=None):
             '{} is a subnormal LREAL (below 2.2250738585072014e-308); Sysmac Studio rejects it '
             '(the value is out of range): compute it at run time, e.g. '
             '2.2250738585072014e-308 / 4503599627370496.0 for 2^-1074'.format(literal))
+    for offset, literal in _overrange_literals(code):
+        add('omron-overrange-literal', offset,
+            '{} is above 1.79769313486231e308; Sysmac Studio rejects it in a statement '
+            '(the value is out of range): use JIEC_LREAL_MAX (sys.iec) for the largest '
+            'LREAL'.format(literal))
+    # sys.iec defines jiec_concat_N with one concat call per target; the ones with
+    # more than 5 arguments are not used on OMRON.
+    for offset, count in ([] if os.path.basename(path) == 'sys.iec'
+                          else _long_concat_calls(code)):
+        add('omron-concat-args', offset,
+            'concat has {} arguments; Sysmac Studio takes at most 5 (too many variables are '
+            'specified): use two statements or jiec_concat'.format(count))
+    for offset, name in _unassigned_result_returns(code):
+        add('omron-unassigned-result', offset,
+            '{0} returns before its result is assigned; Sysmac Studio then returns the value of '
+            'an earlier call: assign it first ({0} := false;)'.format(name))
+    for offset, bounds in _negative_array_bounds(code):
+        add('omron-negative-array-bound', offset,
+            'array[{}] has a negative bound; Sysmac Studio rejects it (the data type name has an '
+            'invalid array format): use bounds of 0 or more'.format(bounds))
 
     for doc in scan.docs:
         if doc.style != '(*{doc':
@@ -665,9 +812,11 @@ def jiecunit_names(root, sources=None):
     return vendor_pous - src_pous, vendor_types - src_types
 
 
-def load_baseline_text(text, origin):
-    # type: (str, str) -> dict
-    """Parse a baseline. Return {rule: set(keys)}. Raise ValueError when it is invalid."""
+def load_baseline_text(text, origin, skip_unknown=False):
+    # type: (str, str, bool) -> dict
+    """Parse a baseline. Return {rule: set(keys)}. Raise ValueError when it is invalid.
+    skip_unknown leaves out the rules that are not warning rules (the baseline of an
+    older commit can have a rule that is an error now, or that was removed)."""
     try:
         data = json.loads(text)
     except ValueError as e:
@@ -677,6 +826,8 @@ def load_baseline_text(text, origin):
     result = {}
     for rule, items in data.items():
         if rule not in WARNING_RULES:
+            if skip_unknown:
+                continue
             raise ValueError('{}: unknown warning rule {!r}'.format(origin, rule))
         if not isinstance(items, list) or not all(isinstance(x, str) for x in items):
             raise ValueError('{}: {!r} must be a list of strings'.format(origin, rule))
@@ -746,7 +897,8 @@ def _check_baseline_against(root, rev):
             _BASELINE_REL, rev, err.decode('utf-8', errors='replace').strip()))
         return 2
     try:
-        base = load_baseline_text(out.decode('utf-8'), '{}:{}'.format(rev, _BASELINE_REL))
+        base = load_baseline_text(out.decode('utf-8'), '{}:{}'.format(rev, _BASELINE_REL),
+                                  skip_unknown=True)
     except ValueError as e:
         print('error: {}'.format(e))
         return 1

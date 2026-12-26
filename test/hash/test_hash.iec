@@ -24,7 +24,17 @@ DEFINE_CONFIGURATION(
 		test_CRC16_modbus,
 		test_CRC16_ccittFalse,
 		test_CRC16_xmodem,
+		test_CRC16_arc,
+		test_CRC16_kermit,
 		test_CRC16_toHex,
+		test_CRC8_smbus,
+		test_CRC8_maxim,
+		test_CRC8_j1850,
+		test_CRC8_nrsc5,
+		test_HMAC_SHA256_bytes,
+		test_HMAC_SHA256_bytes_ranges,
+		test_HMAC_SHA256_string,
+		test_HMAC_SHA256_errors,
 		test_Checksum_sum8,
 		test_Checksum_xor8,
 		test_Checksum_lrc
@@ -39,4 +49,6 @@ DEFINE_CONFIGURATION(
 {#include "test_sha256.iec"}
 {#include "test_sha512.iec"}
 {#include "test_crc16.iec"}
+{#include "test_crc8.iec"}
+{#include "test_hmac.iec"}
 {#include "test_checksum.iec"}

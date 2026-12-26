@@ -19,7 +19,8 @@ DEFINE_CONFIGURATION(
 		test_jiec_concat,
 		test_jiec_quote,
 		test_jiec_quote_fit,
-		test_jiec_wildcard_match
+		test_jiec_wildcard_match,
+		test_jiec_lreal_max
 	)
 )
 {#undef _TEST_}
@@ -28,7 +29,7 @@ DEFINE_CONFIGURATION(
 {#include "test_sys_conv.iec"}
 
 TEST_S(test_jiec_concat)
-	// 0~16
+	// Fact: jiec_concat joins its 0 to 16 arguments in order.
 	EXPECT_EQ_STRING('', jiec_concat());
 	EXPECT_EQ_STRING('ab', jiec_concat('ab'));
 	EXPECT_EQ_STRING('abcd', jiec_concat('ab', 'cd'));
@@ -46,7 +47,7 @@ TEST_S(test_jiec_concat)
 	EXPECT_EQ_STRING('abcdefghijklmnopqrstuvwxyzAB', jiec_concat('ab', 'cd', 'ef', 'gh', 'ij', 'kl', 'mn', 'op', 'qr', 'st', 'uv', 'wx', 'yz', 'AB'));
 	EXPECT_EQ_STRING('abcdefghijklmnopqrstuvwxyzABCD', jiec_concat('ab', 'cd', 'ef', 'gh', 'ij', 'kl', 'mn', 'op', 'qr', 'st', 'uv', 'wx', 'yz', 'AB', 'CD'));
 	EXPECT_EQ_STRING('abcdefghijklmnopqrstuvwxyzABCDEF', jiec_concat('ab', 'cd', 'ef', 'gh', 'ij', 'kl', 'mn', 'op', 'qr', 'st', 'uv', 'wx', 'yz', 'AB', 'CD', 'EF'));
-	//
+	// Fact: jiec_concat of one empty string is an empty string.
 	EXPECT_EQ_STRING('', jiec_concat(''));
 END_TEST_S
 
@@ -209,4 +210,20 @@ TEST_S(test_jiec_wildcard_match)
 	EXPECT_TRUE(jiec_wildcard_match('*ab', 'aab'));
 	EXPECT_TRUE(jiec_wildcard_match('*a?c*', 'xxabcxx'));
 	EXPECT_FALSE(jiec_wildcard_match('a*b*c', 'aXbYbZ'));
+END_TEST_S
+
+TEST_S(test_jiec_lreal_max)
+	var
+		// The literal is written in an array initial value: Sysmac Studio rejects it in a statement.
+		limits: array[0..1] of lreal := [1.7976931348623157e308, 1.7976931348623155e308];
+		half: lreal;
+	end
+	// Fact: JIEC_LREAL_MAX is exactly the largest LREAL, (2 - 2^-52) * 2^1023.
+	EXPECT_EQ_LREAL(limits[0], JIEC_LREAL_MAX);
+	EXPECT_TRUE(JIEC_LREAL_MAX > limits[1]);
+
+	// Fact: JIEC_LREAL_MAX keeps its sign and its value in an expression (the macro is parenthesized).
+	EXPECT_EQ_LREAL(-limits[0], -JIEC_LREAL_MAX);
+	half := JIEC_LREAL_MAX / 2.0;
+	EXPECT_EQ_LREAL(8.9884656743115785e307, half);
 END_TEST_S

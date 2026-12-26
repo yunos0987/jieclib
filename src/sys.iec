@@ -72,8 +72,26 @@
     _DEFINE_SYS_IN_POU_();
 }
 
+// The prologue of a function block. Sysmac Studio does not let a function block
+// declare en (Cannot use EN as variable name for Function Blocks), and a function
+// block has no eno unless it declares one. So eno is an output variable, and the
+// body sets it: eno := true as its first statement, eno := false on an error.
+// A function block has no var_temp either (Sysmac Studio does not find the
+// variables declared there): declare the work variables in var and assign them
+// before they are read.
+{#define _PROLOGUE_OF_FUNCTION_BLOCK_()
+	var_output eno: bool; end
+    _DEFINE_SYS_IN_POU_();
+}
+
 {#define inc(v) v := (v) + 1}
 {#define dec(v) v := (v) - 1}
+
+// JIEC_LREAL_MAX is the largest LREAL, 1.7976931348623157e308 = (2 - 2^-52) * 2^1023.
+// It is the product of two literals, because Sysmac Studio rejects a real literal
+// above 1.79769313486231e308 in a statement (the value is out of range). The first
+// factor is the largest LREAL / 2 = (1 - 2^-53) * 2^1023, so the product is exact.
+{#define JIEC_LREAL_MAX (lreal#8.9884656743115785e307 * lreal#2.0)}
 
 {#define reset_console() Console_initialize(_CONSOLE_)}
 {#define puts(line) Console_puts(_CONSOLE_, line)}

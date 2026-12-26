@@ -1,0 +1,237 @@
+(*
+ * $ cd <JiecLib Project Root>
+ * $ jiecc ./src/stats/quality/control_chart.iec -I./src -o ./src/stats/quality/control_chart.xml -t omron
+ *)
+{#ifndef __STATS_QUALITY_CONTROL_CHART_IEC__}
+{#define __STATS_QUALITY_CONTROL_CHART_IEC__}
+
+{#include <sys.iec>}
+{#include <array/array.iec>}
+
+(*{doc Internal helper of the control charts: the number of values to use.
+@inout data Array containing the measured values.
+@input n Use the first n elements; -1 means all.
+@return The number of values; 0 if data is not a regular array (the lower bound is 0), or n is 0, below -1
+  or above the number of elements.}*)
+function Stats_private_chart_count: dint
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc Array containing the measured values.}*)
+		data: array[*] of lreal;
+	end
+	var_input
+		(*{doc Use the first n elements; -1 means all.}*)
+		n: dint;
+	end
+	var_temp
+		actual_n: dint;
+	end
+	Stats_private_chart_count := 0;
+	actual_n := Array_isRegular_lreal(data);
+	if (actual_n = 0) or (n > actual_n) or (n = 0) or (n < -1) then
+		return;
+	end_if;
+	if n > 0 then
+		actual_n := n;
+	end_if;
+	Stats_private_chart_count := actual_n;
+end
+
+(*{doc Control limits of the X-bar chart and the R chart (the Shewhart charts for subgroups).
+data holds the subgroups one after another: the first subgroup_size values are the first subgroup, and so on.
+With the mean of the subgroup means (the grand mean) and the mean of the subgroup ranges R-bar:
+X-bar chart: center = grand mean, limits = grand mean -/+ A2 * R-bar.
+R chart: center = R-bar, lower limit = D3 * R-bar, upper limit = D4 * R-bar.
+A2, D3 and D4 are the usual constants for 3-sigma limits (for a subgroup of 5: 0.577, 0 and 2.114).
+Plot the mean and the range of each new subgroup against these limits.
+@inout data Array containing the measured values, subgroup after subgroup.
+  It must be a regular array (the lower bound is 0).
+@input subgroup_size The number of values in a subgroup (2 to 10).
+@input n Use the first n elements. It must be a multiple of subgroup_size, with at least 2 subgroups.
+  Default value: -1 (all)
+@output xbar_center The center line of the X-bar chart (the grand mean).
+@output xbar_lcl The lower control limit of the X-bar chart.
+@output xbar_ucl The upper control limit of the X-bar chart.
+@output range_center The center line of the R chart (R-bar).
+@output range_lcl The lower control limit of the R chart (0 for a subgroup of 6 or fewer).
+@output range_ucl The upper control limit of the R chart.
+@error If an input value is invalid. Do not use the outputs then.}*)
+function Stats_xbar_r_limits
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc Array containing the measured values, subgroup after subgroup.}*)
+		data: array[*] of lreal;
+	end
+	var_input
+		(*{doc The number of values in a subgroup (2 to 10).}*)
+		subgroup_size: dint;
+		(*{doc Use the first n elements.}*)
+		n: dint := -1;
+	end
+	var_output
+		(*{doc The center line of the X-bar chart.}*)
+		xbar_center: lreal;
+		(*{doc The lower control limit of the X-bar chart.}*)
+		xbar_lcl: lreal;
+		(*{doc The upper control limit of the X-bar chart.}*)
+		xbar_ucl: lreal;
+		(*{doc The center line of the R chart.}*)
+		range_center: lreal;
+		(*{doc The lower control limit of the R chart.}*)
+		range_lcl: lreal;
+		(*{doc The upper control limit of the R chart.}*)
+		range_ucl: lreal;
+	end
+	var_temp
+		// The constants for subgroups of 2 to 10 values.
+		FACTOR_A2: array[2..10] of lreal constant := [1.880, 1.023, 0.729, 0.577, 0.483, 0.419, 0.373, 0.337, 0.308];
+		FACTOR_D3: array[2..10] of lreal constant := [0.0, 0.0, 0.0, 0.0, 0.0, 0.076, 0.136, 0.184, 0.223];
+		FACTOR_D4: array[2..10] of lreal constant := [3.267, 2.574, 2.282, 2.114, 2.004, 1.924, 1.864, 1.816, 1.777];
+		actual_n, group_count, group_index, item_index: dint;
+		item, group_sum, group_min, group_max, mean_sum, range_sum, grand_mean, range_mean: lreal;
+	end
+	actual_n := Stats_private_chart_count(data:=data, n:=n);
+	if (actual_n = 0) or (subgroup_size < 2) or (subgroup_size > 10) then
+		eno := false;
+		return;
+	end_if;
+	group_count := actual_n / subgroup_size;
+	if (group_count < 2) or (group_count * subgroup_size <> actual_n) then
+		eno := false;
+		return;
+	end_if;
+	mean_sum := 0.0;
+	range_sum := 0.0;
+	for group_index := 0 to group_count - 1 do
+		group_sum := 0.0;
+		group_min := data[group_index * subgroup_size];
+		group_max := group_min;
+		for item_index := 0 to subgroup_size - 1 do
+			item := data[group_index * subgroup_size + item_index];
+			group_sum := group_sum + item;
+			if item < group_min then
+				group_min := item;
+			end_if;
+			if item > group_max then
+				group_max := item;
+			end_if;
+		end_for;
+		mean_sum := mean_sum + group_sum / dint_to_lreal(subgroup_size);
+		range_sum := range_sum + (group_max - group_min);
+	end_for;
+	grand_mean := mean_sum / dint_to_lreal(group_count);
+	range_mean := range_sum / dint_to_lreal(group_count);
+	xbar_center := grand_mean;
+	xbar_lcl := grand_mean - FACTOR_A2[subgroup_size] * range_mean;
+	xbar_ucl := grand_mean + FACTOR_A2[subgroup_size] * range_mean;
+	range_center := range_mean;
+	range_lcl := FACTOR_D3[subgroup_size] * range_mean;
+	range_ucl := FACTOR_D4[subgroup_size] * range_mean;
+end
+
+(*{doc Control limits of the individuals chart and the moving range chart (the I-MR chart, or X-MR chart),
+for values that are measured one at a time.
+With the mean of the values and the mean MR-bar of the moving ranges (the absolute differences of
+consecutive values):
+individuals chart: center = mean, limits = mean -/+ 2.66 * MR-bar.
+moving range chart: center = MR-bar, lower limit = 0, upper limit = 3.267 * MR-bar.
+2.66 and 3.267 are the usual constants for 3-sigma limits (3 / 1.128 and D4 for a range of 2 values).
+@inout data Array containing the measured values in the order of measurement.
+  It must be a regular array (the lower bound is 0) with at least 2 elements.
+@input n Use the first n elements (at least 2).
+  Default value: -1 (all)
+@output x_center The center line of the individuals chart (the mean).
+@output x_lcl The lower control limit of the individuals chart.
+@output x_ucl The upper control limit of the individuals chart.
+@output mr_center The center line of the moving range chart (MR-bar).
+@output mr_ucl The upper control limit of the moving range chart (its lower control limit is 0).
+@error If an input value is invalid. Do not use the outputs then.}*)
+function Stats_imr_limits
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc Array containing the measured values in the order of measurement.}*)
+		data: array[*] of lreal;
+	end
+	var_input
+		(*{doc Use the first n elements.}*)
+		n: dint := -1;
+	end
+	var_output
+		(*{doc The center line of the individuals chart.}*)
+		x_center: lreal;
+		(*{doc The lower control limit of the individuals chart.}*)
+		x_lcl: lreal;
+		(*{doc The upper control limit of the individuals chart.}*)
+		x_ucl: lreal;
+		(*{doc The center line of the moving range chart.}*)
+		mr_center: lreal;
+		(*{doc The upper control limit of the moving range chart.}*)
+		mr_ucl: lreal;
+	end
+	var_temp
+		actual_n, item_index: dint;
+		value_sum, range_sum, value_mean, range_mean: lreal;
+	end
+	actual_n := Stats_private_chart_count(data:=data, n:=n);
+	if actual_n < 2 then
+		eno := false;
+		return;
+	end_if;
+	value_sum := data[0];
+	range_sum := 0.0;
+	for item_index := 1 to actual_n - 1 do
+		value_sum := value_sum + data[item_index];
+		range_sum := range_sum + abs(data[item_index] - data[item_index - 1]);
+	end_for;
+	value_mean := value_sum / dint_to_lreal(actual_n);
+	range_mean := range_sum / dint_to_lreal(actual_n - 1);
+	x_center := value_mean;
+	x_lcl := value_mean - 2.66 * range_mean;
+	x_ucl := value_mean + 2.66 * range_mean;
+	mr_center := range_mean;
+	mr_ucl := 3.267 * range_mean;
+end
+
+(*{doc Exponentially weighted moving average (EWMA) of the values of an array, in their order:
+z = data[0] at the start, then z = smoothing_factor * data[i] + (1 - smoothing_factor) * z for each next value.
+The result is the last z. A small smoothing_factor gives a smooth average that reacts slowly; 1 returns the
+last value. It is the statistic of the EWMA control chart, which detects small shifts of a process earlier
+than the individuals chart. (To smooth a signal cycle by cycle, use Signal_lowPass.)
+@inout data Array containing the values in the order of measurement.
+  It must be a regular array (the lower bound is 0).
+@input smoothing_factor The weight of a new value (more than 0, at most 1; often 0.1 to 0.3).
+@input n Use the first n elements.
+  Default value: -1 (all)
+@return The EWMA after the last value. Do not use it on an error.
+@error If an input value is invalid.}*)
+function Stats_ewma: lreal
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc Array containing the values in the order of measurement.}*)
+		data: array[*] of lreal;
+	end
+	var_input
+		(*{doc The weight of a new value (more than 0, at most 1).}*)
+		smoothing_factor: lreal;
+		(*{doc Use the first n elements.}*)
+		n: dint := -1;
+	end
+	var_temp
+		actual_n, item_index: dint;
+		average: lreal;
+	end
+	Stats_ewma := 0.0;
+	actual_n := Stats_private_chart_count(data:=data, n:=n);
+	// The comparisons are false for a NaN factor too.
+	if (actual_n = 0) or not ((smoothing_factor > 0.0) and (smoothing_factor <= 1.0)) then
+		eno := false;
+		return;
+	end_if;
+	average := data[0];
+	for item_index := 1 to actual_n - 1 do
+		average := smoothing_factor * data[item_index] + (1.0 - smoothing_factor) * average;
+	end_for;
+	Stats_ewma := average;
+end
+
+{#endif}

@@ -86,7 +86,7 @@ JiecLib は、<a href="https://www.graviness.com/iec_61131-3/">IEC 61131-3 ST �
 
 この表は、作者が確かめた範囲を書き足していきます（まだ記録がありません）。
 
-`sys`（`sys.iec`・`sys_conv.iec`・`sys_config.iec`）は、各ライブラリが include する共通の部品です（ターゲットごとの設定（`STRING_MAX_SIZE` など）、POU の前置きのマクロ、ターゲットによる型の違いを吸収するマクロ、`Console_*`）。単独で取り込むものではありません。`sys` は omron だけを宣言していますが、keyence を宣言したライブラリ（string_lib・random・container）が include して使うので、keyence のビルドにも入ります。その確認は、それらのライブラリの L4 で行います。`sys` を変更した Pull Request は、L4 の欄も求められます（`scripts/check_pr_body.py` が include をたどります）。
+`sys`（`sys.iec`・`sys_conv.iec`・`sys_config.iec`）は、各ライブラリが include する共通の部品です（ターゲットごとの設定（`STRING_MAX_SIZE` など）、POU の前置きのマクロ、ターゲットによる型の違いを吸収するマクロ、最大の LREAL の `JIEC_LREAL_MAX`、`Console_*`）。単独で取り込むものではありません。`sys` は omron だけを宣言していますが、keyence を宣言したライブラリ（string_lib・random・container）が include して使うので、keyence のビルドにも入ります。その確認は、それらのライブラリの L4 で行います。`sys` を変更した Pull Request は、L4 の欄も求められます（`scripts/check_pr_body.py` が include をたどります）。
 
 - 三菱電機（mitsubishi）には対応しません。`src/sys.iec` などに三菱電機向けの分岐がありますが、完全ではありません（関数の `var_in_out` の扱いなど）。
 - CODESYS（codesys）は、`src/sys_config.iec` に分岐がありますが、宣言したライブラリはありません。
@@ -97,7 +97,7 @@ JiecLib は、<a href="https://www.graviness.com/iec_61131-3/">IEC 61131-3 ST �
   - IEC 61131-3 のテキストを IEC 61131-10 XML に変換する、コマンドラインの無料のソフトウェアです。
   - JiecLib のテスト（`test/`。JiecUnit v9.0.0 を使います）の実行にも、Jiecc 9.6.0 以降を使います。
   - Jiecc 9.6.0 未満では、`{#error}` でコンパイルを止めます。
-  - Jiecc 9.6.0、9.8.0、9.10.0 と、jiepp 1.8.0 を同梱する Jiecc 9.14.0（Windows）で、`python scripts/run_tests.py` のすべての検査が通ることを確認しています。
+  - jiepp 1.8.0 を同梱する Jiecc 9.14.0 と、jiepp 1.10.0 を同梱する Jiecc 9.16.0（Windows）で、`python scripts/run_tests.py` のすべての検査が通ることを確認しています。Jiecc 9.6.0、9.8.0、9.10.0 は JiecLib 9.0.0 まで確認した版で、10.0.0 では確認していません。
   - [Releases の zip](#releases-の-zip-を使う) を使うときは要りません。
 - [Sysmac Studio](https://www.fa.omron.co.jp/products/family/3077/download/software.html)
   - 同梱のシミュレータでテストできます。必要に応じて PLC 本体も入手してください。
@@ -146,12 +146,16 @@ GitHub の [Releases](https://github.com/yunos0987/jieclib/releases) から、�
 
 ## JiecLib に含まれるライブラリ
 
+各 POU の引数・型・既定値・エラーの条件は、[API リファレンス（docs/api）](./docs/api/README.md)（英語。ソースの doc プラグマから生成）にあります。この節は、使い方と例を説明します。
+
 各節は、次の順に書いています。
 
 1. ライブラリの説明（取り込む `.iec` へのリンク、誤りの知らせ方など）
 2. IEC 61131-10 XML の生成コマンド（ファイルごとに取り込むライブラリは、`<ファイル>` を表のファイル名に置き換えます）
 3. POU の表
 4. 補足と、利用例へのリンク
+
+誤りは `eno` で知らせます。**`eno` が偽のときは、戻り値と出力を使わないでください。** Sysmac Studio（オムロン）は、`eno` が偽の呼び出しの戻り値と出力を、呼び出し側の変数に書き込みません（変数は呼び出す前の値のままです）。先に `eno` を確かめてください。
 
 ### [array](./src/array)
 
@@ -172,6 +176,8 @@ IEC 61131-10 XML生成コマンド: `jiecc ./src/array/array.iec -I./src -o ./sr
 | [search.iec](./src/array/search.iec) | `Array_index_of_<型>` | 値が最初に出てくるインデックスを返す（見つからなければ -1） |
 | | `Array_last_index_of_<型>` | 値が最後に出てくるインデックスを返す（見つからなければ -1） |
 | | `Array_contains_<型>` | 値が含まれるか判定する |
+| | `Array_is_sorted_<型>` | 昇順に並んでいるか判定する（等しい値が隣り合ってよい） |
+| | `Array_binary_search_<型>` | 昇順に並んだ配列を二分探索する。値以上の最初の要素のインデックスを返す（見つかれば最初に出てくる位置、見つからなければ順序を保って挿入できる位置。すべての要素が値より小さければ上限 + 1）。見つかったかは出力 `found` で返す。配列が昇順かは確かめない |
 | [aggregate.iec](./src/array/aggregate.iec) | `Array_min_<型>`・`Array_max_<型>` | 最小値・最大値を返す |
 | | `Array_min_index_<型>`・`Array_max_index_<型>` | 最小値・最大値のインデックスを返す |
 | [equivalence.iec](./src/array/equivalence.iec) | `Array_equals_<型>` | 2 つの配列が等しいか判定する |
@@ -228,7 +234,7 @@ IEC 61131-10 XML生成コマンド: `jiecc ./src/compress/<ファイル>.iec -I.
 
 ### [container](./src/container)
 
-テンプレートのコンテナのライブラリです（arraylist・linkedlist・dequeue・hashmap・orderedmap・linkedhashmap・hashset・orderedset・linkedhashset・stack・ringbuffer）。
+テンプレートのコンテナのライブラリです（arraylist・linkedlist・dequeue・hashmap・orderedmap・linkedhashmap・hashset・orderedset・linkedhashset・stack・ringbuffer・priorityqueue）。
 
 テンプレートだけなので、ライブラリの XML は作りません。各コンテナは、型・容量・比較の関数・ハッシュの関数などをマクロで指定してから include し、具体化します（[利用例（samples）](#利用例samples)）。POU の名前は `<種類>_<名前>_<関数>` です（例: マクロ `HashMapName` を `PartCount` にした hashmap の `init` は `HashMap_PartCount_init`。ringbuffer の `<名前>` は要素の型）。表には `<関数>` の部分を書いています。
 
@@ -501,6 +507,33 @@ LinkedHashMap による、挿入順を保つ集合です。`LinkedHashSetAccessO
 {#include <container/stack/stack_template.iec>}
 ```
 
+#### priorityqueue（[priorityqueue_template](./src/container/priorityqueue/priorityqueue_template.iec)）
+
+固定長の配列による優先度つきキュー（2 分ヒープ）です。入れた順に関係なく、最も小さい要素から取り出します。`push`・`pop` の時間は要素数の対数に比例します。
+
+| POU | 説明 |
+|---|---|
+| `init` | 初期化する |
+| `push` | 要素を追加する（満杯のときは `false`。`eno` は変えない） |
+| `pop` | 先頭の要素（最も小さい要素）を取り出して削除する（空のときは `false`） |
+| `peek` | 先頭の要素を参照する（削除しない） |
+| `len` | 要素数を返す |
+| `empty`・`full` | 空か・満杯か判定する |
+| `clear` | 全要素を削除する |
+| `copy` | コピーする |
+
+生成例（dint の要素。小さい値から取り出す）:
+
+```
+{#define PriorityQueueName dint}
+{#define PriorityQueueCapacity 64}
+{#define PriorityQueueElementType dint}
+{#include <container/priorityqueue/priorityqueue_template.iec>}
+```
+
+- 取り出す順は、`PriorityQueueLessFunction`（2 つの要素を受け取り、1 つ目を先に取り出すなら真を返す関数）で変えられます。省くと `<` で比べます。大きい値から取り出すなら `a > b` を返す関数を、構造体なら優先度のメンバーを比べる関数を指定します。
+- 順序が同じ要素どうしを取り出す順は決まっていません（ヒープは安定ではありません）。同じ優先度の中で入れた順に取り出すには、要素に通し番号を持たせ、比較の関数で通し番号も比べます（例: [test/container/priorityqueue/priorityqueue_types.iec](./test/container/priorityqueue/priorityqueue_types.iec) の `PqTestJob_before`）。
+
 #### ringbuffer（[ringbuffer_template](./src/container/ringbuffer/ringbuffer_template.iec)）
 
 FIFO のリングバッファです。`overwrite=true` で初期化すると、満杯のときに最も古いデータを上書きします（最新のログの記録に向きます）。
@@ -510,8 +543,15 @@ FIFO のリングバッファです。`overwrite=true` で初期化すると、�
 | `init` | 初期化する（容量と上書きのモードを指定する） |
 | `enqueue` | 要素を追加する |
 | `dequeue` | 要素を取り出す |
+| `len` | 保持している要素の数を返す |
+| `empty` / `full` | 空か・満杯かを返す |
+| `clear` | すべての要素を消す（容量と上書きのモードは変えない） |
+| `peek` | 最も古い要素を、取り出さずに読む |
+| `get` | 古い方から数えた位置（0 が最も古く、`len` - 1 が最も新しい）の要素を、取り出さずに読む |
 
-- `init` の容量（`buf_size`）は、1 以上、要素の配列の大きさ以下にします。容量が範囲外のとき、`init`・`enqueue`・`dequeue` は `eno` を偽にします。
+- `init` の容量（`buf_size`）は、1 以上、要素の配列の大きさ以下にします。容量が範囲外のとき、`init`・`enqueue`・`dequeue`・`peek`・`get` は `eno` を偽にします。
+- `dequeue`・`peek` は空のとき、`get` は位置が範囲外のとき、`false` を返します（`eno` は変えません）。
+- 初期化していない（`init` を呼んでいない）リングバッファに対して、`len`・`empty`・`full`・`clear` は `eno` を偽にします（そのときの戻り値は使いません）。
 
 ### [control](./src/control)
 
@@ -523,6 +563,8 @@ IEC 61131-10 XML生成コマンド: `jiecc ./src/control/control.iec -I./src -o 
 |---|---|---|
 | `Control_pid` | ファンクションブロック | 並列形の PID（`kp * e + ki * ∫e + kd * 微分`）。出力の上下限、アンチワインドアップ（上下限に達したら、その向きの積分を止める）、手動・自動の切替（切り替えても出力が飛ばない）、微分先行（測定値の微分）、不完全微分（時定数 `derivative_filter`） |
 | `Control_ramp` | ファンクションブロック | 目標値へ、毎秒 `rate` 以内の変化で近づける |
+| `Control_onOff` | ファンクションブロック | 二位置（オンオフ）制御。目標値の上下に幅 `band_width` のヒステリシスを持つ。`cooling_mode` が偽なら加熱（測定値が下がるとオン）、真なら冷却（上がるとオン） |
+| `Control_timeProportional` | ファンクションブロック | 時間比例出力（周期の長い PWM）。`cycle_time` 秒の周期のうち `duty_percent` % の間だけ出力をオンにする。`Control_pid` の出力（0〜100 %）で、ヒーターの SSR やオンオフ弁を動かすのに使う。`min_pulse` より短いオン・オフは出さない。時間は呼び出しの回数で数える（デューティは周期の先頭で読む）。`reset` が真の間は出力をオフにし、偽に戻った最初の呼び出しから新しい周期を始める |
 
 - NJ/NX には、オートチューニング付きの 2 自由度 PID（`PIDAT`・`PIDAT_HeatCool`）と、多段のプログラムパターン（`AC_StepProgram`）があります。omron でしか使わない場合は、標準命令も検討してください。これらの POU は、簡素で、ベンダーをまたいで同じ書き方で使え、テストで振る舞いを確かめられます。
 - 使い方は、[samples/pid_loop](./samples/pid_loop) を参照してください。
@@ -548,7 +590,7 @@ IEC 61131-10 XML生成コマンド: `jiecc ./src/convert/convert.iec -I./src -o 
 
 ### [datetime](./src/datetime)
 
-日付と時刻（DT）のライブラリです（[datetime.iec](./src/datetime/datetime.iec)）。年月日・時分秒との変換、日・月の加算、Unix 時刻、ISO 8601（RFC 3339）の文字列との変換を行います。扱う範囲は 1970-01-01T00:00:00〜2399-12-31T23:59:59.999999999 で、範囲外の入力・結果は `eno := false` で知らせます。
+日付と時刻（DT）のライブラリです（[datetime.iec](./src/datetime/datetime.iec)）。年月日・時分秒との変換、日・月の加算、Unix 時刻、ISO 8601（RFC 3339）の文字列との変換、書式を指定した文字列への変換を行います。扱う範囲は 1970-01-01T00:00:00〜2399-12-31T23:59:59.999999999 で、範囲外の入力・結果は `eno := false` で知らせます。
 
 IEC 61131-10 XML生成コマンド: `jiecc ./src/datetime/datetime.iec -I./src -o ./src/datetime/datetime.xml -t omron`
 
@@ -564,6 +606,7 @@ IEC 61131-10 XML生成コマンド: `jiecc ./src/datetime/datetime.iec -I./src -
 | `DateTime_diffSeconds` | 2 つの DT の差（秒。秒未満は 0 の方向へ切り捨てる） |
 | `DateTime_toIso8601` | `2026-12-02T09:30:00+09:00` の形の文字列にする。小数秒は 0・3・6・9 桁（切り捨て）。時差 0 は `Z`（`use_z` で `+00:00` にもできる）。時刻は変換しない |
 | `DateTime_fromIso8601` | `YYYY-MM-DD`・`YYYY-MM-DDThh:mm`・`…:ss`・`…:ss.f`（小数 1〜9 桁）に、時差（`Z`・`+hh:mm`・`-hh:mm`・`+hhmm`）が続く文字列を読む。`T` の代わりに空白も可。時刻は書かれたまま返し、時差は出力 `offset_minutes`・`has_offset` で返す |
+| `DateTime_format` | 書式を指定して文字列にする（strftime と同じ書き方）。`%Y`（年 4 桁）・`%y`（年の下 2 桁）・`%m`・`%d`・`%H`・`%M`・`%S`・`%f`（マイクロ秒 6 桁）・`%3f`（ミリ秒）・`%6f`・`%9f`（ナノ秒）・`%j`（年内の日 3 桁）・`%u`（曜日。月曜 1〜日曜 7）・`%%`。数は 0 で埋め、秒未満は切り捨てる。ほかの文字はそのまま写す。例: `%Y/%m/%d %H:%M:%S` は `2026/12/02 09:30:00`、`log_%y%m%d_%H%M%S.csv` は `log_261202_093000.csv` |
 
 - 暦の計算は整数だけで行い、DT との変換だけをターゲットごとに分けています。OMRON は `DtToDateStruct`・`DateStructToDt`（`_sDT`）を使い、jier は TIME の加減算で計算します。
 - 1970 年より前と 2400 年以後は扱いません（OMRON の DT の範囲は 1970-01-01〜2554-07-21）。うるう秒は扱いません。
@@ -677,12 +720,14 @@ IEC 61131-10 XML生成コマンド: `jiecc ./src/hash/<ファイル>.iec -I./src
 | ファイル | POU | 説明 |
 |---|---|---|
 | [crc32.iec](./src/hash/crc32.iec) | `CRC32_string`・`CRC32_bytes` | CRC32 |
-| [crc16.iec](./src/hash/crc16.iec) | `CRC16_modbus`・`CRC16_ccittFalse`・`CRC16_xmodem` | CRC-16/MODBUS・CRC-16/CCITT-FALSE・CRC-16/XMODEM。バイト配列の CRC を `word` で返す（`offset`・`length` を指定できる。作業用の配列は要らない）。引数 `crc_init` に前の配列の結果を渡すと、2 つの配列にまたがる電文の CRC を続けて計算できる |
+| [crc16.iec](./src/hash/crc16.iec) | `CRC16_modbus`・`CRC16_ccittFalse`・`CRC16_xmodem`・`CRC16_arc`・`CRC16_kermit` | CRC-16/MODBUS・CRC-16/CCITT-FALSE・CRC-16/XMODEM・CRC-16/ARC（CRC-16/IBM）・CRC-16/KERMIT（CRC-16/CCITT）。バイト配列の CRC を `word` で返す（`offset`・`length` を指定できる。作業用の配列は要らない）。引数 `crc_init` に前の配列の結果を渡すと、2 つの配列にまたがる電文の CRC を続けて計算できる |
 | | `CRC16_toHex` | CRC を 4 桁の 16 進の文字列（小文字）にする |
+| [crc8.iec](./src/hash/crc8.iec) | `CRC8_smbus`・`CRC8_maxim`・`CRC8_j1850`・`CRC8_nrsc5` | CRC-8/SMBUS（SMBus・PMBus の PEC）・CRC-8/MAXIM-DOW（1-Wire）・CRC-8/SAE-J1850（車載）・CRC-8/NRSC-5（Sensirion の I2C センサー）。バイト配列の CRC を `byte` で返す。引数は `CRC16_*` と同じ（`offset`・`length`・`crc_init`） |
 | [checksum.iec](./src/hash/checksum.iec) | `Checksum_sum8`・`Checksum_xor8`・`Checksum_lrc` | 8 ビットの和・全バイトの XOR・Modbus ASCII の LRC（16 進の文字を 2 進のバイトに戻した後のバイト列に使う） |
 | [md5.iec](./src/hash/md5.iec) | `MD5_string`・`MD5_bytes` | MD5 |
 | [sha1.iec](./src/hash/sha1.iec) | `SHA1_string`・`SHA1_bytes` | SHA-1 |
 | [sha256.iec](./src/hash/sha256.iec) | `SHA256_string`・`SHA256_bytes` | SHA-256 |
+| [hmac.iec](./src/hash/hmac.iec) | `HMAC_SHA256_string`・`HMAC_SHA256_bytes` | HMAC-SHA256（RFC 2104。鍵つきのメッセージ認証コード）。結果は 64 桁の 16 進の文字列（小文字）。作業用の配列は、メッセージの長さ（32 未満なら 32）+ 136 個以上（鍵が 64 バイトを超えるときは、鍵の長さ + 72 個以上も必要） |
 | [sha512.iec](./src/hash/sha512.iec) | `SHA512_string`・`SHA512_bytes` | SHA-512 |
 
 - Modbus RTU の電文には、CRC を下位バイト、上位バイトの順に付けます。例: 要求 `01 03 00 00 00 0A` の CRC は `16#CDC5` なので、電文は `01 03 00 00 00 0A C5 CD` です。
@@ -695,6 +740,14 @@ IEC 61131-10 XML生成コマンド: `jiecc ./src/hash/<ファイル>.iec -I./src
 
 - 使い方は、[samples/modbus_crc](./samples/modbus_crc) を参照してください。
 
+- HMAC-SHA256 は、鍵とメッセージを渡します。文字列の版は、鍵もメッセージも ASCII の文字列です。バイト配列の版は、鍵の長さを `key_length`、メッセージの範囲を `offset`・`length` で指定できます（メッセージと作業用の配列に、同じ配列は渡せません）。
+
+  ```
+  // work: array[0..199] of byte;
+  mac := HMAC_SHA256_string(key_text:='key', txt:='The quick brown fox jumps over the lazy dog', work:=work);
+  // f7bc83f430538424b13298e6aa6fb143ef4d59a14946175997479dbc2d1a3cd8
+  ```
+
 ### [interp](./src/interp)
 
 補間テーブルのライブラリです（[interp.iec](./src/interp/interp.iec)）。テーブルは `var_in_out` の可変長配列で渡すので、定数のテーブルは変数に入れてから渡します。
@@ -704,6 +757,7 @@ IEC 61131-10 XML生成コマンド: `jiecc ./src/interp/interp.iec -I./src -o ./
 | POU | 説明 |
 |---|---|
 | `Interp_linear1d(x_table, y_table, x_value, count := -1, extrapolate := false)` | 折れ線の線形補間。`x_table` は使う点の範囲で狭義の昇順。`count` で先頭から使う点の数を決める（末尾を使わないテーブルのため。-1 は全要素）。範囲外は、`extrapolate` が偽なら端の値、真なら端の区間を延長する。1 回の走査（点の数に比例する時間）で、昇順の確認と区間の探索を行う |
+| `Interp_pchip1d(x_table, y_table, x_value, count := -1, extrapolate := false)` | 形を保つ滑らかな補間（PCHIP。区分的 3 次エルミート補間。MATLAB の `pchip`・SciPy の `PchipInterpolator` と同じ方法）。すべての点を通り、傾きが連続する。3 次スプラインと違い、行き過ぎない（点が増加する区間では増加し、極大・極小は表の点にだけできる）。センサーの校正曲線など、単調でなければならない特性に使う。引数は `Interp_linear1d` と同じ。範囲外は、`extrapolate` が偽なら端の値、真なら端の点の傾きの直線で延長する |
 | `Interp_linear2d(x_axis, y_axis, table, x_value, y_value, x_count := -1, y_count := -1)` | 2 次元テーブルの双線形補間。`table[i, j]` が `(x_axis[i], y_axis[j])` の値。範囲外は端の値 |
 
 使用例（ヒーターの温度から出力の上限を決める）:
@@ -712,9 +766,9 @@ IEC 61131-10 XML生成コマンド: `jiecc ./src/interp/interp.iec -I./src -o ./
 var
 	temps: array[0..3] of lreal := [0.0, 100.0, 200.0, 300.0];
 	limits: array[0..3] of lreal := [100.0, 80.0, 50.0, 20.0];
-	limit: lreal;
+	output_limit: lreal;
 end
-limit := Interp_linear1d(x_table:=temps, y_table:=limits, x_value:=current_temp);
+output_limit := Interp_linear1d(x_table:=temps, y_table:=limits, x_value:=current_temp);
 ```
 
 - NJ/NX の `ScaleTrans` は 2 点の直線変換です。この関数は多点の折れ線で、ほかのベンダーでも同じ書き方で使えます。
@@ -796,6 +850,11 @@ IEC 61131-10 XML生成コマンド: `jiecc ./src/math/<ファイル>.iec -I./src
 | [atan2.iec](./src/math/atan2.iec) | `Math_atan2` | 2 引数のアークタンジェント |
 | [clamp.iec](./src/math/clamp.iec) | `Math_clamp` | 値を下限と上限の範囲に収める |
 | [lerp.iec](./src/math/lerp.iec) | `Math_lerp` | 線形補間 |
+| [inverse_lerp.iec](./src/math/inverse_lerp.iec) | `Math_inverseLerp` | 線形補間の逆。値が 2 つの値の間のどこにあるかを比で返す（`(value - start_value) / (end_value - start_value)`。0〜1 に制限しない） |
+| [wrap.iec](./src/math/wrap.iec) | `Math_wrap` | 値を `low_limit` 以上 `high_limit` 未満の範囲に、周期的に折り返す（角度・回転軸の位置・位相。`Math_wrap(370.0, 0.0, 360.0)` は 10.0、`Math_wrap(190.0, -180.0, 180.0)` は -170.0） |
+| [deadband.iec](./src/math/deadband.iec) | `Math_deadband` | 不感帯。絶対値が `half_width` 以下なら 0、外側は `half_width` だけ 0 に寄せる（帯の端で段差ができない） |
+| [deg_to_rad.iec](./src/math/deg_to_rad.iec) | `Math_degToRad` | 度をラジアンにする |
+| [rad_to_deg.iec](./src/math/rad_to_deg.iec) | `Math_radToDeg` | ラジアンを度にする |
 | [sign.iec](./src/math/sign.iec) | `Math_sign` | 符号（-1.0・0.0・1.0） |
 | [hypot.iec](./src/math/hypot.iec) | `Math_hypot` | `sqrt(x^2 + y^2)`（桁あふれしない） |
 | [fmod.iec](./src/math/fmod.iec) | `Math_fmod` | 浮動小数点の剰余（C の `fmod` と同じ値） |
@@ -862,6 +921,8 @@ IEC 61131-10 XML生成コマンド: `jiecc ./src/signal/signal.iec -I./src -o ./
 | `Signal_lowPass` | ファンクションブロック | 一次遅れ（`alpha = sample_time / (time_constant + sample_time)`） |
 | `Signal_rateLimiter` | ファンクションブロック | 変化率の上限（上昇・下降を別に指定） |
 | `Signal_hysteresis` | ファンクションブロック | オン・オフの閾値を別に持つ比較 |
+| `Signal_scale` | 関数 | 線形のスケーリング（入力の範囲 `in_low`〜`in_high` を出力の範囲 `out_low`〜`out_high` に写す。例: 4〜20 mA を 0〜100 % に）。`clamp := true` で出力の範囲に制限する。範囲は降順でもよい |
+| `Signal_debounce` | ファンクションブロック | チャタリングの除去（入力が `on_delay` 秒オンを続けたらオン、`off_delay` 秒オフを続けたらオフにする。時間は呼び出しの回数で数える） |
 | `Signal_movingAverage_<名前>` | テンプレート（[moving_average_template.iec](./src/signal/moving_average_template.iec)） | 単純移動平均。容量はマクロ `SignalMovingAverageCapacity` |
 | `Signal_median_<名前>` | テンプレート（[median_template.iec](./src/signal/median_template.iec)） | メディアンフィルタ。容量はマクロ `SignalMedianCapacity`（奇数） |
 
@@ -904,6 +965,9 @@ IEC 61131-10 XML生成コマンド: `jiecc ./src/stats/stats.iec -I./src -o ./sr
 | [inference/tests/test_core.iec](./src/stats/inference/tests/test_core.iec) | `Stats_TestResult`（型）、`Stats_p_value_normal_two_tailed`・`Stats_p_value_t_two_tailed`・`Stats_p_value_chi_square_right` | 検定の結果の型と p 値 |
 | [inference/estimation/confidence_intervals.iec](./src/stats/inference/estimation/confidence_intervals.iec) | `Stats_ci_mean_t`・`Stats_ci_mean_unknown_var`・`Stats_ci_mean_known_var`・`Stats_ci_variance_chi_square`・`Stats_ci_variance`・`Stats_ci_proportion` | 信頼区間（平均・分散・比率。`Stats_ci_mean_unknown_var` は `Stats_ci_mean_t` の、`Stats_ci_variance` は `Stats_ci_variance_chi_square` の別名） |
 | [inference/effect_size/effect_size.iec](./src/stats/inference/effect_size/effect_size.iec) | `Stats_cohens_d`・`Stats_hedges_g` | 効果量 |
+| [quality/process_capability.iec](./src/stats/quality/process_capability.iec) | `Stats_cp`・`Stats_cpk` | 工程能力指数（規格の下限 `lsl` と上限 `usl` に対する Cp・Cpk。標準偏差は、使う値すべての標本標準偏差。この計算を Pp・Ppk と呼ぶ文献もある） |
+| [quality/control_chart.iec](./src/stats/quality/control_chart.iec) | `Stats_xbar_r_limits`・`Stats_imr_limits`・`Stats_ewma` | 管理図の管理限界。`Stats_xbar_r_limits` は X-bar 管理図と R 管理図（群の大きさ 2〜10。データは群の順に 1 つの配列へ並べる。係数 A2・D3・D4 を使う）、`Stats_imr_limits` は個々の値と移動範囲の管理図（I-MR。係数 2.66 と 3.267）の中心線と上下の限界を出力で返す。`Stats_ewma` は指数加重移動平均（EWMA）の最後の値 |
+| [descriptive/histogram.iec](./src/stats/descriptive/histogram.iec) | `Stats_histogram` | ヒストグラム。`low_limit`〜`high_limit` を等しい幅の区間に分け、区間ごとの個数を `bin_counts` に書く（区間の数は `bin_counts` の要素数。最後の区間だけ上端を含む）。範囲の外の個数は出力 `below_count`・`above_count`、戻り値は区間に入った個数 |
 | [regression/linear_regression.iec](./src/stats/regression/linear_regression.iec) | `Stats_linear_regression`、`Stats_LinearRegressionResult`（型） | 単回帰 |
 | [regression/correlation_tests.iec](./src/stats/regression/correlation_tests.iec) | `Stats_test_pearson_correlation` | Pearson の相関係数の検定 |
 | [moments/raw_moments.iec](./src/stats/moments/raw_moments.iec)・[central_moments.iec](./src/stats/moments/central_moments.iec)・[standardized_moments.iec](./src/stats/moments/standardized_moments.iec) | `Stats_moment`・`Stats_central_moment`・`Stats_standardized_moment`・`Stats_skewness_from_moments`・`Stats_kurtosis_from_moments` | 原点まわり・中心・標準化のモーメントと、モーメントからの歪度・尖度 |

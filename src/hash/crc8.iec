@@ -1,0 +1,230 @@
+(*
+ * $ cd <JiecLib Project Root>
+ * $ jiecc ./src/hash/crc8.iec -I./src -o ./src/hash/crc8.xml -t omron
+ *)
+{#ifndef __HASH_CRC8_IEC__}
+{#define __HASH_CRC8_IEC__}
+
+{#include <sys.iec>}
+{#include <sys_conv.iec>}
+{#include <hash/hash_private.iec>}
+
+(*{doc Update a reflected CRC-8 (shifted to the right) with one byte.
+@input crc The CRC so far.
+@input data_byte The next byte.
+@input poly The reflected polynomial (16#8C for CRC-8/MAXIM-DOW).
+@return The updated CRC.}*)
+function private_CRC8_updateReflected: byte
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The CRC so far.}*)
+		crc: byte;
+		(*{doc The next byte.}*)
+		data_byte: byte;
+		(*{doc The reflected polynomial.}*)
+		poly: byte;
+	end
+	var_temp
+		value: byte;
+		bit_index: dint;
+	end
+	value := crc xor data_byte;
+	for bit_index := 0 to 7 do
+		if (value and byte#16#01) <> byte#16#00 then
+			value := shr(value, 1) xor poly;
+		else
+			value := shr(value, 1);
+		end_if;
+	end_for;
+	private_CRC8_updateReflected := value;
+end
+
+(*{doc Update a non-reflected CRC-8 (shifted to the left) with one byte.
+@input crc The CRC so far.
+@input data_byte The next byte.
+@input poly The polynomial (16#07 for CRC-8/SMBUS).
+@return The updated CRC.}*)
+function private_CRC8_updateNormal: byte
+	_PROLOGUE_OF_FUNCTION_()
+	var_input
+		(*{doc The CRC so far.}*)
+		crc: byte;
+		(*{doc The next byte.}*)
+		data_byte: byte;
+		(*{doc The polynomial.}*)
+		poly: byte;
+	end
+	var_temp
+		value: byte;
+		bit_index: dint;
+	end
+	value := crc xor data_byte;
+	for bit_index := 0 to 7 do
+		if (value and byte#16#80) <> byte#16#00 then
+			value := shl(value, 1) xor poly;
+		else
+			value := shl(value, 1);
+		end_if;
+	end_for;
+	private_CRC8_updateNormal := value;
+end
+
+(*{doc Return the CRC-8/SMBUS of a byte array (polynomial 16#07, not reflected, initial value 0, no final XOR).
+It is the PEC byte of SMBus and PMBus, and the CRC often just called CRC-8.
+The CRC of the ASCII text 123456789 is 16#F4.
+To continue over two arrays, pass the result for the first array as crc_init for the second.
+@inout dat The byte array.
+@input offset The offset of the first byte from the lower bound of dat. Default: 0.
+@input length The number of bytes; -1 means up to the end of dat. Default: -1.
+@input crc_init The initial value, or the CRC of the preceding bytes. Default: 0.
+@return The CRC. For length = 0 it is crc_init. Do not use it on an error.
+@error If offset or length selects bytes outside dat, or length < -1.}*)
+function CRC8_smbus: byte
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc The byte array.}*)
+		dat: array[*] of byte;
+	end
+	var_input
+		(*{doc The offset of the first byte. Default: 0.}*)
+		offset: dint := 0;
+		(*{doc The number of bytes; -1 means up to the end of dat. Default: -1.}*)
+		length: dint := -1;
+		(*{doc The initial value, or the CRC of the preceding bytes. Default: 0.}*)
+		crc_init: byte := byte#16#00;
+	end
+	var_temp
+		first_index, count, idx: dint;
+		crc: byte;
+	end
+	if not private_hash_range(dat:=dat, offset:=offset, length:=length, first_index=>first_index, count=>count) then
+		eno := false;
+		return;
+	end_if;
+	crc := crc_init;
+	for idx := first_index to first_index + count - 1 do
+		crc := private_CRC8_updateNormal(crc:=crc, data_byte:=dat[idx], poly:=byte#16#07);
+	end_for;
+	CRC8_smbus := crc;
+end
+
+(*{doc Return the CRC-8/MAXIM-DOW of a byte array (polynomial 16#31 reflected, initial value 0, no final XOR).
+It is the CRC of the 1-Wire bus (the ROM code and the scratchpad of a DS18B20, for example).
+The CRC of the ASCII text 123456789 is 16#A1. The CRC of the 7 bytes 02 1C B8 01 00 00 00
+of a 1-Wire ROM code is 16#A2 (the eighth byte of that ROM code).
+To continue over two arrays, pass the result for the first array as crc_init for the second.
+@inout dat The byte array.
+@input offset The offset of the first byte from the lower bound of dat. Default: 0.
+@input length The number of bytes; -1 means up to the end of dat. Default: -1.
+@input crc_init The initial value, or the CRC of the preceding bytes. Default: 0.
+@return The CRC. For length = 0 it is crc_init. Do not use it on an error.
+@error If offset or length selects bytes outside dat, or length < -1.}*)
+function CRC8_maxim: byte
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc The byte array.}*)
+		dat: array[*] of byte;
+	end
+	var_input
+		(*{doc The offset of the first byte. Default: 0.}*)
+		offset: dint := 0;
+		(*{doc The number of bytes; -1 means up to the end of dat. Default: -1.}*)
+		length: dint := -1;
+		(*{doc The initial value, or the CRC of the preceding bytes. Default: 0.}*)
+		crc_init: byte := byte#16#00;
+	end
+	var_temp
+		first_index, count, idx: dint;
+		crc: byte;
+	end
+	if not private_hash_range(dat:=dat, offset:=offset, length:=length, first_index=>first_index, count=>count) then
+		eno := false;
+		return;
+	end_if;
+	crc := crc_init;
+	for idx := first_index to first_index + count - 1 do
+		crc := private_CRC8_updateReflected(crc:=crc, data_byte:=dat[idx], poly:=byte#16#8C);
+	end_for;
+	CRC8_maxim := crc;
+end
+
+(*{doc Return the CRC-8/SAE-J1850 of a byte array (polynomial 16#1D, not reflected, initial value 16#FF, final XOR 16#FF).
+It is the CRC of SAE J1850 and of many CAN messages of vehicles.
+The CRC of the ASCII text 123456789 is 16#4B.
+To continue over two arrays, pass the result for the first array as crc_init for the second
+(the function undoes the final XOR of the first result itself, so the default of crc_init is 0, not 16#FF).
+@inout dat The byte array.
+@input offset The offset of the first byte from the lower bound of dat. Default: 0.
+@input length The number of bytes; -1 means up to the end of dat. Default: -1.
+@input crc_init 0 at the start, or the CRC of the preceding bytes. Default: 0.
+@return The CRC. For length = 0 it is crc_init. Do not use it on an error.
+@error If offset or length selects bytes outside dat, or length < -1.}*)
+function CRC8_j1850: byte
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc The byte array.}*)
+		dat: array[*] of byte;
+	end
+	var_input
+		(*{doc The offset of the first byte. Default: 0.}*)
+		offset: dint := 0;
+		(*{doc The number of bytes; -1 means up to the end of dat. Default: -1.}*)
+		length: dint := -1;
+		(*{doc 0 at the start, or the CRC of the preceding bytes. Default: 0.}*)
+		crc_init: byte := byte#16#00;
+	end
+	var_temp
+		first_index, count, idx: dint;
+		crc: byte;
+	end
+	if not private_hash_range(dat:=dat, offset:=offset, length:=length, first_index=>first_index, count=>count) then
+		eno := false;
+		return;
+	end_if;
+	crc := crc_init xor byte#16#FF;
+	for idx := first_index to first_index + count - 1 do
+		crc := private_CRC8_updateNormal(crc:=crc, data_byte:=dat[idx], poly:=byte#16#1D);
+	end_for;
+	CRC8_j1850 := crc xor byte#16#FF;
+end
+
+(*{doc Return the CRC-8/NRSC-5 of a byte array (polynomial 16#31, not reflected, initial value 16#FF, no final XOR).
+It is the CRC of the I2C sensors of Sensirion (SHT3x, SHT4x, SCD4x, SGP4x and others), computed over each 2 data bytes.
+The CRC of the ASCII text 123456789 is 16#F7. The CRC of the 2 bytes BE EF is 16#92.
+To continue over two arrays, pass the result for the first array as crc_init for the second.
+@inout dat The byte array.
+@input offset The offset of the first byte from the lower bound of dat. Default: 0.
+@input length The number of bytes; -1 means up to the end of dat. Default: -1.
+@input crc_init The initial value, or the CRC of the preceding bytes. Default: 16#FF.
+@return The CRC. For length = 0 it is crc_init. Do not use it on an error.
+@error If offset or length selects bytes outside dat, or length < -1.}*)
+function CRC8_nrsc5: byte
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc The byte array.}*)
+		dat: array[*] of byte;
+	end
+	var_input
+		(*{doc The offset of the first byte. Default: 0.}*)
+		offset: dint := 0;
+		(*{doc The number of bytes; -1 means up to the end of dat. Default: -1.}*)
+		length: dint := -1;
+		(*{doc The initial value, or the CRC of the preceding bytes. Default: 16#FF.}*)
+		crc_init: byte := byte#16#FF;
+	end
+	var_temp
+		first_index, count, idx: dint;
+		crc: byte;
+	end
+	if not private_hash_range(dat:=dat, offset:=offset, length:=length, first_index=>first_index, count=>count) then
+		eno := false;
+		return;
+	end_if;
+	crc := crc_init;
+	for idx := first_index to first_index + count - 1 do
+		crc := private_CRC8_updateNormal(crc:=crc, data_byte:=dat[idx], poly:=byte#16#31);
+	end_for;
+	CRC8_nrsc5 := crc;
+end
+
+{#endif}

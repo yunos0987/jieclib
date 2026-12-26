@@ -90,7 +90,6 @@ TEST_S(test_stats_student_t_pdf)
 		EXPECT_NEAR(3.18309886183786913e-16, result, 3.2e-26);
 		result := Stats_student_t_pdf(t:=1.0, df:=6.366197723675813e-16, eno=>ok);
 		EXPECT_FALSE(ok);
-		EXPECT_NEAR(0.0, result, 0.0);
 END_TEST_S
 
 TEST_S(test_stats_student_t_cdf)
@@ -256,7 +255,6 @@ TEST_S(test_stats_student_t_cdf)
 		EXPECT_NEAR(0.499999999999994210, result, 1.0e-10);
 		result := Stats_student_t_cdf(t:=-1.0, df:=6.366197723675813e-16, eno=>ok);
 		EXPECT_FALSE(ok);
-		EXPECT_NEAR(0.0, result, 0.0);
 		result := Stats_student_t_cdf(t:=0.0, df:=6.366197723675813e-16, eno=>ok);
 		EXPECT_TRUE(ok);
 		EXPECT_NEAR(0.5, result, 0.0);
@@ -379,7 +377,6 @@ TEST_S(test_stats_student_t_ppf)
 		// Assert
 		// The quantile is about -1e3000.
 		EXPECT_FALSE(ok);
-		EXPECT_NEAR(0.0, result, 0.0);
 
 	// Fact: The quantile is found for a large df (df = 1e4).
 		// Arrange
@@ -457,7 +454,6 @@ TEST_S(test_stats_student_t_ppf)
 		result := Stats_student_t_ppf(p:=arg, df:=1.0e-14, eno=>ok);
 		// Assert
 		EXPECT_FALSE(ok);
-		EXPECT_NEAR(0.0, result, 0.0);
 
 	// Fact: A df below 6.366197723675814e-16 is an error for every p except 0, 0.5 and 1.
 		// Arrange
@@ -466,7 +462,6 @@ TEST_S(test_stats_student_t_ppf)
 		result := Stats_student_t_ppf(p:=0.25, df:=arg, eno=>ok);
 		// Assert
 		EXPECT_FALSE(ok);
-		EXPECT_NEAR(0.0, result, 0.0);
 		result := Stats_student_t_ppf(p:=0.5, df:=arg, eno=>ok);
 		EXPECT_TRUE(ok);
 		EXPECT_NEAR(0.0, result, 0.0);
@@ -474,7 +469,7 @@ END_TEST_S
 
 TEST_S(test_stats_student_t_mean)
 	var mean_val: lreal; end
-		// Mean is 0 for df > 1
+		// Fact: The mean is 0 for df > 1, integer or not.
 		mean_val := Stats_student_t_mean(df:=3.0);
 		EXPECT_NEAR(0.000000000000000, mean_val, 1.0e-10);
 
@@ -517,7 +512,7 @@ END_TEST_S
 
 TEST_S(test_stats_student_t_variance)
 	var variance_val: lreal; end
-		// Variance = df/(df-2) for df > 2
+		// Fact: The variance equals df / (df - 2) for df > 2.
 		variance_val := Stats_student_t_variance(df:=3.0);
 		EXPECT_NEAR(3.000000000000000, variance_val, 1.0e-9);
 

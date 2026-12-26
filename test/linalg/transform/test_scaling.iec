@@ -49,6 +49,7 @@ TEST_S(test_matrix_scaling_2d)
 		sy10: lreal := 1.5;
 		s10: array[0..2, 0..2] of lreal;
 	end
+	// Fact: Matrix_scaling_2d puts the scale factors sx and sy on the diagonal (zero and negative factors too).
 	Matrix_scaling_2d(sx:=sx1, sy:=sy1, scaling:=s1);
 	EXPECT_NEAR(1.0, s1[0, 0], EPS);
 	EXPECT_NEAR(1.0, s1[1, 1], EPS);
@@ -126,6 +127,7 @@ TEST_S(test_matrix_scaling_3d)
 		sz10: lreal := 5.0;
 		s10: array[0..3, 0..3] of lreal;
 	end
+	// Fact: Matrix_scaling_3d puts the scale factors sx, sy and sz on the diagonal (negative factors too).
 	Matrix_scaling_3d(sx:=sx1, sy:=sy1, sz:=sz1, scaling:=s1);
 	EXPECT_NEAR(1.0, s1[0, 0], EPS);
 	EXPECT_NEAR(1.0, s1[1, 1], EPS);

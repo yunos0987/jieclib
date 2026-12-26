@@ -71,7 +71,7 @@ TEST_S(test_stats_hedges_g)
 	result := Stats_hedges_g(x:=group1_c4, y:=group2_c4);
 	EXPECT_TRUE(result < 0.0 and result > -0.2);
 
-	// Case 5: Moderate difference - mean1≈5, mean2≈8, negative effect
+	// Case 5: Moderate difference - mean1~=5, mean2~=8, negative effect
 	result := Stats_hedges_g(x:=group1_c5, y:=group2_c5);
 	EXPECT_TRUE(result < -1.0 and result > -4.0);
 
@@ -123,7 +123,7 @@ TEST_S(test_stats_cohens_d)
 		result: lreal;
 		result_eno: bool;
 	end
-	// Case 1: Basic - mean1=3.0, mean2=5.0, Cohen's d ≈ -1.265 (negative)
+	// Case 1: Basic - mean1=3.0, mean2=5.0, Cohen's d ~= -1.265 (negative)
 	result := Stats_cohens_d(x:=group1_c1, y:=group2_c1);
 	EXPECT_NEAR(result, -1.264911064, EPS);
 

@@ -1,0 +1,270 @@
+(*
+ * Tests of the error paths of src/vector/: an array that is not regular
+ * (its lower bound is not 0) and arrays whose sizes do not match.
+ * $ cd <JiecLib Project Root>
+ * $ jiecc ./test/vector/test_errors.iec -I./src -I./vendor/jiecunit -D_TEST_ -o ./test/vector/test_errors.xml -t omron
+ *
+ * After a call that ends with eno = false, only eno is checked (Sysmac Studio
+ * does not write the result and the outputs of such a call).
+ *)
+{#include <jiecunit.iec>}
+{#include <vector/vector.iec>}
+
+{#ifdef _TEST_}
+DEFINE_CONFIGURATION(
+	_JIEC_TESTNAMES_LIST_(
+		test_vector_errors_constructors,
+		test_vector_errors_arithmetic,
+		test_vector_errors_linear_combination,
+		test_vector_errors_norms,
+		test_vector_errors_utils
+	)
+)
+{#endif}
+
+TEST_S(test_vector_errors_constructors)
+	var
+		regular_3: array[0..2] of lreal := [1.0, 2.0, 3.0];
+		regular_2: array[0..1] of lreal := [1.0, 2.0];
+		shifted_3: array[1..3] of lreal := [1.0, 2.0, 3.0];
+		out_3: array[0..2] of lreal;
+		ok: bool;
+	end
+	// Fact: Vector_zeros and Vector_ones succeed on a regular array, and fail on an array whose lower bound is 1.
+		// Act/Assert
+	ok := false;
+	Vector_zeros(result:=out_3, eno=>ok);
+	EXPECT_TRUE(ok);
+	ok := true;
+	Vector_zeros(result:=shifted_3, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := false;
+	Vector_ones(result:=out_3, eno=>ok);
+	EXPECT_TRUE(ok);
+	ok := true;
+	Vector_ones(result:=shifted_3, eno=>ok);
+	EXPECT_FALSE(ok);
+
+	// Fact: Vector_from_iterable fails when source or result is not regular, or when their sizes differ.
+		// Act/Assert
+	ok := false;
+	Vector_from_iterable(source:=regular_3, result:=out_3, eno=>ok);
+	EXPECT_TRUE(ok);
+	ok := true;
+	Vector_from_iterable(source:=shifted_3, result:=out_3, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := true;
+	Vector_from_iterable(source:=regular_3, result:=shifted_3, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := true;
+	Vector_from_iterable(source:=regular_2, result:=out_3, eno=>ok);
+	EXPECT_FALSE(ok);
+END_TEST_S
+
+TEST_S(test_vector_errors_arithmetic)
+	var
+		left_3: array[0..2] of lreal := [1.0, 2.0, 3.0];
+		right_3: array[0..2] of lreal := [4.0, 5.0, 6.0];
+		right_2: array[0..1] of lreal := [4.0, 5.0];
+		shifted_3: array[1..3] of lreal := [1.0, 2.0, 3.0];
+		out_3: array[0..2] of lreal;
+		out_2: array[0..1] of lreal;
+		dot_value: lreal;
+		ok: bool;
+	end
+	// Fact: Vector_add fails when a, b or result is not regular, or when a size differs.
+		// Act/Assert
+	ok := false;
+	Vector_add(a:=left_3, b:=right_3, result:=out_3, eno=>ok);
+	EXPECT_TRUE(ok);
+	ok := true;
+	Vector_add(a:=shifted_3, b:=right_3, result:=out_3, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := true;
+	Vector_add(a:=left_3, b:=shifted_3, result:=out_3, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := true;
+	Vector_add(a:=left_3, b:=right_3, result:=shifted_3, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := true;
+	Vector_add(a:=left_3, b:=right_2, result:=out_3, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := true;
+	Vector_add(a:=left_3, b:=right_3, result:=out_2, eno=>ok);
+	EXPECT_FALSE(ok);
+
+	// Fact: Vector_sub fails in the same cases.
+		// Act/Assert
+	ok := true;
+	Vector_sub(a:=shifted_3, b:=right_3, result:=out_3, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := true;
+	Vector_sub(a:=left_3, b:=right_2, result:=out_3, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := true;
+	Vector_sub(a:=left_3, b:=right_3, result:=out_2, eno=>ok);
+	EXPECT_FALSE(ok);
+
+	// Fact: Vector_elementwise_mul fails in the same cases.
+		// Act/Assert
+	ok := true;
+	Vector_elementwise_mul(a:=left_3, b:=shifted_3, result:=out_3, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := true;
+	Vector_elementwise_mul(a:=left_3, b:=right_2, result:=out_3, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := true;
+	Vector_elementwise_mul(a:=left_3, b:=right_3, result:=out_2, eno=>ok);
+	EXPECT_FALSE(ok);
+
+	// Fact: Vector_scale and Vector_negate fail when a or result is not regular, or when their sizes differ.
+		// Act/Assert
+	ok := true;
+	Vector_scale(a:=shifted_3, scalar:=2.0, result:=out_3, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := true;
+	Vector_scale(a:=left_3, scalar:=2.0, result:=out_2, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := true;
+	Vector_negate(a:=left_3, result:=shifted_3, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := true;
+	Vector_negate(a:=left_3, result:=out_2, eno=>ok);
+	EXPECT_FALSE(ok);
+
+	// Fact: Vector_dot fails when a or b is not regular, or when their sizes differ.
+		// Act/Assert
+	ok := false;
+	dot_value := Vector_dot(a:=left_3, b:=right_3, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LREAL(32.0, dot_value);
+	ok := true;
+	dot_value := Vector_dot(a:=shifted_3, b:=right_3, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := true;
+	dot_value := Vector_dot(a:=left_3, b:=right_2, eno=>ok);
+	EXPECT_FALSE(ok);
+END_TEST_S
+
+TEST_S(test_vector_errors_linear_combination)
+	var
+		rows_2x3: array[0..1, 0..2] of lreal := [1.0, 0.0, 0.0, 0.0, 1.0, 0.0];
+		shifted_2x3: array[1..2, 0..2] of lreal := [1.0, 0.0, 0.0, 0.0, 1.0, 0.0];
+		weights_2: array[0..1] of lreal := [2.0, 3.0];
+		weights_3: array[0..2] of lreal := [2.0, 3.0, 4.0];
+		shifted_2: array[1..2] of lreal := [2.0, 3.0];
+		out_3: array[0..2] of lreal;
+		out_2: array[0..1] of lreal;
+		ok: bool;
+	end
+	// Fact: 2 * (1, 0, 0) + 3 * (0, 1, 0) = (2, 3, 0).
+		// Act
+	ok := false;
+	Vector_linear_combination(vectors:=rows_2x3, coefficients:=weights_2, result:=out_3, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LREAL(2.0, out_3[0]);
+	EXPECT_EQ_LREAL(3.0, out_3[1]);
+	EXPECT_EQ_LREAL(0.0, out_3[2]);
+
+	// Fact: It fails when vectors, coefficients or result is not regular, when the number of rows differs from the
+	// number of coefficients, and when the number of columns differs from the size of result.
+		// Act/Assert
+	ok := true;
+	Vector_linear_combination(vectors:=shifted_2x3, coefficients:=weights_2, result:=out_3, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := true;
+	Vector_linear_combination(vectors:=rows_2x3, coefficients:=shifted_2, result:=out_3, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := true;
+	Vector_linear_combination(vectors:=rows_2x3, coefficients:=weights_3, result:=out_3, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := true;
+	Vector_linear_combination(vectors:=rows_2x3, coefficients:=weights_2, result:=out_2, eno=>ok);
+	EXPECT_FALSE(ok);
+END_TEST_S
+
+TEST_S(test_vector_errors_norms)
+	var
+		regular_3: array[0..2] of lreal := [3.0, -4.0, 0.0];
+		other_3: array[0..2] of lreal := [0.0, 0.0, 0.0];
+		other_2: array[0..1] of lreal := [0.0, 0.0];
+		shifted_3: array[1..3] of lreal := [3.0, -4.0, 0.0];
+		norm_value: lreal;
+		ok: bool;
+	end
+	// Fact: The norms of (3, -4, 0) are 7 (L1), 4 (L-infinity) and 5 (Lp with p = 2).
+		// Act/Assert
+	ok := false;
+	norm_value := Vector_norm_l1(vector:=regular_3, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LREAL(7.0, norm_value);
+	ok := false;
+	norm_value := Vector_norm_linf(vector:=regular_3, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LREAL(4.0, norm_value);
+	ok := false;
+	norm_value := Vector_norm_lp(vector:=regular_3, p:=2.0, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_NEAR(5.0, norm_value, 1.0e-12);
+
+	// Fact: The norms fail on an array that is not regular, and Vector_norm_lp fails for p <= 0.
+		// Act/Assert
+	ok := true;
+	norm_value := Vector_norm_l1(vector:=shifted_3, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := true;
+	norm_value := Vector_norm_linf(vector:=shifted_3, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := true;
+	norm_value := Vector_norm_lp(vector:=shifted_3, p:=2.0, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := true;
+	norm_value := Vector_norm_lp(vector:=regular_3, p:=0.0, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := true;
+	norm_value := Vector_norm_lp(vector:=regular_3, p:=-1.0, eno=>ok);
+	EXPECT_FALSE(ok);
+
+	// Fact: The distances fail when an array is not regular, or when the sizes differ.
+		// Act/Assert
+	ok := false;
+	norm_value := Vector_distance_l1(a:=regular_3, b:=other_3, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LREAL(7.0, norm_value);
+	ok := true;
+	norm_value := Vector_distance_l1(a:=shifted_3, b:=other_3, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := true;
+	norm_value := Vector_distance_l1(a:=regular_3, b:=other_2, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := false;
+	norm_value := Vector_distance_linf(a:=regular_3, b:=other_3, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LREAL(4.0, norm_value);
+	ok := true;
+	norm_value := Vector_distance_linf(a:=regular_3, b:=shifted_3, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := true;
+	norm_value := Vector_distance_linf(a:=regular_3, b:=other_2, eno=>ok);
+	EXPECT_FALSE(ok);
+END_TEST_S
+
+TEST_S(test_vector_errors_utils)
+	var
+		regular_3: array[0..2] of lreal := [1.0, 2.0, 3.0];
+		shifted_3: array[1..3] of lreal := [1.0, 2.0, 3.0];
+		is_regular: bool;
+		ok: bool;
+	end
+	// Fact: Vector_utils_is_regular returns true with eno = true for a regular array, and ends with eno = false
+	// for an array whose lower bound is 1.
+		// Act/Assert
+	ok := false;
+	is_regular := Vector_utils_is_regular(vector:=regular_3, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_TRUE(is_regular);
+	ok := true;
+	is_regular := Vector_utils_is_regular(vector:=shifted_3, eno=>ok);
+	EXPECT_FALSE(ok);
+END_TEST_S

@@ -1,0 +1,202 @@
+(*
+ * Test for CRC8_smbus, CRC8_maxim, CRC8_j1850 and CRC8_nrsc5
+ * $ cd <JiecLib Project Root>
+ * $ jiecc ./test/hash/test_crc8.iec -I. -I./src -I./vendor/jiecunit -D_TEST_ -o ./test/hash/test_crc8.xml -t omron
+ *
+ * The expected values were computed in Python with a bit-by-bit CRC. For the
+ * ASCII text 123456789 they are the check values of the CRC catalogue:
+ * CRC-8/SMBUS 16#F4, CRC-8/MAXIM-DOW 16#A1, CRC-8/SAE-J1850 16#4B and
+ * CRC-8/NRSC-5 16#F7. For 1234 they are 16#C2, 16#F1, 16#AB and 16#CB, and
+ * for the 2 bytes BE EF they are 16#1A, 16#76, 16#50 and 16#92.
+ * CRC-8/MAXIM-DOW of the 1-Wire ROM code 02 1C B8 01 00 00 00 is 16#A2
+ * (the example of the application note of the 1-Wire CRC).
+ *)
+{#include <jiecunit.iec>}
+{#include <hash/crc8.iec>}
+
+{#ifdef _TEST_}
+DEFINE_CONFIGURATION(
+	_JIEC_TESTNAMES_LIST_(
+		test_CRC8_smbus,
+		test_CRC8_maxim,
+		test_CRC8_j1850,
+		test_CRC8_nrsc5
+	)
+)
+{#endif}
+
+// The ASCII text 123456789.
+{#define CRC8_TEST_DIGITS digits: array[0..8] of byte := [16#31, 16#32, 16#33, 16#34, 16#35, 16#36, 16#37, 16#38, 16#39];}
+
+TEST_S(test_CRC8_smbus)
+	var
+		CRC8_TEST_DIGITS
+		pair: array[0..1] of byte := [16#BE, 16#EF];
+		offset_digits: array[10..20] of byte := [16#00, 16#31, 16#32, 16#33, 16#34, 16#35, 16#36, 16#37, 16#38, 16#39, 16#00];
+		first_part: byte;
+		ok: bool;
+	end
+	// Fact: CRC-8/SMBUS of 123456789 is the check value 16#F4.
+		// Arrange/Act/Assert
+	EXPECT_EQ_BYTE(byte#16#F4, CRC8_smbus(dat:=digits));
+
+	// Fact: CRC-8/SMBUS of the 2 bytes BE EF is 16#1A.
+		// Arrange/Act/Assert
+	EXPECT_EQ_BYTE(byte#16#1A, CRC8_smbus(dat:=pair));
+
+	// Fact: offset and length select a part of the array, also when it does not start at 0.
+		// Arrange/Act/Assert
+	EXPECT_EQ_BYTE(byte#16#F4, CRC8_smbus(dat:=offset_digits, offset:=1, length:=9));
+
+	// Fact: Passing the CRC of 1234 (16#C2) as crc_init for 56789 gives the CRC of 123456789.
+		// Arrange
+		// Act
+	first_part := CRC8_smbus(dat:=digits, offset:=0, length:=4);
+		// Assert
+	EXPECT_EQ_BYTE(byte#16#C2, first_part);
+	EXPECT_EQ_BYTE(byte#16#F4, CRC8_smbus(dat:=digits, offset:=4, length:=5, crc_init:=first_part));
+
+	// Fact: length = 0 returns crc_init, also at the end of the array.
+		// Arrange/Act/Assert
+	EXPECT_EQ_BYTE(byte#16#00, CRC8_smbus(dat:=digits, offset:=0, length:=0));
+	EXPECT_EQ_BYTE(byte#16#12, CRC8_smbus(dat:=digits, offset:=9, length:=0, crc_init:=byte#16#12));
+
+	// Fact: A range outside the array, or length < -1, is an error.
+		// Arrange
+		// Act
+	CRC8_smbus(dat:=digits, offset:=5, length:=5, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Act
+	CRC8_smbus(dat:=digits, offset:=-1, length:=1, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Act
+	CRC8_smbus(dat:=digits, offset:=10, length:=0, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Act
+	CRC8_smbus(dat:=digits, offset:=0, length:=-2, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+		// Act
+	CRC8_smbus(dat:=digits, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+END_TEST_S
+
+TEST_S(test_CRC8_maxim)
+	var
+		CRC8_TEST_DIGITS
+		pair: array[0..1] of byte := [16#BE, 16#EF];
+		rom: array[0..7] of byte := [16#02, 16#1C, 16#B8, 16#01, 16#00, 16#00, 16#00, 16#A2];
+		first_part: byte;
+		ok: bool;
+	end
+	// Fact: CRC-8/MAXIM-DOW of 123456789 is the check value 16#A1.
+		// Arrange/Act/Assert
+	EXPECT_EQ_BYTE(byte#16#A1, CRC8_maxim(dat:=digits));
+
+	// Fact: CRC-8/MAXIM-DOW of the 2 bytes BE EF is 16#76.
+		// Arrange/Act/Assert
+	EXPECT_EQ_BYTE(byte#16#76, CRC8_maxim(dat:=pair));
+
+	// Fact: The CRC of the first 7 bytes of the 1-Wire ROM code 02 1C B8 01 00 00 00 A2 is its eighth byte, 16#A2.
+		// Arrange/Act/Assert
+	EXPECT_EQ_BYTE(byte#16#A2, CRC8_maxim(dat:=rom, offset:=0, length:=7));
+
+	// Fact: The CRC of a 1-Wire ROM code together with its CRC byte is 0.
+		// Arrange/Act/Assert
+	EXPECT_EQ_BYTE(byte#16#00, CRC8_maxim(dat:=rom));
+
+	// Fact: Passing the CRC of 1234 (16#F1) as crc_init for 56789 gives the CRC of 123456789.
+		// Arrange
+		// Act
+	first_part := CRC8_maxim(dat:=digits, offset:=0, length:=4);
+		// Assert
+	EXPECT_EQ_BYTE(byte#16#F1, first_part);
+	EXPECT_EQ_BYTE(byte#16#A1, CRC8_maxim(dat:=digits, offset:=4, length:=5, crc_init:=first_part));
+
+	// Fact: length = 0 returns crc_init.
+		// Arrange/Act/Assert
+	EXPECT_EQ_BYTE(byte#16#00, CRC8_maxim(dat:=digits, offset:=0, length:=0));
+
+	// Fact: A range outside the array is an error.
+		// Arrange
+		// Act
+	CRC8_maxim(dat:=digits, offset:=0, length:=10, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+END_TEST_S
+
+TEST_S(test_CRC8_j1850)
+	var
+		CRC8_TEST_DIGITS
+		pair: array[0..1] of byte := [16#BE, 16#EF];
+		first_part: byte;
+		ok: bool;
+	end
+	// Fact: CRC-8/SAE-J1850 of 123456789 is the check value 16#4B.
+		// Arrange/Act/Assert
+	EXPECT_EQ_BYTE(byte#16#4B, CRC8_j1850(dat:=digits));
+
+	// Fact: CRC-8/SAE-J1850 of the 2 bytes BE EF is 16#50.
+		// Arrange/Act/Assert
+	EXPECT_EQ_BYTE(byte#16#50, CRC8_j1850(dat:=pair));
+
+	// Fact: Passing the CRC of 1234 (16#AB) as crc_init for 56789 gives the CRC of 123456789,
+	// although this CRC has a final XOR.
+		// Arrange
+		// Act
+	first_part := CRC8_j1850(dat:=digits, offset:=0, length:=4);
+		// Assert
+	EXPECT_EQ_BYTE(byte#16#AB, first_part);
+	EXPECT_EQ_BYTE(byte#16#4B, CRC8_j1850(dat:=digits, offset:=4, length:=5, crc_init:=first_part));
+
+	// Fact: length = 0 returns crc_init (0 by default, since the initial value and the final XOR cancel).
+		// Arrange/Act/Assert
+	EXPECT_EQ_BYTE(byte#16#00, CRC8_j1850(dat:=digits, offset:=0, length:=0));
+	EXPECT_EQ_BYTE(byte#16#AB, CRC8_j1850(dat:=digits, offset:=9, length:=0, crc_init:=byte#16#AB));
+
+	// Fact: A range outside the array is an error.
+		// Arrange
+		// Act
+	CRC8_j1850(dat:=digits, offset:=0, length:=10, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+END_TEST_S
+
+TEST_S(test_CRC8_nrsc5)
+	var
+		CRC8_TEST_DIGITS
+		pair: array[0..1] of byte := [16#BE, 16#EF];
+		first_part: byte;
+		ok: bool;
+	end
+	// Fact: CRC-8/NRSC-5 of 123456789 is the check value 16#F7.
+		// Arrange/Act/Assert
+	EXPECT_EQ_BYTE(byte#16#F7, CRC8_nrsc5(dat:=digits));
+
+	// Fact: CRC-8/NRSC-5 of the 2 bytes BE EF is 16#92 (the example of the Sensirion data sheets).
+		// Arrange/Act/Assert
+	EXPECT_EQ_BYTE(byte#16#92, CRC8_nrsc5(dat:=pair));
+
+	// Fact: Passing the CRC of 1234 (16#CB) as crc_init for 56789 gives the CRC of 123456789.
+		// Arrange
+		// Act
+	first_part := CRC8_nrsc5(dat:=digits, offset:=0, length:=4);
+		// Assert
+	EXPECT_EQ_BYTE(byte#16#CB, first_part);
+	EXPECT_EQ_BYTE(byte#16#F7, CRC8_nrsc5(dat:=digits, offset:=4, length:=5, crc_init:=first_part));
+
+	// Fact: length = 0 returns crc_init, 16#FF by default.
+		// Arrange/Act/Assert
+	EXPECT_EQ_BYTE(byte#16#FF, CRC8_nrsc5(dat:=digits, offset:=0, length:=0));
+
+	// Fact: A range outside the array is an error.
+		// Arrange
+		// Act
+	CRC8_nrsc5(dat:=digits, offset:=0, length:=10, eno=>ok);
+		// Assert
+	EXPECT_FALSE(ok);
+END_TEST_S

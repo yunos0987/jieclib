@@ -21,7 +21,7 @@ terminator on OMRON); a call that would make it longer fails, so the text is nev
 type
 	JsonWriter_t: struct
 		(*{doc The JSON text written so far.}*)
-		text: STRING;
+		json_text: STRING;
 		(*{doc The number of open objects and arrays.}*)
 		depth: dint;
 		(*{doc For each depth, TRUE if the open container is an array.}*)
@@ -127,13 +127,13 @@ function private_json_writer_put
 		eno := false;
 		return;
 	end_if;
-	if (private_json_length(w.text) + private_json_length(prefix) + private_json_length(value_text) > STRING_MAX_SIZE - 1)
+	if (private_json_length(w.json_text) + private_json_length(prefix) + private_json_length(value_text) > STRING_MAX_SIZE - 1)
 			or ((opens <> 0) and (w.depth >= JSON_MAX_DEPTH)) then
 		w.failed := true;
 		eno := false;
 		return;
 	end_if;
-	w.text := concat(w.text, prefix, value_text);
+	w.json_text := concat(w.json_text, prefix, value_text);
 	w.has_item[w.depth] := true;
 	if opens = 0 then
 		if w.depth = 0 then
@@ -165,15 +165,15 @@ function private_json_writer_close
 		eno := false;
 		return;
 	end_if;
-	if (w.depth = 0) or (w.in_array[w.depth] <> is_array) or (private_json_length(w.text) + 1 > STRING_MAX_SIZE - 1) then
+	if (w.depth = 0) or (w.in_array[w.depth] <> is_array) or (private_json_length(w.json_text) + 1 > STRING_MAX_SIZE - 1) then
 		w.failed := true;
 		eno := false;
 		return;
 	end_if;
 	if is_array then
-		w.text := concat(w.text, ']');
+		w.json_text := concat(w.json_text, ']');
 	else
-		w.text := concat(w.text, '}');
+		w.json_text := concat(w.json_text, '}');
 	end_if;
 	w.depth := w.depth - 1;
 	if w.depth = 0 then
@@ -207,7 +207,7 @@ function Json_writerInit
 		(*{doc The writer.}*)
 		w: JsonWriter_t;
 	end
-	w.text := '';
+	w.json_text := '';
 	w.depth := 0;
 	w.in_array[0] := false;
 	w.has_item[0] := false;
@@ -512,7 +512,7 @@ function Json_writerText: STRING
 		eno := false;
 		return;
 	end_if;
-	Json_writerText := w.text;
+	Json_writerText := w.json_text;
 end
 
 {#endif}

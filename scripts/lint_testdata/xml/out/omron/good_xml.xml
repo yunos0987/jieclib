@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Project xmlns="www.iec.ch/public/TC65SC65BWG7TF10" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:smcext="https://www.ia.omron.com/Smc" xsi:schemaLocation="https://www.ia.omron.com/Smc%20IEC61131_10_Ed1_0_SmcExt1_0_Spc1_0.xsd" schemaVersion="1">
 <FileHeader companyName="" productName="" productVersion="" />
-<ContentHeader name="" creationDateTime="2026-11-06T00:00:00+09:00">
+<ContentHeader name="" creationDateTime="2026-12-22T00:00:00+09:00">
 <AddDataInfo><Info name="https://www.ia.omron.com/Smc IEC61131_10_Ed1_0_SmcExt1_0_Spc1_0.xsd" vendor="https://www.ia.omron.com/Smc" /></AddDataInfo>
 </ContentHeader>
 <Types><GlobalNamespace>
@@ -18,6 +18,40 @@
 	</Member>
 </UserDefinedTypeSpec>
 </DataTypeDecl>
+<FunctionBlock name="Good_counter">
+	<Documentation xsi:type="SimpleText">A function block with eno as an output and its work variable in var.</Documentation>
+	<Parameters>
+	<InputVars>
+		<Variable name="step_value" orderWithinParamSet="1">
+			<Documentation xsi:type="SimpleText">The amount to add.</Documentation>
+			<Type><TypeName>dint</TypeName></Type>
+		</Variable>
+	</InputVars>
+	<OutputVars>
+		<Variable name="eno" orderWithinParamSet="2">
+			<Documentation xsi:type="SimpleText">False on an error.</Documentation>
+			<Type><TypeName>bool</TypeName></Type>
+		</Variable>
+	</OutputVars>
+	<OutputVars>
+		<Variable name="total_value" orderWithinParamSet="3">
+			<Documentation xsi:type="SimpleText">The sum.</Documentation>
+			<Type><TypeName>dint</TypeName></Type>
+		</Variable>
+	</OutputVars>
+	</Parameters>
+	<Vars accessSpecifier="private">
+		<Variable name="work_value">
+			<Type><TypeName>dint</TypeName></Type>
+		</Variable>
+	</Vars>
+	<MainBody>
+		<BodyContent xsi:type="ST"><ST>	eno := true;
+	work_value := total_value + step_value;
+	total_value := work_value;
+</ST></BodyContent>
+	</MainBody>
+</FunctionBlock>
 <Function name="Good_fill_record">
 	<Documentation xsi:type="SimpleText">Fills a structure through var_in_out instead of returning it.</Documentation>
 	<ResultType><TypeName>bool</TypeName></ResultType>
@@ -41,6 +75,42 @@
 		</Variable>
 	</InputVars>
 	</Parameters>
+	<TempVars>
+		<Variable name="sized">
+			<Documentation xsi:type="SimpleText">An array declared by its size, and one with decimal bounds.</Documentation>
+			<Type><InstantlyDefinedType xsi:type="ArrayTypeSpec"><BaseType><TypeName>dint</TypeName></BaseType><DimensionSpec dimensionNumber="1"><IndexRange lower="0" upper="3" /></DimensionSpec></InstantlyDefinedType></Type>
+		</Variable>
+	</TempVars>
+	<TempVars>
+		<Variable name="offset_values">
+			<Type><InstantlyDefinedType xsi:type="ArrayTypeSpec"><BaseType><TypeName>dint</TypeName></BaseType><DimensionSpec dimensionNumber="1"><IndexRange lower="1" upper="5" /></DimensionSpec></InstantlyDefinedType></Type>
+		</Variable>
+	</TempVars>
+	<TempVars>
+		<Variable name="quoted">
+			<Documentation xsi:type="SimpleText">The double quote is written as &quot;; the apostrophe may be written.</Documentation>
+			<Type><TypeName>string[8]</TypeName></Type>
+			<InitialValue>
+				<SimpleValue value="'a$22b$'c'" />
+			</InitialValue>
+		</Variable>
+	</TempVars>
+	<TempVars>
+		<Variable name="labels">
+			<Documentation xsi:type="SimpleText">Values in an array initial value.</Documentation>
+			<Type><InstantlyDefinedType xsi:type="ArrayTypeSpec"><BaseType><TypeName>string[8]</TypeName></BaseType><DimensionSpec dimensionNumber="1"><IndexRange lower="0" upper="1" /></DimensionSpec></InstantlyDefinedType></Type>
+			<InitialValue>
+				<ArrayValue>
+					<Value>
+						<SimpleValue value="'a$22'" />
+					</Value>
+					<Value>
+						<SimpleValue value="'b'" />
+					</Value>
+				</ArrayValue>
+			</InitialValue>
+		</Variable>
+	</TempVars>
 	<MainBody>
 		<BodyContent xsi:type="ST"><ST>	record.total_value := values[lower_bound(values, 1)] + high_value;
 	Good_fill_record := true;

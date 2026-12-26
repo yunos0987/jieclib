@@ -45,6 +45,10 @@ _EXPECTED = {
     ('test-fact', 'bad.iec'): 2,
     ('omron-nested-minmax', 'bad.iec'): 5,
     ('omron-subnormal-literal', 'bad.iec'): 4,
+    ('omron-negative-array-bound', 'bad.iec'): 4,
+    ('omron-concat-args', 'bad.iec'): 2,
+    ('omron-unassigned-result', 'bad.iec'): 5,
+    ('omron-overrange-literal', 'bad.iec'): 4,
     ('parse', 'bad_comment.iec'): 1,
     ('parse', 'bad_nested.iec'): 1,
 }
@@ -173,10 +177,10 @@ class RuleTest(unittest.TestCase):
 class BaselineTest(unittest.TestCase):
 
     def test_dump_and_load(self):
-        baseline = {'test-fact': {'b', 'a'}, 'doc-language': {'z: 日本'}}
+        baseline = {'test-fact': {'b', 'a'}, 'keyence-names': {'z: 日本'}}
         text = lint.dump_baseline(baseline)
         self.assertEqual(
-            '{\n  "doc-language": [\n    "z: 日本"\n  ],\n  "test-fact": [\n    "a",\n    "b"\n  ]\n}\n',
+            '{\n  "keyence-names": [\n    "z: 日本"\n  ],\n  "test-fact": [\n    "a",\n    "b"\n  ]\n}\n',
             text)
         self.assertEqual(baseline, lint.load_baseline_text(text, 'x'))
 
@@ -187,6 +191,12 @@ class BaselineTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     lint.load_baseline_text(text, 'x')
 
+    def test_load_can_skip_the_rules_that_are_not_warnings(self):
+        text = '{"doc-language": ["x"], "test-fact": ["a"]}'
+        self.assertEqual({'test-fact': {'a'}}, lint.load_baseline_text(text, 'x', skip_unknown=True))
+        with self.assertRaises(ValueError):
+            lint.load_baseline_text('{"test-fact": "a"}', 'x', skip_unknown=True)
+
     def test_additions(self):
         base = {'test-fact': {'a'}}
         self.assertEqual([], lint.baseline_additions({'test-fact': {'a'}}, base))
@@ -195,7 +205,7 @@ class BaselineTest(unittest.TestCase):
                          lint.baseline_additions({'test-fact': {'a', 'b'}}, base))
         # A section that the base does not have is a new rule and may be added.
         self.assertEqual([], lint.baseline_additions(
-            {'test-fact': {'a'}, 'doc-language': {'x'}}, base))
+            {'test-fact': {'a'}, 'keyence-names': {'x'}}, base))
 
 
 _BAD_TEST = 'TEST_S(test_one)\n\tEXPECT_EQ(1, 1);\nEND_TEST_S\n'
@@ -228,7 +238,7 @@ class MainTest(unittest.TestCase):
     def test_new_warning_fails_until_it_is_in_the_baseline(self):
         self.assertEqual(1, self.run_main())
         self.assertEqual(0, self.run_main('--reset-baseline'))
-        self.assertEqual({'doc-language': [], 'test-fact': ['test/test_a.iec: test_one']},
+        self.assertEqual({'test-fact': ['test/test_a.iec: test_one']},
                          self.read_baseline())
         self.assertEqual(0, self.run_main())
 
@@ -237,16 +247,16 @@ class MainTest(unittest.TestCase):
         self.write('test/test_a.iec', _GOOD_TEST)
         self.write('test/test_b.iec', _BAD_TEST.replace('test_one', 'test_three'))
         self.assertEqual(1, self.run_main('--update-baseline'))
-        self.assertEqual({'doc-language': [], 'test-fact': []}, self.read_baseline())
+        self.assertEqual({'test-fact': []}, self.read_baseline())
 
     def test_update_baseline_needs_an_existing_baseline(self):
         self.assertEqual(2, self.run_main('--update-baseline'))
         self.assertFalse(os.path.exists(os.path.join(self.root, 'scripts', 'lint_baseline.json')))
 
     def test_update_baseline_creates_the_section_of_a_new_rule(self):
-        self.write('scripts/lint_baseline.json', '{"doc-language": []}')
+        self.write('scripts/lint_baseline.json', '{"keyence-names": []}')
         self.assertEqual(0, self.run_main('--update-baseline'))
-        self.assertEqual({'doc-language': [], 'test-fact': ['test/test_a.iec: test_one']},
+        self.assertEqual({'keyence-names': [], 'test-fact': ['test/test_a.iec: test_one']},
                          self.read_baseline())
 
     def test_each_file_is_read_once_per_run(self):
@@ -344,8 +354,18 @@ class CheckBaselineAgainstTest(unittest.TestCase):
         self.write_baseline({'test-fact': ['a', 'b']})
         self.git('add', '-A')
         self.git('commit', '-q', '-m', 'baseline')
-        self.write_baseline({'test-fact': ['a'], 'doc-language': ['x']})
+        self.write_baseline({'test-fact': ['a'], 'keyence-names': ['x']})
         self.assertEqual(0, self.check())
+
+    def test_a_rule_of_the_base_that_is_no_longer_a_warning_is_ignored(self):
+        # doc-language was a warning with a baseline section and is an error now.
+        self.write_baseline({'test-fact': ['a'], 'doc-language': ['x']})
+        self.git('add', '-A')
+        self.git('commit', '-q', '-m', 'baseline')
+        self.write_baseline({'test-fact': ['a']})
+        self.assertEqual(0, self.check())
+        self.write_baseline({'test-fact': ['a', 'b']})
+        self.assertEqual(1, self.check())
 
     def test_unknown_commit_is_an_error(self):
         self.write_baseline({'test-fact': []})
@@ -361,6 +381,8 @@ _BOTH = ['omron', 'keyence']
 _XML_EXPECTED = {
     ('no-alias-type', 'Bad_count_t'),
     ('omron-p-prefix', 'Bad_record_t.p_value'),
+    ('omron-array-bound', 'Bad_record_t.shifted_items'),
+    ('omron-initial-quote', 'Bad_record_t.quoted_label'),
     ('reserved-name', 'Bad_record_t.left'),
     ('keyence-names', 'Bad_record_t.v'),
     ('no-struct-return', 'Bad_returns_struct'),
@@ -369,9 +391,18 @@ _XML_EXPECTED = {
     ('keyence-names', 'Bad_returns_struct.hi'),
     ('keyence-names', 'Bad_returns_struct.r1'),
     ('reserved-name', 'Bad_returns_struct.cmp'),
+    ('reserved-name', 'Bad_returns_struct.text'),
+    ('reserved-name', 'Bad_returns_struct.fraction'),
+    ('reserved-name', 'Bad_returns_struct.limit'),
     ('omron-p-prefix', 'Bad_returns_struct.P_count'),
+    ('omron-array-bound', 'Bad_returns_struct.shifted'),
+    ('omron-array-bound', 'Bad_returns_struct.based'),
+    ('omron-array-bound', 'Bad_returns_struct.below'),
+    ('omron-initial-quote', 'Bad_returns_struct.quoted'),
     ('pou-name-length', 'Bad_function_block_whose_name_is_longer_than_sixty_four_bytes_xxx'),
     ('varlen-array-inout', 'Bad_function_block_whose_name_is_longer_than_sixty_four_bytes_xxx.arr'),
+    ('omron-fb-en', 'Bad_function_block_whose_name_is_longer_than_sixty_four_bytes_xxx.en'),
+    ('omron-fb-temp', 'Bad_function_block_whose_name_is_longer_than_sixty_four_bytes_xxx.work_value'),
 }
 
 
@@ -421,7 +452,9 @@ class XmlRuleTest(unittest.TestCase):
             {('pou-name-length',
               'Bad_function_block_whose_name_is_longer_than_sixty_four_bytes_xxx'),
              ('varlen-array-inout',
-              'Bad_function_block_whose_name_is_longer_than_sixty_four_bytes_xxx.arr')}, keys)
+              'Bad_function_block_whose_name_is_longer_than_sixty_four_bytes_xxx.arr'),
+             ('omron-fb-en', 'Bad_function_block_whose_name_is_longer_than_sixty_four_bytes_xxx.en'),
+             ('omron-fb-temp', 'Bad_function_block_whose_name_is_longer_than_sixty_four_bytes_xxx.work_value')}, keys)
 
     def test_missing_and_broken_xml_are_errors(self):
         keys = [f.rule for f in self.check('bad_xml.iec', ['mitsubishi'])]

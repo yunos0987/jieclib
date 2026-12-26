@@ -26,6 +26,7 @@ TEST_S(test_MD5_string)
 		rb1: array[0..8] of byte := [byte#16#97, byte#16#F1, byte#16#E2, byte#16#58, byte#16#EE, byte#16#19, byte#16#D9, byte#16#18, byte#16#C8];
 		rb2: array[0..12] of byte := [byte#16#2A, byte#16#41, byte#16#0D, byte#16#52, byte#16#94, byte#16#C2, byte#16#AF, byte#16#89, byte#16#0F, byte#16#CB, byte#16#B8, byte#16#8E, byte#16#D5];
 	end
+	// Fact: MD5_string returns the MD5 digest of the text as 32 lowercase hex characters.
 	r := MD5_string(txt:='', work:=work);
 	EXPECT_EQ_STRING('d41d8cd98f00b204e9800998ecf8427e', r);
 
@@ -65,6 +66,7 @@ TEST_S(test_MD5_string)
 	r := MD5_string(txt:='12345678901234567890123456789012345678901234567890123456789012345678901234567890', work:=work);
 	EXPECT_EQ_STRING('57edf4a22be3c955ac49da2e2107b67a', r);
 
+	// Fact: MD5_string reports an error for a non-ASCII character or a work array that is too small.
 	MD5_string(txt:='$E3$81$82', work:=work, eno=>o);
 	EXPECT_FALSE(o);
 	MD5_string(txt:='abc', work:=work_small, eno=>o);
@@ -90,6 +92,7 @@ TEST_S(test_MD5_bytes)
 		rb2: array[0..12] of byte := [byte#16#2A, byte#16#41, byte#16#0D, byte#16#52, byte#16#94, byte#16#C2, byte#16#AF, byte#16#89, byte#16#0F, byte#16#CB, byte#16#B8, byte#16#8E, byte#16#D5];
 		rb1000: array[0..999] of byte := TEST_HASH_RB1000_LITERAL();
 	end
+	// Fact: MD5_bytes returns the digest of length bytes, or of the whole array when length is omitted.
 	r := MD5_bytes(dat:=d0, length:=0, work:=work);
 	EXPECT_EQ_STRING('d41d8cd98f00b204e9800998ecf8427e', r);
 
@@ -119,6 +122,7 @@ TEST_S(test_MD5_bytes)
 	r := MD5_bytes(dat:=d5, work:=work);
 	EXPECT_EQ_STRING('956f5952b025ef991f52db94f14f70fe', r);
 
+	// Fact: offset and length select a part of dat; length -1 means up to the end.
 	r := MD5_bytes(dat:=d5, offset:=1, length:=3, work:=work);
 	EXPECT_EQ_STRING('a2024e1aff535374a94dcf78dca6fc1d', r);
 	r := MD5_bytes(dat:=d5, offset:=1, length:=-1, work:=work);
@@ -126,6 +130,7 @@ TEST_S(test_MD5_bytes)
 	r := MD5_bytes(dat:=d5, offset:=6, length:=0, work:=work);
 	EXPECT_EQ_STRING('d41d8cd98f00b204e9800998ecf8427e', r);
 
+	// Fact: A bad offset or length, or a work array that is too small, is an error.
 	MD5_bytes(dat:=d5, offset:=-1, length:=1, work:=work, eno=>o);
 	EXPECT_FALSE(o);
 	MD5_bytes(dat:=d5, offset:=0, length:=-2, work:=work, eno=>o);

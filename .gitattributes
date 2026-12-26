@@ -1,0 +1,4 @@
+# All text files are LF in the repository and in the work tree, also on Windows:
+# the generated files (docs/api/, the README table) are compared byte for byte.
+* text=auto eol=lf
+*.png binary

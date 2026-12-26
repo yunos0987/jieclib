@@ -17,7 +17,7 @@ ln(Gamma((df+1)/2)) - ln(Gamma(df/2)) comes from its asymptotic series, so
 that a large df does not lose precision.
 @input t Input value.
 @input df Degrees of freedom (df > 0).
-@return Density at t. 0 on an error.
+@return Density at t. Do not use it on an error.
 @error df <= 0, or df below 6.366197723675814e-16 (about 2e-15 / pi; this limit
 was set by Stats_lgamma in earlier versions, and it is kept).}*)
 function Stats_student_t_pdf: lreal
@@ -110,7 +110,7 @@ values). For |t| so small that t^2 / (df + t^2) is 0 in LREAL the result is
 0.5.
 @input t Input value.
 @input df Degrees of freedom (df > 0).
-@return Probability that a value is at most t. 0 on an error.
+@return Probability that a value is at most t. Do not use it on an error.
 @error df <= 0, df below 6.366197723675814e-16 with t <> 0 (about 2e-15 / pi;
 this limit was set by Stats_lgamma in earlier versions, and it is kept), or
 the continued fraction of the incomplete beta function does not converge
@@ -305,7 +305,7 @@ absolute error of t is below 1e-15 (measured for q up to 0.5 - 1e-9).
 p = 0 returns -1e10, p = 1 returns 1e10 and p = 0.5 returns 0.
 @input p Probability (0..1).
 @input df Degrees of freedom (df > 0).
-@return t such that Stats_student_t_cdf(t, df) = p. 0 on an error.
+@return t such that Stats_student_t_cdf(t, df) = p. Do not use it on an error.
 @error df <= 0, df below 6.366197723675814e-16 with p other than 0, 0.5 and 1
 (about 2e-15 / pi; this limit was set by Stats_lgamma in earlier versions,
 and it is kept), p < 0, p > 1, Stats_student_t_cdf fails, or

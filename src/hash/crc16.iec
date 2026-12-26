@@ -184,6 +184,84 @@ function CRC16_xmodem: word
 	CRC16_xmodem := crc;
 end
 
+(*{doc Return the CRC-16/ARC (also called CRC-16, CRC-16/IBM or CRC-16/LHA) of a byte array (polynomial 16#8005 reflected, initial value 16#0000, no final XOR).
+The CRC of the ASCII text 123456789 is 16#BB3D.
+It differs from CRC-16/MODBUS only in the initial value.
+To continue over two arrays, pass the result for the first array as crc_init for the second.
+@inout dat The byte array.
+@input offset The offset of the first byte from the lower bound of dat. Default: 0.
+@input length The number of bytes; -1 means up to the end of dat. Default: -1.
+@input crc_init The initial value, or the CRC of the preceding bytes. Default: 16#0000.
+@return The CRC. For length = 0 it is crc_init.
+@error If offset or length selects bytes outside dat, or length < -1.}*)
+function CRC16_arc: word
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc The byte array.}*)
+		dat: array[*] of byte;
+	end
+	var_input
+		(*{doc The offset of the first byte. Default: 0.}*)
+		offset: dint := 0;
+		(*{doc The number of bytes; -1 means up to the end of dat. Default: -1.}*)
+		length: dint := -1;
+		(*{doc The initial value, or the CRC of the preceding bytes. Default: 16#0000.}*)
+		crc_init: word := word#16#0000;
+	end
+	var_temp
+		first_index, count, idx: dint;
+		crc: word;
+	end
+	if not private_hash_range(dat:=dat, offset:=offset, length:=length, first_index=>first_index, count=>count) then
+		eno := false;
+		return;
+	end_if;
+	crc := crc_init;
+	for idx := first_index to first_index + count - 1 do
+		crc := private_CRC16_updateReflected(crc:=crc, data_byte:=dat[idx], poly:=word#16#A001);
+	end_for;
+	CRC16_arc := crc;
+end
+
+(*{doc Return the CRC-16/KERMIT (also called CRC-16/CCITT or CRC-CCITT true) of a byte array (polynomial 16#1021 reflected, initial value 16#0000, no final XOR).
+The CRC of the ASCII text 123456789 is 16#2189.
+In a frame, the low byte is usually sent first.
+To continue over two arrays, pass the result for the first array as crc_init for the second.
+@inout dat The byte array.
+@input offset The offset of the first byte from the lower bound of dat. Default: 0.
+@input length The number of bytes; -1 means up to the end of dat. Default: -1.
+@input crc_init The initial value, or the CRC of the preceding bytes. Default: 16#0000.
+@return The CRC. For length = 0 it is crc_init.
+@error If offset or length selects bytes outside dat, or length < -1.}*)
+function CRC16_kermit: word
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc The byte array.}*)
+		dat: array[*] of byte;
+	end
+	var_input
+		(*{doc The offset of the first byte. Default: 0.}*)
+		offset: dint := 0;
+		(*{doc The number of bytes; -1 means up to the end of dat. Default: -1.}*)
+		length: dint := -1;
+		(*{doc The initial value, or the CRC of the preceding bytes. Default: 16#0000.}*)
+		crc_init: word := word#16#0000;
+	end
+	var_temp
+		first_index, count, idx: dint;
+		crc: word;
+	end
+	if not private_hash_range(dat:=dat, offset:=offset, length:=length, first_index=>first_index, count=>count) then
+		eno := false;
+		return;
+	end_if;
+	crc := crc_init;
+	for idx := first_index to first_index + count - 1 do
+		crc := private_CRC16_updateReflected(crc:=crc, data_byte:=dat[idx], poly:=word#16#8408);
+	end_for;
+	CRC16_kermit := crc;
+end
+
 (*{doc Return a CRC-16 as 4 lowercase hexadecimal digits (as CRC32 does): 16#4B37 gives 4b37.
 @input crc The CRC.
 @return The 4 hexadecimal digits.}*)

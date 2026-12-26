@@ -21,7 +21,9 @@ DEFINE_CONFIGURATION(
 		test_Control_pid_fixed_process,
 		test_Control_pid_integral_headroom,
 		test_Control_pid_errors,
-		test_Control_ramp
+		test_Control_ramp,
+		test_Control_onOff,
+		test_Control_timeProportional
 	)
 )
 {#endif}
@@ -255,4 +257,246 @@ TEST_S(test_Control_ramp)
 		// Assert
 	EXPECT_FALSE(ramp.eno);
 	EXPECT_EQ_LREAL(0.6, ramp.output_value);
+END_TEST_S
+
+TEST_S(test_Control_onOff)
+	var
+		heater: Control_onOff;
+		cooler: Control_onOff;
+	end
+	// Fact: Heating: the output turns on at setpoint - band_width / 2 or below, keeps its state inside the band,
+	// and turns off at setpoint + band_width / 2 or above.
+		// Arrange
+	heater(setpoint:=50.0, process_value:=50.0, band_width:=2.0, cooling_mode:=false, reset:=true);
+	EXPECT_FALSE(heater.output_state);
+		// Act/Assert
+	heater(setpoint:=50.0, process_value:=49.5, band_width:=2.0, cooling_mode:=false, reset:=false);
+	EXPECT_FALSE(heater.output_state);
+	heater(setpoint:=50.0, process_value:=49.0, band_width:=2.0, cooling_mode:=false, reset:=false);
+	EXPECT_TRUE(heater.output_state);
+	heater(setpoint:=50.0, process_value:=50.5, band_width:=2.0, cooling_mode:=false, reset:=false);
+	EXPECT_TRUE(heater.output_state);
+	heater(setpoint:=50.0, process_value:=51.0, band_width:=2.0, cooling_mode:=false, reset:=false);
+	EXPECT_FALSE(heater.output_state);
+	heater(setpoint:=50.0, process_value:=49.5, band_width:=2.0, cooling_mode:=false, reset:=false);
+	EXPECT_FALSE(heater.output_state);
+	heater(setpoint:=50.0, process_value:=20.0, band_width:=2.0, cooling_mode:=false, reset:=false);
+	EXPECT_TRUE(heater.output_state);
+
+	// Fact: Cooling: the output turns on at setpoint + band_width / 2 or above, and off at setpoint - band_width / 2 or below.
+		// Arrange
+	cooler(setpoint:=5.0, process_value:=5.0, band_width:=1.0, cooling_mode:=true, reset:=true);
+		// Act/Assert
+	cooler(setpoint:=5.0, process_value:=5.25, band_width:=1.0, cooling_mode:=true, reset:=false);
+	EXPECT_FALSE(cooler.output_state);
+	cooler(setpoint:=5.0, process_value:=5.5, band_width:=1.0, cooling_mode:=true, reset:=false);
+	EXPECT_TRUE(cooler.output_state);
+	cooler(setpoint:=5.0, process_value:=4.75, band_width:=1.0, cooling_mode:=true, reset:=false);
+	EXPECT_TRUE(cooler.output_state);
+	cooler(setpoint:=5.0, process_value:=4.5, band_width:=1.0, cooling_mode:=true, reset:=false);
+	EXPECT_FALSE(cooler.output_state);
+
+	// Fact: With band_width = 0 the output switches at the setpoint, and is on at the setpoint itself.
+		// Act/Assert
+	heater(setpoint:=50.0, process_value:=50.25, band_width:=0.0, cooling_mode:=false, reset:=false);
+	EXPECT_FALSE(heater.output_state);
+	heater(setpoint:=50.0, process_value:=50.0, band_width:=0.0, cooling_mode:=false, reset:=false);
+	EXPECT_TRUE(heater.output_state);
+
+	// Fact: reset turns the output off, and a negative band_width is an error that keeps the output.
+		// Arrange
+	heater(setpoint:=50.0, process_value:=20.0, band_width:=2.0, cooling_mode:=false, reset:=false);
+	EXPECT_TRUE(heater.output_state);
+		// Act
+	heater(setpoint:=50.0, process_value:=80.0, band_width:=-1.0, cooling_mode:=false, reset:=true);
+		// Assert
+	EXPECT_FALSE(heater.eno);
+	EXPECT_TRUE(heater.output_state);
+		// Act
+	heater(setpoint:=50.0, process_value:=20.0, band_width:=2.0, cooling_mode:=false, reset:=true);
+		// Assert
+	EXPECT_TRUE(heater.eno);
+	EXPECT_FALSE(heater.output_state);
+END_TEST_S
+
+TEST_S(test_Control_timeProportional)
+	var
+		pulse: Control_timeProportional;
+		call_index, on_count, start_count: dint;
+	end
+	// Fact: With a cycle of 1 s and a sample time of 0.1 s (10 calls), a duty of 30 % is on for the first 3 calls
+	// of each cycle; cycle_start is true in the first call of a cycle.
+		// Arrange
+	pulse(duty_percent:=30.0, cycle_time:=1.0, min_pulse:=0.0, sample_time:=0.1, reset:=true);
+		// Act/Assert
+	pulse(duty_percent:=30.0, cycle_time:=1.0, min_pulse:=0.0, sample_time:=0.1, reset:=false);
+	EXPECT_TRUE(pulse.output_state);
+	EXPECT_TRUE(pulse.cycle_start);
+	pulse(duty_percent:=30.0, cycle_time:=1.0, min_pulse:=0.0, sample_time:=0.1, reset:=false);
+	EXPECT_TRUE(pulse.output_state);
+	EXPECT_FALSE(pulse.cycle_start);
+	pulse(duty_percent:=30.0, cycle_time:=1.0, min_pulse:=0.0, sample_time:=0.1, reset:=false);
+	EXPECT_TRUE(pulse.output_state);
+	pulse(duty_percent:=30.0, cycle_time:=1.0, min_pulse:=0.0, sample_time:=0.1, reset:=false);
+	EXPECT_FALSE(pulse.output_state);
+
+	// Fact: The output is off and cycle_start is false for as long as reset is true, also with a duty of 100 %;
+	// the first call after reset starts a new cycle.
+		// Act/Assert
+	for call_index := 1 to 25 do
+		pulse(duty_percent:=100.0, cycle_time:=1.0, min_pulse:=0.0, sample_time:=0.1, reset:=true);
+		EXPECT_FALSE(pulse.output_state);
+		EXPECT_FALSE(pulse.cycle_start);
+	end_for;
+	pulse(duty_percent:=10.0, cycle_time:=1.0, min_pulse:=0.0, sample_time:=0.1, reset:=false);
+	EXPECT_TRUE(pulse.output_state);
+	EXPECT_TRUE(pulse.cycle_start);
+	pulse(duty_percent:=10.0, cycle_time:=1.0, min_pulse:=0.0, sample_time:=0.1, reset:=false);
+	EXPECT_FALSE(pulse.output_state);
+	EXPECT_FALSE(pulse.cycle_start);
+
+	// Fact: Over 5 cycles (50 calls) the output is on in 15 calls and a cycle starts 5 times
+	// (0.1 added 10 times is not exactly 1.0, so the calls are counted, not the seconds).
+		// Arrange
+	on_count := 0;
+	start_count := 0;
+		// Act
+	pulse(duty_percent:=30.0, cycle_time:=1.0, min_pulse:=0.0, sample_time:=0.1, reset:=true);
+	for call_index := 1 to 50 do
+		pulse(duty_percent:=30.0, cycle_time:=1.0, min_pulse:=0.0, sample_time:=0.1, reset:=false);
+		if pulse.output_state then
+			on_count := on_count + 1;
+		end_if;
+		if pulse.cycle_start then
+			start_count := start_count + 1;
+		end_if;
+	end_for;
+		// Assert
+	EXPECT_EQ_DINT(15, on_count);
+	EXPECT_EQ_DINT(5, start_count);
+
+	// Fact: A duty of 0 % (or below) is always off, and 100 % (or above) is always on.
+		// Arrange
+	on_count := 0;
+		// Act
+	pulse(duty_percent:=-5.0, cycle_time:=1.0, min_pulse:=0.0, sample_time:=0.1, reset:=true);
+	for call_index := 1 to 20 do
+		pulse(duty_percent:=-5.0, cycle_time:=1.0, min_pulse:=0.0, sample_time:=0.1, reset:=false);
+		if pulse.output_state then
+			on_count := on_count + 1;
+		end_if;
+	end_for;
+		// Assert
+	EXPECT_EQ_DINT(0, on_count);
+		// Act
+	pulse(duty_percent:=120.0, cycle_time:=1.0, min_pulse:=0.0, sample_time:=0.1, reset:=true);
+	for call_index := 1 to 20 do
+		pulse(duty_percent:=120.0, cycle_time:=1.0, min_pulse:=0.0, sample_time:=0.1, reset:=false);
+		if pulse.output_state then
+			on_count := on_count + 1;
+		end_if;
+	end_for;
+		// Assert
+	EXPECT_EQ_DINT(20, on_count);
+
+	// Fact: A change of the duty during a cycle takes effect in the next cycle: 20 % then 80 % from the 2nd call
+	// gives 2 calls on in the first cycle and 8 in the second.
+		// Arrange
+	on_count := 0;
+	pulse(duty_percent:=20.0, cycle_time:=1.0, min_pulse:=0.0, sample_time:=0.1, reset:=true);
+	pulse(duty_percent:=20.0, cycle_time:=1.0, min_pulse:=0.0, sample_time:=0.1, reset:=false);
+	if pulse.output_state then
+		on_count := on_count + 1;
+	end_if;
+		// Act
+	for call_index := 2 to 10 do
+		pulse(duty_percent:=80.0, cycle_time:=1.0, min_pulse:=0.0, sample_time:=0.1, reset:=false);
+		if pulse.output_state then
+			on_count := on_count + 1;
+		end_if;
+	end_for;
+		// Assert
+	EXPECT_EQ_DINT(2, on_count);
+		// Act
+	on_count := 0;
+	for call_index := 1 to 10 do
+		pulse(duty_percent:=80.0, cycle_time:=1.0, min_pulse:=0.0, sample_time:=0.1, reset:=false);
+		if pulse.output_state then
+			on_count := on_count + 1;
+		end_if;
+	end_for;
+		// Assert
+	EXPECT_EQ_DINT(8, on_count);
+
+	// Fact: With min_pulse = 0.2 s (2 calls), an on time of 1 call (10 %) becomes 0, an off time of 1 call (90 %)
+	// becomes 0 (always on), and 20 % (2 calls) is output as it is.
+		// Arrange
+	on_count := 0;
+		// Act
+	pulse(duty_percent:=10.0, cycle_time:=1.0, min_pulse:=0.2, sample_time:=0.1, reset:=true);
+	for call_index := 1 to 10 do
+		pulse(duty_percent:=10.0, cycle_time:=1.0, min_pulse:=0.2, sample_time:=0.1, reset:=false);
+		if pulse.output_state then
+			on_count := on_count + 1;
+		end_if;
+	end_for;
+		// Assert
+	EXPECT_EQ_DINT(0, on_count);
+		// Act
+	pulse(duty_percent:=90.0, cycle_time:=1.0, min_pulse:=0.2, sample_time:=0.1, reset:=true);
+	for call_index := 1 to 10 do
+		pulse(duty_percent:=90.0, cycle_time:=1.0, min_pulse:=0.2, sample_time:=0.1, reset:=false);
+		if pulse.output_state then
+			on_count := on_count + 1;
+		end_if;
+	end_for;
+		// Assert
+	EXPECT_EQ_DINT(10, on_count);
+		// Act
+	on_count := 0;
+	pulse(duty_percent:=20.0, cycle_time:=1.0, min_pulse:=0.2, sample_time:=0.1, reset:=true);
+	for call_index := 1 to 10 do
+		pulse(duty_percent:=20.0, cycle_time:=1.0, min_pulse:=0.2, sample_time:=0.1, reset:=false);
+		if pulse.output_state then
+			on_count := on_count + 1;
+		end_if;
+	end_for;
+		// Assert
+	EXPECT_EQ_DINT(2, on_count);
+
+	// Fact: A cycle shorter than the sample time is one call long: the output is on for 50 % or more.
+		// Arrange
+	pulse(duty_percent:=50.0, cycle_time:=0.01, min_pulse:=0.0, sample_time:=0.1, reset:=true);
+		// Act/Assert
+	pulse(duty_percent:=50.0, cycle_time:=0.01, min_pulse:=0.0, sample_time:=0.1, reset:=false);
+	EXPECT_TRUE(pulse.output_state);
+	EXPECT_TRUE(pulse.cycle_start);
+	pulse(duty_percent:=40.0, cycle_time:=0.01, min_pulse:=0.0, sample_time:=0.1, reset:=false);
+	EXPECT_FALSE(pulse.output_state);
+	EXPECT_TRUE(pulse.cycle_start);
+
+	// Fact: cycle_time <= 0, sample_time <= 0 and min_pulse < 0 are errors that keep the output, also with reset.
+		// Arrange
+	pulse(duty_percent:=100.0, cycle_time:=1.0, min_pulse:=0.0, sample_time:=0.1, reset:=true);
+	pulse(duty_percent:=100.0, cycle_time:=1.0, min_pulse:=0.0, sample_time:=0.1, reset:=false);
+	EXPECT_TRUE(pulse.output_state);
+		// Act
+	pulse(duty_percent:=0.0, cycle_time:=0.0, min_pulse:=0.0, sample_time:=0.1, reset:=true);
+		// Assert
+	EXPECT_FALSE(pulse.eno);
+	EXPECT_TRUE(pulse.output_state);
+		// Act
+	pulse(duty_percent:=0.0, cycle_time:=1.0, min_pulse:=0.0, sample_time:=0.0, reset:=true);
+		// Assert
+	EXPECT_FALSE(pulse.eno);
+		// Act
+	pulse(duty_percent:=0.0, cycle_time:=1.0, min_pulse:=-0.1, sample_time:=0.1, reset:=true);
+		// Assert
+	EXPECT_FALSE(pulse.eno);
+	EXPECT_TRUE(pulse.output_state);
+		// Act
+	pulse(duty_percent:=100.0, cycle_time:=1.0, min_pulse:=0.0, sample_time:=0.1, reset:=true);
+		// Assert
+	EXPECT_TRUE(pulse.eno);
+	EXPECT_FALSE(pulse.output_state);
 END_TEST_S

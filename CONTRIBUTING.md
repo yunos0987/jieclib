@@ -75,15 +75,19 @@ $ python scripts/lint.py src/math test/math
 
 `src/`・`test/`・`samples/` の `.iec` を読み、違反を `<path>:<line>: error: <規則>: <説明>`（警告は `warning:`）の形で 1 行ずつ出力します。違反がなければ、最後に `Lint passed.` と表示されます。規則の一覧は `scripts/lint.py` の先頭のコメントにあります。キーワードなどの小文字の規則では、`{#define}` で定義したマクロの名前（`STRING` など）と、`.` の後のメンバーの名前は検査しません。マクロの名前は、どのファイルで定義したものでも、すべてのファイルで検査の対象外になります。
 
-- エラーの規則（キーワードなどを小文字で書く、doc プラグマを `(*{doc ...}*)` の形で書く、doc プラグマの引用符を対にする、`src/` の POU の直前に doc プラグマを書く、`continue` と `/* */` を使わない、下の Sysmac Studio の 2 つの規則）は、1 件でもあれば失敗です。
+- エラーの規則（キーワードなどを小文字で書く、doc プラグマを `(*{doc ...}*)` の形で書く、doc プラグマの引用符を対にする、`src/` の POU の直前に doc プラグマを書く、コメントと doc プラグマを英語（ASCII の文字だけ）で書く、`continue` と `/* */` を使わない、下の Sysmac Studio の 6 つの規則）は、1 件でもあれば失敗です。記号も ASCII で書きます（`≈` は `~=`、`→` は `->`、`λ` は `lambda`）。テストのデータとして文字列に書く ASCII 以外の文字は、対象外です。
 - Sysmac Studio（オムロン）がビルドで拒む書き方を、ソースの段階で検出する規則です。コメント・doc プラグマ・文字列は対象外で、`{#define}` の本体は対象です。
 
   | 規則 | 重さ | 内容 |
   |---|---|---|
   | `omron-nested-minmax` | エラー | `max` / `min` / `limit` の引数の中に関数の呼び出しを書く（例: `max(scale, abs(x))`。Sysmac Studio は「入力パラメータの型の組み合わせが不正です」で拒む）。内側の呼び出しを一時変数に入れてから渡す。`max(a, b) * 2` のように、外で呼ぶのはよい。マクロの中に隠れた呼び出し（`max(a, M(x))` の `M` は呼び出しとみなす。`max(a, M)` で `M` が呼び出しに展開されるものは見えない）は検出しない |
   | `omron-subnormal-literal` | エラー | 非正規化数の実数リテラル（0 でなく、絶対値が LREAL の最小の正規化数 2^-1022 = `2.2250738585072014e-308` より小さい。例: `4.9406564584124654e-324`・`1e-310`）を書く（Sysmac Studio は「値が範囲外です」で拒む）。実行時に正規化数から計算する（例: 2^-1074 は `2.2250738585072014e-308 / 4503599627370496.0`。k × 2^-1074 は `k.0 * 2^-1074` で正確） |
-- 警告の規則（コメントと doc プラグマを英語で書く、テストに `// Fact:` を書く）は、既存の違反を `scripts/lint_baseline.json` に一覧として記録しています。一覧にない警告が出たら失敗です。新しく書くコードでは、警告も出さないでください。
-- 一覧の項目は、ファイルと、コメントの最初の日本語の行（またはテストの名前）です。行番号は含まないので、コードを動かしても変わりません。既存の日本語のコメントの、最初の日本語の行を書き換えると、新しい警告になります。そのときは英語に直してください。
+  | `omron-overrange-literal` | エラー | 文の中に、`1.79769313486231e308` を超える実数リテラルを書く（例: 最大の LREAL の `1.7976931348623157e308`。Sysmac Studio は「値が範囲外です」で拒む）。最大の LREAL には `JIEC_LREAL_MAX`（`src/sys.iec`。2 つのリテラルの積で、値は正確に最大の LREAL）を使う。`[ ]` の中（配列の初期値）のリテラルは Sysmac Studio が受け付けるので、検出しない |
+  | `omron-negative-array-bound` | エラー | 配列を負の添字の範囲で宣言する（例: `array[-2..2] of lreal`・`array[0..-1] of lreal`。Sysmac Studio は「データ型名の配列の書式が不正です」で拒む）。下限が 0 でない配列が要るときは、0 以上の範囲にする（例: `array[1..5]`・`array[3..6]`）。マクロの中に隠れた範囲は検出しない |
+  | `omron-concat-args` | エラー | `concat` に 6 個以上の文字列を渡す。Sysmac Studio の `concat` は 5 個までで、「指定された変数が多すぎます」で拒む。2 つの文に分けるか、`jiec_concat`（`src/sys.iec`）を使う |
+  | `omron-unassigned-result` | エラー | 関数が、戻り値に代入する前に `return` する。Sysmac Studio は戻り値を呼び出しのたびに初期化しないので、前の呼び出しの値が返る。`return` の前に `名前 := false;` などと代入する。`eno := false;` の直後と `if not eno then` の中の `return` は対象外（`eno` が偽のとき、呼び出し側は戻り値を受け取らない） |
+- 警告の規則（テストに `// Fact:` を書く、キーエンスの名前の制約）は、既存の違反を `scripts/lint_baseline.json` に一覧として記録しています。一覧にない警告が出たら失敗です。新しく書くコードでは、警告も出さないでください。
+- 一覧の項目は、ファイルとテストの名前（キーエンスの名前の制約は、POU と変数の名前）です。行番号は含まないので、コードを動かしても変わりません。
 - 警告を直したら、`python scripts/lint.py --update-baseline` で一覧から消します。このオプションは、一覧にある規則の項目を消すだけで、足しません。一覧に節のない規則（新しく足した警告の規則）だけは、今の警告で節を作ります。一覧のファイルがないときはエラーになります。
 - 一覧に項目を足す変更は、CI（`pr-checks.yml` の `lint-baseline` ジョブ）が失敗にします。規則そのものを見直す Pull Request だけは、`python scripts/lint.py --reset-baseline` で一覧を作り直し、管理者がラベル `lint-baseline-reset` を付けます。本文に理由を書いてください。
 - `scripts/test_lint.py` は、`lint.py` の単体テストです。規則ごとの違反の例と違反しない例が `scripts/lint_testdata/` にあります。
@@ -111,14 +115,18 @@ $ python scripts/lint.py --xml-dir out
 |---|---|---|
 | `xml-missing` | エラー | ヘッダーで宣言したターゲットの XML がない、または読めない（コンパイルの失敗を見逃さない） |
 | `pou-name-length` | エラー | POU 名が 64 バイトを超える |
-| `reserved-name` | エラー | 変数・構造体のメンバーの名前が `left`・`right`・`len`・`cmp`・`dec` |
+| `reserved-name` | エラー | 変数・構造体のメンバーの名前が `left`・`right`・`len`・`cmp`・`dec`・`text`・`fraction`、または標準関数の名前（`limit`・`max`・`min`・`mid`・`find` など。プログラム（テスト）の変数も検査する） |
 | `omron-p-prefix` | エラー | 変数・構造体のメンバーの名前が `p_`・`P_` で始まる |
 | `varlen-array-inout` | エラー | 可変長配列（`array[*]`）を `var_in_out` 以外で使う |
 | `no-struct-return` | エラー | 関数が構造体を返す |
 | `no-alias-type` | エラー | 直接派生型（エイリアス型）を宣言する |
+| `omron-array-bound` | エラー | 配列の範囲が、XML で 0 以上の 10 進数になっていない。Sysmac Studio は、式で書いた範囲（`array[0..N - 1]` は XML に `10-1` と出る。`array[N]` と書く）、16 進で書いた範囲（`array[16#00..16#7f]`）、負の範囲を「データ型名の配列の書式が不正です」で拒む。プログラム（テスト）の変数と、構造体のメンバーも検査する |
+| `omron-initial-quote` | エラー | 文字列の変数の初期値に二重引用符（`"`）がある。Sysmac Studio は「初期値がデータ型に対して不正です」で拒む。`$22` と書く。プログラム（テスト）の変数と、構造体のメンバーも検査する |
+| `omron-fb-en` | エラー | ファンクションブロックが `en` という変数を宣言する。Sysmac Studio は「EN はファンクションブロックの変数名に使えません」で拒む。ファンクションブロックの前置きには `_PROLOGUE_OF_FUNCTION_BLOCK_()`（`src/sys.iec`。`eno` だけを出力変数として宣言する）を使い、本体の最初の文で `eno := true;` を実行する |
+| `omron-fb-temp` | エラー | ファンクションブロックに `var_temp` がある。Sysmac Studio は、そこに宣言した変数を見つけられない（「未定義の識別子」）。`var` に宣言し、読む前に必ず代入する |
 | `keyence-names` | 警告 | keyence（または mitsubishi）を宣言したファイルで、1 文字の名前、`h` / `H` で始まり `_` を含まない変数名、`^[rRtTcC]\d+$` の変数名を使う |
 
-- 対象は、関数・ファンクションブロックの変数（引数・局所変数・一時変数）と、構造体のメンバーです。テストのプログラム（`Program`）と、構成（`Configuration`）のグローバル変数（テストにだけある）と、JiecUnit の POU と型（`vendor/jiecunit` で定義し、`src/` で定義していないもの、`JiecTest_` で始まるもの）は検査しません。
+- 対象は、関数・ファンクションブロックの変数（引数・局所変数・一時変数）と、構造体のメンバーです。テストのプログラム（`Program`）の変数は、`reserved-name`・`omron-array-bound`・`omron-initial-quote` だけが検査します（テストも Sysmac Studio でビルドするため）。構成（`Configuration`）のグローバル変数（テストにだけある）と、JiecUnit の POU と型（`vendor/jiecunit` で定義し、`src/` で定義していないもの、`JiecTest_` で始まるもの）は、どの規則も検査しません。
 - `keyence-names` の既存の違反は、`scripts/lint_baseline.json` の `keyence-names` の節にあります（項目は `<POU 名>.<名前>`）。`--xml-dir` を付けずに `--update-baseline` を実行しても、この節は変わりません。
 - CI の `compile` ジョブが、コンパイルの後にこの検査を行います。
 - ファイルやディレクトリを指定すると（例: `python scripts/lint.py --xml-dir out src/math`）、その下のファイルの XML だけを読みます。
@@ -140,7 +148,21 @@ $ python scripts/pou_inventory.py --xml-dir out --check
 
 ### CI
 
-GitHub Actions の CI（`.github/workflows/ci.yml`）は、Windows と Linux の両方で、版を決めた Jiecc（`.github/actions/setup-jiecc/action.yml` の `JIECC_VERSION`。SHA-256 が違えば失敗します）を取得し、毎週の実行だけは最新の Jiecc（Windows は [jiecc.zip](https://www.graviness.com/iec_61131-3/jiecc.zip)、Linux は [jiecc.tgz](https://www.graviness.com/iec_61131-3/jiecc.tgz)）を取得して、`--compile-only` と `--run-only` を別々のジョブで実行します。`run` ジョブは、全テストを jier で実行し（1 ファイルあたり `--timeout 300`）、1 つでも失敗すると CI を失敗にします。このジョブは、`scripts/run_tests.py` と `scripts/lint.py` の単体テストも、jiecc を使って実行します。`compile` ジョブは、コンパイルの後に、生成した XML を `python scripts/lint.py --xml-dir out` で検査します（[コンパイルした XML の検査](#コンパイルした-xml-の検査)）。`lint` ジョブは、jiecc の要らない単体テスト（`scripts/test_lint.py`・`test_check_pr_body.py`・`test_pou_inventory.py`・`test_package_release.py`・`test_target_table.py`）と `scripts/lint.py` を実行し、README.md の対応ターゲットの表がヘッダーと一致することを確かめます（`scripts/target_table.py --check`）。Pull Request に新しい commit を push すると、その Pull Request の前の commit の実行は取り消されます（`ci.yml`・`pr-checks.yml` の `concurrency`）。
+### API リファレンス（docs/api）
+
+`docs/api/` は、ライブラリごとの API リファレンスです。`scripts/api_reference.py` が、コンパイルした XML（omron）の doc プラグマ・引数・型から作ります。手で直しません。
+
+```
+$ python scripts/run_tests.py --compile-only --output-dir out
+$ python scripts/api_reference.py --xml-dir out --update
+```
+
+- 公開の POU・構造体の追加や削除、引数や doc プラグマの変更をしたら、作り直して同じコミットに入れます。CI の `compile` ジョブが、`--check` で一致を確かめます。
+- 載るのは、`src/` の XML にある公開の POU と構造体、テンプレートが作る操作（`Stack_*_push` など。テストのインスタンス 1 つの引数で示します）です。名前に `private`・`_static_` を含むものと、引数の `en`・`eno` は載りません。
+- ライブラリは、名前を定義しているソース（`src/<ライブラリ>/`。`src/` 直下は `sys`）で決めます。マクロで作る名前は、そのマクロ（`{#define NAME(T) Stack_@@T@@_push}` の形）を定義しているソースで決めます。どちらでも決まらない名前があると、エラーになります。
+- XML は doc プラグマの改行を保たないので、説明は 1 段落になります。一覧の「Summary」は、説明の最初の文です（doc プラグマの 1 行目を 1 文で書きます）。
+
+GitHub Actions の CI（`.github/workflows/ci.yml`）は、Windows と Linux の両方で、版を決めた Jiecc（`.github/actions/setup-jiecc/action.yml` の `JIECC_VERSION`。SHA-256 が違えば失敗します）を取得し、毎週の実行だけは最新の Jiecc（Windows は [jiecc.zip](https://www.graviness.com/iec_61131-3/jiecc.zip)、Linux は [jiecc.tgz](https://www.graviness.com/iec_61131-3/jiecc.tgz)）を取得して、`--compile-only` と `--run-only` を別々のジョブで実行します。`run` ジョブは、全テストを jier で実行し（1 ファイルあたり `--timeout 300`）、1 つでも失敗すると CI を失敗にします。このジョブは、`scripts/run_tests.py` と `scripts/lint.py` の単体テストも、jiecc を使って実行します。`compile` ジョブは、コンパイルの後に、生成した XML を `python scripts/lint.py --xml-dir out` で検査します（[コンパイルした XML の検査](#コンパイルした-xml-の検査)）。続けて、`docs/api/` が doc プラグマと一致することを確かめます（`scripts/api_reference.py --check`）。`compare-xml` ジョブは、Windows と Linux の `compile` ジョブが生成した XML が、コンパイルの日付（`creationDateTime`）を除いて 1 バイトも違わないことを確かめます（`scripts/xml_manifest.py`。Release の zip は Linux だけで作るためです）。`lint` ジョブは、jiecc の要らない単体テスト（`scripts/test_lint.py`・`test_check_pr_body.py`・`test_pou_inventory.py`・`test_api_reference.py`・`test_package_release.py`・`test_target_table.py`・`test_xml_manifest.py`）と `scripts/lint.py` を実行し、README.md の対応ターゲットの表がヘッダーと一致することを確かめます（`scripts/target_table.py --check`）。Pull Request に新しい commit を push すると、その Pull Request の前の commit の実行は取り消されます（`ci.yml`・`pr-checks.yml` の `concurrency`）。
 
 Pull Request では、`.github/workflows/pr-checks.yml` も実行します。本文やラベルを変えたときにも再実行されます。
 
@@ -208,6 +230,8 @@ end_if;
 - 以下の名前で定義することを禁止する。
   - left, right, len
     - IEC 61131-3 の定義と重複するため。
+  - text, fraction, 標準関数の名前（limit, max, min, mid, find など）
+    - Sysmac Studio が拒むため（`text` は「定義済みのキーワード」、`fraction` と標準関数の名前は「基本命令の名前」。変数にも構造体のメンバーにも使えない）。
   - `h`, `H`で始まり、`_`を含まない変数名
     - キーエンス環境の制約
   - `^[rRtTcC]\d+$` にマッチする変数名
@@ -233,6 +257,8 @@ end_if;
 
 - すべてのファンクション・ファンクションブロックは、`eno`（Enable Output）パラメータを使用してエラー状態を通知する。
 - エラー発生時は`eno := false`を設定し、`return`で処理を終了する。
+- Sysmac Studio は、`eno` が偽の呼び出しの戻り値と出力を、呼び出し側の変数に書き込まない（変数は前の値のまま）。テストでは、`eno` が偽の呼び出しの後に戻り値・出力の値を検証しない（`EXPECT_FALSE(ok);` だけにする）。jier は書き込むので、jier では通ってしまう。
+- 戻り値には、`return` の前に必ず代入する（失敗を偽で知らせる関数も、`名前 := false;` と書く）。Sysmac Studio は戻り値を呼び出しのたびに初期化しないので、代入しないと前の呼び出しの値が返る。
 - 入力パラメータの妥当性検証（配列の正規性チェック、範囲チェックなど）を実装する。
 - 統計ライブラリにおいては、数値計算の特異点（ゼロ除算、負の数の平方根など）に対する適切な処理を実装する。
 

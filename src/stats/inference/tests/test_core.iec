@@ -28,8 +28,7 @@ p = 2 * Phi(-|z|), computed from the lower tail directly (not as
 (for example 1.5239706048321e-23 at z = 10, where 1 - Phi(10) rounds to 0).
 The result is at most 1.
 @input z Input value.
-@return Result.
-@error The input value is invalid.}*)
+@return Result.}*)
 function Stats_p_value_normal_two_tailed: lreal
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
@@ -101,7 +100,7 @@ A p-value below 2.2e-308 is a subnormal LREAL with fewer significant
 digits, or 0.
 @input chi_sq Chi-square statistic (chi_sq >= 0).
 @input df Degrees of freedom (df > 0).
-@return p-value, in the range 0 to 1. 1 for chi_sq = 0. 0 on an error.
+@return p-value, in the range 0 to 1. 1 for chi_sq = 0. Do not use it on an error.
 @error df <= 0, chi_sq < 0, df below 4.4501477170144028e-308 (2^-1021) with
 chi_sq > 0 (as in Stats_chi_square_cdf), or the incomplete gamma function does
 not converge within 100000 steps (chi_sq near df with df above about 3e8).}*)

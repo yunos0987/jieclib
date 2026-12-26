@@ -57,6 +57,7 @@ TEST_S(test_vector_add)
 		a10: array[0..3] of lreal := [2.0, -4.0, 6.0, -8.0];
 		b10: array[0..3] of lreal := [-2.0, 4.0, -6.0, 8.0];
 		r10: array[0..3] of lreal;	end
+	// Fact: Vector_add stores the element-wise sum of a and b in result.
 	Vector_add(a:=a1, b:=b1, result:=r1);
 	EXPECT_NEAR(5.0, r1[0], EPS);
 	EXPECT_NEAR(7.0, r1[1], EPS);
@@ -129,6 +130,7 @@ TEST_S(test_vector_sub)
 		a10: array[0..3] of lreal := [2.0, -4.0, 6.0, -8.0];
 		b10: array[0..3] of lreal := [-2.0, 4.0, -6.0, 8.0];
 		r10: array[0..3] of lreal;	end
+	// Fact: Vector_sub stores the element-wise difference a - b in result.
 	Vector_sub(a:=a1, b:=b1, result:=r1);
 	EXPECT_NEAR(4.0, r1[0], EPS);
 	EXPECT_NEAR(5.0, r1[1], EPS);
@@ -191,6 +193,7 @@ TEST_S(test_vector_scale)
 		r9: array[0..3] of lreal;
 		a10: array[0..3] of lreal := [2.0, -4.0, 6.0, -8.0];
 		r10: array[0..3] of lreal;	end
+	// Fact: Vector_scale stores every element of a multiplied by scalar (positive, zero or negative) in result.
 	Vector_scale(a:=a1, scalar:=2.0, result:=r1);
 	EXPECT_NEAR(2.0, r1[0], EPS);
 	EXPECT_NEAR(4.0, r1[1], EPS);
@@ -255,6 +258,7 @@ TEST_S(test_vector_dot)
 		b10: array[0..3] of lreal := [-2.0, 4.0, -6.0, 8.0];
 		result: lreal;
 	end
+	// Fact: Vector_dot returns the sum of the products of the corresponding elements of a and b.
 	result := Vector_dot(a:=a1, b:=b1);
 	EXPECT_NEAR(32.0, result, EPS);
 	result := Vector_dot(a:=a2, b:=b2);
@@ -299,6 +303,7 @@ TEST_S(test_vector_negate)
 		r9: array[0..3] of lreal;
 		a10: array[0..3] of lreal := [2.0, -4.0, 6.0, -8.0];
 		r10: array[0..3] of lreal;	end
+	// Fact: Vector_negate stores every element of a with its sign inverted in result.
 	Vector_negate(a:=a1, result:=r1);
 	EXPECT_NEAR(-1.0, r1[0], EPS);
 	EXPECT_NEAR(-2.0, r1[1], EPS);
@@ -371,6 +376,7 @@ TEST_S(test_vector_elementwise_mul)
 		a10: array[0..3] of lreal := [2.0, -4.0, 6.0, -8.0];
 		b10: array[0..3] of lreal := [-2.0, 4.0, -6.0, 8.0];
 		r10: array[0..3] of lreal;	end
+	// Fact: Vector_elementwise_mul stores the product of the corresponding elements of a and b in result.
 	Vector_elementwise_mul(a:=a1, b:=b1, result:=r1);
 	EXPECT_NEAR(4.0, r1[0], EPS);
 	EXPECT_NEAR(10.0, r1[1], EPS);
@@ -443,6 +449,7 @@ TEST_S(test_vector_elementwise_div)
 		a10: array[0..3] of lreal := [2.0, -4.0, 6.0, -8.0];
 		b10: array[0..3] of lreal := [2.0, -2.0, 3.0, -4.0];
 		r10: array[0..3] of lreal;	end
+	// Fact: Vector_elementwise_div stores the quotient of the corresponding elements of a and b in result.
 	Vector_elementwise_div(a:=a1, b:=b1, result:=r1);
 	EXPECT_NEAR(4.0, r1[0], EPS);
 	EXPECT_NEAR(5.0, r1[1], EPS);
@@ -543,6 +550,7 @@ TEST_S(test_vector_linear_combination)
 		v10: array[0..1, 0..2] of lreal := [-5.0, 0.0, 5.0, 5.0, 0.0, -5.0];
 		c10: array[0..1] of lreal := [0.5, 0.5];
 		r10: array[0..2] of lreal;	end
+	// Fact: Vector_linear_combination stores the sum of the rows of vectors weighted by coefficients in result.
 	Vector_linear_combination(vectors:=v1, coefficients:=c1, result:=r1);
 	EXPECT_NEAR(5.0, r1[0], EPS);
 	EXPECT_NEAR(7.0, r1[1], EPS);
@@ -609,6 +617,7 @@ TEST_S(test_vector_equal)
 		b10: array[0..2] of lreal := [1.0, 2.0, 4.0];
 		result: bool;
 	end
+	// Fact: Vector_equal is true when the elements differ by no more than the tolerance (the default one or the given one), and false otherwise.
 	result := Vector_equal(a:=a1, b:=b1);
 	EXPECT_TRUE(result);
 	result := Vector_equal(a:=a2, b:=b2);

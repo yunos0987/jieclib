@@ -163,7 +163,23 @@ DEFINE_CONFIGURATION(
 		test_stats_basic_median,
 		test_Stats_p_value_normal_two_tailed,
 		test_Stats_p_value_t_two_tailed,
-		test_Stats_p_value_chi_square_right
+		test_Stats_p_value_chi_square_right,
+		test_stats_cp,
+		test_stats_cpk,
+		test_stats_process_capability_errors,
+		test_stats_xbar_r_limits,
+		test_stats_imr_limits,
+		test_stats_ewma,
+		test_stats_control_chart_errors,
+		test_stats_histogram,
+		test_stats_histogram_errors,
+		test_stats_errors_count_too_large,
+		test_stats_errors_two_arrays,
+		test_stats_errors_degrees_of_freedom,
+		test_stats_errors_welford_update,
+		test_stats_errors_normal_exponential,
+		test_stats_errors_other_distributions,
+		test_stats_errors_confidence_intervals
 	)
 )
 {#undef _TEST_}
@@ -211,3 +227,7 @@ DEFINE_CONFIGURATION(
 {#include "sequences/test_sort_select.iec"}
 {#include "test_stats_basic.iec"}
 {#include "inference/tests/test_p_values.iec"}
+{#include "quality/test_process_capability.iec"}
+{#include "quality/test_control_chart.iec"}
+{#include "descriptive/test_histogram.iec"}
+{#include "test_errors.iec"}

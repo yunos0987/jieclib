@@ -27,18 +27,16 @@ function private_SHA256_rightrotate: dword
 	private_SHA256_rightrotate := shr(x, c) or shl(x, 32 - c);
 end
 
-(*{doc Obtain the SHA-256 digest (64 lower-case hexadecimal characters) of a byte array.
+(*{doc Compute the SHA-256 digest of a byte array as 8 words (h0 to h7).
+dat and work may be the same array when offset is 0.
 @in_out dat Input byte array.
 @input offset Start offset in dat.
-	Default value: 0
-@input length Number of elements to hash.
-	If -1 is specified, the elements from offset to the end are hashed.
-	Default value: -1
-@in_out work Work byte array used for the SHA-256 computation.
-	The required number of elements is at least the actual input length + 72.
-@return SHA-256 hash string.
-@error If offset/length points outside the array bounds, or if work is too small.}*)
-function SHA256_bytes: string[64 + 1]
+@input length Number of elements to hash. -1 means up to the end.
+@in_out work Work byte array. The required number of elements is at least the actual input length + 72.
+@in_out digest Receives the 8 words of the digest in its first 8 elements. Not written on a failure.
+@return true on success; false if offset/length points outside the array bounds, work is too small,
+	or digest has fewer than 8 elements.}*)
+function private_SHA256_words: bool
 	_PROLOGUE_OF_FUNCTION_()
 	var_in_out
 		(*{doc Input byte array.}*)
@@ -46,13 +44,15 @@ function SHA256_bytes: string[64 + 1]
 	end
 	var_input
 		(*{doc Start offset in dat.}*)
-		offset: dint := 0;
+		offset: dint;
 		(*{doc Number of elements to hash. -1 means up to the end.}*)
-		length: dint := -1;
+		length: dint;
 	end
 	var_in_out
 		(*{doc Work byte array. The required number of elements is at least the actual input length + 72.}*)
 		work: array[*] of byte;
+		(*{doc Receives the 8 words of the digest in its first 8 elements.}*)
+		digest: array[*] of dword;
 	end
 	var_temp
 		K: array[0..63] of dword constant := [
@@ -74,7 +74,7 @@ function SHA256_bytes: string[64 + 1]
 			dword#16#90BEFFFA, dword#16#A4506CEB, dword#16#BEF9A3F7, dword#16#C67178F2
 		];
 		W: array[0..63] of dword;
-		w0, w1: dint;
+		w0, w1, d0: dint;
 		startindex: dint;
 		input_len, total_len, num_blocks: dint;
 		pad_zero_count: dint;
@@ -89,13 +89,18 @@ function SHA256_bytes: string[64 + 1]
 	w0 := lower_bound(work, 1);
 	w1 := upper_bound(work, 1);
 
+	d0 := lower_bound(digest, 1);
+	private_SHA256_words := false;
+
 	if not private_hash_range(dat:=dat, offset:=offset, length:=length, first_index=>startindex, count=>input_len) then
-		eno := false;
 		return;
 	end_if;
 
 	if (input_len + 72) > (w1 - w0 + 1) then
-		eno := false;
+		return;
+	end_if;
+
+	if (upper_bound(digest, 1) - d0 + 1) < 8 then
 		return;
 	end_if;
 
@@ -184,16 +189,74 @@ function SHA256_bytes: string[64 + 1]
 		h7 := udint_to_dword(private_hash_number(udint_to_lint(dword_to_udint(h7)) + udint_to_lint(dword_to_udint(h))));
 	end_for;
 
-	SHA256_bytes := jiec_concat(
-		private_hash_hexword_be(h0),
-		private_hash_hexword_be(h1),
-		private_hash_hexword_be(h2),
-		private_hash_hexword_be(h3),
-		private_hash_hexword_be(h4),
-		private_hash_hexword_be(h5),
-		private_hash_hexword_be(h6),
-		private_hash_hexword_be(h7)
+	digest[d0] := h0;
+	digest[d0 + 1] := h1;
+	digest[d0 + 2] := h2;
+	digest[d0 + 3] := h3;
+	digest[d0 + 4] := h4;
+	digest[d0 + 5] := h5;
+	digest[d0 + 6] := h6;
+	digest[d0 + 7] := h7;
+	private_SHA256_words := true;
+end
+
+(*{doc Format the 8 words of a SHA-256 digest as 64 lower-case hexadecimal characters.
+@in_out digest The 8 words of the digest (h0 to h7), in an array with the lower bound 0.
+@return The 64 hexadecimal characters.}*)
+function private_SHA256_hex: string[64 + 1]
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc The 8 words of the digest.}*)
+		digest: array[*] of dword;
+	end
+	private_SHA256_hex := jiec_concat(
+		private_hash_hexword_be(digest[0]),
+		private_hash_hexword_be(digest[1]),
+		private_hash_hexword_be(digest[2]),
+		private_hash_hexword_be(digest[3]),
+		private_hash_hexword_be(digest[4]),
+		private_hash_hexword_be(digest[5]),
+		private_hash_hexword_be(digest[6]),
+		private_hash_hexword_be(digest[7])
 	);
+end
+
+(*{doc Obtain the SHA-256 digest (64 lower-case hexadecimal characters) of a byte array.
+@in_out dat Input byte array.
+@input offset Start offset in dat.
+	Default value: 0
+@input length Number of elements to hash.
+	If -1 is specified, the elements from offset to the end are hashed.
+	Default value: -1
+@in_out work Work byte array used for the SHA-256 computation.
+	The required number of elements is at least the actual input length + 72.
+@return SHA-256 hash string. Do not use it on an error.
+@error If offset/length points outside the array bounds, or if work is too small.}*)
+function SHA256_bytes: string[64 + 1]
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out
+		(*{doc Input byte array.}*)
+		dat: array[*] of byte;
+	end
+	var_input
+		(*{doc Start offset in dat.}*)
+		offset: dint := 0;
+		(*{doc Number of elements to hash. -1 means up to the end.}*)
+		length: dint := -1;
+	end
+	var_in_out
+		(*{doc Work byte array. The required number of elements is at least the actual input length + 72.}*)
+		work: array[*] of byte;
+	end
+	var_temp
+		digest: array[0..7] of dword;
+	end
+	if not private_SHA256_words(dat:=dat, offset:=offset, length:=length, work:=work, digest:=digest) then
+		eno := false;
+		SHA256_bytes := '';
+		return;
+	end_if;
+	SHA256_bytes := private_SHA256_hex(digest);
 end
 
 (*{doc Obtain the SHA-256 digest (64 lower-case hexadecimal characters) of a string.

@@ -1,0 +1,17 @@
+(*{doc Real literals above 1.79769313486231e308 in statements.}*)
+function Lint_overrange_literal_bad: lreal
+	var_input
+		value: lreal;
+	end
+	var
+		result: lreal;
+		grid: array[0..1] of lreal := [0.0, 1.0];
+	end
+	result := 1.7976931348623157e308;
+	result := -1.7976931348623157e+308;
+	result := lreal#1.79769313486231431e308 + grid[0];
+	if value > 1.797693134862315e308 then
+		result := 0.0;
+	end_if;
+	Lint_overrange_literal_bad := result;
+end

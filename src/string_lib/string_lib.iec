@@ -116,8 +116,10 @@ The code must be in the range 0..127; it is not normalized into that range.
 @return The corresponding one-character string.
 @error If the ASCII character code is out of the range 0..127.}*)
 function String_fromAsciiCharCode1: string[CHAR_MAX_BYTE + 1]
-	{#define CODE0 16#00}
-	{#define CODE1 16#7f}
+	// Decimal: the bounds of CODE2CHAR are written with these, and Sysmac Studio rejects
+	// an array bound that is a based literal (array[16#00..16#7f]).
+	{#define CODE0 0}
+	{#define CODE1 127}
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
 		(*{doc ASCII character code to convert.}*)

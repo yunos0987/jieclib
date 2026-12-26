@@ -40,6 +40,7 @@ TEST_S(test_stats_percentile)
 		result: lreal;
 		result_eno: bool;
 	end
+		// Fact: A percentile is linearly interpolated between the neighboring sorted values, with p = 0 and p = 1 giving the minimum and maximum.
 		result := Stats_percentile(data:=x_p_seq10, p:=0.25, work:=work_p_seq10);
 		EXPECT_NEAR(3.25, result, EPS);
 
@@ -55,6 +56,7 @@ TEST_S(test_stats_percentile)
 		result := Stats_percentile(data:=x_p_edges5, p:=1.0, work:=work_p_edges5);
 		EXPECT_NEAR(50.0, result, EPS);
 
+		// Fact: Unsorted, duplicate, negative and single-element data are handled by the same interpolation.
 		result := Stats_percentile(data:=x_p_unsorted5, p:=0.50, work:=work_p_unsorted5);
 		EXPECT_NEAR(4.0, result, EPS);
 
@@ -73,12 +75,14 @@ TEST_S(test_stats_percentile)
 		result := Stats_percentile(data:=x_p_three, p:=0.33, work:=work_p_three);
 		EXPECT_NEAR(2.32, result, 1.0e-6);
 
+		// Fact: p outside 0 to 1 is an error.
 		result := Stats_percentile(data:=x_p_seq10, p:=-0.1, work:=work_p_seq10, eno=>result_eno);
 		EXPECT_FALSE(result_eno);
 
 		result := Stats_percentile(data:=x_p_seq10, p:=1.1, work:=work_p_seq10, eno=>result_eno);
 		EXPECT_FALSE(result_eno);
 
+		// Fact: A work array shorter than the data is an error.
 		result := Stats_percentile(data:=x_p_short5, p:=0.5, work:=work_p_tiny2, eno=>result_eno);
 		EXPECT_FALSE(result_eno);
 END_TEST_S
@@ -123,6 +127,7 @@ TEST_S(test_stats_iqr)
 		result: lreal;
 		result_eno: bool;
 	end
+		// Fact: The interquartile range is Q3 - Q1 whatever the input order, and is 0 for identical values or a single element.
 		result := Stats_iqr(data:=x_iqr_seq10, q_work:=q_iqr_seq10, work:=work_seq10);
 		EXPECT_NEAR(4.5, result, EPS);
 
@@ -153,6 +158,7 @@ TEST_S(test_stats_iqr)
 		result := Stats_iqr(data:=x_iqr_single, q_work:=q_iqr_single, work:=work_single);
 		EXPECT_NEAR(0.0, result, EPS);
 
+		// Fact: A work array shorter than the data is an error.
 		result := Stats_iqr(data:=x_iqr_fail3, q_work:=q_iqr_fail3, work:=work_tiny, eno=>result_eno);
 		EXPECT_FALSE(result_eno);
 END_TEST_S
@@ -194,6 +200,7 @@ TEST_S(test_stats_quartiles_desc)
 		//
 		result_eno: bool;
 	end
+	// Fact: The result holds Q1, the median and Q3 of the sorted data, linearly interpolated.
 	Stats_quartiles_desc(data:=x_q_basic9, work:=work_basic9, result:=result_basic9);
 	EXPECT_NEAR(3.0, result_basic9[0], EPS);
 	EXPECT_NEAR(5.0, result_basic9[1], EPS);
@@ -244,6 +251,7 @@ TEST_S(test_stats_quartiles_desc)
 	EXPECT_NEAR(3.5, result_fractional[1], EPS);
 	EXPECT_NEAR(8.625, result_fractional[2], EPS);
 
+	// Fact: A work array shorter than the data or a result array with fewer than 3 elements is an error.
 	Stats_quartiles_desc(data:=x_q_basic9, work:=work_tiny, result:=result_basic9, eno=>result_eno);
 	EXPECT_FALSE(result_eno);
 	Stats_quartiles_desc(data:=x_q_basic9, work:=work_basic9, result:=result_short, eno=>result_eno);

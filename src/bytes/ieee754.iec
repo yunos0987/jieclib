@@ -21,7 +21,7 @@
 {#define PRIVATE_BYTES_TWO_POW_M64 5.421010862427522e-20}
 // The largest finite REAL and LREAL (exact LREAL values).
 {#define PRIVATE_BYTES_REAL_MAX 3.4028234663852886e38}
-{#define PRIVATE_BYTES_LREAL_MAX 1.7976931348623157e308}
+{#define PRIVATE_BYTES_LREAL_MAX JIEC_LREAL_MAX}
 
 (*{doc Internal helper of the bytes library: multiply by an integer power of two.
 The product is exact when it is a representable LREAL (normal or subnormal).

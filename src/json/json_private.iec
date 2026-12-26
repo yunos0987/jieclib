@@ -394,6 +394,12 @@ function private_json_is_literal: bool
 		size, code: dint;
 	end
 	size := uint_to_dint(len(literal));
+	// mid past the end of the text is an error on Sysmac Studio (its result
+	// is then not defined), so the length is checked first.
+	if (pos < 0) or (pos + size > uint_to_dint(len(txt))) then
+		private_json_is_literal := false;
+		return;
+	end_if;
 	if mid(txt, dint_to_uint(size), dint_to_uint(pos + 1)) <> literal then
 		private_json_is_literal := false;
 		return;

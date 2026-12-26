@@ -9,7 +9,7 @@
 
 (*{doc Set a single bit of a 32-bit bitset.
 @input val Source bitset.
-@input pos Zero-based bit position to set (0–31).
+@input pos Zero-based bit position to set (0-31).
 @return val with bit pos set to 1.
 @error If pos is outside [0, 31].}*)
 function bitset_set: dword
@@ -17,7 +17,7 @@ function bitset_set: dword
 	var_input
 		(*{doc Source bitset.}*)
 		val: dword;
-		(*{doc Zero-based bit position to set (0–31).}*)
+		(*{doc Zero-based bit position to set (0-31).}*)
 		pos: dint;
 	end
 	if (pos < 0) or (pos > 31) then
@@ -29,7 +29,7 @@ end
 
 (*{doc Clear a single bit of a 32-bit bitset.
 @input val Source bitset.
-@input pos Zero-based bit position to clear (0–31).
+@input pos Zero-based bit position to clear (0-31).
 @return val with bit pos set to 0.
 @error If pos is outside [0, 31].}*)
 function bitset_clear: dword
@@ -37,7 +37,7 @@ function bitset_clear: dword
 	var_input
 		(*{doc Source bitset.}*)
 		val: dword;
-		(*{doc Zero-based bit position to clear (0–31).}*)
+		(*{doc Zero-based bit position to clear (0-31).}*)
 		pos: dint;
 	end
 	if (pos < 0) or (pos > 31) then
@@ -49,7 +49,7 @@ end
 
 (*{doc Test a single bit of a 32-bit bitset.
 @input val Source bitset.
-@input pos Zero-based bit position to test (0–31).
+@input pos Zero-based bit position to test (0-31).
 @return true if bit pos is 1, false if it is 0.
 @error If pos is outside [0, 31].}*)
 function bitset_test: bool
@@ -57,7 +57,7 @@ function bitset_test: bool
 	var_input
 		(*{doc Source bitset.}*)
 		val: dword;
-		(*{doc Zero-based bit position to test (0–31).}*)
+		(*{doc Zero-based bit position to test (0-31).}*)
 		pos: dint;
 	end
 	if (pos < 0) or (pos > 31) then
@@ -69,7 +69,7 @@ end
 
 (*{doc Toggle (invert) a single bit of a 32-bit bitset.
 @input val Source bitset.
-@input pos Zero-based bit position to toggle (0–31).
+@input pos Zero-based bit position to toggle (0-31).
 @return val with bit pos inverted.
 @error If pos is outside [0, 31].}*)
 function bitset_toggle: dword
@@ -77,7 +77,7 @@ function bitset_toggle: dword
 	var_input
 		(*{doc Source bitset.}*)
 		val: dword;
-		(*{doc Zero-based bit position to toggle (0–31).}*)
+		(*{doc Zero-based bit position to toggle (0-31).}*)
 		pos: dint;
 	end
 	if (pos < 0) or (pos > 31) then
@@ -89,7 +89,7 @@ end
 
 (*{doc Count the number of bits set to 1 (population count).
 @input val Source bitset.
-@return Number of 1-bits in val (0–32).}*)
+@return Number of 1-bits in val (0-32).}*)
 function bitset_popcount: dint
 	_PROLOGUE_OF_FUNCTION_()
 	var_input
@@ -168,8 +168,8 @@ end
 (*{doc Extract a contiguous bit field from a 32-bit bitset.
 The field occupies bits [pos, pos+width-1] and is returned right-justified (LSB at bit 0).
 @input val Source bitset.
-@input pos Zero-based index of the lowest bit of the field (0–31).
-@input width Number of bits in the field (1–32).
+@input pos Zero-based index of the lowest bit of the field (0-31).
+@input width Number of bits in the field (1-32).
 @return Right-justified field value.
 @error If pos < 0, width < 1, or pos + width > 32.}*)
 function bitset_extract: dword
@@ -177,9 +177,9 @@ function bitset_extract: dword
 	var_input
 		(*{doc Source bitset.}*)
 		val: dword;
-		(*{doc Zero-based index of the lowest bit of the field (0–31).}*)
+		(*{doc Zero-based index of the lowest bit of the field (0-31).}*)
 		pos: dint;
-		(*{doc Number of bits in the field (1–32).}*)
+		(*{doc Number of bits in the field (1-32).}*)
 		width: dint;
 	end
 	var_temp
@@ -202,8 +202,8 @@ end
 The field is placed into bits [pos, pos+width-1]; all other bits of val are preserved.
 Only the lowest width bits of field are used.
 @input val Destination bitset.
-@input pos Zero-based index of the lowest bit of the field (0–31).
-@input width Number of bits in the field (1–32).
+@input pos Zero-based index of the lowest bit of the field (0-31).
+@input width Number of bits in the field (1-32).
 @input field Right-justified value to insert.
 @return Updated bitset.
 @error If pos < 0, width < 1, or pos + width > 32.}*)
@@ -212,9 +212,9 @@ function bitset_insert: dword
 	var_input
 		(*{doc Destination bitset.}*)
 		val: dword;
-		(*{doc Zero-based index of the lowest bit of the field (0–31).}*)
+		(*{doc Zero-based index of the lowest bit of the field (0-31).}*)
 		pos: dint;
-		(*{doc Number of bits in the field (1–32).}*)
+		(*{doc Number of bits in the field (1-32).}*)
 		width: dint;
 		(*{doc Right-justified value to insert.}*)
 		field: dword;

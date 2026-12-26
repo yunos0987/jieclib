@@ -1,0 +1,271 @@
+(*
+ * Tests of the error paths of src/linalg/ (matrix arithmetic, properties and
+ * transforms): a matrix that is not regular (a lower bound is not 0) and
+ * matrices whose sizes do not fit.
+ * $ cd <JiecLib Project Root>
+ * $ jiecc ./test/linalg/test_errors.iec -I./src -I./vendor/jiecunit -D_TEST_ -o ./test/linalg/test_errors.xml -t omron
+ *
+ * After a call that ends with eno = false, only eno is checked (Sysmac Studio
+ * does not write the result and the outputs of such a call).
+ *)
+{#include <jiecunit.iec>}
+{#include <linalg/linalg.iec>}
+
+{#ifdef _TEST_}
+DEFINE_CONFIGURATION(
+	_JIEC_TESTNAMES_LIST_(
+		test_matrix_errors_elementwise,
+		test_matrix_errors_products,
+		test_matrix_errors_properties,
+		test_matrix_errors_transforms
+	)
+)
+{#endif}
+
+TEST_S(test_matrix_errors_elementwise)
+	var
+		left_2x2: array[0..1, 0..1] of lreal := [1.0, 2.0, 3.0, 4.0];
+		right_2x2: array[0..1, 0..1] of lreal := [5.0, 6.0, 7.0, 8.0];
+		right_2x3: array[0..1, 0..2] of lreal := [1.0, 2.0, 3.0, 4.0, 5.0, 6.0];
+		shifted_2x2: array[1..2, 0..1] of lreal := [1.0, 2.0, 3.0, 4.0];
+		out_2x2: array[0..1, 0..1] of lreal;
+		out_2x3: array[0..1, 0..2] of lreal;
+		out_3x2: array[0..2, 0..1] of lreal;
+		ok: bool;
+	end
+	// Fact: Matrix_add succeeds for three 2x2 matrices: [1 2; 3 4] + [5 6; 7 8] = [6 8; 10 12].
+		// Act
+	ok := false;
+	Matrix_add(a:=left_2x2, b:=right_2x2, result:=out_2x2, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LREAL(6.0, out_2x2[0, 0]);
+	EXPECT_EQ_LREAL(12.0, out_2x2[1, 1]);
+
+	// Fact: Matrix_add and Matrix_sub fail when a matrix is not regular, or when a size differs.
+		// Act/Assert
+	ok := true;
+	Matrix_add(a:=shifted_2x2, b:=right_2x2, result:=out_2x2, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := true;
+	Matrix_add(a:=left_2x2, b:=right_2x3, result:=out_2x2, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := true;
+	Matrix_add(a:=left_2x2, b:=right_2x2, result:=out_2x3, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := true;
+	Matrix_sub(a:=left_2x2, b:=shifted_2x2, result:=out_2x2, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := true;
+	Matrix_sub(a:=left_2x2, b:=right_2x3, result:=out_2x2, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := true;
+	Matrix_sub(a:=left_2x2, b:=right_2x2, result:=out_2x3, eno=>ok);
+	EXPECT_FALSE(ok);
+
+	// Fact: Matrix_scale fails when a or result is not regular, or when their sizes differ.
+		// Act/Assert
+	ok := true;
+	Matrix_scale(a:=shifted_2x2, scalar:=2.0, result:=out_2x2, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := true;
+	Matrix_scale(a:=left_2x2, scalar:=2.0, result:=out_2x3, eno=>ok);
+	EXPECT_FALSE(ok);
+
+	// Fact: Matrix_transpose of a 2x3 matrix needs a 3x2 result.
+		// Act/Assert
+	ok := false;
+	Matrix_transpose(a:=right_2x3, result:=out_3x2, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LREAL(3.0, out_3x2[2, 0]);
+	EXPECT_EQ_LREAL(4.0, out_3x2[0, 1]);
+	ok := true;
+	Matrix_transpose(a:=right_2x3, result:=out_2x3, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := true;
+	Matrix_transpose(a:=shifted_2x2, result:=out_2x2, eno=>ok);
+	EXPECT_FALSE(ok);
+END_TEST_S
+
+TEST_S(test_matrix_errors_products)
+	var
+		left_2x3: array[0..1, 0..2] of lreal := [1.0, 2.0, 3.0, 4.0, 5.0, 6.0];
+		right_3x2: array[0..2, 0..1] of lreal := [1.0, 0.0, 0.0, 1.0, 1.0, 1.0];
+		right_2x2: array[0..1, 0..1] of lreal := [1.0, 0.0, 0.0, 1.0];
+		shifted_3x2: array[0..2, 1..2] of lreal := [1.0, 0.0, 0.0, 1.0, 1.0, 1.0];
+		out_2x2: array[0..1, 0..1] of lreal;
+		out_3x2: array[0..2, 0..1] of lreal;
+		column_3: array[0..2] of lreal := [1.0, 1.0, 1.0];
+		column_2: array[0..1] of lreal := [1.0, 1.0];
+		shifted_3: array[1..3] of lreal := [1.0, 1.0, 1.0];
+		out_2: array[0..1] of lreal;
+		out_3: array[0..2] of lreal;
+		ok: bool;
+	end
+	// Fact: A 2x3 matrix times a 3x2 matrix is 2x2: [1 2 3; 4 5 6] * [1 0; 0 1; 1 1] = [4 5; 10 11].
+		// Act
+	ok := false;
+	Matrix_multiply(a:=left_2x3, b:=right_3x2, result:=out_2x2, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LREAL(4.0, out_2x2[0, 0]);
+	EXPECT_EQ_LREAL(5.0, out_2x2[0, 1]);
+	EXPECT_EQ_LREAL(10.0, out_2x2[1, 0]);
+	EXPECT_EQ_LREAL(11.0, out_2x2[1, 1]);
+
+	// Fact: Matrix_multiply fails when the columns of a differ from the rows of b, when result has another size
+	// than rows of a x columns of b, and when a matrix is not regular.
+		// Act/Assert
+	ok := true;
+	Matrix_multiply(a:=left_2x3, b:=right_2x2, result:=out_2x2, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := true;
+	Matrix_multiply(a:=left_2x3, b:=right_3x2, result:=out_3x2, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := true;
+	Matrix_multiply(a:=left_2x3, b:=shifted_3x2, result:=out_2x2, eno=>ok);
+	EXPECT_FALSE(ok);
+
+	// Fact: A 2x3 matrix times a vector of 3 elements is a vector of 2 elements: (6, 15).
+		// Act
+	ok := false;
+	Matrix_vector_multiply(a:=left_2x3, v:=column_3, result:=out_2, eno=>ok);
+		// Assert
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LREAL(6.0, out_2[0]);
+	EXPECT_EQ_LREAL(15.0, out_2[1]);
+
+	// Fact: Matrix_vector_multiply fails when the size of v differs from the columns of a, when the size of
+	// result differs from the rows of a, and when v is not regular.
+		// Act/Assert
+	ok := true;
+	Matrix_vector_multiply(a:=left_2x3, v:=column_2, result:=out_2, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := true;
+	Matrix_vector_multiply(a:=left_2x3, v:=column_3, result:=out_3, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := true;
+	Matrix_vector_multiply(a:=left_2x3, v:=shifted_3, result:=out_2, eno=>ok);
+	EXPECT_FALSE(ok);
+END_TEST_S
+
+TEST_S(test_matrix_errors_properties)
+	var
+		square_2x2: array[0..1, 0..1] of lreal := [1.0, -2.0, 3.0, 4.0];
+		wide_2x3: array[0..1, 0..2] of lreal := [1.0, 2.0, 3.0, 4.0, 5.0, 6.0];
+		shifted_2x2: array[1..2, 1..2] of lreal := [1.0, -2.0, 3.0, 4.0];
+		value: lreal;
+		ok: bool;
+	end
+	// Fact: For [1 -2; 3 4] the trace is 5, the L1 norm (largest column sum) is 6 and the L-infinity norm
+	// (largest row sum) is 7.
+		// Act/Assert
+	ok := false;
+	value := Matrix_trace(a:=square_2x2, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LREAL(5.0, value);
+	ok := false;
+	value := Matrix_norm_l1(a:=square_2x2, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LREAL(6.0, value);
+	ok := false;
+	value := Matrix_norm_linf(a:=square_2x2, eno=>ok);
+	EXPECT_TRUE(ok);
+	EXPECT_EQ_LREAL(7.0, value);
+
+	// Fact: Matrix_trace fails for a matrix that is not square, and all three fail for a matrix that is not regular.
+		// Act/Assert
+	ok := true;
+	value := Matrix_trace(a:=wide_2x3, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := true;
+	value := Matrix_trace(a:=shifted_2x2, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := true;
+	value := Matrix_norm_l1(a:=shifted_2x2, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := true;
+	value := Matrix_norm_linf(a:=shifted_2x2, eno=>ok);
+	EXPECT_FALSE(ok);
+END_TEST_S
+
+TEST_S(test_matrix_errors_transforms)
+	var
+		out_2x2: array[0..1, 0..1] of lreal;
+		out_3x3: array[0..2, 0..2] of lreal;
+		out_4x4: array[0..3, 0..3] of lreal;
+		out_2x3: array[0..1, 0..2] of lreal;
+		shifted_3x3: array[1..3, 1..3] of lreal;
+		shifted_4x4: array[1..4, 1..4] of lreal;
+		ok: bool;
+	end
+	// Fact: Matrix_rotation_2d takes a 2x2 or a 3x3 matrix; another size, a matrix that is not square and a
+	// matrix that is not regular fail.
+		// Act/Assert
+	ok := false;
+	Matrix_rotation_2d(theta:=0.0, rotation:=out_2x2, eno=>ok);
+	EXPECT_TRUE(ok);
+	ok := false;
+	Matrix_rotation_2d(theta:=0.0, rotation:=out_3x3, eno=>ok);
+	EXPECT_TRUE(ok);
+	ok := true;
+	Matrix_rotation_2d(theta:=0.0, rotation:=out_4x4, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := true;
+	Matrix_rotation_2d(theta:=0.0, rotation:=out_2x3, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := true;
+	Matrix_rotation_2d(theta:=0.0, rotation:=shifted_3x3, eno=>ok);
+	EXPECT_FALSE(ok);
+
+	// Fact: Matrix_rotation_z, Matrix_scaling_2d and Matrix_translation_2d take only a regular 3x3 matrix.
+		// Act/Assert
+	ok := false;
+	Matrix_rotation_z(theta:=0.0, rotation:=out_3x3, eno=>ok);
+	EXPECT_TRUE(ok);
+	ok := true;
+	Matrix_rotation_z(theta:=0.0, rotation:=out_2x2, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := true;
+	Matrix_rotation_z(theta:=0.0, rotation:=shifted_3x3, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := false;
+	Matrix_scaling_2d(sx:=2.0, sy:=3.0, scaling:=out_3x3, eno=>ok);
+	EXPECT_TRUE(ok);
+	ok := true;
+	Matrix_scaling_2d(sx:=2.0, sy:=3.0, scaling:=out_4x4, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := true;
+	Matrix_scaling_2d(sx:=2.0, sy:=3.0, scaling:=shifted_3x3, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := false;
+	Matrix_translation_2d(tx:=2.0, ty:=3.0, translation:=out_3x3, eno=>ok);
+	EXPECT_TRUE(ok);
+	ok := true;
+	Matrix_translation_2d(tx:=2.0, ty:=3.0, translation:=out_2x2, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := true;
+	Matrix_translation_2d(tx:=2.0, ty:=3.0, translation:=shifted_3x3, eno=>ok);
+	EXPECT_FALSE(ok);
+
+	// Fact: Matrix_scaling_3d and Matrix_translation_3d take only a regular 4x4 matrix.
+		// Act/Assert
+	ok := false;
+	Matrix_scaling_3d(sx:=2.0, sy:=3.0, sz:=4.0, scaling:=out_4x4, eno=>ok);
+	EXPECT_TRUE(ok);
+	ok := true;
+	Matrix_scaling_3d(sx:=2.0, sy:=3.0, sz:=4.0, scaling:=out_3x3, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := true;
+	Matrix_scaling_3d(sx:=2.0, sy:=3.0, sz:=4.0, scaling:=shifted_4x4, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := false;
+	Matrix_translation_3d(tx:=2.0, ty:=3.0, tz:=4.0, translation:=out_4x4, eno=>ok);
+	EXPECT_TRUE(ok);
+	ok := true;
+	Matrix_translation_3d(tx:=2.0, ty:=3.0, tz:=4.0, translation:=out_3x3, eno=>ok);
+	EXPECT_FALSE(ok);
+	ok := true;
+	Matrix_translation_3d(tx:=2.0, ty:=3.0, tz:=4.0, translation:=shifted_4x4, eno=>ok);
+	EXPECT_FALSE(ok);
+END_TEST_S

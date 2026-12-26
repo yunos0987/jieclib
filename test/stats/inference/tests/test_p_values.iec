@@ -170,12 +170,10 @@ TEST_S(test_Stats_p_value_chi_square_right)
 	p := Stats_p_value_chi_square_right(chi_sq:=100.0, df:=4.450147717014402e-308, eno=>ok);
 		// Assert
 	EXPECT_FALSE(ok);
-	EXPECT_EQ_LREAL(0.0, p);
 		// Act
 	p := Stats_p_value_chi_square_right(chi_sq:=1.0, df:=4.450147717014402e-308, eno=>ok);
 		// Assert
 	EXPECT_FALSE(ok);
-	EXPECT_EQ_LREAL(0.0, p);
 		// Act
 	p := Stats_p_value_chi_square_right(chi_sq:=100.0, df:=4.4501477170144028e-308, eno=>ok);
 		// Assert

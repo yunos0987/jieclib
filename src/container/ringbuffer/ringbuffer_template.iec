@@ -19,6 +19,8 @@
 
 	Generated APIs:
 	  - init, enqueue, dequeue
+	  - len, empty, full, clear
+	  - peek, get
 
 	Example (dint):
 	  {#define RingBufferItemType dint}
@@ -64,18 +66,40 @@ end
 {#define _RINGBUFFER_INIT_(T) RingBuffer_@@T@@_init}
 {#define _RINGBUFFER_ENQUEUE_(T) RingBuffer_@@T@@_enqueue}
 {#define _RINGBUFFER_DEQUEUE_(T) RingBuffer_@@T@@_dequeue}
+{#define _RINGBUFFER_LEN_(T) RingBuffer_@@T@@_len}
+{#define _RINGBUFFER_EMPTY_(T) RingBuffer_@@T@@_empty}
+{#define _RINGBUFFER_FULL_(T) RingBuffer_@@T@@_full}
+{#define _RINGBUFFER_CLEAR_(T) RingBuffer_@@T@@_clear}
+{#define _RINGBUFFER_PEEK_(T) RingBuffer_@@T@@_peek}
+{#define _RINGBUFFER_GET_(T) RingBuffer_@@T@@_get}
 
 {#define RINGBUFFER_INIT(T) _RINGBUFFER_INIT_(T)}
 {#define RINGBUFFER_ENQUEUE(T) _RINGBUFFER_ENQUEUE_(T)}
 {#define RINGBUFFER_DEQUEUE(T) _RINGBUFFER_DEQUEUE_(T)}
+{#define RINGBUFFER_LEN(T) _RINGBUFFER_LEN_(T)}
+{#define RINGBUFFER_EMPTY(T) _RINGBUFFER_EMPTY_(T)}
+{#define RINGBUFFER_FULL(T) _RINGBUFFER_FULL_(T)}
+{#define RINGBUFFER_CLEAR(T) _RINGBUFFER_CLEAR_(T)}
+{#define RINGBUFFER_PEEK(T) _RINGBUFFER_PEEK_(T)}
+{#define RINGBUFFER_GET(T) _RINGBUFFER_GET_(T)}
 
 {#define RingBuffer_init RINGBUFFER_INIT(RingBufferItemType)}
 {#define RingBuffer_enqueue RINGBUFFER_ENQUEUE(RingBufferItemType)}
 {#define RingBuffer_dequeue RINGBUFFER_DEQUEUE(RingBufferItemType)}
+{#define RingBuffer_len RINGBUFFER_LEN(RingBufferItemType)}
+{#define RingBuffer_empty RINGBUFFER_EMPTY(RingBufferItemType)}
+{#define RingBuffer_full RINGBUFFER_FULL(RingBufferItemType)}
+{#define RingBuffer_clear RINGBUFFER_CLEAR(RingBufferItemType)}
+{#define RingBuffer_peek RINGBUFFER_PEEK(RingBufferItemType)}
+{#define RingBuffer_get RINGBUFFER_GET(RingBufferItemType)}
 
 {#define _RINGBUFFER_PRIVATE_VALID_(T) RingBuffer_@@T@@_private_valid}
 {#define RINGBUFFER_PRIVATE_VALID(T) _RINGBUFFER_PRIVATE_VALID_(T)}
 {#define RingBuffer_private_valid RINGBUFFER_PRIVATE_VALID(RingBufferItemType)}
+
+{#define _RINGBUFFER_PRIVATE_STATE_VALID_(T) RingBuffer_@@T@@_private_state_valid}
+{#define RINGBUFFER_PRIVATE_STATE_VALID(T) _RINGBUFFER_PRIVATE_STATE_VALID_(T)}
+{#define RingBuffer_private_state_valid RINGBUFFER_PRIVATE_STATE_VALID(RingBufferItemType)}
 
 (*{doc Initialize ring Target RingBuffer.
 Reset read/write indices and runtime configuration.
@@ -100,6 +124,17 @@ function RingBuffer_init
 	self.overwrite := overwrite;
 end
 
+(*{doc Check the state without the storage array.
+@inout self Target RingBuffer.
+@return true when buf_size is 1 or more and the indices are in their ranges. }*)
+function RingBuffer_private_state_valid: bool
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out self: RingBuffer_t; end
+	RingBuffer_private_state_valid := (self.buf_size >= 1)
+		and (self.r_idx >= 0) and (self.r_idx < self.buf_size)
+		and (self.w_idx >= self.r_idx) and (self.w_idx - self.r_idx <= self.buf_size);
+end
+
 (*{doc Check the state against the storage array.
 @inout self Target RingBuffer.
 @inout buf Storage array.
@@ -110,10 +145,8 @@ function RingBuffer_private_valid: bool
 	var_in_out
 		buf: array[*] of RingBufferItemType;
 	end
-	RingBuffer_private_valid := (self.buf_size >= 1)
-		and (self.buf_size <= upper_bound(buf, 1) - lower_bound(buf, 1) + 1)
-		and (self.r_idx >= 0) and (self.r_idx < self.buf_size)
-		and (self.w_idx >= self.r_idx) and (self.w_idx - self.r_idx <= self.buf_size);
+	RingBuffer_private_valid := RingBuffer_private_state_valid(self:=self)
+		and (self.buf_size <= upper_bound(buf, 1) - lower_bound(buf, 1) + 1);
 end
 
 (*{doc Enqueue one element.
@@ -194,17 +227,162 @@ function RingBuffer_dequeue: bool
 	RingBuffer_dequeue := true;
 end
 
+(*{doc Get the number of items kept.
+@inout self Target RingBuffer.
+@return Number of items kept, 0 to buf_size. Do not use it on an error.
+@error If buf_size is 0 or less, or the indices of self are out of range (self is not initialized).}*)
+function RingBuffer_len: dint
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out self: RingBuffer_t; end
+	if not RingBuffer_private_state_valid(self:=self) then
+		eno := false;
+		return;
+	end_if;
+	RingBuffer_len := self.w_idx - self.r_idx;
+end
+
+(*{doc Return true when no item is kept.
+@inout self Target RingBuffer.
+@return true if the number of items kept is 0, otherwise false. Do not use it on an error.
+@error If buf_size is 0 or less, or the indices of self are out of range (self is not initialized).}*)
+function RingBuffer_empty: bool
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out self: RingBuffer_t; end
+	if not RingBuffer_private_state_valid(self:=self) then
+		eno := false;
+		return;
+	end_if;
+	RingBuffer_empty := self.w_idx = self.r_idx;
+end
+
+(*{doc Return true when the number of items kept equals the capacity.
+The next enqueue then overwrites the oldest item (overwrite mode) or returns false.
+@inout self Target RingBuffer.
+@return true if the number of items kept is buf_size, otherwise false. Do not use it on an error.
+@error If buf_size is 0 or less, or the indices of self are out of range (self is not initialized).}*)
+function RingBuffer_full: bool
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out self: RingBuffer_t; end
+	if not RingBuffer_private_state_valid(self:=self) then
+		eno := false;
+		return;
+	end_if;
+	RingBuffer_full := self.w_idx - self.r_idx = self.buf_size;
+end
+
+(*{doc Remove all items.
+Reset the read/write indices; the capacity and the overwrite mode are kept, and the storage array is not changed.
+@inout self Target RingBuffer.
+@error If buf_size is 0 or less, or the indices of self are out of range (self is not initialized;
+	self is not changed). }*)
+function RingBuffer_clear
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out self: RingBuffer_t; end
+	if not RingBuffer_private_state_valid(self:=self) then
+		eno := false;
+		return;
+	end_if;
+	self.w_idx := 0;
+	self.r_idx := 0;
+end
+
+(*{doc Read the oldest item without removal.
+The next dequeue returns the same item. The state is not changed.
+@inout self Target RingBuffer.
+@inout buf Storage array (any lower bound).
+@output item Oldest item.
+@return true on success; false when empty.
+@error If buf_size is 0 or less or more than the number of elements of buf,
+	or the indices of self are out of range (self is not initialized). }*)
+function RingBuffer_peek: bool
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out self: RingBuffer_t; end
+	var_in_out
+		buf: array[*] of RingBufferItemType;
+	end
+	var_output
+		item: RingBufferItemType;
+	end
+	if not RingBuffer_private_valid(self:=self, buf:=buf) then
+		eno := false;
+		return;
+	end_if;
+	if self.w_idx = self.r_idx then
+		RingBuffer_peek := false;
+		return;
+	end_if;
+
+	item := buf[lower_bound(buf, 1) + self.r_idx];
+	RingBuffer_peek := true;
+end
+
+(*{doc Read one item by its position without removal.
+Position 0 is the oldest item, and the number of items kept minus 1 is the newest. The state is not changed.
+@inout self Target RingBuffer.
+@inout buf Storage array (any lower bound).
+@input index Position from the oldest item, 0 to the number of items kept minus 1.
+@output item Item at the position.
+@return true on success; false when index is out of range (also when empty).
+@error If buf_size is 0 or less or more than the number of elements of buf,
+	or the indices of self are out of range (self is not initialized). }*)
+function RingBuffer_get: bool
+	_PROLOGUE_OF_FUNCTION_()
+	var_in_out self: RingBuffer_t; end
+	var_in_out
+		buf: array[*] of RingBufferItemType;
+	end
+	var_input
+		index: dint;
+	end
+	var_output
+		item: RingBufferItemType;
+	end
+	if not RingBuffer_private_valid(self:=self, buf:=buf) then
+		eno := false;
+		return;
+	end_if;
+	if (index < 0) or (index >= self.w_idx - self.r_idx) then
+		RingBuffer_get := false;
+		return;
+	end_if;
+
+	// r_idx < buf_size and index < buf_size, so the sum does not overflow.
+	item := buf[lower_bound(buf, 1) + ((self.r_idx + index) mod self.buf_size)];
+	RingBuffer_get := true;
+end
+
 {#undef RingBuffer_init}
 {#undef RingBuffer_enqueue}
 {#undef RingBuffer_dequeue}
+{#undef RingBuffer_len}
+{#undef RingBuffer_empty}
+{#undef RingBuffer_full}
+{#undef RingBuffer_clear}
+{#undef RingBuffer_peek}
+{#undef RingBuffer_get}
 {#undef RingBuffer_private_valid}
+{#undef RingBuffer_private_state_valid}
 
 {#undef RINGBUFFER_INIT}
 {#undef RINGBUFFER_ENQUEUE}
 {#undef RINGBUFFER_DEQUEUE}
+{#undef RINGBUFFER_LEN}
+{#undef RINGBUFFER_EMPTY}
+{#undef RINGBUFFER_FULL}
+{#undef RINGBUFFER_CLEAR}
+{#undef RINGBUFFER_PEEK}
+{#undef RINGBUFFER_GET}
 {#undef RINGBUFFER_PRIVATE_VALID}
+{#undef RINGBUFFER_PRIVATE_STATE_VALID}
 
 {#undef _RINGBUFFER_INIT_}
 {#undef _RINGBUFFER_ENQUEUE_}
 {#undef _RINGBUFFER_DEQUEUE_}
+{#undef _RINGBUFFER_LEN_}
+{#undef _RINGBUFFER_EMPTY_}
+{#undef _RINGBUFFER_FULL_}
+{#undef _RINGBUFFER_CLEAR_}
+{#undef _RINGBUFFER_PEEK_}
+{#undef _RINGBUFFER_GET_}
 {#undef _RINGBUFFER_PRIVATE_VALID_}
+{#undef _RINGBUFFER_PRIVATE_STATE_VALID_}

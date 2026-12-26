@@ -36,6 +36,7 @@ TEST_S(test_stats_variance)
 		x_add1: array[0..5] of lreal := [5.0, 10.0, 15.0, 20.0, 25.0, 30.0];
 		x_add2: array[0..3] of lreal := [2.0, 4.0, 6.0, 8.0];
 	end
+	// Fact: Stats_variance is the population variance (divisor n), 0 for identical values.
 	EXPECT_NEAR(10.0, Stats_variance(x1, -1), EPS);
 	EXPECT_NEAR(4.5625, Stats_variance(x2, -1), EPS);
 	EXPECT_NEAR(0.0, Stats_variance(x3, -1), EPS);
@@ -51,7 +52,7 @@ TEST_S(test_stats_variance)
 	EXPECT_NEAR(72.916666666667, Stats_variance(x_add1, -1), 1.0e-9);
 	EXPECT_NEAR(5.0, Stats_variance(x_add2, -1), EPS);
 
-	// Failure case: Single element should return 0.0
+	// Fact: A single element gives 0, not an error.
 	EXPECT_NEAR(0.0, Stats_variance(data:=x8, n:=-1), EPS);
 END_TEST_S
 
@@ -75,6 +76,7 @@ TEST_S(test_stats_sample_variance)
 		result: lreal;
 		result_eno: bool;
 	end
+	// Fact: Stats_sample_variance uses divisor n - 1.
 	result := Stats_sample_variance(x1, -1);
 	EXPECT_NEAR(12.5, result, EPS);
 	result := Stats_sample_variance(x2, -1);
@@ -89,8 +91,10 @@ TEST_S(test_stats_sample_variance)
 	EXPECT_NEAR(0.0916666666666667, result, EPS);
 	result := Stats_sample_variance(x7, -1);
 	EXPECT_NEAR(2500000.0, result, EPS);
+	// Fact: A single element is an error.
 	result := Stats_sample_variance(data:=x8, n:=-1, eno=>result_eno);
 	EXPECT_FALSE(result_eno);
+	// Fact: Two elements are enough, and identical values give 0.
 	result := Stats_sample_variance(x9, -1);
 	EXPECT_NEAR(40.5, result, EPS);
 	result := Stats_sample_variance(x10, -1);
@@ -119,6 +123,7 @@ TEST_S(test_stats_variance_ddof)
 		result: lreal;
 		result_eno: bool;
 	end
+		// Fact: The divisor is n - ddof, so ddof = 0 gives the population variance and ddof = 1 the sample variance.
 		// Basic ddof=0 tests
 		EXPECT_NEAR(10.000000000000, Stats_variance_ddof(data:=x1, ddof:=0), EPS);
 		EXPECT_NEAR(4.562500000000, Stats_variance_ddof(data:=x2, ddof:=0), EPS);
@@ -130,6 +135,7 @@ TEST_S(test_stats_variance_ddof)
 		EXPECT_NEAR(8.250000000000, Stats_variance_ddof(data:=x4, ddof:=0), EPS);
 		EXPECT_NEAR(9.166666666667, Stats_variance_ddof(data:=x4, ddof:=1), EPS);
 
+		// Fact: Other ddof values, negative data and large data follow the same divisor n - ddof.
 		// ddof=2 tests
 		EXPECT_NEAR(16.666666666667, Stats_variance_ddof(data:=x1, ddof:=2), EPS);
 		EXPECT_NEAR(4.000000000000, Stats_variance_ddof(data:=x_ddof_small, ddof:=1), EPS);
@@ -142,11 +148,11 @@ TEST_S(test_stats_variance_ddof)
 		EXPECT_NEAR(40000.000000000000, Stats_variance_ddof(data:=x_large, ddof:=0), EPS);
 		EXPECT_NEAR(46666.666666666667, Stats_variance_ddof(data:=x_large, ddof:=1), EPS);
 
-		// Failure case: Single element with ddof=0 should succeed and return 0.0
+		// Fact: A single element with ddof = 0 gives 0.
 		result := Stats_variance_ddof(data:=x_single, ddof:=0);
 		EXPECT_NEAR(0.0, result, EPS);
 
-		// Failure case: ddof too large (n-ddof <= 0)
+		// Fact: n - ddof of 0 or less is an error.
 		result := Stats_variance_ddof(data:=x_two, ddof:=2, eno=>result_eno);
 		EXPECT_FALSE(result_eno);
 
@@ -187,6 +193,7 @@ TEST_S(test_stats_weighted_variance)
 		result: lreal;
 		result_eno: bool;
 	end
+		// Fact: The result is sum(w * (x - mean)^2) / sum(w), with the weighted mean.
 		// Equal weights
 		result := Stats_weighted_variance(xw1, w1, -1);
 		EXPECT_NEAR(1.250000000000, result, EPS);
@@ -216,13 +223,13 @@ TEST_S(test_stats_weighted_variance)
 		result := Stats_weighted_variance(xw10, w10, -1);
 		EXPECT_NEAR(291.666666666667, result, EPS);
 
-		// Failure case: Size mismatch
+		// Fact: data and weights of different sizes are an error.
 		result := Stats_weighted_variance(data:=x_normal, weights:=w_mismatch, eno=>result_eno);
 		EXPECT_FALSE(result_eno);
-		// Failure case: Negative weights
+		// Fact: A negative weight is an error.
 		result := Stats_weighted_variance(data:=x_normal, weights:=w_negative, eno=>result_eno);
 		EXPECT_FALSE(result_eno);
-		// Failure case: Single element
+		// Fact: A single element gives 0.
 		result := Stats_weighted_variance(data:=x_single, weights:=w_single);
 		EXPECT_NEAR(0.0, result, EPS);
 END_TEST_S
@@ -241,6 +248,7 @@ TEST_S(test_stats_variance_welford)
 		x10: array[0..5] of lreal := [5.0, 10.0, 15.0, 20.0, 25.0, 30.0];
 		x_welford_cancel: array[0..2] of lreal := [10000000000000000.0, 1.0, -10000000000000000.0];
 	end
+		// Fact: Welford's method gives the variance with divisor n - ddof.
 		// ddof=0 tests
 		EXPECT_NEAR(10.000000000000, Stats_variance_welford(data:=x1, ddof:=0), EPS);
 		EXPECT_NEAR(4.562500000000, Stats_variance_welford(data:=x2, ddof:=0), EPS);
@@ -264,7 +272,7 @@ TEST_S(test_stats_variance_welford)
 		EXPECT_NEAR(72.916666666667, Stats_variance_welford(data:=x10, ddof:=0), EPS);
 		EXPECT_NEAR(87.500000000000, Stats_variance_welford(data:=x10, ddof:=1), EPS);
 
-		// Numerical stability test
+		// Fact: Large values that cancel around a small one still give the correct variance.
 		EXPECT_NEAR(6.666666666666667e+31, Stats_variance_welford(data:=x_welford_cancel, ddof:=0), 1.0e25);
 END_TEST_S
 

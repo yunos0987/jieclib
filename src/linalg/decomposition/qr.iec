@@ -91,7 +91,7 @@ function Matrix_qr_decompose
 				col_scale := abs_elem;
 			end_if;
 		end_for;
-		if (col_scale = 0.0) or (not (col_scale <= 1.7976931348623157e308)) then
+		if (col_scale = 0.0) or (not (col_scale <= JIEC_LREAL_MAX)) then
 			col_scale := 1.0;
 		end_if;
 		for k := 0 to n - 1 by 1 do

@@ -8,5 +8,6 @@
 {#include "calendar.iec"}
 {#include "unix.iec"}
 {#include "iso8601.iec"}
+{#include "format.iec"}
 
 {#endif}

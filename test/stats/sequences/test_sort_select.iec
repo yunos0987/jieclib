@@ -45,8 +45,8 @@ TEST_S(test_stats_sorted_copy)
 		data_identical: array[0..3] of lreal := [7.0, 7.0, 7.0, 7.0];
 		result_identical: array[0..3] of lreal;
 
-		data_irregular: array[-2..2] of lreal := [5.0, 4.0, 3.0, 2.0, 1.0];
-		result_irregular: array[-2..2] of lreal;
+		data_irregular: array[1..5] of lreal := [5.0, 4.0, 3.0, 2.0, 1.0];
+		result_irregular: array[1..5] of lreal;
 		copy_eno: bool;
 	end
 		// Unsorted mixed data

@@ -55,6 +55,7 @@ TEST_S(test_matrix_qr_decompose)
 		q12: array[0..3, 0..3] of lreal;
 		r12: array[0..3, 0..3] of lreal;
 	end
+	// Fact: The diagonal element r[0, 0] of the QR decomposition is the Euclidean length of the first column of a.
 	Matrix_qr_decompose(a:=a1, q:=q1, r:=r1);
 	EXPECT_NEAR(1.0, q1[0, 0], EPS);
 	EXPECT_NEAR(1.0, r1[0, 0], EPS);

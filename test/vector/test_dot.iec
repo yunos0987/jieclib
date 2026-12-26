@@ -60,6 +60,7 @@ TEST_S(test_vector_cross_product)
 		a10: array[0..2] of lreal := [1.0, 2.0, 0.0];
 		b10: array[0..2] of lreal := [2.0, 1.0, 0.0];
 		r10: array[0..2] of lreal;	end
+	// Fact: Vector_cross_product stores the right-handed cross product a x b in result (the zero vector for parallel inputs).
 	Vector_cross_product(a:=a1, b:=b1, result:=r1);
 	EXPECT_NEAR(0.0, r1[0], EPS);
 	EXPECT_NEAR(0.0, r1[1], EPS);
@@ -126,6 +127,7 @@ TEST_S(test_vector_cross_product_magnitude)
 		b10: array[0..2] of lreal := [0.0, 0.0, 5.0];
 		result: lreal;
 	end
+	// Fact: Vector_cross_product_magnitude returns the length of a x b.
 	result := Vector_cross_product_magnitude(a:=a1, b:=b1);
 	EXPECT_NEAR(1.0, result, EPS);
 	result := Vector_cross_product_magnitude(a:=a2, b:=b2);
@@ -180,6 +182,7 @@ TEST_S(test_vector_cross_product_unit)
 		a10: array[0..2] of lreal := [-1.0, 0.0, 1.0];
 		b10: array[0..2] of lreal := [0.0, 1.0, 0.0];
 		r10: array[0..2] of lreal;	end
+	// Fact: Vector_cross_product_unit stores the unit vector in the direction of a x b in result.
 	Vector_cross_product_unit(a:=a1, b:=b1, result:=r1);
 	EXPECT_NEAR(0.0, r1[0], EPS);
 	EXPECT_NEAR(0.0, r1[1], EPS);
@@ -256,6 +259,7 @@ TEST_S(test_vector_scalar_triple_product)
 		c10: array[0..2] of lreal := [4.0, 5.0, 6.0];
 		result: lreal;
 	end
+	// Fact: Vector_scalar_triple_product returns a . (b x c), which is 0 for coplanar vectors.
 	result := Vector_scalar_triple_product(a:=a1, b:=b1, c:=c1);
 	EXPECT_NEAR(1.0, result, EPS);
 	result := Vector_scalar_triple_product(a:=a2, b:=b2, c:=c2);
@@ -320,6 +324,7 @@ TEST_S(test_vector_vector_triple_product)
 		b10: array[0..2] of lreal := [1.0, 2.0, 3.0];
 		c10: array[0..2] of lreal := [4.0, 5.0, 6.0];
 		r10: array[0..2] of lreal;	end
+	// Fact: Vector_vector_triple_product stores a x (b x c) in result.
 	Vector_vector_triple_product(a:=a1, b:=b1, c:=c1, result:=r1);
 	EXPECT_NEAR(0.0, r1[0], EPS);
 	EXPECT_NEAR(0.0, r1[1], EPS);
@@ -540,6 +545,7 @@ TEST_S(test_vector_is_parallel)
 		b10: array[0..2] of lreal := [2.0, 1.0, 0.0];
 		result: bool;
 	end
+	// Fact: Vector_is_parallel is true for vectors in the same or the opposite direction, and false for other directions.
 	result := Vector_is_parallel(a:=a1, b:=b1, tolerance:=1.0e-9);
 	EXPECT_TRUE(result);
 	result := Vector_is_parallel(a:=a2, b:=b2, tolerance:=1.0e-9);
@@ -586,6 +592,7 @@ TEST_S(test_vector_is_orthogonal)
 		b10: array[0..2] of lreal := [4.0, 2.0, 0.0];
 		result: bool;
 	end
+	// Fact: Vector_is_orthogonal is true for vectors at a right angle, and false for other angles.
 	result := Vector_is_orthogonal(a:=a1, b:=b1, tolerance:=1.0e-9);
 	EXPECT_TRUE(result);
 	result := Vector_is_orthogonal(a:=a2, b:=b2, tolerance:=1.0e-9);
@@ -896,7 +903,7 @@ TEST_S(test_vector_cross_product_nan_inf)
 	m := Vector_cross_product_magnitude(a:=a, b:=b, eno=>ok);
 		// Assert
 	EXPECT_TRUE(ok);
-	EXPECT_TRUE(m > 1.7976931348623157e308);
+	EXPECT_TRUE(m > JIEC_LREAL_MAX);
 
 	// Fact: inf * 0 (an infinite vector parallel to the other) is an error (it was NaN with eno true).
 		// Arrange
@@ -965,7 +972,7 @@ TEST_S(test_vector_cross_product_mixed_scale)
 	mag := Vector_cross_product_magnitude(a:=a_near, b:=b_near, eno=>ok);
 		// Assert: larger than the largest LREAL
 	EXPECT_TRUE(ok);
-	EXPECT_TRUE(mag > 1.7976931348623157e308);
+	EXPECT_TRUE(mag > JIEC_LREAL_MAX);
 		// Act: the direction is still [0, 0, 1]
 	Vector_cross_product_unit(a:=a_near, b:=b_near, result:=r, eno=>ok);
 		// Assert

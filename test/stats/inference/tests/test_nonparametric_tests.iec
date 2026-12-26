@@ -59,6 +59,7 @@ TEST_S(test_stats_mann_whitney_u)
 		stat_tol: lreal := 1.0e-6;
 		pvalue_tol: lreal := 1.0e-4; // CONTRIBUTING: p-values of statistics are checked with abs_error=1.0e-4
 	end
+		// Fact: The statistic is the smaller U, and fully separated groups give U = 0 with a small p-value.
 		// Case 1: Different groups - the p-value should be small
 		Stats_mann_whitney_u(
 			x:=case1_x,
@@ -72,6 +73,7 @@ TEST_S(test_stats_mann_whitney_u)
 		EXPECT_NEAR(0.0, result.statistic, stat_tol);
 		EXPECT_NEAR(0.00902343881808032, result.pvalue, pvalue_tol);
 
+		// Fact: Overlapping groups give a larger U and p-value from the normal approximation.
 		// Case 2: Similar groups
 		Stats_mann_whitney_u(
 			x:=case2_x,
@@ -111,6 +113,7 @@ TEST_S(test_stats_mann_whitney_u)
 		EXPECT_NEAR(6.0, result4.statistic, stat_tol);
 		EXPECT_NEAR(0.5637028616507731, result4.pvalue, pvalue_tol);
 
+		// Fact: Ties within each group are accepted, and the p-value has no tie correction.
 		// Case 5: Identical values in groups
 		Stats_mann_whitney_u(
 			x:=case5_x,
@@ -124,6 +127,7 @@ TEST_S(test_stats_mann_whitney_u)
 		EXPECT_NEAR(0.0, result5.statistic, stat_tol);
 		EXPECT_NEAR(0.049534613435626595, result5.pvalue, pvalue_tol);
 
+		// Fact: From 2 to 15 elements per group and at various value scales, the p-value is the normal approximation.
 		// Case 6: Small sample sizes
 		Stats_mann_whitney_u(
 			x:=case6_x,

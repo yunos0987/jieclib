@@ -306,7 +306,7 @@ function private_datetime_split
 		parts: _sDT;
 		nsec: ulint;
 	end
-	DtToDateStruct(In := value, DateStruct := parts);
+	DtToDateStruct(In := value, DateStruct => parts);
 	year := uint_to_dint(parts.Year);
 	month := usint_to_dint(parts.Month);
 	day := usint_to_dint(parts.Day);

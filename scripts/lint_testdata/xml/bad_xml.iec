@@ -17,6 +17,10 @@ type
 		v: dint;
 		(*{doc Not a finding: the h rule applies only to variables.}*)
 		hash: dint;
+		(*{doc omron-array-bound (an expression in a member).}*)
+		shifted_items: array[0..4 - 1] of dint;
+		(*{doc omron-initial-quote (a member).}*)
+		quoted_label: string[8] := 'a"b';
 	end_struct;
 end_type
 
@@ -36,11 +40,34 @@ function Bad_returns_struct: Bad_record_t
 		(*{doc omron-p-prefix.}*)
 		P_count: dint;
 	end_var
+	var
+		(*{doc omron-array-bound (an expression).}*)
+		shifted: array[0..4 - 1] of dint;
+		(*{doc omron-array-bound (a based literal).}*)
+		based: array[16#00..16#0f] of dint;
+		(*{doc omron-array-bound (a negative bound).}*)
+		below: array[-1..1] of dint;
+		(*{doc omron-initial-quote.}*)
+		quoted: string[8] := 'a"b';
+		(*{doc reserved-name (a predefined keyword of Sysmac Studio).}*)
+		text: dint;
+		(*{doc reserved-name (a basic instruction of Sysmac Studio).}*)
+		fraction: dint;
+		(*{doc reserved-name (a standard function).}*)
+		limit: dint;
+	end_var
 	Bad_returns_struct.v := x;
 end_function
 
-(*{doc pou-name-length (65 bytes) and varlen-array-inout (a local variable).}*)
+(*{doc pou-name-length (65 bytes), varlen-array-inout (a local variable), omron-fb-en and omron-fb-temp.}*)
 function_block Bad_function_block_whose_name_is_longer_than_sixty_four_bytes_xxx
+	var_input
+		(*{doc omron-fb-en.}*)
+		en: bool;
+	end_var
+	var_temp
+		work_value: dint;
+	end_var
 	var
 		arr: array[*] of dint;
 	end_var

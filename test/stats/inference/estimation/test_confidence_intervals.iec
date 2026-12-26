@@ -53,6 +53,7 @@ TEST_S(test_stats_ci_mean_known_variance)
 		data_frac: array[0..4] of lreal := [1.1, 2.2, 3.3, 4.4, 5.5];
 		lower_frac, upper_frac: lreal;
 	end
+	// Fact: With a known sigma the interval is the mean plus or minus the normal quantile times sigma / sqrt(n).
 	// Basic sample - 95% CI
 	Stats_ci_mean_known_var(data:=data_basic, sigma:=1.0, confidence:=0.95, ci_lower=>lower_basic, ci_upper=>upper_basic);
 	EXPECT_NEAR(lower_basic, 99.330204967695, EPS * 99.330204967695);
@@ -88,6 +89,7 @@ TEST_S(test_stats_ci_mean_known_variance)
 	EXPECT_NEAR(lower_low_var, 9.912347745942, EPS * 9.912347745942);
 	EXPECT_NEAR(upper_low_var, 10.087652254058, EPS * 10.087652254058);
 
+	// Fact: The confidence level sets the normal quantile, as for 90% and 99%.
 	// Even sample size - 90% CI
 	Stats_ci_mean_known_var(data:=data_even, sigma:=2.0, confidence:=0.90, ci_lower=>lower_even, ci_upper=>upper_even);
 	EXPECT_NEAR(lower_even, 5.656982637468, EPS * 5.656982637468);
@@ -136,6 +138,7 @@ TEST_S(test_stats_ci_mean_unknown_variance)
 		data_frac: array[0..4] of lreal := [1.1, 2.2, 3.3, 4.4, 5.5];
 		lower_frac, upper_frac: lreal;
 	end
+	// Fact: With an unknown variance the interval uses the t distribution and the sample standard deviation.
 	// Basic sample - 95% CI
 	Stats_ci_mean_unknown_var(data:=data_basic, confidence:=0.95, ci_lower=>lower_basic, ci_upper=>upper_basic);
 	EXPECT_NEAR(lower_basic, 99.295884001174, EPS * 99.295884001174);
@@ -151,11 +154,13 @@ TEST_S(test_stats_ci_mean_unknown_variance)
 	EXPECT_NEAR(lower_large, 103.365594715990, EPS * 103.365594715990);
 	EXPECT_NEAR(upper_large, 106.134405284010, EPS * 106.134405284010);
 
+	// Fact: Identical values collapse the interval to the mean.
 	// Identical values - 95% CI
 	Stats_ci_mean_unknown_var(data:=data_identical, confidence:=0.95, ci_lower=>lower_identical, ci_upper=>upper_identical);
 	EXPECT_NEAR(lower_identical, 50.0, EPS);
 	EXPECT_NEAR(upper_identical, 50.0, EPS);
 
+	// Fact: Negative, high-variance, low-variance and fractional data give the t interval at 90%, 95% and 99%.
 	// Negative values - 95% CI
 	Stats_ci_mean_unknown_var(data:=data_neg, confidence:=0.95, ci_lower=>lower_neg, ci_upper=>upper_neg);
 	EXPECT_NEAR(lower_neg, -4.926486322955, EPS * 4.926486322955);
@@ -191,6 +196,7 @@ TEST_S(test_stats_ci_proportion)
 	var
 		lower, upper: lreal;
 	end
+	// Fact: The interval of a proportion is the Wilson score interval.
 	// 60 successes out of 100 trials - 95% CI
 	Stats_ci_proportion(successes:=60, trials:=100, confidence:=0.95, ci_lower=>lower, ci_upper=>upper);
 	EXPECT_NEAR(lower, 0.502002586791, 1.0e-6);
@@ -206,6 +212,7 @@ TEST_S(test_stats_ci_proportion)
 	EXPECT_NEAR(lower, 0.299298008198, 1.0e-6);
 	EXPECT_NEAR(upper, 0.700701991802, 1.0e-6);
 
+	// Fact: With no successes or all successes the interval still has a width and ends at 0 or 1.
 	// 0 successes out of 10 trials - 95% CI
 	Stats_ci_proportion(successes:=0, trials:=10, confidence:=0.95, ci_lower=>lower, ci_upper=>upper);
 	EXPECT_NEAR(lower, 0.0, EPS);
@@ -226,6 +233,7 @@ TEST_S(test_stats_ci_proportion)
 	EXPECT_NEAR(lower, 0.888249530768, 1.0e-6);
 	EXPECT_NEAR(upper, 0.978456320846, 1.0e-6);
 
+	// Fact: The confidence level changes the width of the Wilson interval.
 	// 50 successes out of 100 trials - 90% CI
 	Stats_ci_proportion(successes:=50, trials:=100, confidence:=0.90, ci_lower=>lower, ci_upper=>upper);
 	EXPECT_NEAR(lower, 0.418847796113, 1.0e-6);
@@ -247,7 +255,7 @@ TEST_S(test_stats_ci_different_levels)
 		x: array[0..9] of lreal := [98.5, 99.2, 100.1, 101.3, 99.8, 100.5, 98.9, 101.1, 99.7, 100.4];
 		lower90, upper90, lower99, upper99: lreal;
 	end
-		// Compare 90% vs 99% confidence intervals
+		// Fact: A 99% interval is wider on both sides than a 90% interval of the same data.
 		Stats_ci_mean_unknown_var(data:=x, confidence:=0.90, ci_lower=>lower90, ci_upper=>upper90);
 		Stats_ci_mean_unknown_var(data:=x, confidence:=0.99, ci_lower=>lower99, ci_upper=>upper99);
 
@@ -276,26 +284,31 @@ TEST_S(test_stats_ci_mean_t)
 		data_large: array[0..4] of lreal := [1000.0, 1010.0, 1020.0, 1030.0, 1040.0];
 		lower_large, upper_large: lreal;
 	end
+		// Fact: Stats_ci_mean_t gives the t interval of the mean.
 		// Basic sample - 95% CI
 		Stats_ci_mean_t(data:=data_basic, confidence:=0.95, ci_lower=>lower_basic, ci_upper=>upper_basic);
 		EXPECT_NEAR(lower_basic, 10.883825548366, EPS * 10.883825548366);
 		EXPECT_NEAR(upper_basic, 12.216174451634, EPS * 12.216174451634);
 
+		// Fact: Identical values collapse the interval to the mean.
 		// Identical values - should give very narrow CI
 		Stats_ci_mean_t(data:=data_identical, confidence:=0.95, ci_lower=>lower_identical, ci_upper=>upper_identical);
 		EXPECT_NEAR(lower_identical, 10.0, EPS);
 		EXPECT_NEAR(upper_identical, 10.0, EPS);
 
+		// Fact: The confidence level sets the t quantile, as for 90%.
 		// Small sample - 90% CI
 		Stats_ci_mean_t(data:=data_small, confidence:=0.90, ci_lower=>lower_small, ci_upper=>upper_small);
 		EXPECT_NEAR(lower_small, 6.413399944933, EPS * 6.413399944933);
 		EXPECT_NEAR(upper_small, 9.586600055067, EPS * 9.586600055067);
 
+		// Fact: Three identical values collapse even a 99% interval to the mean.
 		// Very small sample - 99% CI
 		Stats_ci_mean_t(data:=data_tiny, confidence:=0.99, ci_lower=>lower_tiny, ci_upper=>upper_tiny);
 		EXPECT_NEAR(lower_tiny, 20.0, EPS);
 		EXPECT_NEAR(upper_tiny, 20.0, EPS);
 
+		// Fact: Negative and large values are centred on their mean.
 		// Negative values - 95% CI
 		Stats_ci_mean_t(data:=data_neg, confidence:=0.95, ci_lower=>lower_neg, ci_upper=>upper_neg);
 		EXPECT_NEAR(lower_neg, -4.926486322955, EPS * 4.926486322955);
@@ -327,6 +340,7 @@ TEST_S(test_stats_ci_variance_chi_square)
 		data_neg: array[0..4] of lreal := [-5.0, -3.0, -1.0, 1.0, 3.0];
 		lower_neg, upper_neg: lreal;
 	end
+		// Fact: The interval of the variance comes from the chi-square distribution with n - 1 degrees of freedom.
 		// Basic sample - 95% CI
 		Stats_ci_variance_chi_square(data:=data_basic, confidence:=0.95, ci_lower=>lower_basic, ci_upper=>upper_basic);
 		EXPECT_NEAR(lower_basic, 0.410297811686, EPS);
@@ -347,11 +361,13 @@ TEST_S(test_stats_ci_variance_chi_square)
 		EXPECT_NEAR(lower_scale, 22.435032400546, EPS * 22.435032400546);
 		EXPECT_NEAR(upper_scale, 516.082623883917, EPS * 516.082623883917);
 
+		// Fact: Zero variance gives the interval from 0 to 0.
 		// Identical values - zero variance
 		Stats_ci_variance_chi_square(data:=data_identical, confidence:=0.95, ci_lower=>lower_identical, ci_upper=>upper_identical);
 		EXPECT_NEAR(lower_identical, 0.0, EPS);
 		EXPECT_NEAR(upper_identical, 0.0, EPS);
 
+		// Fact: Negative values are handled like any others.
 		// Negative values - 95% CI
 		Stats_ci_variance_chi_square(data:=data_neg, confidence:=0.95, ci_lower=>lower_neg, ci_upper=>upper_neg);
 		EXPECT_NEAR(lower_neg, 3.589605184087, EPS * 3.589605184087);
@@ -390,6 +406,7 @@ TEST_S(test_stats_ci_variance)
 		data_frac: array[0..4] of lreal := [1.1, 2.2, 3.3, 4.4, 5.5];
 		lower_frac, upper_frac: lreal;
 	end
+		// Fact: Stats_ci_variance gives the chi-square interval of the variance.
 		// Basic sample - 95% CI
 		Stats_ci_variance(data:=data_basic, confidence:=0.95, ci_lower=>lower_basic, ci_upper=>upper_basic);
 		EXPECT_NEAR(lower_basic, 4.336908323398, EPS * 4.336908323398);
@@ -405,11 +422,13 @@ TEST_S(test_stats_ci_variance)
 		EXPECT_NEAR(lower_large, 5.060524348845, EPS * 5.060524348845);
 		EXPECT_NEAR(upper_large, 18.666108162065, EPS * 18.666108162065);
 
+		// Fact: Zero variance gives the interval from 0 to 0.
 		// Identical values - zero variance
 		Stats_ci_variance(data:=data_identical, confidence:=0.95, ci_lower=>lower_identical, ci_upper=>upper_identical);
 		EXPECT_NEAR(lower_identical, 0.0, EPS);
 		EXPECT_NEAR(upper_identical, 0.0, EPS);
 
+		// Fact: Negative, high-variance and low-variance data give the chi-square interval.
 		// Negative values - 95% CI
 		Stats_ci_variance(data:=data_neg, confidence:=0.95, ci_lower=>lower_neg, ci_upper=>upper_neg);
 		EXPECT_NEAR(lower_neg, 3.589605184087, EPS * 3.589605184087);
@@ -425,6 +444,7 @@ TEST_S(test_stats_ci_variance)
 		EXPECT_NEAR(lower_low_var, 0.002243503240, EPS);
 		EXPECT_NEAR(upper_low_var, 0.051608262388, EPS * 0.051608262388);
 
+		// Fact: The confidence level sets the chi-square quantiles, as for 90%, 99% and 95%.
 		// Even sample size - 90% CI
 		Stats_ci_variance(data:=data_even, confidence:=0.90, ci_lower=>lower_even, ci_upper=>upper_even);
 		EXPECT_NEAR(lower_even, 6.323112287987, EPS * 6.323112287987);

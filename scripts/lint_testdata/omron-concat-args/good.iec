@@ -1,0 +1,15 @@
+(*{doc concat with at most 5 strings; commas inside nested calls and strings are not counted.}*)
+function Lint_concat_args_good: string
+	var_input
+		first: string;
+		second: string;
+	end
+	var
+		result: string;
+	end
+	// concat(a, b, c, d, e, f) in a comment is not a call.
+	result := concat(first, '-', second, '-', first);
+	result := concat(result, mid(first, 1, 1), ',,,', mid(second, 1, 2), concat(first, second));
+	result := concat(result, '-');
+	Lint_concat_args_good := result;
+end
